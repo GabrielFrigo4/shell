@@ -97,7 +97,7 @@ _compat_select_cpus() {
 	local _pool_count="$#"
 	[ "${_pool_count}" -eq 0 ] && printf '%s\n' "0" && return 0
 
-	local _cores_mode="${COMPAT_CORES:-2}"
+	local _cores_mode="${COMPAT_CORES:-4}"
 	local _cpu_list="" _running=0 _offset=0 _pick=0 _pos=0 _val=""
 	case "${_cores_mode}" in
 		all|ecores)
@@ -108,12 +108,12 @@ _compat_select_cpus() {
 			return 0
 			;;
 		''|*[!0-9]*|0)
-			_cores_mode=2
+			_cores_mode=4
 			;;
 	esac
 
 	[ "${_cores_mode}" -gt "${_pool_count}" ] && _cores_mode="${_pool_count}"
-	_running="$(pgrep -x "${_proc_name}" 2> "/dev/null" | wc -l | tr -d ' ')"
+	_running="$(pgrep -a -x "${_proc_name}" 2> "/dev/null" | wc -l | tr -d ' ')"
 	case "${_running}" in
 		''|*[!0-9]*) _running=0 ;;
 	esac
@@ -156,11 +156,11 @@ linux-compat() {
 		return 127
 	fi
 
-	local _compat_godebug="${COMPAT_GODEBUG:-netdns=go,http2client=0,asyncpreemptoff=1}"
-	local _compat_gomaxprocs="${COMPAT_GOMAXPROCS:-2}"
-	local _compat_gogc="${COMPAT_GOGC:-50}"
+	local _compat_godebug="${COMPAT_GODEBUG:-netdns=go}"
+	local _compat_gomaxprocs="${COMPAT_GOMAXPROCS:-3}"
+	local _compat_gogc="${COMPAT_GOGC:-100}"
 	local _compat_gomemlimit="${COMPAT_GOMEMLIMIT:-2GiB}"
-	local _compat_nice="${COMPAT_NICE:-10}"
+	local _compat_nice="${COMPAT_NICE:-4}"
 	local _compat_mem_limit="${COMPAT_MEM_LIMIT:-8g}"
 	local _cpu_list=""
 	_cpu_list="$(_compat_select_cpus "${_bin##*/}")"
