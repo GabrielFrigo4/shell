@@ -45,9 +45,7 @@ _show_help() {
 		  -c, --context <CTX>      Context profile: desktop, server, container (default: desktop)
 		  -s, --shell <SHELL>      Target shell: all, zsh, bash, sh, ksh, fish, pwsh, nu, cmd (default: all)
 		  -u, --userland <MODE>    Userland mode: default, gnu, bsd (default: default)
-		  -r, --runtime <MODE>     Runtime tier/tech: auto, native, compat, container, vm |
-		                           linuxulator, bhyve, jail, incus, podman, kvm, vz, rosetta,
-		                           msys2, wsl, hyperv, vmm, nvmm, zone (default: auto)
+		  -r, --runtime <MODE>     Runtime mode: auto, native, compat, container, vm (default: auto)
 		      --pure               Native standalone templates, zero overhead (default)
 		      --no-framework       Alias for --pure
 		      --framework          Enable external frameworks (Oh-My-Zsh, Oh-My-Bash)
@@ -63,8 +61,8 @@ _show_help() {
 		  install.sh                         # Default pure install for all detected shells
 		  install.sh -c server               # Pure install configured for server environment
 		  install.sh -r compat               # Prefer compat runtime (e.g. Linuxulator on FreeBSD)
-		  install.sh -r bhyve                # Prefer Bhyve Linux VM dispatch on FreeBSD
-		  install.sh -r container            # Prefer container isolation (Jail / Incus / Podman)
+		  install.sh -r vm                   # Prefer native VM dispatch (Bhyve / KVM / VZ / WSL2)
+		  install.sh -r container            # Prefer container isolation (Jail / Incus / Podman / Docker)
 		  install.sh -s zsh                  # Configure only Zsh
 		  install.sh -s fish                 # Configure only Fish
 		  install.sh --framework             # Install with Oh-My-Zsh and Oh-My-Bash enabled
@@ -160,19 +158,11 @@ esac
 
 _runtime_lower="$(printf '%s' "${SHELL_RUNTIME}" | tr '[:upper:]' '[:lower:]')"
 case "${_runtime_lower}" in
-	auto|default)                   SHELL_RUNTIME="auto" ;;
-	native|compat|container|vm)     SHELL_RUNTIME="${_runtime_lower}" ;;
-	linuxulator|bhyve|podman|rosetta|vmm|nvmm|hyperv) SHELL_RUNTIME="${_runtime_lower}" ;;
-	hyper-v)                        SHELL_RUNTIME="hyperv" ;;
-	jail|jails|bastille)            SHELL_RUNTIME="jail" ;;
-	incus|lxc)                      SHELL_RUNTIME="incus" ;;
-	kvm|qemu)                       SHELL_RUNTIME="kvm" ;;
-	vz|hvf|lima|orb|orbstack|colima) SHELL_RUNTIME="vz" ;;
-	msys2|msys)                     SHELL_RUNTIME="msys2" ;;
-	wsl|wsl2)                       SHELL_RUNTIME="wsl" ;;
-	zone|zones)                     SHELL_RUNTIME="zone" ;;
+	auto|native|compat|container|vm)
+		SHELL_RUNTIME="${_runtime_lower}"
+		;;
 	*)
-		_ui_err "Invalid runtime '${SHELL_RUNTIME}'. Use 'auto', 'native', 'compat', 'container', 'vm' or an OS backend."
+		_ui_err "Invalid runtime '${SHELL_RUNTIME}'. Use 'auto', 'native', 'compat', 'container' or 'vm'."
 		_ui_info "Run '$0 --help' for usage instructions."
 		exit 1
 		;;

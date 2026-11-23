@@ -905,7 +905,7 @@ function runtime -d "Controla e inspeciona SHELL_RUNTIME na sessão Fish"
 
     set -l norm (command sh -c '. "${SHELL_REPO_DIR}/core/runtime.sh" && _runtime_normalize "$1" && printf "%s\n" "${_RT_NORM}"' _ "$sub")
     if test -z "$norm"
-        _ui_err "Modo de runtime inválido '$sub'. Execute 'runtime --help' para listar opções."
+        _ui_err "Modo de runtime inválido '$sub'. Use 'auto', 'native', 'compat', 'container' ou 'vm'."
         return 1
     end
     set -gx SHELL_RUNTIME "$norm"
@@ -934,7 +934,7 @@ alias agy-ct="agy-container"
 function agy -d "Despachante universal do Antigravity CLI"
     set -l host_os (command uname -s 2>/dev/null)
     set -l cur_rt (if set -q SHELL_RUNTIME; echo "$SHELL_RUNTIME"; else; echo "auto"; end)
-    if test "$host_os" != "FreeBSD"; and contains -- "$cur_rt" auto default native ""
+    if test "$host_os" != "FreeBSD"; and contains -- "$cur_rt" auto native ""
         command agy $argv
         return $status
     end

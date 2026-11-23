@@ -2054,11 +2054,20 @@ $global:_ShellCoreLoaded = $true
 function _Get-ShellRuntimeNormalized {
 	param([string]$Mode = $(if ($env:SHELL_RUNTIME) { $env:SHELL_RUNTIME } else { "auto" }))
 	switch ($Mode.ToLowerInvariant()) {
-		{ $_ -in @("auto", "default") } { return "auto" }
-		"native" { return "native" }
-		{ $_ -in @("compat", "msys2", "msys", "linuxulator", "rosetta") } { return "msys2" }
-		{ $_ -in @("container", "vm", "wsl", "wsl2", "bhyve", "kvm", "qemu", "vz", "hvf", "lima", "orb", "orbstack", "colima", "vmm", "nvmm", "incus", "podman", "jail", "jails", "bastille", "zone", "zones") } { return "wsl" }
-		{ $_ -in @("hyperv", "hyper-v") } { return "hyperv" }
+		"auto"      { return "native" }
+		"native"    { return "native" }
+		"compat"    { return "msys2" }
+		"container" {
+			if (Get-Command "wsl.exe" -CommandType Application -ErrorAction SilentlyContinue) { return "wsl" }
+			if (Get-Command "podman" -CommandType Application -ErrorAction SilentlyContinue) { return "podman" }
+			if (Get-Command "docker" -CommandType Application -ErrorAction SilentlyContinue) { return "docker" }
+			return "wsl"
+		}
+		"vm" {
+			if (Get-Command "wsl.exe" -CommandType Application -ErrorAction SilentlyContinue) { return "wsl" }
+			if ($env:HYPERV_HOST_IP) { return "hyperv" }
+			return "wsl"
+		}
 		default { return $null }
 	}
 }
@@ -2090,13 +2099,23 @@ function runtime-exec {
 	if ($cmdArgs.Count -gt 0 -and $cmdArgs[0] -eq "--") {
 		$cmdArgs = if ($cmdArgs.Count -gt 1) { @($cmdArgs[1..($cmdArgs.Count - 1)]) } else { @() }
 	}
-	if ($cmdArgs.Count -eq 0) { Write-Error "Uso: runtime-exec [-m <modo>] <comando> [args...]"; return 1 }
-	$resolved = _Get-ShellRuntimeNormalized -Mode $(if ($mode) { $mode } elseif ($env:SHELL_RUNTIME) { $env:SHELL_RUNTIME } else { "auto" })
-	if (-not $resolved) { Write-Error "Modo de runtime inválido."; return 1 }
+	if ($cmdArgs.Count -eq 0) { Write-Error "Uso: runtime-exec [-m <auto|native|compat|container|vm>] <comando> [args...]"; return 1 }
+	$effective = if ($mode) { $mode } elseif ($env:SHELL_RUNTIME) { $env:SHELL_RUNTIME } else { "auto" }
+	$resolved = _Get-ShellRuntimeNormalized -Mode $effective
+	if (-not $resolved) { Write-Error "Modo de runtime inválido '$effective'. Use 'auto', 'native', 'compat', 'container' ou 'vm'."; return 1 }
 	$bin = $cmdArgs[0]
 	$rest = if ($cmdArgs.Count -gt 1) { @($cmdArgs[1..($cmdArgs.Count - 1)]) } else { @() }
 	if ($resolved -eq "wsl") {
 		& wsl.exe --cd "$PWD" -- $bin @rest
+	} elseif ($resolved -in @("podman", "docker")) {
+		$ct = if ($env:RUNTIME_CONTAINER_NAME) { $env:RUNTIME_CONTAINER_NAME } else { "dev" }
+		$img = if ($env:RUNTIME_CONTAINER_IMAGE) { $env:RUNTIME_CONTAINER_IMAGE } else { "debian:stable" }
+		$running = & $resolved container inspect -f '{{.State.Running}}' $ct 2>$null
+		if ($running -eq "true") {
+			& $resolved exec -it $ct $bin @rest
+		} else {
+			& $resolved run --rm -it -v "${PWD}:/work" -w "/work" $img $bin @rest
+		}
 	} elseif ($resolved -eq "hyperv") {
 		if ($env:HYPERV_HOST_IP -and $env:HYPERV_HOST_USER) {
 			& ssh "$($env:HYPERV_HOST_USER)@$($env:HYPERV_HOST_IP)" $bin @rest
@@ -2114,7 +2133,7 @@ function runtime {
 	param([string]$Action = "status")
 	$extra = @($args)
 	if ($Action -eq "-h" -or $Action -eq "--help" -or $Action -eq "help") {
-		Write-Output "Uso: runtime [auto|native|compat|msys2|wsl|vm|container|hyperv|status|exec <cmd>...]"
+		Write-Output "Uso: runtime [auto|native|compat|container|vm|status|exec <cmd>...]"
 		return
 	}
 	if ($Action -eq "exec") {
@@ -2124,21 +2143,22 @@ function runtime {
 	if ($Action -eq "status") {
 		$cur = if ($env:SHELL_RUNTIME) { $env:SHELL_RUNTIME } else { "auto" }
 		$res = _Get-ShellRuntimeNormalized -Mode $cur
-		$tier = if ($res -in @("wsl", "hyperv")) { "vm" } elseif ($res -eq "msys2") { "compat" } else { "native" }
-		$agyTarget = if ($res -eq "wsl") { "agy-wsl" } elseif ($res -eq "hyperv") { "runtime-exec -m hyperv agy" } else { "agy-native" }
+		$tier = switch ($cur.ToLowerInvariant()) { "compat" { "compat" } "container" { "container" } "vm" { "vm" } default { "native" } }
+		$agyTarget = if ($res -eq "wsl") { "agy-wsl" } elseif ($res -in @("podman", "docker")) { "runtime-exec -m container agy ($res)" } elseif ($res -eq "hyperv") { "runtime-exec -m vm agy (hyperv)" } else { "agy-native" }
 		Write-Output "Runtime configurado: $cur"
 		Write-Output "Sistema operacional: windows"
-		Write-Output "Camada resolvida:    $tier ($res)"
+		Write-Output "Modo resolvido:      $tier ($res)"
 		Write-Output "Despacho agy():      $agyTarget"
-		Write-Output "Modos nesta plataforma: auto, native, compat (msys2), vm (wsl, hyperv)"
+		Write-Output "Cascatas (windows):  auto=native | compat=msys2 | container=wsl>podman>docker | vm=wsl>hyperv"
+		Write-Output "Modos válidos:       auto, native, compat, container, vm"
 		return
 	}
 	$norm = _Get-ShellRuntimeNormalized -Mode $Action
 	if (-not $norm) {
-		Write-Error "Modo de runtime inválido '$Action'."
+		Write-Error "Modo de runtime inválido '$Action'. Use 'auto', 'native', 'compat', 'container' ou 'vm'."
 		return 1
 	}
-	$env:SHELL_RUNTIME = if ($Action.ToLowerInvariant() -eq "default") { "auto" } else { $Action.ToLowerInvariant() }
+	$env:SHELL_RUNTIME = $Action.ToLowerInvariant()
 	Write-Output "SHELL_RUNTIME alternado para '$($env:SHELL_RUNTIME)' ($norm)"
 }
 
@@ -2146,8 +2166,10 @@ function agy {
 	$res = _Get-ShellRuntimeNormalized
 	if ($res -eq "wsl") {
 		agy-wsl @args
+	} elseif ($res -in @("podman", "docker")) {
+		runtime-exec -m container -- agy @args
 	} elseif ($res -eq "hyperv") {
-		runtime-exec -m hyperv -- agy @args
+		runtime-exec -m vm -- agy @args
 	} else {
 		agy-native @args
 	}

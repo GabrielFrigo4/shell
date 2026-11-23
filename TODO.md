@@ -44,7 +44,7 @@
 - **Auto-Cura Reentrante de Perfis Físicos:** Sincronização cruzada automática entre perfis de PowerShell, NuShell e Clink via `upsh` e `resh` sem qualquer comando manual.
 - **Higienização Pré-Pull de Editores:** Limpeza defensiva de stubs locais (`usr/local/`) em `Update-Editors` antes de merges fast-forward.
 - **Paridade UTF-8 no Git:** Configuração universal `core.quotepath = false` contra sequências octais de escape em caracteres acentuados.
-- **Motor Universal de Runtime (`SHELL_RUNTIME`):** 3º eixo ortogonal multi-SO (`core/runtime.sh`, `--runtime`, `runtime`, `runtime-exec`/`rt`) e wrapper Linuxulator genérico `linux-compat` (`agy-compat` com detecção dinâmica de E-cores via `kern.sched.topology_spec`, `agy-bhyve`/`agy-lx`, `agy-container`, `agy-kvm`, `agy-vz`, `agy-wsl` e paridade em Fish, PowerShell, NuShell e CMD).
+- **Motor Universal de Runtime (`SHELL_RUNTIME`):** 3º eixo ortogonal estrito em 5 modos (`auto`, `native`, `compat`, `container`, `vm` via `core/runtime.sh`, `--runtime`, `runtime`, `runtime-exec`/`rt`) com cascatas antifrágeis por SO (`bastille > jexec > podman`, `incus > podman > docker`, `container > podman > docker`, `orb > limactl > colima`, `wsl > hyperv`), além de `linux-compat` (`agy-compat` dinâmico via `kern.sched.topology_spec`), `agy-bhyve`/`agy-lx`, `agy-container`, `agy-kvm`, `agy-vz`, `agy-wsl` e paridade em Fish, PowerShell, NuShell e CMD.
 - **Zero Pendências:** Toda a suíte de scripts, ganchos e documentações está concluída e auditada.
 - **Sincronização:** Total alinhamento com os 22 Princípios de Engenharia UNIX do Universal Environment.
 

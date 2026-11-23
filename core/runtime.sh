@@ -30,53 +30,76 @@ _runtime_normalize() {
 	local _raw="${1:-auto}"
 	_RT_NORM=""
 	case "${_raw}" in
-		auto|default|AUTO|DEFAULT)         _RT_NORM="auto" ;;
-		native|NATIVE)                     _RT_NORM="native" ;;
-		compat|COMPAT)                     _RT_NORM="compat" ;;
-		container|CONTAINER)               _RT_NORM="container" ;;
-		vm|VM)                             _RT_NORM="vm" ;;
-		linuxulator|LINUXULATOR)           _RT_NORM="linuxulator" ;;
-		jail|JAIL|jails|JAILS|bastille|BASTILLE) _RT_NORM="jail" ;;
-		bhyve|BHYVE)                       _RT_NORM="bhyve" ;;
-		incus|INCUS|lxc|LXC)               _RT_NORM="incus" ;;
-		podman|PODMAN)                     _RT_NORM="podman" ;;
-		kvm|KVM|qemu|QEMU)                 _RT_NORM="kvm" ;;
-		vz|VZ|hvf|HVF|lima|LIMA|orb|ORB|orbstack|ORBSTACK|colima|COLIMA) _RT_NORM="vz" ;;
-		rosetta|ROSETTA)                   _RT_NORM="rosetta" ;;
-		msys2|MSYS2|msys|MSYS)             _RT_NORM="msys2" ;;
-		wsl|WSL|wsl2|WSL2)                 _RT_NORM="wsl" ;;
-		hyperv|HYPERV|hyper-v|HYPER-V)     _RT_NORM="hyperv" ;;
-		vmm|VMM)                           _RT_NORM="vmm" ;;
-		nvmm|NVMM)                         _RT_NORM="nvmm" ;;
-		zone|ZONE|zones|ZONES)             _RT_NORM="zone" ;;
+		auto|AUTO)           _RT_NORM="auto" ;;
+		native|NATIVE)       _RT_NORM="native" ;;
+		compat|COMPAT)       _RT_NORM="compat" ;;
+		container|CONTAINER) _RT_NORM="container" ;;
+		vm|VM)               _RT_NORM="vm" ;;
 		*)
 			local _lower=""
 			_lower="$(printf '%s' "${_raw}" | tr '[:upper:]' '[:lower:]' 2> "/dev/null" || printf '%s' "${_raw}")"
 			case "${_lower}" in
-				auto|default)           _RT_NORM="auto" ;;
-				native)                 _RT_NORM="native" ;;
-				compat)                 _RT_NORM="compat" ;;
-				container)              _RT_NORM="container" ;;
-				vm)                     _RT_NORM="vm" ;;
-				linuxulator)            _RT_NORM="linuxulator" ;;
-				jail|jails|bastille)    _RT_NORM="jail" ;;
-				bhyve)                  _RT_NORM="bhyve" ;;
-				incus|lxc)              _RT_NORM="incus" ;;
-				podman)                 _RT_NORM="podman" ;;
-				kvm|qemu)               _RT_NORM="kvm" ;;
-				vz|hvf|lima|orb|orbstack|colima) _RT_NORM="vz" ;;
-				rosetta)                _RT_NORM="rosetta" ;;
-				msys2|msys)             _RT_NORM="msys2" ;;
-				wsl|wsl2)               _RT_NORM="wsl" ;;
-				hyperv|hyper-v)         _RT_NORM="hyperv" ;;
-				vmm)                    _RT_NORM="vmm" ;;
-				nvmm)                   _RT_NORM="nvmm" ;;
-				zone|zones)             _RT_NORM="zone" ;;
+				auto|native|compat|container|vm) _RT_NORM="${_lower}" ;;
 				*) return 1 ;;
 			esac
 			;;
 	esac
 	return 0
+}
+
+_runtime_detect_container_backend() {
+	case "${1:-unknown}" in
+		freebsd)
+			if command -v bastille > "/dev/null" 2>&1; then
+				printf '%s\n' "bastille"
+			elif command -v jexec > "/dev/null" 2>&1; then
+				printf '%s\n' "jexec"
+			elif command -v podman > "/dev/null" 2>&1; then
+				printf '%s\n' "podman"
+			else
+				printf '%s\n' "jail"
+			fi
+			;;
+		linux)
+			if command -v incus > "/dev/null" 2>&1; then
+				printf '%s\n' "incus"
+			elif command -v podman > "/dev/null" 2>&1; then
+				printf '%s\n' "podman"
+			elif command -v docker > "/dev/null" 2>&1; then
+				printf '%s\n' "docker"
+			else
+				printf '%s\n' "incus"
+			fi
+			;;
+		macos)
+			if command -v container > "/dev/null" 2>&1; then
+				printf '%s\n' "container"
+			elif command -v podman > "/dev/null" 2>&1; then
+				printf '%s\n' "podman"
+			elif command -v docker > "/dev/null" 2>&1; then
+				printf '%s\n' "docker"
+			else
+				printf '%s\n' "container"
+			fi
+			;;
+		windows)
+			if command -v wsl.exe > "/dev/null" 2>&1; then
+				printf '%s\n' "wsl"
+			elif command -v podman > "/dev/null" 2>&1; then
+				printf '%s\n' "podman"
+			elif command -v docker > "/dev/null" 2>&1; then
+				printf '%s\n' "docker"
+			else
+				printf '%s\n' "wsl"
+			fi
+			;;
+		illumos)
+			printf '%s\n' "zone"
+			;;
+		*)
+			printf '%s\n' "native"
+			;;
+	esac
 }
 
 _runtime_resolve() {
@@ -96,59 +119,64 @@ _runtime_resolve() {
 	case "${_os}" in
 		freebsd)
 			case "${_RT_MODE}" in
-				auto)                                             _RT_TIER="compat";    _RT_BACKEND="linuxulator" ;;
-				native)                                           _RT_TIER="native";    _RT_BACKEND="native" ;;
-				compat|linuxulator|rosetta|msys2)                 _RT_TIER="compat";    _RT_BACKEND="linuxulator" ;;
-				container|jail|incus|podman|zone)                 _RT_TIER="container"; _RT_BACKEND="jail" ;;
-				vm|bhyve|kvm|vz|wsl|hyperv|vmm|nvmm)              _RT_TIER="vm";        _RT_BACKEND="bhyve" ;;
+				auto|compat) _RT_TIER="compat";    _RT_BACKEND="linuxulator" ;;
+				native)      _RT_TIER="native";    _RT_BACKEND="native" ;;
+				container)   _RT_TIER="container"; _RT_BACKEND="$(_runtime_detect_container_backend freebsd)" ;;
+				vm)          _RT_TIER="vm";        _RT_BACKEND="bhyve" ;;
 			esac
 			;;
 		linux)
 			case "${_RT_MODE}" in
-				auto|native)                                      _RT_TIER="native";    _RT_BACKEND="native" ;;
-				compat|linuxulator|msys2|rosetta)                 _RT_TIER="compat";    _RT_BACKEND="compat" ;;
-				podman)                                           _RT_TIER="container"; _RT_BACKEND="podman" ;;
-				container|incus|jail|zone)                        _RT_TIER="container"; _RT_BACKEND="incus" ;;
-				vm|kvm|bhyve|vz|wsl|hyperv|vmm|nvmm)              _RT_TIER="vm";        _RT_BACKEND="kvm" ;;
+				auto|native) _RT_TIER="native";    _RT_BACKEND="native" ;;
+				compat)      _RT_TIER="compat";    _RT_BACKEND="compat" ;;
+				container)   _RT_TIER="container"; _RT_BACKEND="$(_runtime_detect_container_backend linux)" ;;
+				vm)          _RT_TIER="vm";        _RT_BACKEND="kvm" ;;
 			esac
 			;;
 		macos)
 			case "${_RT_MODE}" in
-				auto|native)                                      _RT_TIER="native";    _RT_BACKEND="native" ;;
-				compat|rosetta|linuxulator|msys2)                 _RT_TIER="compat";    _RT_BACKEND="rosetta" ;;
-				container|podman|incus|jail|zone)                 _RT_TIER="container"; _RT_BACKEND="container" ;;
-				vm|vz|bhyve|kvm|wsl|hyperv|vmm|nvmm)              _RT_TIER="vm";        _RT_BACKEND="vz" ;;
+				auto|native) _RT_TIER="native";    _RT_BACKEND="native" ;;
+				compat)      _RT_TIER="compat";    _RT_BACKEND="rosetta" ;;
+				container)   _RT_TIER="container"; _RT_BACKEND="$(_runtime_detect_container_backend macos)" ;;
+				vm)          _RT_TIER="vm";        _RT_BACKEND="vz" ;;
 			esac
 			;;
 		windows)
 			case "${_RT_MODE}" in
-				auto|native)                                      _RT_TIER="native";    _RT_BACKEND="native" ;;
-				compat|msys2|linuxulator|rosetta)                 _RT_TIER="compat";    _RT_BACKEND="msys2" ;;
-				hyperv)                                           _RT_TIER="vm";        _RT_BACKEND="hyperv" ;;
-				container|vm|wsl|bhyve|kvm|vz|vmm|nvmm|incus|podman|jail|zone) _RT_TIER="vm"; _RT_BACKEND="wsl" ;;
+				auto|native) _RT_TIER="native";    _RT_BACKEND="native" ;;
+				compat)      _RT_TIER="compat";    _RT_BACKEND="msys2" ;;
+				container)   _RT_TIER="container"; _RT_BACKEND="$(_runtime_detect_container_backend windows)" ;;
+				vm)
+					_RT_TIER="vm"
+					if command -v wsl.exe > "/dev/null" 2>&1; then
+						_RT_BACKEND="wsl"
+					elif [ -n "${HYPERV_HOST_IP:-}" ]; then
+						_RT_BACKEND="hyperv"
+					else
+						_RT_BACKEND="wsl"
+					fi
+					;;
 			esac
 			;;
 		openbsd)
 			case "${_RT_MODE}" in
-				auto|native|compat|container|linuxulator|msys2|rosetta|jail|incus|podman|zone)
-					_RT_TIER="native"; _RT_BACKEND="native"
-					;;
-				vm|vmm|bhyve|kvm|vz|wsl|hyperv|nvmm)              _RT_TIER="vm";        _RT_BACKEND="vmm" ;;
+				vm) _RT_TIER="vm";     _RT_BACKEND="vmm" ;;
+				*)  _RT_TIER="native"; _RT_BACKEND="native" ;;
 			esac
 			;;
 		netbsd)
 			case "${_RT_MODE}" in
-				auto|native|container|jail|incus|podman|zone)     _RT_TIER="native";    _RT_BACKEND="native" ;;
-				compat|linuxulator|msys2|rosetta)                 _RT_TIER="compat";    _RT_BACKEND="linuxulator" ;;
-				vm|nvmm|bhyve|kvm|vz|wsl|hyperv|vmm)              _RT_TIER="vm";        _RT_BACKEND="nvmm" ;;
+				compat) _RT_TIER="compat"; _RT_BACKEND="linuxulator" ;;
+				vm)     _RT_TIER="vm";     _RT_BACKEND="nvmm" ;;
+				*)      _RT_TIER="native"; _RT_BACKEND="native" ;;
 			esac
 			;;
 		illumos)
 			case "${_RT_MODE}" in
-				auto|native)                                      _RT_TIER="native";    _RT_BACKEND="native" ;;
-				compat|linuxulator|msys2|rosetta)                 _RT_TIER="compat";    _RT_BACKEND="lx" ;;
-				container|zone|jail|incus|podman)                 _RT_TIER="container"; _RT_BACKEND="zone" ;;
-				vm|bhyve|kvm|vz|wsl|hyperv|vmm|nvmm)              _RT_TIER="vm";        _RT_BACKEND="bhyve" ;;
+				auto|native) _RT_TIER="native";    _RT_BACKEND="native" ;;
+				compat)      _RT_TIER="compat";    _RT_BACKEND="lx" ;;
+				container)   _RT_TIER="container"; _RT_BACKEND="zone" ;;
+				vm)          _RT_TIER="vm";        _RT_BACKEND="bhyve" ;;
 			esac
 			;;
 		*)
@@ -183,29 +211,214 @@ _runtime_msg_ok() {
 	fi
 }
 
-_runtime_podman_exec() {
-	if ! command -v podman > "/dev/null" 2>&1; then
-		_runtime_msg_err "Podman não encontrado para executar container sob demanda."
+### ================================
+### INTERNAL BACKEND HELPERS
+### ================================
+_runtime_exec_oci() {
+	local _cli="$1"
+	[ "$#" -ge 1 ] && shift 1
+	if ! command -v "${_cli}" > "/dev/null" 2>&1; then
+		_runtime_msg_err "${_cli} não encontrado para executar container sob demanda."
 		return 1
 	fi
 	local _ct="${RUNTIME_CONTAINER_NAME:-dev}"
 	local _img="${RUNTIME_CONTAINER_IMAGE:-debian:stable}"
 	local _running=""
-	_running="$(podman container inspect -f '{{.State.Running}}' "${_ct}" 2> "/dev/null" || true)"
+	_running="$("${_cli}" container inspect -f '{{.State.Running}}' "${_ct}" 2> "/dev/null" || true)"
 	if [ "${_running}" = "true" ]; then
 		if [ -t 0 ] && [ -t 1 ]; then
-			podman exec -it "${_ct}" "$@"
+			"${_cli}" exec -it "${_ct}" "$@"
 		else
-			podman exec -i "${_ct}" "$@"
+			"${_cli}" exec -i "${_ct}" "$@"
 		fi
 		return $?
 	fi
 	if [ -t 0 ] && [ -t 1 ]; then
-		podman run --rm -it -v "${PWD}:/work" -w "/work" "${_img}" "$@"
+		"${_cli}" run --rm -it -v "${PWD}:/work" -w "/work" "${_img}" "$@"
 	else
-		podman run --rm -i -v "${PWD}:/work" -w "/work" "${_img}" "$@"
+		"${_cli}" run --rm -i -v "${PWD}:/work" -w "/work" "${_img}" "$@"
 	fi
 	return $?
+}
+
+_runtime_exec_podman() {
+	_runtime_exec_oci "podman" "$@"
+}
+
+_runtime_exec_docker() {
+	_runtime_exec_oci "docker" "$@"
+}
+
+_runtime_exec_apple_container() {
+	if ! command -v container > "/dev/null" 2>&1; then
+		_runtime_msg_err "Apple 'container' CLI não encontrado."
+		return 1
+	fi
+	local _ct="${RUNTIME_CONTAINER_NAME:-dev}"
+	local _img="${RUNTIME_CONTAINER_IMAGE:-debian:stable}"
+	if container inspect "${_ct}" > "/dev/null" 2>&1; then
+		if [ -t 0 ] && [ -t 1 ]; then
+			container exec -it "${_ct}" "$@"
+		else
+			container exec -i "${_ct}" "$@"
+		fi
+		return $?
+	fi
+	if [ -t 0 ] && [ -t 1 ]; then
+		container run --rm -it --mount "type=bind,src=${PWD},dst=/work" -w "/work" "${_img}" "$@"
+	else
+		container run --rm -i --mount "type=bind,src=${PWD},dst=/work" -w "/work" "${_img}" "$@"
+	fi
+	return $?
+}
+
+_runtime_exec_wsl() {
+	if ! command -v wsl.exe > "/dev/null" 2>&1; then
+		_runtime_msg_err "wsl.exe não encontrado para backend WSL."
+		return 1
+	fi
+	local _win_pwd="${PWD}"
+	if command -v cygpath > "/dev/null" 2>&1; then
+		_win_pwd="$(cygpath -w "${PWD}" 2> "/dev/null" || printf '%s' "${PWD}")"
+	fi
+	wsl.exe --cd "${_win_pwd}" -- "$@"
+}
+
+_runtime_exec_container() {
+	local _os="${_RT_OS:-$(_runtime_get_os)}"
+	case "${_os}" in
+		freebsd)
+			if command -v bastille > "/dev/null" 2>&1 && command -v freebsd > "/dev/null" 2>&1; then
+				freebsd "$@"
+			elif command -v jexec > "/dev/null" 2>&1; then
+				_as_root jexec "${FREEBSD_JAIL_NAME:-freebsd}" "$@"
+			elif command -v podman > "/dev/null" 2>&1; then
+				_runtime_exec_podman "$@"
+			else
+				_runtime_msg_err "Nenhum runtime de container (bastille, jexec ou podman) encontrado no FreeBSD."
+				return 1
+			fi
+			;;
+		linux)
+			if command -v incus > "/dev/null" 2>&1 && command -v linux > "/dev/null" 2>&1; then
+				linux "$@"
+			elif command -v podman > "/dev/null" 2>&1; then
+				_runtime_exec_podman "$@"
+			elif command -v docker > "/dev/null" 2>&1; then
+				_runtime_exec_docker "$@"
+			else
+				_runtime_msg_err "Nenhum runtime de container (incus, podman ou docker) encontrado no Linux."
+				return 1
+			fi
+			;;
+		macos)
+			if command -v container > "/dev/null" 2>&1; then
+				_runtime_exec_apple_container "$@"
+			elif command -v podman > "/dev/null" 2>&1; then
+				_runtime_exec_podman "$@"
+			elif command -v docker > "/dev/null" 2>&1; then
+				_runtime_exec_docker "$@"
+			else
+				_runtime_msg_err "Nenhum runtime de container (container, podman ou docker) encontrado no macOS."
+				return 1
+			fi
+			;;
+		windows)
+			if command -v wsl.exe > "/dev/null" 2>&1; then
+				_runtime_exec_wsl "$@"
+			elif command -v podman > "/dev/null" 2>&1; then
+				_runtime_exec_podman "$@"
+			elif command -v docker > "/dev/null" 2>&1; then
+				_runtime_exec_docker "$@"
+			else
+				_runtime_msg_err "Nenhum runtime de container (wsl.exe, podman ou docker) encontrado no Windows."
+				return 1
+			fi
+			;;
+		illumos)
+			if command -v zlogin > "/dev/null" 2>&1; then
+				_as_root zlogin "${ILLUMOS_ZONE_NAME:-work}" "$@"
+			else
+				_runtime_msg_err "Utilitário 'zlogin' não encontrado para Zona illumos."
+				return 1
+			fi
+			;;
+		openbsd|netbsd)
+			command "$@"
+			;;
+		*)
+			_runtime_msg_err "Runtime container indisponível na plataforma '${_os}'."
+			return 1
+			;;
+	esac
+}
+
+_runtime_exec_bhyve() {
+	if [ "${_RT_OS:-$(_runtime_get_os)}" = "freebsd" ] && command -v linux-host > "/dev/null" 2>&1; then
+		linux-host "$@"
+	elif [ "${_RT_OS:-$(_runtime_get_os)}" = "freebsd" ] && command -v linux > "/dev/null" 2>&1; then
+		linux "$@"
+	elif [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
+		_hyp_ssh_connect "${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-${USER:-debian}}}" "${BHYVE_LINUX_IP:-${LINUX_HOST_IP}}" "$@"
+	else
+		_runtime_msg_err "Backend Bhyve indisponível (defina BHYVE_LINUX_IP / LINUX_HOST_IP)."
+		return 1
+	fi
+}
+
+_runtime_exec_kvm() {
+	if command -v _hyp_kvm_dispatch > "/dev/null" 2>&1 && command -v virsh > "/dev/null" 2>&1; then
+		_hyp_kvm_dispatch "Linux" "${RUNTIME_VM_NAME:-${LINUX_VM_NAME:-debian}}" "${LINUX_HOST_USER:-${USER:-debian}}" "${LINUX_HOST_IP:-}" "$@"
+	elif [ -n "${LINUX_HOST_IP:-}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
+		_hyp_ssh_connect "${LINUX_HOST_USER:-${USER:-debian}}" "${LINUX_HOST_IP}" "$@"
+	else
+		_runtime_msg_err "Backend KVM indisponível (instale virsh/libvirt ou defina LINUX_HOST_IP)."
+		return 1
+	fi
+}
+
+_runtime_exec_vz() {
+	if command -v orb > "/dev/null" 2>&1; then
+		orb -m "${MACOS_VM_NAME:-default}" "$@"
+	elif command -v limactl > "/dev/null" 2>&1; then
+		limactl shell "${MACOS_VM_NAME:-default}" -- "$@"
+	elif command -v colima > "/dev/null" 2>&1; then
+		colima ssh -- "$@"
+	else
+		_runtime_msg_err "Nenhum runtime Apple Virtualization (orb, limactl ou colima) encontrado."
+		return 1
+	fi
+}
+
+_runtime_exec_vm() {
+	local _os="${_RT_OS:-$(_runtime_get_os)}"
+	case "${_os}" in
+		freebsd|illumos) _runtime_exec_bhyve "$@" ;;
+		linux)           _runtime_exec_kvm "$@" ;;
+		macos)           _runtime_exec_vz "$@" ;;
+		windows)
+			if command -v wsl.exe > "/dev/null" 2>&1; then
+				_runtime_exec_wsl "$@"
+			elif [ -n "${HYPERV_HOST_IP:-${LINUX_HOST_IP:-}}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
+				_hyp_ssh_connect "${HYPERV_HOST_USER:-${LINUX_HOST_USER:-${USER:-debian}}}" "${HYPERV_HOST_IP:-${LINUX_HOST_IP}}" "$@"
+			else
+				_runtime_msg_err "Nenhum backend VM (wsl.exe ou HYPERV_HOST_IP) disponível no Windows."
+				return 1
+			fi
+			;;
+		openbsd|netbsd)
+			if [ -n "${VM_HOST_IP:-${LINUX_HOST_IP:-}}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
+				_hyp_ssh_connect "${LINUX_HOST_USER:-${USER:-debian}}" "${VM_HOST_IP:-${LINUX_HOST_IP}}" "$@"
+			else
+				_runtime_msg_err "Backend VM (${_RT_BACKEND:-vm}) sem IP configurado (defina VM_HOST_IP / LINUX_HOST_IP)."
+				return 1
+			fi
+			;;
+		*)
+			_runtime_msg_err "Backend VM indisponível na plataforma '${_os}'."
+			return 1
+			;;
+	esac
 }
 
 ### ================================
@@ -219,7 +432,7 @@ runtime-exec() {
 		case "$1" in
 			-m|--mode)
 				if [ "$#" -lt 2 ]; then
-					_runtime_msg_err "Opção '$1' exige um modo de runtime."
+					_runtime_msg_err "Opção '$1' exige um modo: auto, native, compat, container ou vm."
 					return 1
 				fi
 				_override="$2"
@@ -235,9 +448,9 @@ runtime-exec() {
 				;;
 			-h|--help)
 				cat <<- 'EOF'
-					Uso: runtime-exec [-m <modo>] [--] <comando> [argumentos...] (alias: rt)
+					Uso: runtime-exec [-m <auto|native|compat|container|vm>] [--] <comando> [argumentos...] (alias: rt)
 
-					Executa qualquer comando no backend configurado por SHELL_RUNTIME ou por -m/--mode.
+					Executa qualquer comando na camada definida por SHELL_RUNTIME ou -m/--mode com fallback em cascata por SO.
 				EOF
 				return 0
 				;;
@@ -252,34 +465,56 @@ runtime-exec() {
 	done
 
 	if [ "$#" -eq 0 ]; then
-		_runtime_msg_err "Uso: runtime-exec [-m <modo>] <comando> [argumentos...]"
+		_runtime_msg_err "Uso: runtime-exec [-m <auto|native|compat|container|vm>] <comando> [argumentos...]"
 		return 1
 	fi
 
 	if ! _runtime_resolve "${_override:-${SHELL_RUNTIME:-auto}}"; then
-		_runtime_msg_err "Modo de runtime inválido: '${_override:-${SHELL_RUNTIME:-auto}}'."
+		_runtime_msg_err "Modo de runtime inválido '${_override:-${SHELL_RUNTIME:-auto}}'. Use 'auto', 'native', 'compat', 'container' ou 'vm'."
 		return 1
 	fi
 
-	case "${_RT_BACKEND}" in
-		native|msys2)
+	case "${_RT_TIER}" in
+		native)
 			command "$@"
 			;;
-		linuxulator)
-			if command -v linux-compat > "/dev/null" 2>&1; then
-				linux-compat "$@"
-			else
-				command "$@"
-			fi
-			;;
 		compat)
-			case "${1:-}" in
-				*.exe|*.EXE)
-					if command -v wine > "/dev/null" 2>&1; then
-						wine "$@"
+			case "${_RT_OS}" in
+				freebsd|netbsd)
+					if command -v linux-compat > "/dev/null" 2>&1; then
+						linux-compat "$@"
 					else
-						_runtime_msg_err "Wine não encontrado para executar binário Windows '${1}'."
+						command "$@"
+					fi
+					;;
+				linux)
+					case "${1:-}" in
+						*.exe|*.EXE)
+							if command -v wine > "/dev/null" 2>&1; then
+								wine "$@"
+							else
+								_runtime_msg_err "Wine não encontrado para executar binário Windows '${1}'."
+								return 1
+							fi
+							;;
+						*)
+							command "$@"
+							;;
+					esac
+					;;
+				macos)
+					if command -v arch > "/dev/null" 2>&1; then
+						arch -x86_64 "$@"
+					else
+						_runtime_msg_err "Utilitário 'arch' (Rosetta 2) não encontrado."
 						return 1
+					fi
+					;;
+				illumos)
+					if [ -n "${ILLUMOS_LX_ZONE:-}" ] && command -v zlogin > "/dev/null" 2>&1; then
+						_as_root zlogin "${ILLUMOS_LX_ZONE}" "$@"
+					else
+						command "$@"
 					fi
 					;;
 				*)
@@ -287,132 +522,11 @@ runtime-exec() {
 					;;
 			esac
 			;;
-		bhyve)
-			if [ "${_RT_OS}" = "freebsd" ] && command -v linux-host > "/dev/null" 2>&1; then
-				linux-host "$@"
-			elif [ "${_RT_OS}" = "freebsd" ] && command -v linux > "/dev/null" 2>&1; then
-				linux "$@"
-			elif [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
-				_hyp_ssh_connect "${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-${USER:-debian}}}" "${BHYVE_LINUX_IP:-${LINUX_HOST_IP}}" "$@"
-			else
-				_runtime_msg_err "Backend bhyve indisponível (defina BHYVE_LINUX_IP / LINUX_HOST_IP)."
-				return 1
-			fi
-			;;
-		jail)
-			if command -v freebsd > "/dev/null" 2>&1 && command -v bastille > "/dev/null" 2>&1; then
-				freebsd "$@"
-			else
-				_runtime_msg_err "BastilleBSD ou função 'freebsd' indisponível para backend jail."
-				return 1
-			fi
-			;;
-		incus)
-			if command -v incus > "/dev/null" 2>&1 && command -v linux > "/dev/null" 2>&1; then
-				linux "$@"
-			elif command -v podman > "/dev/null" 2>&1; then
-				_runtime_podman_exec "$@"
-			else
-				_runtime_msg_err "Nenhum runtime de container (incus ou podman) encontrado."
-				return 1
-			fi
-			;;
-		podman)
-			_runtime_podman_exec "$@"
-			;;
-		kvm)
-			if command -v _hyp_kvm_dispatch > "/dev/null" 2>&1; then
-				_hyp_kvm_dispatch "Linux" "${RUNTIME_VM_NAME:-${LINUX_VM_NAME:-debian}}" "${LINUX_HOST_USER:-${USER:-debian}}" "${LINUX_HOST_IP:-}" "$@"
-			else
-				_runtime_msg_err "Dispatcher KVM indisponível neste shell."
-				return 1
-			fi
-			;;
-		vz)
-			if command -v orb > "/dev/null" 2>&1; then
-				orb -m "${MACOS_VM_NAME:-default}" "$@"
-			elif command -v limactl > "/dev/null" 2>&1; then
-				limactl shell "${MACOS_VM_NAME:-default}" -- "$@"
-			elif command -v colima > "/dev/null" 2>&1; then
-				colima ssh -- "$@"
-			else
-				_runtime_msg_err "Nenhum runtime Apple Virtualization (orb, limactl ou colima) encontrado."
-				return 1
-			fi
-			;;
-		rosetta)
-			if command -v arch > "/dev/null" 2>&1; then
-				arch -x86_64 "$@"
-			else
-				_runtime_msg_err "Utilitário 'arch' (Rosetta 2) não encontrado."
-				return 1
-			fi
-			;;
 		container)
-			if command -v container > "/dev/null" 2>&1; then
-				local _mct="${RUNTIME_CONTAINER_NAME:-dev}"
-				local _mimg="${RUNTIME_CONTAINER_IMAGE:-debian:stable}"
-				if container inspect "${_mct}" > "/dev/null" 2>&1; then
-					container exec -it "${_mct}" "$@"
-				else
-					container run --rm -it --mount "type=bind,src=${PWD},dst=/work" -w "/work" "${_mimg}" "$@"
-				fi
-			elif command -v podman > "/dev/null" 2>&1; then
-				_runtime_podman_exec "$@"
-			elif command -v docker > "/dev/null" 2>&1; then
-				local _dct="${RUNTIME_CONTAINER_NAME:-dev}"
-				local _dimg="${RUNTIME_CONTAINER_IMAGE:-debian:stable}"
-				local _drun=""
-				_drun="$(docker container inspect -f '{{.State.Running}}' "${_dct}" 2> "/dev/null" || true)"
-				if [ "${_drun}" = "true" ]; then
-					docker exec -i "${_dct}" "$@"
-				else
-					docker run --rm -i -v "${PWD}:/work" -w "/work" "${_dimg}" "$@"
-				fi
-			else
-				_runtime_msg_err "Nenhum runtime de container (container, podman ou docker) encontrado."
-				return 1
-			fi
+			_runtime_exec_container "$@"
 			;;
-		wsl)
-			if command -v wsl.exe > "/dev/null" 2>&1; then
-				local _win_pwd="${PWD}"
-				if command -v cygpath > "/dev/null" 2>&1; then
-					_win_pwd="$(cygpath -w "${PWD}" 2> "/dev/null" || printf '%s' "${PWD}")"
-				fi
-				wsl.exe --cd "${_win_pwd}" -- "$@"
-			else
-				_runtime_msg_err "wsl.exe não encontrado para backend WSL."
-				return 1
-			fi
-			;;
-		lx)
-			if [ -n "${ILLUMOS_LX_ZONE:-}" ] && command -v zlogin > "/dev/null" 2>&1; then
-				_as_root zlogin "${ILLUMOS_LX_ZONE}" "$@"
-			else
-				command "$@"
-			fi
-			;;
-		zone)
-			if command -v zlogin > "/dev/null" 2>&1; then
-				_as_root zlogin "${ILLUMOS_ZONE_NAME:-work}" "$@"
-			else
-				_runtime_msg_err "Utilitário 'zlogin' não encontrado para backend illumos zone."
-				return 1
-			fi
-			;;
-		hyperv|vmm|nvmm)
-			local _vm_ip="" _vm_user=""
-			case "${_RT_BACKEND}" in
-				hyperv) _vm_ip="${HYPERV_HOST_IP:-${LINUX_HOST_IP:-}}"; _vm_user="${HYPERV_HOST_USER:-${LINUX_HOST_USER:-${USER:-debian}}}" ;;
-				*)      _vm_ip="${VM_HOST_IP:-${LINUX_HOST_IP:-}}";     _vm_user="${LINUX_HOST_USER:-${USER:-debian}}" ;;
-			esac
-			if [ -n "${_vm_ip}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
-				_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "$@"
-			else
-				_runtime_msg_err "Backend ${_RT_BACKEND} sem IP configurado (defina LINUX_HOST_IP / VM_HOST_IP / HYPERV_HOST_IP)."
-				return 1
-			fi
+		vm)
+			_runtime_exec_vm "$@"
 			;;
 		*)
 			command "$@"
@@ -427,37 +541,61 @@ alias rt="runtime-exec"
 ### ================================
 unalias runtime > "/dev/null" 2>&1 || true
 
-_runtime_supported_list() {
+_runtime_cascade_summary() {
 	case "$1" in
-		freebsd) printf '%s\n' "auto, native, compat (linuxulator), container (jail), vm (bhyve)" ;;
-		linux)   printf '%s\n' "auto, native, compat, container (incus, podman), vm (kvm)" ;;
-		macos)   printf '%s\n' "auto, native, compat (rosetta), container, vm (vz)" ;;
-		windows) printf '%s\n' "auto, native, compat (msys2), vm (wsl, hyperv)" ;;
-		openbsd) printf '%s\n' "auto, native, vm (vmm)" ;;
-		netbsd)  printf '%s\n' "auto, native, compat (linuxulator), vm (nvmm)" ;;
-		illumos) printf '%s\n' "auto, native, compat (lx), container (zone), vm (bhyve)" ;;
-		*)       printf '%s\n' "auto, native, compat, container, vm" ;;
+		freebsd) printf '%s\n' "auto/compat=linuxulator | container=bastille>jexec>podman | vm=bhyve" ;;
+		linux)   printf '%s\n' "auto=native | compat=wine | container=incus>podman>docker | vm=kvm" ;;
+		macos)   printf '%s\n' "auto=native | compat=rosetta | container=container>podman>docker | vm=vz(orb>limactl>colima)" ;;
+		windows) printf '%s\n' "auto=native | compat=msys2 | container=wsl>podman>docker | vm=wsl>hyperv" ;;
+		openbsd) printf '%s\n' "auto=native | vm=vmm" ;;
+		netbsd)  printf '%s\n' "auto=native | compat=linuxulator | vm=nvmm" ;;
+		illumos) printf '%s\n' "auto=native | compat=lx | container=zone | vm=bhyve" ;;
+		*)       printf '%s\n' "auto | native | compat | container | vm" ;;
 	esac
 }
 
 _runtime_agy_target_label() {
-	case "${_RT_BACKEND}" in
-		linuxulator)
-			if _agy_has_local_bin && command -v agy-compat > "/dev/null" 2>&1; then
-				printf '%s\n' "agy-compat (linuxulator)"
-			elif [ "${_RT_MODE}" = "auto" ] && command -v agy-bhyve > "/dev/null" 2>&1 && [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
-				printf '%s\n' "agy-bhyve (fallback bhyve)"
-			else
-				printf '%s\n' "agy-native"
-			fi
+	case "${_RT_TIER}" in
+		compat)
+			case "${_RT_OS}" in
+				freebsd)
+					if _agy_has_local_bin && command -v agy-compat > "/dev/null" 2>&1; then
+						printf '%s\n' "agy-compat (linuxulator)"
+					elif [ "${_RT_MODE}" = "auto" ] && command -v agy-bhyve > "/dev/null" 2>&1 && [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
+						printf '%s\n' "agy-bhyve (fallback bhyve)"
+					else
+						printf '%s\n' "agy-native"
+					fi
+					;;
+				macos)   printf '%s\n' "runtime-exec -m compat agy (rosetta)" ;;
+				illumos) printf '%s\n' "runtime-exec -m compat agy (lx)" ;;
+				*)       printf '%s\n' "agy-native (${_RT_BACKEND})" ;;
+			esac
 			;;
-		bhyve)                              printf '%s\n' "agy-bhyve (agy-lx)" ;;
-		jail|incus|podman|container|zone)   printf '%s\n' "agy-container (${_RT_BACKEND})" ;;
-		kvm)                                printf '%s\n' "agy-kvm" ;;
-		vz)                                 printf '%s\n' "agy-vz" ;;
-		wsl)                                printf '%s\n' "agy-wsl" ;;
-		rosetta|hyperv|vmm|nvmm|lx)         printf '%s\n' "runtime-exec -m ${_RT_BACKEND} agy" ;;
-		*)                                  printf '%s\n' "agy-native" ;;
+		container)
+			case "${_RT_OS}" in
+				openbsd|netbsd) printf '%s\n' "agy-native" ;;
+				*)              printf '%s\n' "agy-container (${_RT_BACKEND})" ;;
+			esac
+			;;
+		vm)
+			case "${_RT_OS}" in
+				freebsd)        printf '%s\n' "agy-bhyve (agy-lx)" ;;
+				linux)          printf '%s\n' "agy-kvm" ;;
+				macos)          printf '%s\n' "agy-vz" ;;
+				windows)
+					if [ "${_RT_BACKEND}" = "hyperv" ]; then
+						printf '%s\n' "runtime-exec -m vm agy (hyperv)"
+					else
+						printf '%s\n' "agy-wsl"
+					fi
+					;;
+				*)              printf '%s\n' "runtime-exec -m vm agy (${_RT_BACKEND})" ;;
+			esac
+			;;
+		*)
+			printf '%s\n' "agy-native"
+			;;
 	esac
 }
 
@@ -466,20 +604,17 @@ runtime() {
 	case "${_sub}" in
 		-h|--help|help)
 			cat <<- 'EOF'
-				Uso: runtime [modo|status|exec <cmd>...]
+				Uso: runtime [auto|native|compat|container|vm|status|exec <cmd>...]
 
-				Camadas universais:
+				Modos válidos de SHELL_RUNTIME:
 				  auto       Padrão inteligente por SO (compat no FreeBSD, native nos demais)
 				  native     Execução direta no host sem wrappers ou virtualização
-				  compat     Camada de compatibilidade (linuxulator, rosetta, msys2, lx)
-				  container  Isolamento por container do SO (jail, incus, podman, zone)
-				  vm         Execução em VM nativa do SO (bhyve, kvm, vz, wsl, vmm, nvmm)
-
-				Tecnologias explícitas:
-				  linuxulator, jail, bhyve, incus, podman, kvm, vz, rosetta, msys2, wsl, hyperv, vmm, nvmm, zone
+				  compat     Camada de compatibilidade ABI (linuxulator, rosetta, msys2, lx, wine)
+				  container  Isolamento por container com fallback automático em cascata
+				  vm         Execução em VM nativa do SO (bhyve, kvm, vz, wsl>hyperv, vmm, nvmm)
 
 				Subcomandos:
-				  status            Exibe o runtime ativo, backend resolvido e despacho do agy
+				  status            Exibe o modo ativo, backend detectado na cascata e despacho do agy
 				  exec <cmd...>     Executa comando via runtime-exec respeitando SHELL_RUNTIME
 			EOF
 			return 0
@@ -493,15 +628,16 @@ runtime() {
 			_runtime_resolve "${SHELL_RUNTIME:-auto}"
 			_runtime_msg_info "Runtime configurado: ${SHELL_RUNTIME:-auto}"
 			_runtime_msg_info "Sistema operacional: ${_RT_OS}"
-			_runtime_msg_info "Camada resolvida:    ${_RT_TIER} (${_RT_BACKEND})"
+			_runtime_msg_info "Modo resolvido:      ${_RT_TIER} (${_RT_BACKEND})"
 			_runtime_msg_info "Despacho agy():      $(_runtime_agy_target_label)"
-			_runtime_msg_info "Modos nesta plataforma: $(_runtime_supported_list "${_RT_OS}")"
+			_runtime_msg_info "Cascatas (${_RT_OS}): $(_runtime_cascade_summary "${_RT_OS}")"
+			_runtime_msg_info "Modos válidos:       auto, native, compat, container, vm"
 			return 0
 			;;
 	esac
 
 	if ! _runtime_resolve "${_sub}"; then
-		_runtime_msg_err "Modo de runtime inválido '${_sub}'. Execute 'runtime --help' para listar opções."
+		_runtime_msg_err "Modo de runtime inválido '${_sub}'. Use 'auto', 'native', 'compat', 'container' ou 'vm'."
 		return 1
 	fi
 
@@ -536,58 +672,63 @@ agy-native() {
 }
 
 agy-container() {
-	runtime-exec -m container -- agy "$@"
+	_runtime_exec_container agy "$@"
 }
 
 agy-kvm() {
-	runtime-exec -m kvm -- agy "$@"
+	_runtime_exec_kvm agy "$@"
 }
 
 agy-vz() {
-	runtime-exec -m vz -- agy "$@"
+	_runtime_exec_vz agy "$@"
 }
 
 agy-wsl() {
-	runtime-exec -m wsl -- agy "$@"
+	_runtime_exec_wsl agy "$@"
 }
 
 alias agy-ct="agy-container"
 
 eval 'agy() {
 	_runtime_resolve "${SHELL_RUNTIME:-auto}"
-	case "${_RT_BACKEND}" in
-		linuxulator)
-			if _agy_has_local_bin && command -v agy-compat > "/dev/null" 2>&1; then
-				agy-compat "$@"
-				return $?
-			fi
-			if [ "${_RT_MODE}" = "auto" ] && command -v agy-bhyve > "/dev/null" 2>&1 && [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
-				agy-bhyve "$@"
-				return $?
-			fi
-			agy-native "$@"
+	case "${_RT_TIER}" in
+		compat)
+			case "${_RT_OS}" in
+				freebsd)
+					if _agy_has_local_bin && command -v agy-compat > "/dev/null" 2>&1; then
+						agy-compat "$@"
+						return $?
+					fi
+					if [ "${_RT_MODE}" = "auto" ] && command -v agy-bhyve > "/dev/null" 2>&1 && [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
+						agy-bhyve "$@"
+						return $?
+					fi
+					agy-native "$@"
+					;;
+				macos|illumos)
+					runtime-exec -m compat -- agy "$@"
+					;;
+				*)
+					agy-native "$@"
+					;;
+			esac
 			;;
-		bhyve)
-			if command -v agy-bhyve > "/dev/null" 2>&1; then
-				agy-bhyve "$@"
-			else
-				runtime-exec -m bhyve -- agy "$@"
-			fi
-			;;
-		jail|incus|podman|container|zone)
+		container)
 			agy-container "$@"
 			;;
-		kvm)
-			agy-kvm "$@"
-			;;
-		vz)
-			agy-vz "$@"
-			;;
-		wsl)
-			agy-wsl "$@"
-			;;
-		rosetta|hyperv|vmm|nvmm|lx)
-			runtime-exec -m "${_RT_BACKEND}" -- agy "$@"
+		vm)
+			case "${_RT_OS}" in
+				freebsd)
+					if command -v agy-bhyve > "/dev/null" 2>&1; then
+						agy-bhyve "$@"
+					else
+						_runtime_exec_bhyve agy "$@"
+					fi
+					;;
+				*)
+					_runtime_exec_vm agy "$@"
+					;;
+			esac
 			;;
 		*)
 			agy-native "$@"

@@ -27,7 +27,7 @@
 - **`userland.sh`**:
     - Motor dual-mode GNU/BSD (`_apply_userland_mode` / `userland`, `gnu`, `bsd`, `default`): em `default`/`bsd`, preserva ferramentas nativas BSD/illumos evitando diretórios `gnubin` à frente no `$PATH`; em `gnu`, injeta diretórios GNU reais (mantendo `~/.local/bin` na liderança), gera cache de aliases `g*` validados por `--version` e ativa `_SHELL_GNU_LS_BIN`/`gls`.
 - **`runtime.sh`**:
-    - Motor universal multi-SO de runtime e isolamento (`SHELL_RUNTIME`, `_runtime_resolve`, `runtime`, `runtime-exec`/`rt`) e família de despacho do `agy` (`agy`, `agy-native`, `agy-compat`, `agy-bhyve`, `agy-container`, `agy-kvm`, `agy-vz`, `agy-wsl`), com resolução dinâmica zero-fork no boot (`auto`, `native`, `compat`, `container`, `vm` e backends nativos por SO).
+    - Motor universal multi-SO de runtime e isolamento (`SHELL_RUNTIME`, `_runtime_resolve`, `runtime`, `runtime-exec`/`rt`) com exatamente 5 modos canônicos (`auto`, `native`, `compat`, `container`, `vm`), cascatas antifrágeis por SO e família de despacho do `agy` (`agy`, `agy-native`, `agy-compat`, `agy-bhyve`, `agy-container`, `agy-kvm`, `agy-vz`, `agy-wsl`), com resolução zero-fork no boot.
 - **`vault.sh`**:
     - Ponto de integração nativo com o repositório privado [Vault](https://github.com/GabrielFrigo4/vault), com wrappers _lazy_ (`vault-keys`, `vault-status`, etc.), verificação silenciosa de `ssh-agent` e atualizador `update-vault` (`upvt`).
 
