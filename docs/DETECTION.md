@@ -58,7 +58,7 @@ Os módulos `core/detect.sh` (SO, shell, distro, cache, Raw TTY e binários CLI 
 
 | Ambiente / Compositor | Categoria          | Assinatura de Processos (`pgrep`)               | Provas de Binários / Diretórios                                                                 | Tema GTK Canônico (Light / Dark)                       | Qt Platform Theme                      | Cursor Padrão                | Fonte Padrão                 |
 | :-------------------- | :----------------- | :---------------------------------------------- | :---------------------------------------------------------------------------------------------- | :----------------------------------------------------- | :------------------------------------- | :--------------------------- | :--------------------------- |
-| **KDE (Plasma)**      | Full DE            | `plasmashell`, `kwin_wayland`, `kwin_x11`       | `plasmashell`, `startplasma-wayland`, `/usr/share/plasma`, `/usr/local/share/plasma`            | `Breeze` / `Breeze-Dark`                               | `xdgdesktopportal`                     | `breeze_cursors`             | `Noto Sans`                  |
+| **KDE (Plasma)**      | Full DE            | `plasmashell`, `kwin_wayland`, `kwin_x11`       | `plasmashell`, `startplasma-wayland`, `/usr/share/plasma`, `/usr/local/share/plasma`            | `Breeze` / `Breeze-Dark`                               | `kde`                                  | `breeze_cursors`             | `Noto Sans`                  |
 | **GNOME**             | Full DE            | `gnome-shell`                                   | `gnome-shell`, `gnome-session`, `/usr/share/gnome-shell`, `/usr/local/share/gnome-shell`        | `adw-gtk3` / `adw-gtk3-dark` / GSettings               | `qt6ct` / `qt5ct` / `xdgdesktopportal` | `Adwaita`                    | `Adwaita Sans` / `Cantarell` |
 | **MATE**              | Full DE            | `mate-session`                                  | `mate-session`, `/usr/share/mate`, `/usr/local/share/mate`                                      | `Yaru-MATE` / `Yaru-MATE-dark`, `BlackMATE`            | `gtk3`                                 | `Adwaita`                    | `Ubuntu` / `DejaVu Sans`     |
 | **Cinnamon**          | Full DE            | `cinnamon`                                      | `cinnamon`, `cinnamon-session`, `/usr/share/cinnamon`, `/usr/local/share/cinnamon`              | `Mint-Y` / `Mint-Y-Dark`                               | `gtk3`                                 | `Adwaita`                    | `Ubuntu` / `DejaVu Sans`     |
@@ -108,7 +108,7 @@ O Universal Shell detecta a intenção estética em tempo real do sistema operac
 
 ### 6. TrueColor (24-bit RGB)
 
-- Exporta `COLORTERM="truecolor"` e `MICRO_TRUECOLOR=1`.
+- Exporta `COLORTERM="truecolor"` e `MICRO_TRUECOLOR=1` em emuladores gráficos (desativando ambos em Raw TTY).
 - Habilita suporte universal a 16,7 milhões de cores em todos os editores e linters modernos.
 
 ---
@@ -122,7 +122,7 @@ Para preservar a legibilidade e evitar caracteres corrompidos (_mojibake_ de fon
 As funções `_is_raw_tty()` e `_has_raw_tty_ancestor()` em `core/detect.sh` avaliam a cascata e a linhagem de processos:
 
 1. **Variáveis de Ambiente Independentes:** Checa `RAW_TTY`, `LC_RAW_TTY` e `UNIVERSAL_RAW_TTY` de forma isolada (`1`, `true`, `yes`).
-2. **Emulação do Terminal (`$TERM`):** `linux`, `dumb`, `vt100`, `cons25*`, `wvt25*`.
+2. **Emulação do Terminal (`$TERM`):** `linux`, `cons25*`, `wvt25*`.
 3. **Dispositivo de Console (`command tty`):**
     - Linux: `/dev/tty[0-9]*`
     - FreeBSD: `/dev/ttyv*` (`vt(4)`)
@@ -139,4 +139,4 @@ As funções `_is_raw_tty()` e `_has_raw_tty_ancestor()` em `core/detect.sh` ava
 ### 3. Comutação Dinâmica de Prompt
 
 - **Emulador Gráfico / PTY (`! _is_raw_tty`):** Prompt gráfico multi-linha de alta fidelidade com glifos Nerd Fonts e dados contextuais (git branch, relógio, data).
-- **Console Puro / TTY (`_is_raw_tty`):** Comuta automaticamente para o tema `pill` (ASCII limpo de linha única `<USER>@host (sh):[dir] $ `), operando em 100% negrito via ECMA-48 sem forks e sem dependência de glifos UTF-8 complexos.
+- **Console Puro / TTY (`_is_raw_tty`):** Comuta automaticamente para o tema `pill` (ASCII limpo de linha única `<USER>@host (sh):[dir] $ `), operando em cores ANSI brilhantes sem forks e sem dependência de glifos UTF-8 complexos.

@@ -32,6 +32,7 @@ _ksh_prompt() {
 	fi
 
 	local _shell_name="ksh"
+	local _shell_display="${_shell_name}${PROMPT_SHELL_SUBSYSTEM:+ (${PROMPT_SHELL_SUBSYSTEM})}"
 	local _branch _is_dirty
 	_git_branch
 
@@ -72,7 +73,12 @@ _ksh_prompt() {
 	local _os_icon="${PROMPT_OS_ICON:-${_DETECTED_DISTRO_ICON:- }}"
 	local _os_name="${PROMPT_OS_NAME:-${_DETECTED_DISTRO_VERSION:-$(_detect_distro_version 2> "/dev/null" || _detect_kernel_release 2> "/dev/null" || uname -r 2> "/dev/null" || uname -s 2> "/dev/null" || echo "UNIX")}}"
 	_os_name="${_os_name%%[-+~_]*}"
-	local _kernel_release="${_DETECTED_KERNEL_RELEASE:-$(_detect_kernel_release 2> "/dev/null" || uname -r 2> "/dev/null" || echo "")}"
+	local _kernel_release=""
+	if [ -n "${PROMPT_KERNEL_VERSION+x}" ]; then
+		_kernel_release="${PROMPT_KERNEL_VERSION}"
+	else
+		_kernel_release="${_DETECTED_KERNEL_RELEASE:-$(_detect_kernel_release 2> "/dev/null" || uname -r 2> "/dev/null" || echo "")}"
+	fi
 	_kernel_release="${_kernel_release%%[-+~_]*}"
 	local _os_type="${PROMPT_OS_TYPE:-${_DETECTED_OS:-$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]' || echo "unix")}}"
 

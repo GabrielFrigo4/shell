@@ -15,7 +15,7 @@ user@hostname:~/projects/myapp (main*) $
 ### Componentes Visuais:
 
 1. **Identificador de Usuário e Host:**
-    - Usuário comum: Exibido em verde brilhante nos temas PTY gráficos (e ciano nos temas TTY).
+    - Usuário comum: Exibido em verde brilhante (`_theme_color_green`).
     - Usuário `root`:
         - No console puro TTY: `root@host` (`_user_color`) e `#` (`_prompt_symbol_color`) destacados em vermelho.
         - Nos temas PTY (`pill`, `micro`, `multi`): ícone ` ` (`_user_icon_color`) e chevron `` (`_terminal_color`) destacados em vermelho de alerta, enquanto o nome `root` (`_user_color`) assume tom magenta (`_theme_color_magenta`).
@@ -85,14 +85,14 @@ A variável `PROMPT_OS_COLOR` aceita exatamente **7 cores ANSI** (`red`, `green`
     - **Pílula (`pill` — padrão em FreeBSD 14+):** Exibe pílula inicial unificada de sistema (` 15.1  sh`), pasta (` shell`), usuário (` operator`) e Git/Got (`󰊢 main*` com `*` em amarelo), eliminando delimitadores extras para calibragem estrita entre 170 e 190 bytes no buffer de 192 bytes.
     - **Micro (`micro` — auto-fallback em FreeBSD <= 13 ou `$PROMPT_BUFFER_LIMIT < 192`):** Layout _streamlined_ ultra-leve com ícones diretos sem delimitadores e sem identificador de shell (` 13.2  shell  operator 󰊢 main* `), com o indicador `*` herdando a cor amarela de alteração, calibrado entre 96 e 126 bytes no buffer estático de 128 bytes.
 - **Motor de Orçamento Dinâmico de Buffer (Proteção 360°):** Em vez de limites fixos, calcula em tempo real via aritmética nativa POSIX o espaço exato disponível no buffer `ps[PROMPTLEN]`. Aplica travas defensivas de entrada no usuário (`${#_user} <= 10` em `pill` / `<= 8` em `micro`), hostname (`<= 12`) e versão do SO (`<= 5`), deduzindo seus custos exatos e alocando a sobra inteligentemente entre pasta e branch. Permite nomes de pastas longos (até 40+ caracteres) quando fora do Git ou com branch curta, e contrai sob nomes extensos para travar inegociavelmente no teto físico (mesmo que o usuário ou branch tenham centenas de caracteres).
-- **Fallback TTY 100% Bold (`_is_raw_tty`):** No console puro `vt`/`syscons`, comuta para prompt ASCII atômico de linha única 100% negrito via persistência ANSI ECMA-48, com orçamento dinâmico operando entre 107 e 190 bytes com salvaguarda absoluta contra overflow e zero forks no PTY.
+- **Fallback TTY ASCII (`_is_raw_tty`):** No console puro `vt`/`syscons`, comuta para prompt ASCII atômico de linha única em cores ANSI brilhantes (`theme/common/colors.sh`), operando com orçamento dinâmico entre 107 e 190 bytes com salvaguarda absoluta contra overflow e zero forks no PTY.
 - **Triggers de Precisão (`_create_trigger cd git got`):** Atualização do status Git/Got e integração com `zoxide` através de wrappers (`cd`, `git`, `got`, `:`) que preservam estritamente o exit code (`$_exit_code`) do comando executado e evitam disparo duplo do hook de `zoxide` (`__zoxide_hook` / `_zoxide_sh_oldpwd`).
 
 #### 🧠 Algoritmo de Partilha Dinâmica (Pasta vs Branch)
 
 Para garantir que o prompt utilize 100% do espaço útil do buffer físico sem risco de truncamento, o [`theme/sh.sh`](../theme/sh.sh) implementa uma alocação em 4 estágios:
 
-1. **Ingresso Protegido (Travas 360°):** Usuário (`<= 12`), hostname (`<= 12`) e versão do SO (`<= 6`) têm tetos defensivos para que nomes de usuário gigantes (ex: LDAP/SSO) não saturem o buffer antes da renderização de pastas.
+1. **Ingresso Protegido (Travas 360°):** Usuário (`<= 8..14` conforme o layout), hostname (`<= 10..12`) e versão do SO (`<= 5`) têm tetos defensivos para que nomes extensos (ex: LDAP/SSO) não saturem o buffer antes da renderização de pastas.
 2. **Cálculo do Orçamento Livre (`_budget`) com Medição Real em C:** Em vez de estimativas estáticas ou números mágicos hardcodados, monta a string de molde estrutural real (`_fixed_string` com ícones, cores, usuário, host, SO e moldura de Git dirty se ativo) e mede em tempo de execução os bytes exatos em C (`_calc_c_len`), deduzindo delimitadores `\[`, `\]` e escapes `\e`. Subtrai a medição real do teto físico (`_prompt_limit - _margin - _c_bytes`), vinculando de forma 100% dinâmica qualquer alteração visual ao orçamento restante disponível.
 3. **Árvore de Decisão de Partilha:**
     - **Fora do Git (`_branch=""`):** A pasta herda 100% do orçamento livre (podendo exibir 40+ caracteres intactos).

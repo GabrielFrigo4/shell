@@ -29,6 +29,10 @@ else
 		_SHELL_ROOT="/usr/local/share/shell"
 	elif [ -d "${HOME}/.local/share/shell" ]; then
 		_SHELL_ROOT="${HOME}/.local/share/shell"
+	elif [ -d "${HOME}/.config/shell" ]; then
+		_SHELL_ROOT="${HOME}/.config/shell"
+	elif [ -d "${HOME}/.shell" ]; then
+		_SHELL_ROOT="${HOME}/.shell"
 	else
 		_SHELL_ROOT="${PWD}"
 	fi
@@ -132,12 +136,12 @@ _shell_test() {
 		make -C "${_SHELL_ROOT}" test
 	else
 		if command -v zsh > "/dev/null" 2>&1; then
-			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -exec zsh -n {} +
+			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec zsh -n {} +
 		fi
 		if command -v bash > "/dev/null" 2>&1; then
-			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -exec bash -n {} +
+			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec bash -n {} +
 		elif sh -c 'f-f() { :; }' 2> "/dev/null"; then
-			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -exec sh -n {} +
+			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -n {} +
 		fi
 		if command -v ksh > "/dev/null" 2>&1; then
 			find "${_SHELL_ROOT}/core" "${_SHELL_ROOT}/library" "${_SHELL_ROOT}/target/openbsd/ksh" "${_SHELL_ROOT}/target/common/ksh" "${_SHELL_ROOT}/theme/ksh.sh" -name "*.sh" -exec ksh -n {} +
@@ -178,7 +182,7 @@ if _shell_is_sourced; then
 fi
 
 _cmd="${1:-help}"
-shift 2> "/dev/null" || true
+[ "$#" -ge 1 ] && shift 1
 
 case "${_cmd}" in
 	update)  _shell_update "$@" ;;

@@ -6,7 +6,7 @@
 ### UPDATE PROFILE
 ### --------------------------------
 update-profile() {
-	local _arg _target _is_dry _is_status _exec_sh
+	local _arg _target _is_dry _is_status _exec_sh _rc_name
 	for _arg in "$@"; do
 		case "${_arg}" in
 			--help|-h)
@@ -35,8 +35,6 @@ update-profile() {
 		_target="${HOME}/.local/share/profile"
 	elif [ -e "${HOME}/.config/profile/.git" ]; then
 		_target="${HOME}/.config/profile"
-	elif [ -e "${HOME}/.profile/.git" ]; then
-		_target="${HOME}/.profile"
 	elif [ -e "/usr/local/share/profile/.git" ]; then
 		_target="/usr/local/share/profile"
 	fi
@@ -72,14 +70,18 @@ update-profile() {
 	fi
 
 	_ui_info "Recarregando ambiente do shell..."
-	if [ -n "${ZSH_VERSION:-}" ] && [ -f "${HOME}/.zshrc" ]; then
-		. "${HOME}/.zshrc" 2> "/dev/null" || true
-	elif [ -n "${BASH_VERSION:-}" ] && [ -f "${HOME}/.bashrc" ]; then
-		. "${HOME}/.bashrc" 2> "/dev/null" || true
-	elif [ -f "${HOME}/.$(_detect_enabled_shell --name 2> "/dev/null")rc" ]; then
-		. "${HOME}/.$(_detect_enabled_shell --name)rc" 2> "/dev/null" || true
+	_rc_name=""
+	if [ -n "${ZSH_VERSION:-}" ]; then
+		_rc_name="zsh"
+	elif [ -n "${BASH_VERSION:-}" ]; then
+		_rc_name="bash"
+	elif [ -n "${KSH_VERSION:-}" ]; then
+		_rc_name="ksh"
+	else
+		_rc_name="$(_detect_shell 2> "/dev/null" || echo "sh")"
 	fi
-	unset _target _is_dry _is_status _arg
+	[ -f "${HOME}/.${_rc_name}rc" ] && . "${HOME}/.${_rc_name}rc" 2> "/dev/null" || true
+	unset _target _is_dry _is_status _arg _rc_name
 }
 
 ### --------------------------------
@@ -136,8 +138,7 @@ sync-extensions() {
 	for _cand in \
 		"${HOME}/.local/share/profile/profile.sh" \
 		"${HOME}/.config/profile/profile.sh" \
-		"${SHELL_REPO_DIR:-}/../Profile/profile.sh" \
-		"${HOME}/Documents/Environment/Profile/profile.sh"; do
+		"/usr/local/share/profile/profile.sh"; do
 		if [ -f "${_cand}" ]; then
 			_sync_script="${_cand}"
 			break
@@ -146,10 +147,10 @@ sync-extensions() {
 
 	if [ -n "${_sync_script}" ]; then
 		"${_exec_sh}" "${_sync_script}" extensions "${_action}" "${_target_editor}" ${_ext_flags}
-	elif [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/../Setup/common/editors/sync-extensions.sh" ]; then
-		"${_exec_sh}" "${SHELL_REPO_DIR}/../Setup/common/editors/sync-extensions.sh" "${_target_editor}" "${_action}"
 	elif [ -f "${HOME}/.local/share/setup/common/editors/sync-extensions.sh" ]; then
 		"${_exec_sh}" "${HOME}/.local/share/setup/common/editors/sync-extensions.sh" "${_target_editor}" "${_action}"
+	elif [ -f "/usr/local/share/setup/common/editors/sync-extensions.sh" ]; then
+		"${_exec_sh}" "/usr/local/share/setup/common/editors/sync-extensions.sh" "${_target_editor}" "${_action}"
 	else
 		_ui_warn "Mecanismo de sincronização de extensões não encontrado no Profile ou Setup."
 		return 1

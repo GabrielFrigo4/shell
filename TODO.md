@@ -48,9 +48,5 @@
 
 ---
 
-## 📌 Backlog & Próximos Passos
-
----
-
 > [!TIP]
 > Para detalhes sobre a arquitetura e convenções de engenharia, consulte o [PRINCIPLES.md](PRINCIPLES.md) e o [ENVIRONMENT.md](ENVIRONMENT.md).

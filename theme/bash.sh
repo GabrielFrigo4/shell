@@ -26,16 +26,22 @@ _update_prompt() {
 	fi
 
 	local _shell_name="bash"
+	local _shell_display="${_shell_name}${PROMPT_SHELL_SUBSYSTEM:+ (${PROMPT_SHELL_SUBSYSTEM})}"
 	local _os_icon="${PROMPT_OS_ICON:-${_DETECTED_DISTRO_ICON:- }}"
 	if [ -z "${PROMPT_OS_NAME:-}" ] && [ -z "${_DETECTED_DISTRO_VERSION:-}" ] && [ -z "${_THEME_FALLBACK_OS_NAME:-}" ]; then
 		_THEME_FALLBACK_OS_NAME="$(_detect_distro_version 2> "/dev/null" || _detect_kernel_release 2> "/dev/null" || uname -r 2> "/dev/null" || uname -s 2> "/dev/null" || echo "UNIX")"
 	fi
 	local _os_name="${PROMPT_OS_NAME:-${_DETECTED_DISTRO_VERSION:-${_THEME_FALLBACK_OS_NAME:-UNIX}}}"
 	_os_name="${_os_name%%[-+~_]*}"
-	if [ -z "${_DETECTED_KERNEL_RELEASE:-}" ] && [ -z "${_THEME_FALLBACK_KERNEL+x}" ]; then
-		_THEME_FALLBACK_KERNEL="$(_detect_kernel_release 2> "/dev/null" || uname -r 2> "/dev/null" || echo "")"
+	local _kernel_release=""
+	if [ -n "${PROMPT_KERNEL_VERSION+x}" ]; then
+		_kernel_release="${PROMPT_KERNEL_VERSION}"
+	else
+		if [ -z "${_DETECTED_KERNEL_RELEASE:-}" ] && [ -z "${_THEME_FALLBACK_KERNEL+x}" ]; then
+			_THEME_FALLBACK_KERNEL="$(_detect_kernel_release 2> "/dev/null" || uname -r 2> "/dev/null" || echo "")"
+		fi
+		_kernel_release="${_DETECTED_KERNEL_RELEASE:-${_THEME_FALLBACK_KERNEL:-}}"
 	fi
-	local _kernel_release="${_DETECTED_KERNEL_RELEASE:-${_THEME_FALLBACK_KERNEL:-}}"
 	_kernel_release="${_kernel_release%%[-+~_]*}"
 	if [ -z "${PROMPT_OS_TYPE:-}" ] && [ -z "${_DETECTED_OS:-}" ] && [ -z "${_THEME_FALLBACK_OS_TYPE:-}" ]; then
 		_THEME_FALLBACK_OS_TYPE="$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]' || echo "unix")"
@@ -101,6 +107,8 @@ _update_prompt() {
 		_os_name='${_theme_ps1_os_name}'
 		_theme_ps1_os_icon="${_os_icon}"
 		_os_icon='${_theme_ps1_os_icon}'
+		_theme_ps1_shell="${_shell_display}"
+		_shell_display='${_theme_ps1_shell}'
 		if [ -n "${_kernel_release}" ]; then
 			_theme_ps1_kernel="${_kernel_release}"
 			_kernel_release='${_theme_ps1_kernel}'
@@ -114,6 +122,7 @@ _update_prompt() {
 		_host="${_host//\\/\\\\}"
 		_os_name="${_os_name//\\/\\\\}"
 		_os_icon="${_os_icon//\\/\\\\}"
+		_shell_display="${_shell_display//\\/\\\\}"
 		_kernel_release="${_kernel_release//\\/\\\\}"
 	fi
 

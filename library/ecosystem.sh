@@ -13,6 +13,10 @@ if [ -z "${_ecosystem_lib_base}" ] || [ ! -d "${_ecosystem_lib_base}/library/eco
 		_ecosystem_lib_base="/usr/local/share/shell"
 	elif [ -d "${HOME}/.local/share/shell/library/ecosystem" ]; then
 		_ecosystem_lib_base="${HOME}/.local/share/shell"
+	elif [ -d "${HOME}/.config/shell/library/ecosystem" ]; then
+		_ecosystem_lib_base="${HOME}/.config/shell"
+	elif [ -d "${HOME}/.shell/library/ecosystem" ]; then
+		_ecosystem_lib_base="${HOME}/.shell"
 	fi
 fi
 

@@ -14,6 +14,10 @@ _kiosk_ensure_session() {
 		. "${SHELL_REPO_DIR}/library/desktop/session.sh"
 	elif [ -f "${HOME}/.local/share/shell/library/desktop/session.sh" ]; then
 		. "${HOME}/.local/share/shell/library/desktop/session.sh"
+	elif [ -f "${HOME}/.config/shell/library/desktop/session.sh" ]; then
+		. "${HOME}/.config/shell/library/desktop/session.sh"
+	elif [ -f "${HOME}/.shell/library/desktop/session.sh" ]; then
+		. "${HOME}/.shell/library/desktop/session.sh"
 	elif [ -f "/usr/local/share/shell/library/desktop/session.sh" ]; then
 		. "/usr/local/share/shell/library/desktop/session.sh"
 	elif [ -f "./library/desktop/session.sh" ]; then
@@ -2542,7 +2546,7 @@ emacs_window_manager_x11() {
 		return 127
 	}
 
-	local _emacs_bin="$(_resolve_bin "emacs-gtk+x11" || _resolve_bin "emacs-x11" || _resolve_bin "emacs-lucid" || _resolve_bin "emacs-gtk" || _resolve_bin "emacs-nw" || _resolve_bin "emacs" || true)"
+	local _emacs_bin="$(_resolve_bin "emacs-gtk+x11" || _resolve_bin "emacs-x11" || _resolve_bin "emacs-lucid" || _resolve_bin "emacs-gtk" || _resolve_bin "emacs" || _resolve_bin "emacs-nw" || true)"
 	if [ -z "${_emacs_bin}" ]; then
 		if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
 			_ui_err "emacs não encontrado."

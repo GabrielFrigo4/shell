@@ -7,7 +7,7 @@
 ### --------------------------------
 _git_pull_exec() {
 	local _dir="${1}" _ran_as_root="${2}" _escalator="${3}"
-	shift 3
+	[ "$#" -ge 3 ] && shift 3 || return 1
 	if [ "${_ran_as_root}" -eq 1 ] && [ -n "${_escalator}" ]; then
 		command "${_escalator}" git -C "${_dir}" "$@"
 	else
@@ -356,7 +356,7 @@ update-git() {
 				if [ "${_diverged}" -eq 1 ]; then
 					_ui_warn "${_repo_dir} [${_branch}]: divergências locais ou remotas"
 					if [ -n "${_ahead_behind}" ] && [ "${_ahead_behind}" != "0	0" ] && [ "${_ahead_behind}" != "0 0" ]; then
-						_ui_sub "  ↳ Commits (local/remote): ${_ahead_behind}"
+						_ui_sub "Commits (local/remote): ${_ahead_behind}"
 					fi
 					if [ -n "${_status}" ]; then
 						while IFS= read -r _status_line <&4; do
@@ -487,7 +487,7 @@ push-git() {
 				if [ "${_git_mode}" = "status" ]; then
 					_ui_warn "${_repo_dir} [${_branch}]: commits pendentes de envio"
 					while IFS= read -r _commit_line <&4; do
-						[ -n "${_commit_line}" ] && _ui_sub "  ↳ ${_commit_line}"
+						[ -n "${_commit_line}" ] && _ui_sub "${_commit_line}"
 					done 4<< EOF
 ${_unpushed}
 EOF

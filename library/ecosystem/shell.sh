@@ -6,7 +6,7 @@
 ### UPDATE SHELL
 ### --------------------------------
 update-shell() {
-	local _arg _target _sh_mode _branch _status
+	local _arg _target _sh_mode _branch _status _rc_name
 	for _arg in "$@"; do
 		case "${_arg}" in
 			--help|-h)
@@ -84,14 +84,18 @@ update-shell() {
 	command -v _cache_clean > "/dev/null" 2>&1 && _cache_clean || true
 	_ui_ok "Universal Shell atualizado com sucesso!"
 	_ui_info "Recarregando ambiente do shell..."
-	if [ -n "${ZSH_VERSION:-}" ] && [ -f "${HOME}/.zshrc" ]; then
-		. "${HOME}/.zshrc" 2> "/dev/null" || true
-	elif [ -n "${BASH_VERSION:-}" ] && [ -f "${HOME}/.bashrc" ]; then
-		. "${HOME}/.bashrc" 2> "/dev/null" || true
-	elif [ -f "${HOME}/.$(_detect_enabled_shell --name 2> "/dev/null")rc" ]; then
-		. "${HOME}/.$(_detect_enabled_shell --name)rc" 2> "/dev/null" || true
+	_rc_name=""
+	if [ -n "${ZSH_VERSION:-}" ]; then
+		_rc_name="zsh"
+	elif [ -n "${BASH_VERSION:-}" ]; then
+		_rc_name="bash"
+	elif [ -n "${KSH_VERSION:-}" ]; then
+		_rc_name="ksh"
+	else
+		_rc_name="$(_detect_shell 2> "/dev/null" || echo "sh")"
 	fi
-	unset _target _sh_mode _arg _branch _status
+	[ -f "${HOME}/.${_rc_name}rc" ] && . "${HOME}/.${_rc_name}rc" 2> "/dev/null" || true
+	unset _target _sh_mode _arg _branch _status _rc_name
 }
 
 ### --------------------------------
@@ -112,7 +116,7 @@ reinstall-shell() {
 
 	_cache_clean
 
-	local _args="--context ${SHELL_CONTEXT:-desktop}"
+	local _args="--context ${SHELL_CONTEXT:-desktop} --userland ${SHELL_USERLAND:-default}"
 	case "${SHELL_FRAMEWORK:-0}" in
 		*[!0-9]*|"") ;;
 		*)
@@ -122,14 +126,27 @@ reinstall-shell() {
 			;;
 	esac
 
-	local _cur_bin="$(_detect_enabled_shell)"
-	local _cur_shell="$(_detect_enabled_shell --name)"
+	local _cur_shell=""
+	if [ -n "${ZSH_VERSION:-}" ]; then
+		_cur_shell="zsh"
+	elif [ -n "${BASH_VERSION:-}" ]; then
+		_cur_shell="bash"
+	elif [ -n "${KSH_VERSION:-}" ]; then
+		_cur_shell="ksh"
+	else
+		_cur_shell="$(_detect_shell 2> "/dev/null" || echo "sh")"
+	fi
+	local _cur_bin=""
+	case "${_cur_shell}" in
+		zsh|bash|ksh|sh) _cur_bin="$(command -v "${_cur_shell}" 2> "/dev/null" || true)" ;;
+	esac
+	[ -z "${_cur_bin}" ] && _cur_bin="$(_detect_enabled_shell 2> "/dev/null" || command -v sh)"
 
 	_ui_sub "Reinstalando via install.sh com contexto '${SHELL_CONTEXT:-desktop}' (${_cur_shell})..."
 	"${_cur_bin}" "${SHELL_REPO_DIR}/install.sh" ${_args} "$@"
 
 	_ui_info "Recarregando ambiente do shell..."
-	. "${HOME}/.${_cur_shell}rc" 2> "/dev/null" || true
+	[ -f "${HOME}/.${_cur_shell}rc" ] && . "${HOME}/.${_cur_shell}rc" 2> "/dev/null" || true
 
 	_ui_ok "Universal Shell totalmente reinstalado e recarregado!"
 }

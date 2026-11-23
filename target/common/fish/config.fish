@@ -2,14 +2,16 @@
 # Module: Fish Shell Universal Runtime Configuration
 # ----------------------------------------------------------------
 
-# ----------------------------------------------------------------
-# Environment & PATH
-# ----------------------------------------------------------------
+### --------------------------------
+### ENVIRONMENT & PATH
+### --------------------------------
 if not set -q SHELL_REPO_DIR
     set -l script_dir ""
     set -l current_file (status filename 2>/dev/null)
     if test -n "$current_file"
-        set -l f_dir (path dirname "$current_file" 2>/dev/null)
+        set -l resolved_file (path resolve -- "$current_file" 2>/dev/null)
+        test -z "$resolved_file"; and set resolved_file "$current_file"
+        set -l f_dir (path dirname -- "$resolved_file" 2>/dev/null)
         set script_dir (path dirname (path dirname (path dirname "$f_dir" 2>/dev/null) 2>/dev/null) 2>/dev/null)
     end
     set -l repo_candidates "$HOME/.local/share/shell" "/usr/local/share/shell" "$HOME/.config/shell" "$HOME/.shell" "$script_dir"
@@ -37,11 +39,14 @@ if not test -d "$PYTHONPYCACHEPREFIX"
     and chmod 0700 "$PYTHONPYCACHEPREFIX" 2>/dev/null
 end
 
-# ----------------------------------------------------------------
-# Modular Subsystems
-# ----------------------------------------------------------------
-set -l fish_dir (path dirname (status filename 2>/dev/null) 2>/dev/null)
-if test -z "$fish_dir" -a -n "$SHELL_REPO_DIR"
+### --------------------------------
+### MODULAR SUBSYSTEMS
+### --------------------------------
+set -l current_script (status filename 2>/dev/null)
+set -l resolved_script (path resolve -- "$current_script" 2>/dev/null)
+test -z "$resolved_script"; and set resolved_script "$current_script"
+set -l fish_dir (path dirname -- "$resolved_script" 2>/dev/null)
+if not test -f "$fish_dir/ui.fish"; and set -q SHELL_REPO_DIR; and test -n "$SHELL_REPO_DIR"
     set fish_dir "$SHELL_REPO_DIR/target/common/fish"
 end
 

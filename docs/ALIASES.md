@@ -34,7 +34,8 @@ Para ferramentas e comandos com ciclo de vida gráfico, o ecossistema segue a si
 | `update-profile` / `uprc` / `sync-profile`   | Atualiza o repositório do profile (`~/.config/profile`), reaplica dotfiles/skills e recarrega `~/.profile`.     | Universal       |
 | `sync-extensions` / `upext`                  | Sincroniza em lote ou exporta extensões declaradas de IDE (VS Code, Antigravity, VSCodium).                     | Universal       |
 | `reinstall-shell` / `resh`                   | Reexecuta o instalador `install.sh` preservando o contexto ativo (`desktop`, `server`, etc.).                   | Universal       |
-| `update-vault` / `upvt`                      | Sincroniza o repositório do cofre (`~/.vault`) e recarrega chaves e variáveis.                                  | Universal       |
+| `update-vault` / `upvt`                      | Sincroniza o repositório do cofre (`~/.local/share/vault`) e recarrega chaves e variáveis.                      | Universal       |
+| `vault-backup`                               | Gera backup seguro do cofre de segredos sob demanda via `_vault_load_runtime`.                                  | Universal       |
 | `bench-shell` / `bsh` / `shell-bench`        | Mede a latência de inicialização dos shells (`zsh`, `bash`, `sh`, `ksh`, `fish`) e módulos isolados.            | Universal       |
 | `userland [gnu \| bsd \| default \| status]` | Alterna ou inspeciona a precedência GNU vs. BSD no `$PATH` (`gnu`, `bsd`, `default`).                           | Universal       |
 | `gnu` / `bsd` / `default`                    | Atalhos diretos para alternância rápida de userland na sessão ativa.                                            | Universal       |
@@ -47,7 +48,7 @@ Para ferramentas e comandos com ciclo de vida gráfico, o ecossistema segue a si
 ## 2. 📝 Editores de Texto & Terminal
 
 > [!NOTE]
-> Os editores TUI nativos (`nvim`, `vim`, `hx`, `micro`) são invocados diretamente sem wrappers obsoletos (`open-vim`/`ov`, `open-neovim`/`on`, `open-micro`/`om`). O alias `on` encontra-se 100% livre no namespace.
+> Os editores TUI nativos (`nvim`, `vim`, `hx`, `micro`) são invocados diretamente sem wrappers `open-*` redundantes.
 
 | Comando Canônico / Alias                                     | Descrição                                                                                                       | Editor Alvo                                                                                           |
 | :----------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
@@ -167,12 +168,22 @@ flowchart TD
 
 ---
 
-## 5. 🌐 Rede & Wi-Fi
+## 5. 🌐 Rede, Firewall PF, Servidor & Wi-Fi
 
-| Comando Canônico / Alias   | Descrição                                                                 | Backend Nativo                                                           |
-| :------------------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------- |
-| `update-wifi` / `upwf`     | Sincroniza credenciais de Wi-Fi (`WIFI_SSID_*` / `WIFI_PASS_*`) com o SO. | Linux (`nmcli`), FreeBSD (`wpa_supplicant`/`wifibox`), Windows (`netsh`) |
-| `update-network` / `upnet` | Orquestrador de rede (executa `update-wifi` e valida conectividade).      | Universal                                                                |
+| Comando Canônico / Alias                              | Descrição                                                                                                 | Backend / Escopo                                                         |
+| :---------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
+| `update-wifi` / `upwf`                                | Sincroniza credenciais de Wi-Fi (`WIFI_SSID_*` / `WIFI_PASS_*`) com o SO.                                 | Linux (`nmcli`), FreeBSD (`wpa_supplicant`/`wifibox`), Windows (`netsh`) |
+| `update-network` / `upnet`                            | Orquestrador de rede (executa `update-wifi` e valida conectividade).                                      | Universal                                                                |
+| `pf-status`                                           | Exibe estado do PF (`pfctl -si`), regras (`pfctl -sr`), âncoras efêmeras `dev/*` e tabela `<bruteforce>`. | FreeBSD / OpenBSD (`pfctl`)                                              |
+| `pf-open <porta\|inicio:fim> [tcp\|udp\|both] [nome]` | Abre temporariamente porta ou faixa em memória via anchor `dev/<nome>` restrita à tabela `<lan_nets>`.    | FreeBSD / OpenBSD (`pfctl`)                                              |
+| `pf-close <nome\|--all>`                              | Remove regras temporárias abertas em memória sob anchor `dev/*`.                                          | FreeBSD / OpenBSD (`pfctl`)                                              |
+| `pf-log [filtros_tcpdump...]`                         | Monitora em tempo real pacotes bloqueados ou logados na interface `pflog0`.                               | FreeBSD / OpenBSD (`tcpdump`)                                            |
+| `pf-unban [ip\|--all]`                                | Lista ou desbloqueia endereços IP da tabela anti-bruteforce `<bruteforce>` do PF.                         | FreeBSD / OpenBSD (`pfctl`)                                              |
+| `ports` / `pts`                                       | Inspeciona portas de rede em escuta (`ss` > `netstat` > `sockstat`).                                      | Contexto Server                                                          |
+| `conns`                                               | Lista conexões de rede ativas (`ss` > `netstat` > `sockstat`).                                            | Contexto Server                                                          |
+| `logs`                                                | Acompanha fluxos de log do sistema (`journalctl` / `/var/adm/messages` / `/var/log/messages` / `syslog`). | Contexto Server                                                          |
+| `services` / `svc`                                    | Inspeciona serviços ativos (`systemctl` > `svcs` > `rcctl` > `service` > `rc-status`).                    | Contexto Server                                                          |
+| `who-remote` / `myip`                                 | Exibe o endereço IP de origem da sessão SSH ativa.                                                        | Contexto Server (SSH)                                                    |
 
 ---
 

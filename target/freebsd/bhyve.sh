@@ -10,19 +10,6 @@ _bhyve_err() {
 	fi
 }
 
-_bhyve_has_local_agy() {
-	[ -x "/usr/local/bin/agy" ] && return 0
-	local _remaining_path="${PATH:-}" _path_entry
-	while [ -n "${_remaining_path}" ]; do
-		case "${_remaining_path}" in
-			*:*) _path_entry="${_remaining_path%%:*}"; _remaining_path="${_remaining_path#*:}" ;;
-			*)   _path_entry="${_remaining_path}"; _remaining_path="" ;;
-		esac
-		[ -n "${_path_entry}" ] && [ -f "${_path_entry}/agy" ] && [ -x "${_path_entry}/agy" ] && return 0
-	done
-	return 1
-}
-
 _bhyve_ensure_linux() {
 	local _bhyve_vm="${1}" _bhyve_ip="${2}" _bhyve_user="${3}"
 	local _probe _wait_count
@@ -117,7 +104,9 @@ _bhyve_ssh_prepare() {
 	fi
 
 	_bhyve_tty_term=""
-	if [ -n "${INSIDE_EMACS:-}" ]; then
+	if [ "${_is_raw}" -eq 1 ]; then
+		_bhyve_tty_term=""
+	elif [ -n "${INSIDE_EMACS:-}" ]; then
 		_bhyve_tty_term="export TERM=xterm-256color COLORTERM=truecolor; "
 	else
 		case "${TERM:-}" in
@@ -128,11 +117,7 @@ _bhyve_ssh_prepare() {
 				_bhyve_tty_term="export COLORTERM=\"\${COLORTERM:-truecolor}\"; "
 				;;
 			*)
-				if [ "${_is_raw}" -eq 0 ]; then
-					_bhyve_tty_term="export TERM=xterm-256color COLORTERM=truecolor; "
-				else
-					_bhyve_tty_term="export COLORTERM=\"\${COLORTERM:-truecolor}\"; "
-				fi
+				_bhyve_tty_term="export TERM=xterm-256color COLORTERM=truecolor; "
 				;;
 		esac
 	fi
@@ -206,13 +191,6 @@ agy-lx() {
 	_bhyve_cleanup_vars
 	return "${_exit_code}"
 }
-
-if [ "${BHYVE_AGY_DEFAULT:-0}" = "1" ] || { ! _bhyve_has_local_agy && [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; }; then
-	unalias agy > "/dev/null" 2>&1 || true
-	agy() {
-		agy-lx "$@"
-	}
-fi
 
 ### --------------------------------
 ### ALIASES

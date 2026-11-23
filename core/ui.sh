@@ -17,7 +17,6 @@ _ui_color_yellow="${_esc}[1;33m"
 _ui_color_red="${_esc}[1;31m"
 _ui_color_blue="${_esc}[1;34m"
 _ui_color_magenta="${_esc}[1;35m"
-_ui_color_dim="${_esc}[2m"
 unset _esc
 
 _ui_has_color() {

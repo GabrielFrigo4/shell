@@ -13,6 +13,10 @@ if [ -z "${_functions_lib_base}" ] || [ ! -d "${_functions_lib_base}/library/fun
 		_functions_lib_base="/usr/local/share/shell"
 	elif [ -d "${HOME}/.local/share/shell/library/functions" ]; then
 		_functions_lib_base="${HOME}/.local/share/shell"
+	elif [ -d "${HOME}/.config/shell/library/functions" ]; then
+		_functions_lib_base="${HOME}/.config/shell"
+	elif [ -d "${HOME}/.shell/library/functions" ]; then
+		_functions_lib_base="${HOME}/.shell"
 	fi
 fi
 

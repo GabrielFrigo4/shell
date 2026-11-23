@@ -13,6 +13,10 @@ if [ -z "${_desktop_lib_base}" ] || [ ! -d "${_desktop_lib_base}/library/desktop
 		_desktop_lib_base="/usr/local/share/shell"
 	elif [ -d "${HOME}/.local/share/shell/library/desktop" ]; then
 		_desktop_lib_base="${HOME}/.local/share/shell"
+	elif [ -d "${HOME}/.config/shell/library/desktop" ]; then
+		_desktop_lib_base="${HOME}/.config/shell"
+	elif [ -d "${HOME}/.shell/library/desktop" ]; then
+		_desktop_lib_base="${HOME}/.shell"
 	fi
 fi
 
@@ -28,6 +32,10 @@ _shell_load_desktop_module() {
 		. "${SHELL_REPO_DIR}/library/desktop/${_submod}"
 	elif [ -f "${HOME}/.local/share/shell/library/desktop/${_submod}" ]; then
 		. "${HOME}/.local/share/shell/library/desktop/${_submod}"
+	elif [ -f "${HOME}/.config/shell/library/desktop/${_submod}" ]; then
+		. "${HOME}/.config/shell/library/desktop/${_submod}"
+	elif [ -f "${HOME}/.shell/library/desktop/${_submod}" ]; then
+		. "${HOME}/.shell/library/desktop/${_submod}"
 	elif [ -f "/usr/local/share/shell/library/desktop/${_submod}" ]; then
 		. "/usr/local/share/shell/library/desktop/${_submod}"
 	elif [ -f "./library/desktop/${_submod}" ]; then

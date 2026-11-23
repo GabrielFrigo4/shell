@@ -16,7 +16,7 @@ if [ -z "${_system_lib_base}" ] || [ ! -d "${_system_lib_base}/library/system" ]
 	fi
 fi
 
-for _system_part in packages.sh network.sh lifecycle.sh; do
+for _system_part in packages.sh network.sh firewall.sh lifecycle.sh; do
 	[ -f "${_system_lib_base}/library/system/${_system_part}" ] && . "${_system_lib_base}/library/system/${_system_part}"
 done
 unset _system_lib_base _system_part

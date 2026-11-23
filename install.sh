@@ -551,14 +551,11 @@ for _target in ${TARGET_SHELLS}; do
 		fish|pwsh|powershell|nu|nushell|cmd)
 			_install_extended_shell "${_target}"
 			if [ "${_target}" = "fish" ]; then
-				_fish_cfg="${XDG_CONFIG_HOME:-${HOME}/.config}/fish/config.fish"
-				if [ -f "${_fish_cfg}" ]; then
-					if grep -qF "SHELL_USERLAND" "${_fish_cfg}" 2> "/dev/null"; then
-						sed "s/^set -gx SHELL_USERLAND .*/set -gx SHELL_USERLAND \"${SHELL_USERLAND}\"/" "${_fish_cfg}" >| "${_fish_cfg}.tmp" && mv -f "${_fish_cfg}.tmp" "${_fish_cfg}"
-					else
-						printf '\nset -gx SHELL_USERLAND "%s"\n' "${SHELL_USERLAND}" >> "${_fish_cfg}"
-					fi
-				fi
+				_fish_conf_d="${XDG_CONFIG_HOME:-${HOME}/.config}/fish/conf.d"
+				mkdir -p "${_fish_conf_d}"
+				printf 'set -gx SHELL_USERLAND "%s"\n' "${SHELL_USERLAND}" >| "${_fish_conf_d}/00-shell-userland.fish"
+				chmod 0644 "${_fish_conf_d}/00-shell-userland.fish" 2> "/dev/null" || true
+				unset _fish_conf_d
 			fi
 			;;
 		*)

@@ -1072,10 +1072,6 @@ Parâmetros:
 		(Join-Path $HOME ".local\share\shell"),
 		(Join-Path $HOME ".config\shell"),
 		(Join-Path $HOME ".shell"),
-		(Join-Path $HOME "Documentos\Environment\Shell"),
-		(Join-Path $HOME "Documents\Environment\Shell"),
-		(Join-Path $HOME "OneDrive\Documentos\Environment\Shell"),
-		(Join-Path $HOME "OneDrive\Documents\Environment\Shell"),
 		"C:\Program Files\Shell"
 	)
 	if ($MsysHome) {

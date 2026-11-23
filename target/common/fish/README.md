@@ -19,7 +19,7 @@ O runtime do Fish foi decomposto em módulos de responsabilidade única:
 
 ## 🚀 Instalação e Deploy
 
-O deploy do runtime instala/vincula os módulos em `~/.config/fish/config.fish` e grava `SHELL_USERLAND` in-place via `install.sh`:
+O deploy do runtime vincula os módulos em `~/.config/fish/config.fish` e grava `SHELL_USERLAND` em `~/.config/fish/conf.d/00-shell-userland.fish` via `install.sh`:
 
 ```sh
 sh install.sh -s fish

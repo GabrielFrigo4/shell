@@ -72,25 +72,76 @@ if ($_active_shell | is-not-empty) and not ($env.SHELL_REPO_DIR? | default "" | 
 
 let _win_reg = (try { registry query --hklm 'SOFTWARE\Microsoft\Windows NT\CurrentVersion' } catch { [] })
 let _win_ver = if ($_win_reg | is-not-empty) {
+	let maj = (try { $_win_reg | where name == "CurrentMajorVersionNumber" | get -o 0.value | into int } catch { 0 })
+	let min = (try { $_win_reg | where name == "CurrentMinorVersionNumber" | get -o 0.value | into int } catch { 0 })
+	let cur = ($_win_reg | where name == "CurrentVersion" | get -o 0.value | default "" | into string)
 	let bld = ($_win_reg | where name == "CurrentBuildNumber" | get -o 0.value | default ($_win_reg | where name == "CurrentBuild" | get -o 0.value | default "0"))
-	let dv = ($_win_reg | where name == "DisplayVersion" | get -o 0.value | default "")
-	{ build: (try { $bld | into int } catch { 0 }), dv: $dv }
+	let dv = ($_win_reg | where name == "DisplayVersion" | get -o 0.value | default ($_win_reg | where name == "ReleaseId" | get -o 0.value | default "") | into string)
+	let prod = ($_win_reg | where name == "ProductName" | get -o 0.value | default "" | into string)
+	{
+		major: (if $maj > 0 { $maj } else { try { ($cur | split row '.' | get 0 | into int) } catch { 0 } }),
+		minor: (if $maj > 0 { $min } else { try { ($cur | split row '.' | get 1 | into int) } catch { 0 } }),
+		build: (try { $bld | into int } catch { 0 }),
+		dv: $dv,
+		product: $prod
+	}
 } else {
 	let reg_out = (try { do { ^reg.exe query 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion' } | complete | get stdout } catch { "" })
+	let maj = (try { $reg_out | parse -r 'CurrentMajorVersionNumber\s+REG_DWORD\s+(?<v>0x[0-9a-fA-F]+|\d+)' | get -o 0.v | into int } catch { 0 })
+	let min = (try { $reg_out | parse -r 'CurrentMinorVersionNumber\s+REG_DWORD\s+(?<v>0x[0-9a-fA-F]+|\d+)' | get -o 0.v | into int } catch { 0 })
+	let cur = (try { $reg_out | parse -r 'CurrentVersion\s+REG_SZ\s+(?<v>\S+)' | get -o 0.v | default "" } catch { "" })
 	let bld = (try { $reg_out | parse -r '(?:CurrentBuildNumber|CurrentBuild)\s+REG_SZ\s+(?<bld>\d+)' | get -o 0.bld | default "0" | into int } catch { 0 })
-	let dv = (try { $reg_out | parse -r 'DisplayVersion\s+REG_SZ\s+(?<dv>\S+)' | get -o 0.dv | default "" } catch { "" })
-	{ build: $bld, dv: $dv }
+	let dv = (try { $reg_out | parse -r '(?:DisplayVersion|ReleaseId)\s+REG_SZ\s+(?<dv>\S+)' | get -o 0.dv | default "" } catch { "" })
+	let prod = (try { $reg_out | parse -r 'ProductName\s+REG_SZ\s+(?<p>[^\r\n]+)' | get -o 0.p | default "" | str trim } catch { "" })
+	{
+		major: (if $maj > 0 { $maj } else { try { ($cur | split row '.' | get 0 | into int) } catch { 0 } }),
+		minor: (if $maj > 0 { $min } else { try { ($cur | split row '.' | get 1 | into int) } catch { 0 } }),
+		build: $bld,
+		dv: $dv,
+		product: $prod
+	}
 }
-let _win_build = $_win_ver.build
+let _host_ver = (try { (sys host).os_version | default "" | into string } catch { "" })
+let _host_parts = (try { $_host_ver | parse -r '(?<maj>\d+)\.(?<min>\d+)(?:\.(?<bld>\d+))?' | get -o 0 } catch { null })
+let _win_major = (if $_win_ver.major > 0 { $_win_ver.major } else if ($_host_parts != null) { try { $_host_parts.maj | into int } catch { 0 } } else { 0 })
+let _win_minor = (if $_win_ver.major > 0 { $_win_ver.minor } else if ($_host_parts != null) { try { $_host_parts.min | into int } catch { 0 } } else { 0 })
+let _win_build = (if $_win_ver.build > 0 { $_win_ver.build } else if ($_host_parts != null) { try { $_host_parts.bld | into int } catch { 0 } } else { 0 })
+let _win_nt = (if $_win_major > 0 and $_win_build > 0 {
+	$"NT ($_win_major).($_win_minor).($_win_build)"
+} else if $_win_major > 0 {
+	$"NT ($_win_major).($_win_minor)"
+} else {
+	""
+})
 let _win_dv = $_win_ver.dv
-let _win_name = (if $_win_build >= 22000 {
-	if ($_win_dv | is-not-empty) { $"11 ($_win_dv)" } else { "11" }
-} else if $_win_build >= 10240 {
-	if ($_win_dv | is-not-empty) { $"10 ($_win_dv)" } else { "10" }
-} else { "NT 10.0" })
-let _win_icon = (if $_win_build >= 22000 { "" } else { "" })
+let _win_prod = $_win_ver.product
+let _srv_match = (try { $_win_prod | parse -r 'Windows Server\s+(?<v>\S+)' | get -o 0.v | default "" } catch { "" })
+let _cli_match = (try { $_win_prod | parse -r 'Windows\s+(?<v>\d+)' | get -o 0.v | default "" } catch { "" })
+mut _win_base = (if ($_srv_match | is-not-empty) {
+	$"Server ($_srv_match)"
+} else if ($_cli_match | is-not-empty) {
+	$_cli_match
+} else {
+	""
+})
+if $_win_major == 10 and $_win_build >= 22000 {
+	if not ($_win_base =~ '^(Server|1[1-9]|[2-9]\d)') {
+		$_win_base = "11"
+	}
+} else if ($_win_base | is-empty) and $_win_major == 10 and $_win_build >= 10240 {
+	$_win_base = "10"
+}
+let _win_name = (if ($_win_base | is-not-empty) {
+	if ($_win_dv | is-not-empty) { $"($_win_base) ($_win_dv)" } else { $_win_base }
+} else if ($_win_nt | is-not-empty) {
+	$_win_nt
+} else {
+	"Windows"
+})
+let _win_icon = (if $_win_major > 10 or ($_win_major == 10 and $_win_build >= 22000) or $_win_major == 0 { "" } else { "" })
 $env.PROMPT_OS_NAME = $_win_name
 $env.PROMPT_OS_ICON = $_win_icon
+$env.PROMPT_OS_KERNEL = $_win_nt
 
 def create_left_prompt [] {
 	let gray = (ansi -e '90m')
@@ -118,8 +169,10 @@ def create_left_prompt [] {
 	}
 
 	let os_icon = ($env.PROMPT_OS_ICON? | default "")
-	let os_name = ($env.PROMPT_OS_NAME? | default "Win 11")
-	let line1 = $"($gray)($blue)($os_icon) ($magenta)($os_name) ($blue)󰣆 ($magenta)NT 10.0 ($blue) ($magenta)nu($gray)"
+	let os_name = ($env.PROMPT_OS_NAME? | default "Windows")
+	let os_kernel = ($env.PROMPT_OS_KERNEL? | default "")
+	let nt_seg = (if ($os_kernel | is-not-empty) { $" ($blue)󰣆 ($magenta)($os_kernel)" } else { "" })
+	let line1 = $"($gray)($blue)($os_icon) ($magenta)($os_name)($nt_seg) ($blue) ($magenta)nu($gray)"
 	let line2 = $"($gray)┌──($blue) ($green)($time)($gray)─($blue) ($green)($date)($gray)─($yellow) ($cyan)($dir)($gray)─ ($blue) ($green)($user)($gray)($git_info)"
 	let line3 = $"($gray)└─($blue)($reset) "
 

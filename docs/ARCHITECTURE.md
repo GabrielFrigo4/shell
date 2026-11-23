@@ -1,6 +1,6 @@
 # 🏛️ Arquitetura & Ciclo de Vida do Universal Shell
 
-O **Universal Shell Environment** é o motor de execução interativo do [Quarteto de Produtividade](https://github.com/GabrielFrigo4/setup). Ele foi concebido para entregar uma experiência de terminal idêntica e de alta velocidade em todas as 7 plataformas homologadas (**Linux**, **FreeBSD**, **OpenBSD**, **NetBSD**, **illumos**, **macOS** e **Windows**).
+O **Universal Shell Environment** é o motor de execução interativo do [Quarteto de Produtividade](https://github.com/GabrielFrigo4/environment). Ele foi concebido para entregar uma experiência de terminal idêntica e de alta velocidade em todas as 7 plataformas homologadas (**Linux**, **FreeBSD**, **OpenBSD**, **NetBSD**, **illumos**, **macOS** e **Windows**).
 
 ---
 
@@ -14,7 +14,7 @@ flowchart TD
     CORE_BASE --> LIB_DISP["📚 2. library/*.sh (desktop.sh apenas em desktop)"]
     LIB_DISP --> T_ENV["⚙️ 3. target/{OS}/environment.sh"]
     T_ENV --> C_ENV["⚙️ 4. core/{environment,userland}.sh"]
-    C_ENV --> C_VAULT["🔐 5. core/vault.sh (~/.vault)"]
+    C_ENV --> C_VAULT["🔐 5. core/vault.sh (~/.local/share/vault)"]
     C_VAULT --> CTX["🎯 6. context/{CONTEXT}/{common,OS}.sh"]
     CTX --> T_TARGET["🎨 7. target/{OS}/{SHELL}/prompt.sh ➔ theme/{SHELL}.sh"]
 ```
@@ -25,8 +25,8 @@ flowchart TD
 2. **`library/` Dispatchers & Lazy Desktop:** Carrega os dispatchers de domínio (`functions.sh`, `system.sh`, `ecosystem.sh`, `hypervisor.sh`) e carrega `library/desktop.sh` **exclusivamente** quando `SHELL_CONTEXT=desktop` (carregando `desktop/{detect,theme,emacs,apps}.sh` e registrando wrappers _lazy_ para `desktop/{device,kiosk,session}.sh`).
 3. **`target/{OS}/environment.sh`:** Aplica caminhos e tunings nativos do SO (incluindo segregação `--userland` como `/usr/gnu/bin` e `MANPATH` no illumos).
 4. **`core/environment.sh` & `core/userland.sh`:** Exporta `PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"` em todos os contextos, configura `_shell_ls` (com detecção de TTY vs pipe), `COLORTERM`, `EDITOR`/`VISUAL` e aliases universais, aplicando em seguida o motor dual-mode `--userland=default|bsd|gnu` via `core/userland.sh` (`core/deploy.sh` permanece exclusivo do `install.sh`).
-5. **`core/vault.sh`:** Se `~/.vault` existir, injeta silenciosamente variáveis de ambiente privadas e chaves SSH sob carregamento _lazy_.
-6. **`context/{CONTEXT}/{common,OS}.sh`:** Aplica variáveis e especializações do perfil ativo (`desktop`, `server`, `container` — com extensão `wsl.sh` quando aplicável). Em `desktop/common.sh`, aplica `_desktop_apply_theme_context` (de `library/desktop/theme.sh`) sem carregar as 4.600+ linhas de `library/desktop/session.sh` no boot.
+5. **`core/vault.sh`:** Se `~/.local/share/vault` (ou fallback em `$VAULT_DIR`) existir, injeta silenciosamente variáveis de ambiente privadas e chaves SSH sob carregamento _lazy_.
+6. **`context/{CONTEXT}/{common,OS}.sh`:** Aplica variáveis e especializações do perfil ativo (`desktop`, `server`, `container` — com extensão `wsl.sh` quando aplicável). Em `desktop/common.sh`, aplica `_desktop_apply_theme_context` (de `library/desktop/theme.sh`) sem carregar as 5.600+ linhas de `library/desktop/session.sh` no boot.
 7. **`target/{OS}/{SHELL}/prompt.sh` & `theme/{SHELL}.sh`:** Carrega o motor visual do shell e as regras de `target/common/{SHELL}/`. No Fish, o fluxo espelhado parte de `target/common/fish/config.fish` (`ui.fish`, `prompt.fish`, `aliases.fish`).
 
 ---
@@ -55,7 +55,7 @@ Em conformidade com a filosofia UNIX:
 ## 🛡️ Portabilidade POSIX vs. Shells Modernos
 
 - **Camadas Base (`library/`, `core/`):** Escritas em estrita conformidade com o padrão **POSIX sh**. Devem rodar no `sh` nativo do FreeBSD sem nenhuma dependência de extensões do GNU Bash.
-- **Segregação Userland (`--userland=default|bsd|gnu`):** Em modo `default` ou `bsd`, diretórios GNU (`gnubin` / `/usr/gnu/bin`) não são inseridos à frente do `$PATH`, preservando ferramentas nativas de BSD/illumos (`ls`, `stat`, `sed`). Em modo `gnu`, diretórios GNU reais assumem prioridade (mantendo `~/.local/bin` na liderança), acompanhados de cache dinâmico de aliases `g*` validados por `--version` e `_shell_ls` via `gls`. O `install.sh` persiste `export SHELL_USERLAND` in-place em `~/.profile`, `/root/.profile` e `~/.config/fish/config.fish`.
+- **Segregação Userland (`--userland=default|bsd|gnu`):** Em modo `default` ou `bsd`, diretórios GNU (`gnubin` / `/usr/gnu/bin`) não são inseridos à frente do `$PATH`, preservando ferramentas nativas de BSD/illumos (`ls`, `stat`, `sed`). Em modo `gnu`, diretórios GNU reais assumem prioridade (mantendo `~/.local/bin` na liderança), acompanhados de cache dinâmico de aliases `g*` validados por `--version` e `_shell_ls` via `gls`. O `install.sh` persiste `export SHELL_USERLAND` em `~/.profile`, `/root/.profile` e `~/.config/fish/conf.d/00-shell-userland.fish` (sem mutar o symlink de `config.fish`).
 - **Prompts Especializados (`theme/` & `target/common/fish/`):**
     - **Zsh (`theme/zsh.sh`):** Utiliza `PROMPT_SUBST` com variáveis globais protegidas `_theme_ps1_*` e escape `%` ➔ `%%` para prevenir injeção de comandos/formatos sem perder glifos Nerd Font (`U+E000..U+F8FF`), além de autocompletion com menu interativo e hooks `precmd`.
     - **Bash (`theme/bash.sh`):** Protege expansões dinâmicas verificando `shopt -q promptvars` via variáveis `_theme_ps1_*` e delimitação `\[...\]` para cálculo exato no Readline.

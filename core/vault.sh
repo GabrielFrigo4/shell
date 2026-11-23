@@ -56,6 +56,7 @@ if [ -f "${VAULT_DIR}/core/env.sh" ]; then
 	alias vault-age-keygen=vault_age_keygen 2> "/dev/null" || true
 	alias vault-age-encrypt=vault_age_encrypt 2> "/dev/null" || true
 	alias vault-age-decrypt=vault_age_decrypt 2> "/dev/null" || true
+	alias vault-backup=vault_backup 2> "/dev/null" || true
 elif [ -f "${VAULT_DIR}/vault.sh" ]; then
 	. "${VAULT_DIR}/vault.sh"
 	_VAULT_RUNTIME_LOADED=1
@@ -159,7 +160,16 @@ update-vault() {
 
 	_ui_ok "Universal Vault atualizado com sucesso!"
 	_ui_info "Recarregando ambiente do shell..."
-	_rc_name="$(_detect_enabled_shell --name 2> "/dev/null" || echo "sh")"
+	_rc_name=""
+	if [ -n "${ZSH_VERSION:-}" ]; then
+		_rc_name="zsh"
+	elif [ -n "${BASH_VERSION:-}" ]; then
+		_rc_name="bash"
+	elif [ -n "${KSH_VERSION:-}" ]; then
+		_rc_name="ksh"
+	else
+		_rc_name="$(_detect_shell 2> "/dev/null" || echo "sh")"
+	fi
 	[ -f "${HOME}/.${_rc_name}rc" ] && . "${HOME}/.${_rc_name}rc" 2> "/dev/null" || true
 	unset _target _v_mode _arg _rc_name
 }

@@ -75,7 +75,7 @@ services() {
 ### --------------------------------
 ### SERVER ALIASES
 ### --------------------------------
-alias p="ports"
+alias pts="ports"
 alias svc="services"
 
 ### --------------------------------

@@ -5,7 +5,7 @@
 unset PROMPT_OS_ICON PROMPT_OS_COLOR PROMPT_OS_NAME
 PROMPT_OS_ICON=" "
 PROMPT_OS_COLOR="cyan"
-PROMPT_OS_NAME="${_DETECTED_DISTRO_VERSION:-$(command sw_vers -productVersion 2> "/dev/null" || command uname -r)}"
+PROMPT_OS_NAME="${_DETECTED_DISTRO_VERSION:-$(command -v _detect_distro_version > "/dev/null" 2>&1 && _detect_distro_version || command sw_vers -productVersion 2> "/dev/null" || command uname -r)}"
 
 [ -f "${SHELL_REPO_DIR:-}/theme/bash.sh" ] && \
 	. "${SHELL_REPO_DIR:-}/theme/bash.sh"

@@ -18,25 +18,73 @@ if (-not $global:_ShellCoreLoaded) {
 
 $script:winIcon = $null
 $script:winName = $null
+$script:winNt = $null
 
 function _Initialize-PromptOsMetadata {
 	$script:winIcon = ""
-	$script:winName = "11"
+	$script:winName = "Windows"
+	$script:winNt = ""
 	try {
-		$build = [System.Environment]::OSVersion.Version.Build
-		$displayVersion = [Microsoft.Win32.Registry]::GetValue(
-			"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-			"DisplayVersion",
-			$null
-		)
-		if ($build -ge 22000) {
-			$script:winName = if ($displayVersion) { "11 $displayVersion" } else { "11" }
-			$script:winIcon = ""
-		} elseif ($build -ge 10240) {
-			$script:winName = if ($displayVersion) { "10 $displayVersion" } else { "10" }
-			$script:winIcon = ""
+		$regPath = "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+		$regMajor = [Microsoft.Win32.Registry]::GetValue($regPath, "CurrentMajorVersionNumber", $null)
+		$regMinor = [Microsoft.Win32.Registry]::GetValue($regPath, "CurrentMinorVersionNumber", $null)
+		$regCurVer = [Microsoft.Win32.Registry]::GetValue($regPath, "CurrentVersion", $null)
+		$regBuild = [Microsoft.Win32.Registry]::GetValue($regPath, "CurrentBuildNumber", $null)
+		if (-not $regBuild) {
+			$regBuild = [Microsoft.Win32.Registry]::GetValue($regPath, "CurrentBuild", $null)
+		}
+		$displayVersion = [Microsoft.Win32.Registry]::GetValue($regPath, "DisplayVersion", $null)
+		if (-not $displayVersion) {
+			$displayVersion = [Microsoft.Win32.Registry]::GetValue($regPath, "ReleaseId", $null)
+		}
+		$productName = [Microsoft.Win32.Registry]::GetValue($regPath, "ProductName", $null)
+
+		$osVer = [System.Environment]::OSVersion.Version
+		$major = 0
+		$minor = 0
+		if ($null -ne $regMajor) {
+			$major = [int]$regMajor
+			$minor = if ($null -ne $regMinor) { [int]$regMinor } else { 0 }
+		} elseif ($regCurVer -and "$regCurVer" -match '^(\d+)\.(\d+)') {
+			$major = [int]$matches[1]
+			$minor = [int]$matches[2]
+		} elseif ($osVer.Major -gt 0) {
+			$major = [int]$osVer.Major
+			$minor = [int]$osVer.Minor
+		}
+		$build = if ($regBuild -and "$regBuild" -match '^\d+$') { [int]$regBuild } elseif ($osVer.Build -gt 0) { [int]$osVer.Build } else { 0 }
+
+		if ($major -gt 0 -and $build -gt 0) {
+			$script:winNt = "NT $major.$minor.$build"
+		} elseif ($major -gt 0) {
+			$script:winNt = "NT $major.$minor"
+		}
+
+		$winVer = ""
+		if ($productName -and "$productName" -match 'Windows Server\s+(\S+)') {
+			$winVer = "Server $($matches[1])"
+		} elseif ($productName -and "$productName" -match 'Windows\s+(\d+)') {
+			$winVer = $matches[1]
+		}
+		if ($major -eq 10 -and $build -ge 22000) {
+			if (-not ($winVer -match '^(Server|1[1-9]|[2-9]\d)')) {
+				$winVer = "11"
+			}
+		} elseif (-not $winVer -and $major -eq 10 -and $build -ge 10240) {
+			$winVer = "10"
+		}
+
+		if ($winVer) {
+			$script:winName = if ($displayVersion) { "$winVer $displayVersion" } else { "$winVer" }
+		} elseif ($script:winNt) {
+			$script:winName = $script:winNt
 		} else {
-			$script:winName = "NT 10.0"
+			$script:winName = "Windows"
+		}
+
+		if ($major -gt 10 -or ($major -eq 10 -and $build -ge 22000) -or $major -eq 0) {
+			$script:winIcon = ""
+		} else {
 			$script:winIcon = ""
 		}
 	} catch { }
@@ -87,7 +135,8 @@ function prompt {
 		$false
 	}
 	$userColor = if ($isUserAdmin) { $red } else { $green }
-	$l1 = "$gray$blue$osIcon $magenta$osName $blue󰣆 ${magenta}NT 10.0 $blue $magenta$shellName$gray"
+	$ntSegment = if ($script:winNt) { " $blue󰣆 $magenta$($script:winNt)" } else { "" }
+	$l1 = "$gray$blue$osIcon $magenta$osName$ntSegment $blue $magenta$shellName$gray"
 	$l2 = "$gray┌──$blue $green$time$gray─$blue $green$date$gray─$yellow $cyan$pwd$gray─ $blue $userColor$user$gray$gitInfo"
 	$l3 = "$gray└─$blue$reset "
 

@@ -1,10 +1,16 @@
 ### ================================
+### SHELL INITIALIZATION
+### ================================
+
+export SHELL_INIT=1
+
+### ================================
 ### SHELL APPEARANCE
 ### ================================
 
 PROMPT_OS_ICON=" "
 PROMPT_OS_COLOR="yellow"
-PROMPT_OS_NAME="${_DETECTED_KERNEL_RELEASE:-$(command uname -r 2> "/dev/null" || echo "OpenBSD")}"
+PROMPT_OS_NAME="${_DETECTED_DISTRO_VERSION:-$(command -v _detect_distro_version > "/dev/null" 2>&1 && _detect_distro_version || command uname -r 2> "/dev/null" || echo "OpenBSD")}"
 
 . "${SHELL_REPO_DIR}/theme/zsh.sh"
 if [ -z "${_SHELL_TARGET_ENV_LOADED:-}" ] && [ -f "${SHELL_REPO_DIR}/target/openbsd/environment.sh" ]; then

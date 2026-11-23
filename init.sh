@@ -28,6 +28,10 @@ elif [ -z "${SHELL_REPO_DIR:-}" ]; then
 		SHELL_REPO_DIR="/usr/local/share/shell"
 	elif [ -d "${HOME}/.local/share/shell" ]; then
 		SHELL_REPO_DIR="${HOME}/.local/share/shell"
+	elif [ -d "${HOME}/.config/shell" ]; then
+		SHELL_REPO_DIR="${HOME}/.config/shell"
+	elif [ -d "${HOME}/.shell" ]; then
+		SHELL_REPO_DIR="${HOME}/.shell"
 	else
 		SHELL_REPO_DIR="${PWD}"
 	fi

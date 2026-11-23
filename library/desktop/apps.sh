@@ -153,8 +153,8 @@ alias oz="open-zed"
 open-vlc() {
 	command -v vlc > "/dev/null" 2>&1 || { _ui_err "vlc not found."; return 127; }
 	if [ -t 0 ] && [ -t 1 ] && command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
-		if command -v graphical-launcher > "/dev/null" 2>&1; then
-			graphical-launcher vlc "$@"
+		if command -v graphical_launcher > "/dev/null" 2>&1; then
+			graphical_launcher vlc "$@"
 			return $?
 		fi
 	fi
@@ -165,8 +165,8 @@ alias ov="open-vlc"
 open-mpv() {
 	command -v mpv > "/dev/null" 2>&1 || { _ui_err "mpv not found."; return 127; }
 	if [ -t 0 ] && [ -t 1 ] && command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
-		if command -v graphical-launcher > "/dev/null" 2>&1; then
-			graphical-launcher mpv "$@"
+		if command -v graphical_launcher > "/dev/null" 2>&1; then
+			graphical_launcher mpv "$@"
 			return $?
 		fi
 	fi

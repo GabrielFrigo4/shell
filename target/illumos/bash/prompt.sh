@@ -2,10 +2,9 @@
 ### SHELL APPEARANCE
 ### ================================
 
-PROMPT_OS_ICON="󰖨 "
+PROMPT_OS_ICON="${_DETECTED_DISTRO_ICON:-$(command -v _detect_distro_icon > "/dev/null" 2>&1 && _detect_distro_icon || echo " ")}"
 PROMPT_OS_COLOR="yellow"
-PROMPT_OS_NAME="$(command uname -v 2> "/dev/null" || command uname -r 2> "/dev/null" || echo "illumos")"
-PROMPT_OS_NAME="${PROMPT_OS_NAME%%_*}"
+PROMPT_OS_NAME="${_DETECTED_DISTRO_VERSION:-$(command -v _detect_distro_version > "/dev/null" 2>&1 && _detect_distro_version || command uname -v 2> "/dev/null" || command uname -r 2> "/dev/null" || echo "illumos")}"
 
 . "${SHELL_REPO_DIR}/theme/bash.sh"
 if [ -z "${_SHELL_TARGET_ENV_LOADED:-}" ] && [ -f "${SHELL_REPO_DIR}/target/illumos/environment.sh" ]; then

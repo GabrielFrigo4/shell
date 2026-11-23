@@ -1,6 +1,6 @@
 # 📚 Documentação Técnica — Universal Shell Environment
 
-Bem-vindo ao índice da documentação técnica e arquitetural do **Universal Shell Environment**, o componente de runtime interativo do [Quarteto de Produtividade](https://github.com/GabrielFrigo4/setup).
+Bem-vindo ao índice da documentação técnica e arquitetural do **Universal Shell Environment**, o componente de runtime interativo do [Quarteto de Produtividade](https://github.com/GabrielFrigo4/environment).
 
 ---
 

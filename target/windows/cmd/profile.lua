@@ -436,9 +436,9 @@ local function get_git_branch()
 	}
 end
 
-local function get_win_build()
+local function get_win_version_parts()
 	if not (os and os.getfileversion) then
-		return nil
+		return nil, nil, nil
 	end
 	local binaries = {
 		get_system32_path("kernel32.dll"),
@@ -452,14 +452,18 @@ local function get_win_build()
 				or version_info.productversion
 				or version_info.fileversion
 			if type(raw_ver) == "string" then
-				local build_str = raw_ver:match("10%.0%.(%d+)")
-				if build_str then
-					return tonumber(build_str)
+				local maj, min, bld = raw_ver:match("(%d+)%.(%d+)%.(%d+)")
+				if maj and min and bld then
+					return tonumber(maj), tonumber(min), tonumber(bld)
+				end
+				maj, min = raw_ver:match("(%d+)%.(%d+)")
+				if maj and min then
+					return tonumber(maj), tonumber(min), nil
 				end
 			end
 		end
 	end
-	return nil
+	return nil, nil, nil
 end
 
 local function get_win_cache_path()
@@ -470,8 +474,7 @@ local function get_win_cache_path()
 	return cache_root .. [[\clink_winver.cache]]
 end
 
-local function read_cached_display_version(build_num)
-	if not build_num then return nil end
+local function read_cached_win_metadata(expected_build)
 	local cache_path = get_win_cache_path()
 	if not cache_path then return nil end
 	local handle = io.open(cache_path, "r")
@@ -479,61 +482,131 @@ local function read_cached_display_version(build_num)
 	local line = handle:read("*l")
 	handle:close()
 	if not line then return nil end
-	local cached_build, display_ver = line:match("^(%d+):(%S+)$")
-	if cached_build and tonumber(cached_build) == build_num then
-		return display_ver
+	local maj, min, bld, dv, prod = line:match("^v2:(%d*)%.(%d*)%.(%d*)|([^|]*)|(.*)$")
+	if not maj then return nil end
+	local cached_build = tonumber(bld)
+	if expected_build and cached_build and cached_build ~= expected_build then
+		return nil
 	end
-	return nil
+	return {
+		major = tonumber(maj),
+		minor = tonumber(min),
+		build = cached_build,
+		dv = dv ~= "" and dv or nil,
+		product = prod ~= "" and prod or nil,
+	}
 end
 
-local function write_cached_display_version(build_num, display_ver)
-	if not build_num or not display_ver or display_ver == "" then return end
+local function write_cached_win_metadata(meta)
 	local cache_path = get_win_cache_path()
 	if not cache_path then return end
 	local handle = io.open(cache_path, "w")
 	if handle then
-		handle:write(tostring(build_num) .. ":" .. display_ver .. "\n")
+		local payload = string.format(
+			"v2:%s.%s.%s|%s|%s\n",
+			meta.major and tostring(meta.major) or "",
+			meta.minor and tostring(meta.minor) or "",
+			meta.build and tostring(meta.build) or "",
+			(meta.dv or ""):gsub("[|\r\n]", ""),
+			(meta.product or ""):gsub("[|\r\n]", "")
+		)
+		handle:write(payload)
 		handle:close()
 	end
 end
 
-local win_build_num = get_win_build()
-local win_display_version = read_cached_display_version(win_build_num)
+local win_major_num, win_minor_num, win_build_num = get_win_version_parts()
+local win_cached_meta = read_cached_win_metadata(win_build_num)
+if win_cached_meta then
+	win_major_num = win_major_num or win_cached_meta.major
+	win_minor_num = win_minor_num or win_cached_meta.minor
+	win_build_num = win_build_num or win_cached_meta.build
+end
+local win_display_version = win_cached_meta and win_cached_meta.dv or nil
+local win_product_name = win_cached_meta and win_cached_meta.product or nil
+local win_metadata_fetched = win_cached_meta ~= nil
 
-local function format_win_info(build_num, display_ver)
-	if not build_num then return "NT" end
-	if build_num >= 22000 then
-		return (display_ver and display_ver ~= "") and ("11 " .. display_ver) or "11"
-	elseif build_num >= 10240 then
-		return (display_ver and display_ver ~= "") and ("10 " .. display_ver) or "10"
+local function format_win_nt(major_num, minor_num, build_num)
+	if major_num and minor_num and build_num then
+		return string.format("NT %d.%d.%d", major_num, minor_num, build_num)
+	elseif major_num and minor_num then
+		return string.format("NT %d.%d", major_num, minor_num)
 	end
-	return "NT 10.0"
+	return nil
 end
 
-local function get_win_info()
-	return format_win_info(win_build_num, win_display_version)
+local function format_win_info(major_num, minor_num, build_num, display_ver, product_name)
+	local win_base = nil
+	if product_name and product_name ~= "" then
+		local srv_ver = product_name:match("Windows Server%s+(%S+)")
+		if srv_ver then
+			win_base = "Server " .. srv_ver
+		else
+			local cli_ver = product_name:match("Windows%s+(%d+)")
+			if cli_ver then
+				win_base = cli_ver
+			end
+		end
+	end
+	if major_num == 10 and build_num and build_num >= 22000 then
+		local base_num = win_base and tonumber(win_base) or nil
+		if not ((win_base and win_base:sub(1, 6) == "Server") or (base_num and base_num >= 11)) then
+			win_base = "11"
+		end
+	elseif (not win_base or win_base == "") and major_num == 10 and build_num and build_num >= 10240 then
+		win_base = "10"
+	end
+	if win_base and win_base ~= "" then
+		return (display_ver and display_ver ~= "") and (win_base .. " " .. display_ver) or win_base
+	end
+	return format_win_nt(major_num, minor_num, build_num) or "Windows"
 end
 
-local function get_win_icon()
-	if win_build_num and win_build_num >= 22000 then
+local function get_win_icon(major_num, build_num)
+	if (major_num and major_num > 10) or (major_num == 10 and build_num and build_num >= 22000) or not major_num then
 		return ""
 	end
 	return ""
 end
 
-local function refresh_win_display_version()
-	if not win_build_num then return "" end
-	local reg_handle = io.popen(get_system32_path("reg") .. [[ query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v DisplayVersion 2>nul]])
-	if not reg_handle then return "" end
+local function get_win_info()
+	return format_win_info(win_major_num, win_minor_num, win_build_num, win_display_version, win_product_name)
+end
+
+local function refresh_win_metadata()
+	local reg_handle = io.popen(get_system32_path("reg") .. [[ query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" 2>nul]])
+	if not reg_handle then return {} end
 	local reg_out = reg_handle:read("*a")
 	reg_handle:close()
-	if not reg_out then return "" end
-	local display_ver = reg_out:match("DisplayVersion%s+REG_SZ%s+(%S+)")
-	if display_ver and display_ver ~= "" then
-		write_cached_display_version(win_build_num, display_ver)
-		return display_ver
+	if not reg_out then return {} end
+
+	local reg_maj = tonumber(reg_out:match("CurrentMajorVersionNumber%s+REG_DWORD%s+0x([0-9a-fA-F]+)"), 16)
+		or tonumber(reg_out:match("CurrentMajorVersionNumber%s+REG_DWORD%s+(%d+)"))
+	local reg_min = tonumber(reg_out:match("CurrentMinorVersionNumber%s+REG_DWORD%s+0x([0-9a-fA-F]+)"), 16)
+		or tonumber(reg_out:match("CurrentMinorVersionNumber%s+REG_DWORD%s+(%d+)"))
+	if not reg_maj then
+		local cur_maj, cur_min = reg_out:match("CurrentVersion%s+REG_SZ%s+(%d+)%.(%d+)")
+		reg_maj = tonumber(cur_maj)
+		reg_min = tonumber(cur_min)
 	end
-	return ""
+	local reg_bld = tonumber(reg_out:match("CurrentBuildNumber%s+REG_SZ%s+(%d+)"))
+		or tonumber(reg_out:match("CurrentBuild%s+REG_SZ%s+(%d+)"))
+	local display_ver = reg_out:match("DisplayVersion%s+REG_SZ%s+(%S+)")
+		or reg_out:match("ReleaseId%s+REG_SZ%s+(%S+)")
+	local product_name = reg_out:match("ProductName%s+REG_SZ%s+([^\r\n]+)")
+	if product_name then
+		product_name = trim(product_name)
+	end
+
+	local meta = {
+		major = win_major_num or reg_maj,
+		minor = win_minor_num or reg_min or 0,
+		build = win_build_num or reg_bld,
+		dv = display_ver,
+		product = product_name,
+	}
+	write_cached_win_metadata(meta)
+	return meta
 end
 
 local function extract_prompt(prompt_text)
@@ -636,8 +709,9 @@ end
 
 local is_admin = get_admin()
 local active_user = get_user()
+local win_nt_ver = format_win_nt(win_major_num, win_minor_num, win_build_num)
 local win_info = get_win_info()
-local win_icon = get_win_icon()
+local win_icon = get_win_icon(win_major_num, win_build_num)
 
 -- ================================
 -- APPEARANCE
@@ -650,20 +724,31 @@ function prompt_filter:filter(prompt)
 	current.cwd = prompt_info.cwd
 	current.dir = prompt_info.dir
 
-	if win_display_version == nil and clink.promptcoroutine then
-		local fetched_ver = clink.promptcoroutine(refresh_win_display_version)
-		if fetched_ver ~= nil then
-			win_display_version = fetched_ver
-			win_info = format_win_info(win_build_num, win_display_version)
+	if not win_metadata_fetched and clink.promptcoroutine then
+		local fetched_meta = clink.promptcoroutine(refresh_win_metadata)
+		if fetched_meta ~= nil then
+			win_metadata_fetched = true
+			win_major_num = win_major_num or fetched_meta.major
+			win_minor_num = win_minor_num or fetched_meta.minor
+			win_build_num = win_build_num or fetched_meta.build
+			win_display_version = fetched_meta.dv
+			win_product_name = fetched_meta.product
+			win_nt_ver = format_win_nt(win_major_num, win_minor_num, win_build_num)
+			win_info = get_win_info()
+			win_icon = get_win_icon(win_major_num, win_build_num)
 		end
+	end
+
+	local nt_segment = ""
+	if win_nt_ver and win_nt_ver ~= "" then
+		nt_segment = text_bright_blue(" 󰣆 ") .. text_bright_magenta(win_nt_ver)
 	end
 
 	local line1 = text_bright_black("") ..
 		text_bright_blue(win_icon .. " ") ..
-		text_bright_magenta(win_info .. " ") ..
-		text_bright_blue("󰣆 ") ..
-		text_bright_magenta("NT 10.0 ") ..
-		text_bright_blue(" ") ..
+		text_bright_magenta(win_info) ..
+		nt_segment ..
+		text_bright_blue("  ") ..
 		text_bright_magenta("cmd") ..
 		text_bright_black("\n")
 

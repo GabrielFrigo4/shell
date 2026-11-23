@@ -201,8 +201,9 @@ _SHELL_GNU_LS_BIN=""
 ### --------------------------------
 ### DIRECTORY LISTING
 ### --------------------------------
-unalias ls grep cat find ssh agy l la ll lt lr lar llr c b g f ff d p pst 2> "/dev/null" || true
-unset -f ls grep cat find l la ll lt lr lar llr c b g f ff d p pst _shell_ls 2> "/dev/null" || true
+[ -n "${ZSH_VERSION:-}" ] && disable r 2> "/dev/null" || true
+unalias ls grep cat find ssh agy l la ll lt lr lar llr c b g r f ff d p pst 2> "/dev/null" || true
+unset -f ls grep cat find l la ll lt lr lar llr c b g r f ff d p pst _shell_ls 2> "/dev/null" || true
 
 case "${_SHELL_ENV_OS}" in
 	freebsd|macos|darwin)
@@ -337,6 +338,10 @@ g() {
 	else
 		command grep -Ei "$@"
 	fi
+}
+
+r() {
+	g "$@"
 }
 
 ### --------------------------------
@@ -608,6 +613,23 @@ fi
 ### ANTIGRAVITY CLI & ALIASES
 ### ================================
 eval 'agy() {
+	if command -v agy-lx > "/dev/null" 2>&1; then
+		if [ "${BHYVE_AGY_DEFAULT:-0}" = "1" ]; then
+			agy-lx "$@"
+			return $?
+		fi
+		if [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
+			if command -v _has_bin > "/dev/null" 2>&1; then
+				if ! _has_bin "agy"; then
+					agy-lx "$@"
+					return $?
+				fi
+			elif ! ENV="" sh -c '\''command -v agy'\'' > "/dev/null" 2>&1; then
+				agy-lx "$@"
+				return $?
+			fi
+		fi
+	fi
 	if [ -t 1 ] && command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; then
 		COLORTERM="" TERM="${TERM:-linux}" command agy "$@"
 	else

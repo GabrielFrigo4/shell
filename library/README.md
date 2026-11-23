@@ -12,6 +12,7 @@ Esta pasta fornece o runtime modular compartilhado (`0644`, carregado via `sourc
 - **`system.sh`** ➔ `library/system/`
     - **`system/packages.sh`**: Abstração multi-SO de gerenciadores de pacotes (`update-system`, `update-pacman`/`apt`/`dnf`/`tdnf`/`zypper`/`xbps`/`apk`/`pkg`/`pkg-add`/`pkgin`/`ips`/`brew`/`mas`/`aur`/`flatpak`/`snap`/`emerge`/`nix`/`eopkg`/`slackpkg`/`guix`/`opkg`).
     - **`system/network.sh`**: Conectividade, credenciais Wi-Fi (`update-wifi`, `update-network`), atualização da árvore FreeBSD Ports (`update-ports`) e VM Bhyve Linux (`update-linux` / `uplx` / `updeb`).
+    - **`system/firewall.sh`**: Gestão interativa do firewall PF no FreeBSD/OpenBSD, âncoras efêmeras de laboratório `dev/*`, inspeção `pflog0` e tabela `<bruteforce>` (`pf-status`, `pf-open`, `pf-close`, `pf-log`, `pf-unban`).
     - **`system/lifecycle.sh`**: Orquestração e ciclo de energia (`update-all` / `upall`, `clean-system`, `poweroff`, `reboot`).
 - **`ecosystem.sh`** ➔ `library/ecosystem/`
     - **`ecosystem/shell.sh`**: Auto-atualização, reinstalação e benchmark do Shell (`update-shell`, `reinstall-shell`, `bench-shell`).

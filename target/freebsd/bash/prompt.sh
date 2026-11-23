@@ -10,7 +10,7 @@ export SHELL_INIT=1
 
 PROMPT_OS_ICON=" "
 PROMPT_OS_COLOR="red"
-_os_ver="${_DETECTED_KERNEL_RELEASE:-$(command uname -r 2> "/dev/null" || command freebsd-version 2> "/dev/null" || echo "FreeBSD")}"
+_os_ver="${_DETECTED_DISTRO_VERSION:-$(command -v _detect_distro_version > "/dev/null" 2>&1 && _detect_distro_version || command freebsd-version -u 2> "/dev/null" || command uname -r 2> "/dev/null" || echo "FreeBSD")}"
 PROMPT_OS_NAME="${_os_ver%%-*}"
 unset -v _os_ver
 

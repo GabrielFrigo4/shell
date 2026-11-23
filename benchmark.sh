@@ -43,13 +43,21 @@ if [ -f "${_repo_dir}/core/detect.sh" ]; then
 fi
 
 _iterations=5
+_expect_arg=""
 for _arg in "$@"; do
+	case "${_expect_arg}" in
+		iterations) _iterations="${_arg}"; _expect_arg=""; continue ;;
+		os)         _os="${_arg}"; _expect_arg=""; continue ;;
+	esac
 	case "${_arg}" in
 		--iterations=*|-i=*) _iterations="${_arg#*=}" ;;
+		--iterations|-i)     _expect_arg="iterations" ;;
 		--os=*)              _os="${_arg#*=}" ;;
+		--os)                _expect_arg="os" ;;
 		[0-9]*)              _iterations="${_arg}" ;;
 	esac
 done
+unset _expect_arg _arg
 case "${_iterations}" in
 	""|*[!0-9]*|0) _iterations=5 ;;
 esac
@@ -284,7 +292,7 @@ printf "%s\n" "----------------------------------------------------------------"
 _specified_shells=""
 for _arg in "$@"; do
 	case "${_arg}" in
-		zsh|bash|sh|dash|ksh|oksh|fish) _specified_shells="${_specified_shells} ${_arg}" ;;
+		zsh|bash|sh|ksh|oksh|fish) _specified_shells="${_specified_shells} ${_arg}" ;;
 	esac
 done
 

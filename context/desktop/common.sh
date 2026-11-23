@@ -19,12 +19,6 @@ fi
 ### --------------------------------
 ### LIGHTWEIGHT CLI ALIASES
 ### --------------------------------
-if command -v rg > "/dev/null" 2>&1 && ! { command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; }; then
-	alias r="rg --smart-case"
-else
-	alias r="grep -Ei"
-fi
-
 if ! command -v delta > "/dev/null" 2>&1 && command -v git-delta > "/dev/null" 2>&1; then
 	alias delta="git-delta"
 fi

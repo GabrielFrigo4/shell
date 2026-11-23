@@ -2,6 +2,7 @@
 # Library: System Lifecycle, Cleanup & Global Orchestration
 # ----------------------------------------------------------------
 
+### --------------------------------
 ### CLEAN SYSTEM
 ### --------------------------------
 clean-system() {
@@ -278,7 +279,7 @@ update-all() {
 				echo ""
 				update-ports "$@"
 			fi
-			if command -v vm > "/dev/null" 2>&1 && vm list 2> "/dev/null" | grep -q "debian"; then
+			if command -v vm > "/dev/null" 2>&1 && _as_root vm list 2> "/dev/null" | grep -q "debian"; then
 				echo ""
 				update-linux "$@"
 			fi
@@ -293,17 +294,17 @@ update-all() {
 		update-shell "$@"
 	fi
 
-	if [ -d "${HOME}/.local/share/vault/.git" ] || [ -d "${HOME}/.config/vault/.git" ] || [ -d "${HOME}/.vault/.git" ] || [ -d "/usr/local/share/vault/.git" ]; then
+	if [ -e "${HOME}/.local/share/vault/.git" ] || [ -e "${HOME}/.config/vault/.git" ] || [ -e "${HOME}/.vault/.git" ] || [ -e "/usr/local/share/vault/.git" ]; then
 		echo ""
 		update-vault "$@"
 	fi
 
-	if [ -d "${HOME}/.emacs.d/.git" ] || [ -d "${XDG_CONFIG_HOME:-${HOME}/.config}/nvim/.git" ] || [ -d "${XDG_CONFIG_HOME:-${HOME}/.config}/helix/.git" ] || [ -d "${HOME}/vimfiles/.git" ]; then
+	if [ -e "${HOME}/.emacs.d/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/emacs/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/nvim/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/helix/.git" ] || [ -e "${HOME}/vimfiles/.git" ] || [ -e "${HOME}/.vim/.git" ]; then
 		echo ""
 		update-editors "$@"
 	fi
 
-	if [ -d "${HOME}/.local/share/profile/.git" ] || [ -d "${HOME}/.config/profile/.git" ] || [ -d "${HOME}/.profile/.git" ]; then
+	if [ -e "${HOME}/.local/share/profile/.git" ] || [ -e "${HOME}/.config/profile/.git" ]; then
 		echo ""
 		update-profile "$@"
 	fi
@@ -324,7 +325,7 @@ poweroff() {
 	local _flag="-h"
 	case "${_os}" in
 		windows)                shutdown.exe /s /t 0 "$@"; return $? ;;
-		illumos|sunos)          _as_root poweroff "$@"; return $? ;;
+		illumos|sunos)          _as_root command poweroff "$@"; return $? ;;
 		freebsd|openbsd|netbsd) _flag="-p" ;;
 	esac
 	_as_root shutdown "${_flag}" now "$@"

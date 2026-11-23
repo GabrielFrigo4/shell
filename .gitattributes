@@ -236,6 +236,7 @@ composer.lock     linguist-generated=true -diff
 .gitignore        export-ignore
 .editorconfig     export-ignore
 .github/          export-ignore
-.scripts/         export-ignore
+.scripts/*        export-ignore
+.scripts/emacs-client -export-ignore
 .agents/          export-ignore
 .githooks/        export-ignore

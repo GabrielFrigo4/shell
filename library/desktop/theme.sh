@@ -113,6 +113,10 @@ _propagate_session_theme_env() {
 		_bin_wrapper="${SHELL_REPO_DIR}/.scripts/emacs-client"
 	elif [ -x "${HOME}/.local/share/shell/.scripts/emacs-client" ]; then
 		_bin_wrapper="${HOME}/.local/share/shell/.scripts/emacs-client"
+	elif [ -x "${HOME}/.config/shell/.scripts/emacs-client" ]; then
+		_bin_wrapper="${HOME}/.config/shell/.scripts/emacs-client"
+	elif [ -x "${HOME}/.shell/.scripts/emacs-client" ]; then
+		_bin_wrapper="${HOME}/.shell/.scripts/emacs-client"
 	elif [ -x "/usr/local/share/shell/.scripts/emacs-client" ]; then
 		_bin_wrapper="/usr/local/share/shell/.scripts/emacs-client"
 	fi

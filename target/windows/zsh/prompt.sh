@@ -2,10 +2,12 @@
 ### SHELL APPEARANCE
 ### ================================
 
-unset PROMPT_OS_ICON PROMPT_OS_COLOR PROMPT_OS_NAME
-PROMPT_OS_ICON=" "
+unset PROMPT_OS_ICON PROMPT_OS_COLOR PROMPT_OS_NAME PROMPT_KERNEL_VERSION PROMPT_SHELL_SUBSYSTEM
+PROMPT_OS_ICON="${_DETECTED_DISTRO_ICON:-$(command -v _detect_distro_icon > "/dev/null" 2>&1 && _detect_distro_icon || echo " ")}"
 PROMPT_OS_COLOR="blue"
-PROMPT_OS_NAME="${MSYSTEM:-MSYS2}"
+PROMPT_OS_NAME="${_DETECTED_DISTRO_VERSION:-$(command -v _detect_distro_version > "/dev/null" 2>&1 && _detect_distro_version)}"
+PROMPT_KERNEL_VERSION="${_DETECTED_NT_VERSION:-$(command -v _detect_nt_version > "/dev/null" 2>&1 && _detect_nt_version)}"
+PROMPT_SHELL_SUBSYSTEM="$(command -v _detect_windows_subsystem > "/dev/null" 2>&1 && _detect_windows_subsystem)"
 
 [ -f "${SHELL_REPO_DIR:-}/theme/zsh.sh" ] && \
 	. "${SHELL_REPO_DIR:-}/theme/zsh.sh"
