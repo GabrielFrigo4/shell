@@ -609,47 +609,6 @@ if command -v tog > "/dev/null" 2>&1; then
 	alias tg="tog" tgl="tog log" tgd="tog diff" tgb="tog blame" tgt="tog tree"
 fi
 
-### ================================
-### ANTIGRAVITY CLI & ALIASES
-### ================================
-eval 'agy() {
-	if command -v agy-lx > "/dev/null" 2>&1; then
-		if [ "${BHYVE_AGY_DEFAULT:-0}" = "1" ]; then
-			agy-lx "$@"
-			return $?
-		fi
-		if [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
-			if command -v _has_bin > "/dev/null" 2>&1; then
-				if ! _has_bin "agy"; then
-					agy-lx "$@"
-					return $?
-				fi
-			elif ! ENV="" sh -c '\''command -v agy'\'' > "/dev/null" 2>&1; then
-				agy-lx "$@"
-				return $?
-			fi
-		fi
-	fi
-	if [ -t 1 ] && command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; then
-		COLORTERM="" TERM="${TERM:-linux}" command agy "$@"
-	else
-		command agy "$@"
-	fi
-}'
-
-alias a="agy"
-alias aa="agy --dangerously-skip-permissions" ad="agy --dangerously-skip-permissions"
-alias agy-continue="agy -c" agyc="agy -c"
-alias agy-return="agy -c" agyr="agy -c"
-alias agy-auto="agy --dangerously-skip-permissions" agy-danger="agy --dangerously-skip-permissions"
-alias agya="agy --dangerously-skip-permissions" agyd="agy --dangerously-skip-permissions"
-alias agy-continue-auto="agy -c --dangerously-skip-permissions"
-alias agy-continue-danger="agy -c --dangerously-skip-permissions"
-alias agy-return-auto="agy -c --dangerously-skip-permissions"
-alias agy-return-danger="agy -c --dangerously-skip-permissions"
-alias agyca="agy -c --dangerously-skip-permissions" agycd="agy -c --dangerously-skip-permissions"
-alias agyra="agy -c --dangerously-skip-permissions" agyrd="agy -c --dangerously-skip-permissions"
-
 if [ -t 1 ]; then
 	if command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; then
 		if [ "${TERM:-}" = "linux" ] && [ "${_SHELL_ENV_OS:-}" = "linux" ]; then

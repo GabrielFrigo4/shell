@@ -211,6 +211,7 @@ doskey gl=git pull $*
 doskey gp=git push $*
 doskey glog=git log --oneline --decorate --graph -n 20 $*
 
+doskey agy-wsl=wsl.exe --cd "%CD%" -- agy $*
 doskey a=agy $*
 doskey aa=agy --dangerously-skip-permissions $*
 doskey ad=agy --dangerously-skip-permissions $*

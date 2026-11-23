@@ -159,13 +159,14 @@ sh "/usr/local/share/shell/install.sh" --context desktop
 
 ### ⚙️ Opções do Instalador
 
-| Opção         |      Atalho      | Valores                                                        |   Padrão   | Descrição                                                                                                               |
-| :------------ | :--------------: | :------------------------------------------------------------- | :--------: | :---------------------------------------------------------------------------------------------------------------------- |
-| `--context`   |       `-c`       | `desktop`, `server`, `container`                               | `desktop`  | Perfil de contexto do ambiente (`desktop-*` carrega apenas quando `desktop`).                                           |
-| `--shell`     |       `-s`       | `all`, `zsh`, `bash`, `sh`, `ksh`, `fish`, `pwsh`, `nu`, `cmd` |   `all`    | Instala em todos os shells detectados ou em um alvo específico.                                                         |
-| `--userland`  |       `-u`       | `default`, `gnu`, `bsd`                                        | `default`  | Governa a precedência GNU vs. BSD no `$PATH`, grava `SHELL_USERLAND` em `~/.profile` e `conf.d/00-shell-userland.fish`. |
-| `--framework` | `--oh-my-shell`  | Flag booleana                                                  | Desativado | Habilita frameworks externos de terceiros (Oh-My-Zsh / Oh-My-Bash).                                                     |
-| `--pure`      | `--no-framework` | Flag booleana                                                  |  Ativado   | Modo padrão: templates standalone nativos, zero overhead e boot instantâneo.                                            |
+| Opção         |      Atalho      | Valores                                                                                                                                                                   |   Padrão   | Descrição                                                                                                                 |
+| :------------ | :--------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------: | :------------------------------------------------------------------------------------------------------------------------ |
+| `--context`   |       `-c`       | `desktop`, `server`, `container`                                                                                                                                          | `desktop`  | Perfil de contexto do ambiente (`desktop-*` carrega apenas quando `desktop`).                                             |
+| `--shell`     |       `-s`       | `all`, `zsh`, `bash`, `sh`, `ksh`, `fish`, `pwsh`, `nu`, `cmd`                                                                                                            |   `all`    | Instala em todos os shells detectados ou em um alvo específico.                                                           |
+| `--userland`  |       `-u`       | `default`, `gnu`, `bsd`                                                                                                                                                   | `default`  | Governa a precedência GNU vs. BSD no `$PATH`, grava `SHELL_USERLAND` em `~/.profile` e `conf.d/00-shell-userland.fish`.   |
+| `--runtime`   |       `-r`       | `auto`, `native`, `compat`, `container`, `vm`, `linuxulator`, `bhyve`, `jail`, `incus`, `podman`, `kvm`, `vz`, `rosetta`, `msys2`, `wsl`, `hyperv`, `vmm`, `nvmm`, `zone` |   `auto`   | Define o runtime de execução/isolamento multi-SO, grava `SHELL_RUNTIME` em `~/.profile` e `conf.d/00-shell-runtime.fish`. |
+| `--framework` | `--oh-my-shell`  | Flag booleana                                                                                                                                                             | Desativado | Habilita frameworks externos de terceiros (Oh-My-Zsh / Oh-My-Bash).                                                       |
+| `--pure`      | `--no-framework` | Flag booleana                                                                                                                                                             |  Ativado   | Modo padrão: templates standalone nativos, zero overhead e boot instantâneo.                                              |
 
 > 💡 **Segregação Userland (`--userland=default|bsd|gnu`) & Permissões Canônicas:**
 > Em modo `default` ou `bsd`, diretórios GNU (`gnubin` / `/usr/gnu/bin`) nunca precedem as ferramentas nativas do sistema no `$PATH` (evitando sequestro acidental de `ls`, `stat` e utilitários BSD/illumos). Em modo `gnu`, diretórios GNU reais são inseridos antes das ferramentas de sistema (preservando `~/.local/bin` na frente) acompanhados de cache de aliases `g*` validados por `--version` e suporte a `gls` via `_shell_ls`. O `install.sh` também garante `0755` apenas nos entrypoints com `#!` (`shell.sh`, `init.sh`, `install.sh`, `benchmark.sh`, `.githooks/*` e scripts em `.scripts/`) e `0644` em todas as bibliotecas `sourced` e documentações.
@@ -187,6 +188,8 @@ sh "/usr/local/share/shell/install.sh" --context desktop
 | `clean-system` / `cleansys` / `clearsys` / `sysclean` / `syscls` / `clear-system` | Limpa pacotes órfãos (autoremove), dependências obsoletas e caches de pacotes.                                                                      | Universal                  |
 | `update-vault` / `upvt`                                                           | Sincroniza segredos (`~/.local/share/vault`) e recarrega chaves SSH.                                                                                | Universal                  |
 | `bench-shell` / `bsh` / `shell-bench`                                             | Mede a latência de inicialização dos shells e módulos isolados.                                                                                     | Universal                  |
+| `runtime [modo \| status \| exec]` / `runtime-exec` / `rt`                        | Controla e executa cargas de trabalho via `SHELL_RUNTIME` (`auto`, `native`, `compat`, `container`, `vm` ou backend nativo do SO).                  | Universal                  |
+| `agy` / `agy-compat` / `agy-bhyve` / `agy-container`                              | Despachante multi-backend do Antigravity CLI regulado por `SHELL_RUNTIME` (Linuxulator, Bhyve, Container/Jail, KVM, VZ, WSL ou nativo).             | Universal                  |
 | `update-wifi` / `upwf`                                                            | Sincroniza credenciais Wi-Fi configuradas com o SO.                                                                                                 | Linux, BSD, Windows        |
 | `update-network` / `upnet`                                                        | Valida conectividade e sincroniza credenciais de rede.                                                                                              | Universal                  |
 | `editor [alvo]` / `e`                                                             | Abre o editor padrão configurado na cascata de prioridade.                                                                                          | `$VISUAL` / `$EDITOR`      |
@@ -242,7 +245,7 @@ flowchart TD
     RC["🐚 Arquivo RC / Entrypoint (~/.zshrc, ~/.bashrc, ~/.shrc, ~/.kshrc, config.fish)"] --> CBASE["⚙️ 1. core/{detect,ui,elevate,perms,path}.sh"]
     CBASE --> LIB["📚 2. library/*.sh (desktop.sh exclusivo de desktop)"]
     LIB --> TENV["⚙️ 3. target/{OS}/environment.sh (--userland)"]
-    TENV --> CORE["⚙️ 4. core/{environment,userland,vault}.sh"]
+    TENV --> CORE["⚙️ 4. core/{environment,userland,runtime,vault}.sh"]
     CORE --> CTX["🎯 5. context/{CONTEXT}/{common,OS}.sh"]
     CTX --> TGT["🎨 6. target/{OS}/{SHELL}/prompt.sh"]
     TGT --> THM["🖌️ 7. theme/{SHELL}.sh"]
@@ -250,7 +253,7 @@ flowchart TD
 
 - 🐚 **`shell.sh` / `init.sh`**: Interface unificada de componente e entrypoint executável (`0755`) com carregamento condicional de `library/desktop.sh` restrito a `SHELL_CONTEXT=desktop` e sub-módulos _lazy_ (`desktop/{device,kiosk,session}.sh`).
 - 🔧 **`.scripts/`**: Wrappers executáveis (`0755`) como `.scripts/emacs-client` (com probe de saúde `timeout 2` e recuperação automática de socket/daemon).
-- ⚙️ **[core/](core/README.md)**: Os 9 módulos fundacionais e interativos do shell (`detect.sh`, `ui.sh`, `elevate.sh`, `perms.sh`, `path.sh`, `deploy.sh`, `environment.sh` com `PYTHONPYCACHEPREFIX`, `userland.sh` e `vault.sh`).
+- ⚙️ **[core/](core/README.md)**: Os 10 módulos fundacionais e interativos do shell (`detect.sh`, `ui.sh`, `elevate.sh`, `perms.sh`, `path.sh`, `deploy.sh`, `environment.sh` com `PYTHONPYCACHEPREFIX`, `userland.sh`, `runtime.sh` e `vault.sh`).
 - 📚 **[library/](library/README.md)**: Biblioteca padrão (`0644`) organizada em 5 dispatchers de domínio com subpastas especializadas (`desktop/`, `system/`, `functions/`, `ecosystem/`, `hypervisor/`).
 - 🎯 **[context/](context/README.md)**: Orquestrador de perfis operacionais (`desktop`, `server`, `container`).
 - 🖌️ **[theme/](theme/README.md)**: Motores de renderização de prompts (`zsh.sh`, `bash.sh`, `sh.sh`, `ksh.sh`) e paleta `common/`.

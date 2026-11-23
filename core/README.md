@@ -1,6 +1,6 @@
 # ⚙️ core/ — O Núcleo do Ambiente Shell
 
-> Esta pasta contém os 9 módulos fundamentais do **Universal Shell Environment** (bibliotecas `sourced` com modo `0644`), divididos entre fundação de boot, motor interativo e utilitário declarativo de instalação.
+> Esta pasta contém os 10 módulos fundamentais do **Universal Shell Environment** (bibliotecas `sourced` com modo `0644`), divididos entre fundação de boot, motor interativo e utilitário declarativo de instalação.
 
 ---
 
@@ -26,6 +26,8 @@
     - Locale soberano UTF-8, detecção de Raw TTY vs TrueColor (`COLORTERM="truecolor"`, `MICRO_TRUECOLOR=1`), política efêmera `PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"`, cascata de editores (`$VISUAL`/`$EDITOR`), wrappers inteligentes `_shell_ls` (`l`, `la`, `ll`, `lt`, `lr`, `lar`, `llr`) com detecção automática de TTY vs pipe, `g`/`c`/`b`/`f`/`ff`/`d`/`p`/`pst`/`t`, `zoxide`, `ssh` com propagação `LC_RAW_TTY`, `agy` e aliases universais de controle de versão (`git`/`tog`).
 - **`userland.sh`**:
     - Motor dual-mode GNU/BSD (`_apply_userland_mode` / `userland`, `gnu`, `bsd`, `default`): em `default`/`bsd`, preserva ferramentas nativas BSD/illumos evitando diretórios `gnubin` à frente no `$PATH`; em `gnu`, injeta diretórios GNU reais (mantendo `~/.local/bin` na liderança), gera cache de aliases `g*` validados por `--version` e ativa `_SHELL_GNU_LS_BIN`/`gls`.
+- **`runtime.sh`**:
+    - Motor universal multi-SO de runtime e isolamento (`SHELL_RUNTIME`, `_runtime_resolve`, `runtime`, `runtime-exec`/`rt`) e família de despacho do `agy` (`agy`, `agy-native`, `agy-compat`, `agy-bhyve`, `agy-container`, `agy-kvm`, `agy-vz`, `agy-wsl`), com resolução dinâmica zero-fork no boot (`auto`, `native`, `compat`, `container`, `vm` e backends nativos por SO).
 - **`vault.sh`**:
     - Ponto de integração nativo com o repositório privado [Vault](https://github.com/GabrielFrigo4/vault), com wrappers _lazy_ (`vault-keys`, `vault-status`, etc.), verificação silenciosa de `ssh-agent` e atualizador `update-vault` (`upvt`).
 

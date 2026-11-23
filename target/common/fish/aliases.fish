@@ -860,3 +860,115 @@ end
 if not type -q delta; and type -q git-delta
     alias delta="git-delta"
 end
+
+### ================================
+### UNIVERSAL RUNTIME & AGY
+### ================================
+function runtime-exec -d "Executa comando no backend configurado por SHELL_RUNTIME"
+    set -l script '
+        . "${SHELL_REPO_DIR}/core/detect.sh" 2> "/dev/null" || true
+        . "${SHELL_REPO_DIR}/core/ui.sh" 2> "/dev/null" || true
+        . "${SHELL_REPO_DIR}/core/elevate.sh" 2> "/dev/null" || true
+        . "${SHELL_REPO_DIR}/core/path.sh" 2> "/dev/null" || true
+        [ -f "${SHELL_REPO_DIR}/library/hypervisor.sh" ] && . "${SHELL_REPO_DIR}/library/hypervisor.sh" 2> "/dev/null" || true
+        if [ "$(uname -s 2> "/dev/null")" = "FreeBSD" ]; then
+            [ -f "${SHELL_REPO_DIR}/target/freebsd/compat.sh" ] && . "${SHELL_REPO_DIR}/target/freebsd/compat.sh" 2> "/dev/null" || true
+            [ -f "${SHELL_REPO_DIR}/target/freebsd/bhyve.sh" ] && . "${SHELL_REPO_DIR}/target/freebsd/bhyve.sh" 2> "/dev/null" || true
+        fi
+        . "${SHELL_REPO_DIR}/core/runtime.sh"
+        runtime-exec "$@"
+    '
+    command sh -c "$script" _ $argv
+end
+alias rt="runtime-exec"
+
+function runtime -d "Controla e inspeciona SHELL_RUNTIME na sessão Fish"
+    set -l sub (if test (count $argv) -gt 0; echo "$argv[1]"; else; echo "status"; end)
+    switch $sub
+        case -h --help help status exec
+            set -l script '
+                . "${SHELL_REPO_DIR}/core/detect.sh" 2> "/dev/null" || true
+                . "${SHELL_REPO_DIR}/core/ui.sh" 2> "/dev/null" || true
+                . "${SHELL_REPO_DIR}/core/elevate.sh" 2> "/dev/null" || true
+                . "${SHELL_REPO_DIR}/core/path.sh" 2> "/dev/null" || true
+                [ -f "${SHELL_REPO_DIR}/library/hypervisor.sh" ] && . "${SHELL_REPO_DIR}/library/hypervisor.sh" 2> "/dev/null" || true
+                if [ "$(uname -s 2> "/dev/null")" = "FreeBSD" ]; then
+                    [ -f "${SHELL_REPO_DIR}/target/freebsd/compat.sh" ] && . "${SHELL_REPO_DIR}/target/freebsd/compat.sh" 2> "/dev/null" || true
+                    [ -f "${SHELL_REPO_DIR}/target/freebsd/bhyve.sh" ] && . "${SHELL_REPO_DIR}/target/freebsd/bhyve.sh" 2> "/dev/null" || true
+                fi
+                . "${SHELL_REPO_DIR}/core/runtime.sh"
+                runtime "$@"
+            '
+            command sh -c "$script" _ $argv
+            return $status
+    end
+
+    set -l norm (command sh -c '. "${SHELL_REPO_DIR}/core/runtime.sh" && _runtime_normalize "$1" && printf "%s\n" "${_RT_NORM}"' _ "$sub")
+    if test -z "$norm"
+        _ui_err "Modo de runtime inválido '$sub'. Execute 'runtime --help' para listar opções."
+        return 1
+    end
+    set -gx SHELL_RUNTIME "$norm"
+    command sh -c '. "${SHELL_REPO_DIR}/core/ui.sh" 2> "/dev/null" || true; [ -f "${SHELL_REPO_DIR}/target/freebsd/compat.sh" ] && . "${SHELL_REPO_DIR}/target/freebsd/compat.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/core/runtime.sh"; runtime "$@"' _ $argv
+end
+
+function agy-native -d "Executa agy diretamente no host"
+    command agy $argv
+end
+
+function agy-compat -d "Executa agy no FreeBSD Linuxulator com tuning"
+    command sh -c '. "${SHELL_REPO_DIR}/core/ui.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/core/detect.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/core/path.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/target/freebsd/compat.sh" && agy-compat "$@"' _ $argv
+end
+alias agy-cp="agy-compat"
+
+function agy-bhyve -d "Executa agy na VM Linux Bhyve"
+    command sh -c '. "${SHELL_REPO_DIR}/core/ui.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/core/elevate.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/target/freebsd/bhyve.sh" && agy-bhyve "$@"' _ $argv
+end
+alias agy-lx="agy-bhyve"
+
+function agy-container -d "Executa agy em container isolado"
+    runtime-exec -m container -- agy $argv
+end
+alias agy-ct="agy-container"
+
+function agy -d "Despachante universal do Antigravity CLI"
+    set -l host_os (command uname -s 2>/dev/null)
+    set -l cur_rt (if set -q SHELL_RUNTIME; echo "$SHELL_RUNTIME"; else; echo "auto"; end)
+    if test "$host_os" != "FreeBSD"; and contains -- "$cur_rt" auto default native ""
+        command agy $argv
+        return $status
+    end
+    command sh -c '
+        . "${SHELL_REPO_DIR}/core/detect.sh" 2> "/dev/null" || true
+        . "${SHELL_REPO_DIR}/core/ui.sh" 2> "/dev/null" || true
+        . "${SHELL_REPO_DIR}/core/elevate.sh" 2> "/dev/null" || true
+        . "${SHELL_REPO_DIR}/core/path.sh" 2> "/dev/null" || true
+        [ -f "${SHELL_REPO_DIR}/library/hypervisor.sh" ] && . "${SHELL_REPO_DIR}/library/hypervisor.sh" 2> "/dev/null" || true
+        if [ "$(uname -s 2> "/dev/null")" = "FreeBSD" ]; then
+            [ -f "${SHELL_REPO_DIR}/target/freebsd/compat.sh" ] && . "${SHELL_REPO_DIR}/target/freebsd/compat.sh" 2> "/dev/null" || true
+            [ -f "${SHELL_REPO_DIR}/target/freebsd/bhyve.sh" ] && . "${SHELL_REPO_DIR}/target/freebsd/bhyve.sh" 2> "/dev/null" || true
+        fi
+        . "${SHELL_REPO_DIR}/core/runtime.sh"
+        agy "$@"
+    ' _ $argv
+end
+
+alias a="agy"
+alias aa="agy --dangerously-skip-permissions"
+alias ad="agy --dangerously-skip-permissions"
+alias agy-continue="agy -c"
+alias agyc="agy -c"
+alias agy-return="agy -c"
+alias agyr="agy -c"
+alias agy-auto="agy --dangerously-skip-permissions"
+alias agy-danger="agy --dangerously-skip-permissions"
+alias agya="agy --dangerously-skip-permissions"
+alias agyd="agy --dangerously-skip-permissions"
+alias agy-continue-auto="agy -c --dangerously-skip-permissions"
+alias agy-continue-danger="agy -c --dangerously-skip-permissions"
+alias agy-return-auto="agy -c --dangerously-skip-permissions"
+alias agy-return-danger="agy -c --dangerously-skip-permissions"
+alias agyca="agy -c --dangerously-skip-permissions"
+alias agycd="agy -c --dangerously-skip-permissions"
+alias agyra="agy -c --dangerously-skip-permissions"
+alias agyrd="agy -c --dangerously-skip-permissions"

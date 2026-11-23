@@ -13,13 +13,13 @@ Guia operacional para estender, refatorar e auditar o repositório **Universal S
 
 ## 1. Mapeamento de Camadas
 
-| Camada         | Diretório  | Papel & Responsabilidade                                                                                                   | Exemplos                                                                |
-| :------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| **Núcleo**     | `core/`    | 9 módulos: fundação (`detect`, `ui`, `elevate`, `perms`, `path`), runtime (`environment`, `userland`, `vault`) e `deploy`. | `_detect_os`, `_ui_ok`, `_as_root`, `userland`, `u`, `l`, `g`, `r`, `p` |
-| **Biblioteca** | `library/` | 5 dispatchers de domínio (`desktop`, `system`, `functions`, `ecosystem`, `hypervisor`) e subpastas.                        | `update-git`, `update-all`, `pf-status`, `fb`, `lx`, `gui`, `wm`        |
-| **Contextos**  | `context/` | Perfis (`desktop`, `server`, `container` — WSL integrado) divididos em `common.sh` e `<os>.sh`.                            | `ports`/`pts`, `svc`, temas GUI                                         |
-| **Targets**    | `target/`  | Especializações por SO (`linux`, `freebsd`, `windows`, `openbsd`, `netbsd`, `illumos`, `macos`) e `common/`.               | `PROMPT_OS_*`, `bhyve.sh`, `fish/`, `pwsh`/`nu`/`cmd`                   |
-| **Temas**      | `theme/`   | Renderização visual de prompts (`zsh.sh`, `bash.sh`, `sh.sh`, `ksh.sh`) e estilos `pty/` + `tty/`.                         | Prompt 1–3 linhas Nerd Fonts, fallback TTY, Git/Got                     |
+| Camada         | Diretório  | Papel & Responsabilidade                                                                                                               | Exemplos                                                         |
+| :------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| **Núcleo**     | `core/`    | 10 módulos: fundação (`detect`, `ui`, `elevate`, `perms`, `path`), runtime (`environment`, `userland`, `runtime`, `vault`) e `deploy`. | `_detect_os`, `_ui_ok`, `userland`, `runtime`, `rt`, `agy`       |
+| **Biblioteca** | `library/` | 5 dispatchers de domínio (`desktop`, `system`, `functions`, `ecosystem`, `hypervisor`) e subpastas.                                    | `update-git`, `update-all`, `pf-status`, `fb`, `lx`, `gui`, `wm` |
+| **Contextos**  | `context/` | Perfis (`desktop`, `server`, `container` — WSL integrado) divididos em `common.sh` e `<os>.sh`.                                        | `ports`/`pts`, `svc`, temas GUI                                  |
+| **Targets**    | `target/`  | Especializações por SO (`linux`, `freebsd`, `windows`, `openbsd`, `netbsd`, `illumos`, `macos`) e `common/`.                           | `PROMPT_OS_*`, `bhyve.sh`, `fish/`, `pwsh`/`nu`/`cmd`            |
+| **Temas**      | `theme/`   | Renderização visual de prompts (`zsh.sh`, `bash.sh`, `sh.sh`, `ksh.sh`) e estilos `pty/` + `tty/`.                                     | Prompt 1–3 linhas Nerd Fonts, fallback TTY, Git/Got              |
 
 ---
 
@@ -35,7 +35,7 @@ Guia operacional para estender, refatorar e auditar o repositório **Universal S
 | **NetBSD**          |         `zsh`, `bash`         | `sh` (`ash`) rejeita hífens; sessões promovidas para `zsh`/`bash`.       |
 | **Windows (MSYS2)** |         `zsh`, `bash`         | Emulação POSIX sobre NT (`fork()` 20–60ms); zero subshells no boot.      |
 
-Além da matriz POSIX, o repositório inclui runtime multiplataforma **Fish** (`target/common/fish/`, com `SHELL_USERLAND` isolado em `conf.d/00-shell-userland.fish`) e targets nativos Windows (`pwsh`, `nu`, `cmd`). Precedência canônica: `zsh` > `bash` > `sh`/`ksh` > `fish`.
+Além da matriz POSIX, o repositório inclui runtime multiplataforma **Fish** (`target/common/fish/`, com `SHELL_USERLAND` e `SHELL_RUNTIME` isolados em `conf.d/00-shell-*.fish`) e targets nativos Windows (`pwsh`, `nu`, `cmd`). Precedência canônica: `zsh` > `bash` > `sh`/`ksh` > `fish`.
 
 ---
 

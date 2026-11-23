@@ -2048,8 +2048,110 @@ if ($script:ModernToolPaths.ContainsKey('zoxide')) {
 $global:_ShellCoreLoaded = $true
 
 ### ================================
-### GOOGLE ANTIGRAVITY CLI ALIASES
+### UNIVERSAL RUNTIME & AGY DISPATCH
 ### ================================
+
+function _Get-ShellRuntimeNormalized {
+	param([string]$Mode = $(if ($env:SHELL_RUNTIME) { $env:SHELL_RUNTIME } else { "auto" }))
+	switch ($Mode.ToLowerInvariant()) {
+		{ $_ -in @("auto", "default") } { return "auto" }
+		"native" { return "native" }
+		{ $_ -in @("compat", "msys2", "msys", "linuxulator", "rosetta") } { return "msys2" }
+		{ $_ -in @("container", "vm", "wsl", "wsl2", "bhyve", "kvm", "qemu", "vz", "hvf", "lima", "orb", "orbstack", "colima", "vmm", "nvmm", "incus", "podman", "jail", "jails", "bastille", "zone", "zones") } { return "wsl" }
+		{ $_ -in @("hyperv", "hyper-v") } { return "hyperv" }
+		default { return $null }
+	}
+}
+
+function agy-native {
+	$cmd = Get-Command -Name "agy" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+	if (-not $cmd) { Write-Error "Binário 'agy' não encontrado no PATH."; return 127 }
+	& $cmd.Source @args
+}
+
+function agy-wsl {
+	if (-not (Get-Command "wsl.exe" -CommandType Application -ErrorAction SilentlyContinue)) {
+		Write-Error "wsl.exe não encontrado para backend WSL."
+		return 1
+	}
+	& wsl.exe --cd "$PWD" -- agy @args
+}
+
+function runtime-exec {
+	$mode = $null
+	$cmdArgs = @($args)
+	if ($cmdArgs.Count -gt 0 -and ($cmdArgs[0] -like "-m=*" -or $cmdArgs[0] -like "--mode=*")) {
+		$mode = ($cmdArgs[0] -split "=", 2)[1]
+		$cmdArgs = if ($cmdArgs.Count -gt 1) { @($cmdArgs[1..($cmdArgs.Count - 1)]) } else { @() }
+	} elseif ($cmdArgs.Count -ge 2 -and ($cmdArgs[0] -eq "-m" -or $cmdArgs[0] -eq "--mode")) {
+		$mode = $cmdArgs[1]
+		$cmdArgs = if ($cmdArgs.Count -gt 2) { @($cmdArgs[2..($cmdArgs.Count - 1)]) } else { @() }
+	}
+	if ($cmdArgs.Count -gt 0 -and $cmdArgs[0] -eq "--") {
+		$cmdArgs = if ($cmdArgs.Count -gt 1) { @($cmdArgs[1..($cmdArgs.Count - 1)]) } else { @() }
+	}
+	if ($cmdArgs.Count -eq 0) { Write-Error "Uso: runtime-exec [-m <modo>] <comando> [args...]"; return 1 }
+	$resolved = _Get-ShellRuntimeNormalized -Mode $(if ($mode) { $mode } elseif ($env:SHELL_RUNTIME) { $env:SHELL_RUNTIME } else { "auto" })
+	if (-not $resolved) { Write-Error "Modo de runtime inválido."; return 1 }
+	$bin = $cmdArgs[0]
+	$rest = if ($cmdArgs.Count -gt 1) { @($cmdArgs[1..($cmdArgs.Count - 1)]) } else { @() }
+	if ($resolved -eq "wsl") {
+		& wsl.exe --cd "$PWD" -- $bin @rest
+	} elseif ($resolved -eq "hyperv") {
+		if ($env:HYPERV_HOST_IP -and $env:HYPERV_HOST_USER) {
+			& ssh "$($env:HYPERV_HOST_USER)@$($env:HYPERV_HOST_IP)" $bin @rest
+		} else {
+			Write-Error "Backend hyperv sem HYPERV_HOST_IP/HYPERV_HOST_USER configurado."
+			return 1
+		}
+	} else {
+		& $bin @rest
+	}
+}
+Set-Alias "rt" "runtime-exec" -Force -Option AllScope
+
+function runtime {
+	param([string]$Action = "status")
+	$extra = @($args)
+	if ($Action -eq "-h" -or $Action -eq "--help" -or $Action -eq "help") {
+		Write-Output "Uso: runtime [auto|native|compat|msys2|wsl|vm|container|hyperv|status|exec <cmd>...]"
+		return
+	}
+	if ($Action -eq "exec") {
+		runtime-exec @extra
+		return
+	}
+	if ($Action -eq "status") {
+		$cur = if ($env:SHELL_RUNTIME) { $env:SHELL_RUNTIME } else { "auto" }
+		$res = _Get-ShellRuntimeNormalized -Mode $cur
+		$tier = if ($res -in @("wsl", "hyperv")) { "vm" } elseif ($res -eq "msys2") { "compat" } else { "native" }
+		$agyTarget = if ($res -eq "wsl") { "agy-wsl" } elseif ($res -eq "hyperv") { "runtime-exec -m hyperv agy" } else { "agy-native" }
+		Write-Output "Runtime configurado: $cur"
+		Write-Output "Sistema operacional: windows"
+		Write-Output "Camada resolvida:    $tier ($res)"
+		Write-Output "Despacho agy():      $agyTarget"
+		Write-Output "Modos nesta plataforma: auto, native, compat (msys2), vm (wsl, hyperv)"
+		return
+	}
+	$norm = _Get-ShellRuntimeNormalized -Mode $Action
+	if (-not $norm) {
+		Write-Error "Modo de runtime inválido '$Action'."
+		return 1
+	}
+	$env:SHELL_RUNTIME = if ($Action.ToLowerInvariant() -eq "default") { "auto" } else { $Action.ToLowerInvariant() }
+	Write-Output "SHELL_RUNTIME alternado para '$($env:SHELL_RUNTIME)' ($norm)"
+}
+
+function agy {
+	$res = _Get-ShellRuntimeNormalized
+	if ($res -eq "wsl") {
+		agy-wsl @args
+	} elseif ($res -eq "hyperv") {
+		runtime-exec -m hyperv -- agy @args
+	} else {
+		agy-native @args
+	}
+}
 
 Set-Alias "a" "agy" -Force -Option AllScope
 

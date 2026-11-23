@@ -13,6 +13,7 @@
 | **Shells Nativos**      | 🟢 Estável  | Zsh, Bash, POSIX sh (FreeBSD), KornShell (OpenBSD)                                                           |
 | **Shells Alternativos** | 🟢 Estável  | PowerShell 7+, NuShell, CMD (Clink), Fish Shell (`target/common/fish/`)                                      |
 | **Latência & Boot**     | 🟢 Estável  | Latência rigorosamente < 16ms / 64ms em todas as plataformas                                                 |
+| **Runtime Engine**      | 🟢 Estável  | `SHELL_RUNTIME` (`core/runtime.sh`), `runtime-exec`/`rt` e despacho multi-SO (`agy-*`)                       |
 | **Módulos Comuns**      | 🟢 Estável  | Simetria modular em `target/common/` (`bash.sh`, `ksh.sh`, `sh.sh`, `zsh.sh`, `fish/*.fish`, `session.sh`)   |
 | **Resiliência TTY**     | 🟢 Estável  | Detecção de console puro, locale soberano UTF-8 e rendering adaptativo pill/micro                            |
 | **Paridade Windows**    | 🟢 Estável  | Executáveis defensivos (winget/scoop/choco), PowerShell 5.1/7 e NuShell                                      |
@@ -43,6 +44,7 @@
 - **Auto-Cura Reentrante de Perfis Físicos:** Sincronização cruzada automática entre perfis de PowerShell, NuShell e Clink via `upsh` e `resh` sem qualquer comando manual.
 - **Higienização Pré-Pull de Editores:** Limpeza defensiva de stubs locais (`usr/local/`) em `Update-Editors` antes de merges fast-forward.
 - **Paridade UTF-8 no Git:** Configuração universal `core.quotepath = false` contra sequências octais de escape em caracteres acentuados.
+- **Motor Universal de Runtime (`SHELL_RUNTIME`):** 3º eixo ortogonal multi-SO (`core/runtime.sh`, `--runtime`, `runtime`, `runtime-exec`/`rt`) e wrapper Linuxulator genérico `linux-compat` (`agy-compat` com detecção dinâmica de E-cores via `kern.sched.topology_spec`, `agy-bhyve`/`agy-lx`, `agy-container`, `agy-kvm`, `agy-vz`, `agy-wsl` e paridade em Fish, PowerShell, NuShell e CMD).
 - **Zero Pendências:** Toda a suíte de scripts, ganchos e documentações está concluída e auditada.
 - **Sincronização:** Total alinhamento com os 22 Princípios de Engenharia UNIX do Universal Environment.
 

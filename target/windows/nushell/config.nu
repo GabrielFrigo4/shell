@@ -746,8 +746,62 @@ def --wrapped t [...rest] {
 }
 
 ### ================================
-### GOOGLE ANTIGRAVITY CLI ALIASES
+### UNIVERSAL RUNTIME & AGY DISPATCH
 ### ================================
+
+def _runtime_normalize [mode?: string] {
+	let m = ($mode | default ($env.SHELL_RUNTIME? | default "auto") | str downcase)
+	if ($m in ["auto", "default"]) {
+		"auto"
+	} else if ($m == "native") {
+		"native"
+	} else if ($m in ["compat", "msys2", "msys", "linuxulator", "rosetta"]) {
+		"msys2"
+	} else if ($m in ["container", "vm", "wsl", "wsl2", "bhyve", "kvm", "qemu", "vz", "hvf", "lima", "orb", "orbstack", "colima", "vmm", "nvmm", "incus", "podman", "jail", "jails", "bastille", "zone", "zones"]) {
+		"wsl"
+	} else if ($m in ["hyperv", "hyper-v"]) {
+		"hyperv"
+	} else {
+		""
+	}
+}
+
+def --wrapped agy-native [...rest] {
+	^agy ...$rest
+}
+
+def --wrapped agy-wsl [...rest] {
+	let win_pwd = ($env.PWD | str trim)
+	^wsl.exe --cd $win_pwd -- agy ...$rest
+}
+
+def --env --wrapped runtime [...rest] {
+	let action = if ($rest | is-empty) { "status" } else { $rest | first | str downcase }
+	if ($action in ["-h", "--help", "help"]) {
+		print "Uso: runtime [auto|native|compat|msys2|wsl|vm|container|hyperv|status]"
+		return
+	}
+	if ($action == "status") {
+		let cur = ($env.SHELL_RUNTIME? | default "auto")
+		let res = (_runtime_normalize $cur)
+		print $"Runtime configurado: ($cur)\nSistema operacional: windows\nBackend resolvido:   ($res)"
+		return
+	}
+	let norm = (_runtime_normalize $action)
+	if ($norm | is-empty) {
+		error make { msg: $"Modo de runtime inválido: ($action)" }
+	}
+	$env.SHELL_RUNTIME = (if ($action == "default") { "auto" } else { $action })
+}
+
+def --wrapped agy [...rest] {
+	let res = (_runtime_normalize)
+	if ($res == "wsl") {
+		agy-wsl ...$rest
+	} else {
+		agy-native ...$rest
+	}
+}
 
 alias a = agy;
 

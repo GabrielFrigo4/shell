@@ -13,7 +13,7 @@ flowchart TD
     RC["🐚 Entrypoint (shell.sh / RC)"] --> CORE_BASE["⚙️ 1. core/{detect,ui,elevate,perms,path}.sh"]
     CORE_BASE --> LIB_DISP["📚 2. library/*.sh (desktop.sh apenas em desktop)"]
     LIB_DISP --> T_ENV["⚙️ 3. target/{OS}/environment.sh"]
-    T_ENV --> C_ENV["⚙️ 4. core/{environment,userland}.sh"]
+    T_ENV --> C_ENV["⚙️ 4. core/{environment,userland,runtime}.sh"]
     C_ENV --> C_VAULT["🔐 5. core/vault.sh (~/.local/share/vault)"]
     C_VAULT --> CTX["🎯 6. context/{CONTEXT}/{common,OS}.sh"]
     CTX --> T_TARGET["🎨 7. target/{OS}/{SHELL}/prompt.sh ➔ theme/{SHELL}.sh"]
@@ -24,7 +24,7 @@ flowchart TD
 1. **`core/` Fundação (`detect`, `ui`, `elevate`, `perms`, `path`):** Carrega o motor de detecção e cache, emissão semântica `_ui_*`, escalonamento `_as_root`, manipulação de `$PATH` e `_has_bin`/`_resolve_bin`. Em seguida, `_self_heal_perms` (e o `_install_repo_perms` no `install.sh`) assegura `0755` apenas nos entrypoints com `#!` (`shell.sh`, `init.sh`, `install.sh`, `benchmark.sh`, `.githooks/*` e `.scripts/*`), mantendo `0644` em todas as bibliotecas carregadas via `source` (`.`) e suportando diretórios `.git` e gitlinks de submódulos.
 2. **`library/` Dispatchers & Lazy Desktop:** Carrega os dispatchers de domínio (`functions.sh`, `system.sh`, `ecosystem.sh`, `hypervisor.sh`) e carrega `library/desktop.sh` **exclusivamente** quando `SHELL_CONTEXT=desktop` (carregando `desktop/{detect,theme,emacs,apps}.sh` e registrando wrappers _lazy_ para `desktop/{device,kiosk,session}.sh`).
 3. **`target/{OS}/environment.sh`:** Aplica caminhos e tunings nativos do SO (incluindo segregação `--userland` como `/usr/gnu/bin` e `MANPATH` no illumos).
-4. **`core/environment.sh` & `core/userland.sh`:** Exporta `PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"` em todos os contextos, configura `_shell_ls` (com detecção de TTY vs pipe), `COLORTERM`, `EDITOR`/`VISUAL` e aliases universais, aplicando em seguida o motor dual-mode `--userland=default|bsd|gnu` via `core/userland.sh` (`core/deploy.sh` permanece exclusivo do `install.sh`).
+4. **`core/environment.sh`, `core/userland.sh` & `core/runtime.sh`:** Exporta `PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"` em todos os contextos, configura `_shell_ls` (com detecção de TTY vs pipe), `COLORTERM`, `EDITOR`/`VISUAL` e aliases universais, aplicando em seguida o motor dual-mode `--userland=default|bsd|gnu` via `core/userland.sh` e registrando com zero forks no boot o despachante multi-SO `--runtime=auto|native|compat|container|vm` via `core/runtime.sh` (`core/deploy.sh` permanece exclusivo do `install.sh`).
 5. **`core/vault.sh`:** Se `~/.local/share/vault` (ou fallback em `$VAULT_DIR`) existir, injeta silenciosamente variáveis de ambiente privadas e chaves SSH sob carregamento _lazy_.
 6. **`context/{CONTEXT}/{common,OS}.sh`:** Aplica variáveis e especializações do perfil ativo (`desktop`, `server`, `container` — com extensão `wsl.sh` quando aplicável). Em `desktop/common.sh`, aplica `_desktop_apply_theme_context` (de `library/desktop/theme.sh`) sem carregar as 5.600+ linhas de `library/desktop/session.sh` no boot.
 7. **`target/{OS}/{SHELL}/prompt.sh` & `theme/{SHELL}.sh`:** Carrega o motor visual do shell e as regras de `target/common/{SHELL}/`. No Fish, o fluxo espelhado parte de `target/common/fish/config.fish` (`ui.fish`, `prompt.fish`, `aliases.fish`).
@@ -56,6 +56,12 @@ Em conformidade com a filosofia UNIX:
 
 - **Camadas Base (`library/`, `core/`):** Escritas em estrita conformidade com o padrão **POSIX sh**. Devem rodar no `sh` nativo do FreeBSD sem nenhuma dependência de extensões do GNU Bash.
 - **Segregação Userland (`--userland=default|bsd|gnu`):** Em modo `default` ou `bsd`, diretórios GNU (`gnubin` / `/usr/gnu/bin`) não são inseridos à frente do `$PATH`, preservando ferramentas nativas de BSD/illumos (`ls`, `stat`, `sed`). Em modo `gnu`, diretórios GNU reais assumem prioridade (mantendo `~/.local/bin` na liderança), acompanhados de cache dinâmico de aliases `g*` validados por `--version` e `_shell_ls` via `gls`. O `install.sh` persiste `export SHELL_USERLAND` em `~/.profile`, `/root/.profile` e `~/.config/fish/conf.d/00-shell-userland.fish` (sem mutar o symlink de `config.fish`).
+- **Motor Universal de Runtime (`--runtime=auto|native|compat|container|vm`):** 3º eixo ortogonal ao lado de `SHELL_CONTEXT` e `SHELL_USERLAND`, implementado em `core/runtime.sh` com **zero forks no boot** e persistido via `install.sh` em `~/.zshrc`/`~/.bashrc`/`~/.profile` e `~/.config/fish/conf.d/00-shell-runtime.fish`. Mapeia camadas semânticas universais (`auto`, `native`, `compat`, `container`, `vm`) e tecnologias explícitas para cada uma das 7 plataformas homologadas:
+    - **FreeBSD:** `auto` → `linuxulator` (`agy-compat` / `linux-compat`, com fallback para `agy-bhyve` sem binário local); `native`; `compat` (`linuxulator`); `container` (`jail` BastilleBSD); `vm` (`bhyve`).
+    - **Linux:** `auto`/`native`; `compat` (`wine` para `.exe`); `container` (`incus`, `podman`); `vm` (`kvm`/QEMU).
+    - **macOS:** `auto`/`native`; `compat` (`rosetta` via `arch -x86_64`); `container` (Apple `container`/`podman`/`docker`); `vm` (`vz` Apple Virtualization.framework via OrbStack/Lima/Colima).
+    - **Windows:** `auto`/`native`; `compat` (`msys2`); `vm`/`container` (`wsl` / `hyperv`).
+    - **OpenBSD / NetBSD / illumos:** `auto`/`native`, além de `vmm` (OpenBSD), `nvmm` + `linuxulator` (NetBSD) e `lx` / `zone` / `bhyve` (illumos).
 - **Prompts Especializados (`theme/` & `target/common/fish/`):**
     - **Zsh (`theme/zsh.sh`):** Utiliza `PROMPT_SUBST` com variáveis globais protegidas `_theme_ps1_*` e escape `%` ➔ `%%` para prevenir injeção de comandos/formatos sem perder glifos Nerd Font (`U+E000..U+F8FF`), além de autocompletion com menu interativo e hooks `precmd`.
     - **Bash (`theme/bash.sh`):** Protege expansões dinâmicas verificando `shopt -q promptvars` via variáveis `_theme_ps1_*` e delimitação `\[...\]` para cálculo exato no Readline.

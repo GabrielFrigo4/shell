@@ -1009,6 +1009,7 @@ local aliases = {
 	-- --------------------------------
 	-- GOOGLE ANTIGRAVITY CLI
 	-- --------------------------------
+	["agy-wsl"] = [[wsl.exe --cd "%CD%" -- agy]],
 	["a"] = [[agy]],
 	["aa"] = [[agy --dangerously-skip-permissions]],
 	["ad"] = [[agy --dangerously-skip-permissions]],

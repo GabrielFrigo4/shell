@@ -173,7 +173,7 @@ linux-host() {
 	return "${_exit_code}"
 }
 
-agy-lx() {
+agy-bhyve() {
 	if ! _bhyve_ssh_prepare; then
 		_bhyve_cleanup_vars
 		return 1
@@ -195,5 +195,6 @@ agy-lx() {
 ### --------------------------------
 ### ALIASES
 ### --------------------------------
+alias agy-lx="agy-bhyve"
 alias debian="linux"
 alias deb="linux"
