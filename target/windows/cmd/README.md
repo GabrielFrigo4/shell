@@ -52,7 +52,8 @@ sh install.sh -s cmd
 | `upvt`                                                    | Atualiza o repositório privado Universal Vault                                 |
 | `vault-perms`                                             | Ajusta e endurece permissões de segurança do Vault (`icacls` / `chmod`)        |
 | `upsh`                                                    | Atualiza o repositório Universal Shell                                         |
-| `upall`                                                   | Orquestra atualização de sistema (`upsys`), Profile, Vault e Editores          |
+| `upagy` / `update-agy`                                    | Atualiza o binário do Antigravity CLI (`agy update`)                           |
+| `upall`                                                   | Orquestra atualização de sistema (`upsys`), Profile, Vault, Editores e `upagy` |
 | `upget` / `upscp` / `upcho`                               | Atualizadores de pacotes (Winget, Scoop e Chocolatey)                          |
 | `upsys`                                                   | Atualiza Winget, Scoop e Chocolatey em lote                                    |
 | `clean-system` / `cleansys` / `clearsys` / `clear-system` | Limpeza de caches de pacotes e dependências obsoletas (Scoop, Chocolatey)      |

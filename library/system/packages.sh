@@ -157,6 +157,100 @@ update-slackpkg() {
 }
 
 ### --------------------------------
+### ANTIGRAVITY CLI
+### --------------------------------
+update-agy() {
+	local _mode="update" _arg="" _agy_bin="" _cand="" _os="" _need_root=0 _agy_dir="" _agy_ver="" _ret=0 _esc_bin=""
+	for _arg in "$@"; do
+		case "${_arg}" in
+			--help|-h)
+				cat <<- 'EOF'
+				Uso: update-agy [opções] (alias: upagy)
+
+				Atualiza o binário do Antigravity CLI (agy update), elevando privilégios quando necessário.
+
+				Opções:
+				  -s, --status    Exibe a versão atual e o caminho do binário sem atualizar
+				  -n, --dry-run   Simula o comando de atualização sem executá-lo
+				  -h, --help      Exibe esta ajuda
+				EOF
+				return 0
+				;;
+			--status|-s)  _mode="status" ;;
+			--dry-run|-n) _mode="dry-run" ;;
+		esac
+	done
+
+	if command -v _compat_resolve_bin > "/dev/null" 2>&1; then
+		_agy_bin="$(_compat_resolve_bin "agy" 2> "/dev/null" || true)"
+	fi
+	if [ -z "${_agy_bin}" ] && command -v _resolve_bin > "/dev/null" 2>&1; then
+		_agy_bin="$(_resolve_bin "agy" 2> "/dev/null" || true)"
+	fi
+	if [ -z "${_agy_bin}" ]; then
+		for _cand in "/usr/local/bin/agy" "${HOME}/.gemini/antigravity-cli/bin/agy" "${HOME}/.local/bin/agy"; do
+			if [ -f "${_cand}" ] && [ -x "${_cand}" ]; then
+				_agy_bin="${_cand}"
+				break
+			fi
+		done
+	fi
+
+	if [ -z "${_agy_bin}" ] || [ ! -x "${_agy_bin}" ]; then
+		_ui_err "Antigravity CLI (agy) não encontrado no sistema."
+		return 127
+	fi
+
+	_os="${_DETECTED_OS:-$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" || echo unknown)}"
+	if [ "${_os}" != "windows" ] && [ "${EUID:-$(id -u 2> "/dev/null" || echo 1000)}" -ne 0 ]; then
+		_agy_dir="${_agy_bin%/*}"
+		[ -z "${_agy_dir}" ] && _agy_dir="/"
+		if [ ! -w "${_agy_bin}" ] || [ ! -w "${_agy_dir}" ]; then
+			_need_root=1
+		fi
+	fi
+
+	if [ "${_mode}" = "status" ]; then
+		if [ "${_os}" = "freebsd" ]; then
+			_agy_ver="$(env "GODEBUG=${COMPAT_GODEBUG:-netdns=go}" "${_agy_bin}" --version 2> "/dev/null" | head -n 1 || true)"
+		else
+			_agy_ver="$("${_agy_bin}" --version 2> "/dev/null" | head -n 1 || true)"
+		fi
+		_ui_ok "Antigravity CLI (agy): ${_agy_ver:-versão desconhecida} (${_agy_bin})"
+		return 0
+	elif [ "${_mode}" = "dry-run" ]; then
+		if [ "${_need_root}" -eq 1 ]; then
+			_esc_bin="$(_detect_privilege_escalator 2> "/dev/null" || echo "doas/sudo")"
+			_ui_sub "[DRY-RUN] ${_esc_bin} ${_agy_bin} update"
+		else
+			_ui_sub "[DRY-RUN] ${_agy_bin} update"
+		fi
+		return 0
+	fi
+
+	_ui_step "Atualizando Antigravity CLI (${_agy_bin})..."
+	if [ "${_os}" = "freebsd" ]; then
+		if [ "${_need_root}" -eq 1 ]; then
+			_as_root env "GODEBUG=${COMPAT_GODEBUG:-netdns=go}" "${_agy_bin}" update || _ret=$?
+		else
+			env "GODEBUG=${COMPAT_GODEBUG:-netdns=go}" "${_agy_bin}" update || _ret=$?
+		fi
+	else
+		if [ "${_need_root}" -eq 1 ]; then
+			_as_root "${_agy_bin}" update || _ret=$?
+		else
+			"${_agy_bin}" update || _ret=$?
+		fi
+	fi
+
+	if [ "${_ret}" -ne 0 ]; then
+		_ui_err "Falha ao atualizar Antigravity CLI (código ${_ret})."
+		return "${_ret}"
+	fi
+	_ui_ok "Antigravity CLI (agy) atualizado com sucesso!"
+}
+
+### --------------------------------
 ### UPDATE SYSTEM
 ### --------------------------------
 update-system() {

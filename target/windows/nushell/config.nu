@@ -1646,6 +1646,35 @@ def upsh [
 	}
 }
 
+def upagy [
+	--status (-s)      # Exibe a versão atual e o caminho do binário
+	--dry-run (-n)     # Simula o comando de atualização sem executá-lo
+	...args: string
+] {
+	let agy_cmd = (which agy | where type == external | get -o 0)
+	if ($agy_cmd | is-empty) {
+		_ui_err "Antigravity CLI (agy) não encontrado no sistema."
+		return
+	}
+	let agy_bin = $agy_cmd.path
+	if ($status) {
+		let ver = (do -i { ^$agy_bin --version } | complete | get stdout | str trim)
+		_ui_ok $"Antigravity CLI \(agy\): (if ($ver | is-empty) { 'versão desconhecida' } else { $ver }) \(($agy_bin)\)"
+		return
+	}
+	if ($dry_run) {
+		_ui_sub $"[DRY-RUN] ($agy_bin) update"
+		return
+	}
+	_ui_step $"Atualizando Antigravity CLI \(($agy_bin)\)..."
+	^$agy_bin update
+	if ($env.LAST_EXIT_CODE? | default 0) == 0 {
+		_ui_ok "Antigravity CLI (agy) atualizado com sucesso!"
+	} else {
+		_ui_err "Falha ao atualizar Antigravity CLI."
+	}
+}
+
 def upall [
 	--status (-s)      # Executa auditoria e diagnóstico geral sem atualizar
 	--dry-run (-n)     # Simula a atualização de todos os componentes
@@ -1653,6 +1682,7 @@ def upall [
 ] {
 	let is_status = $status
 	let is_dry = $dry_run
+	let has_agy = ((which agy | where type == external | length) > 0)
 
 	if ($is_status) {
 		_ui_banner "Status Global do Ecossistema"
@@ -1660,6 +1690,7 @@ def upall [
 		upvt --status
 		upsh --status
 		uped --status
+		if ($has_agy) { upagy --status }
 		_ui_banner "Verificação de Status Concluída"
 		return
 	}
@@ -1669,6 +1700,7 @@ def upall [
 		upvt --dry-run
 		upsh --dry-run
 		uped --dry-run
+		if ($has_agy) { upagy --dry-run }
 		_ui_banner "Simulação Concluída"
 		return
 	}
@@ -1678,6 +1710,7 @@ def upall [
 	upvt
 	upsh
 	uped
+	if ($has_agy) { upagy }
 	clean-system
 	_ui_banner "Atualização Global Concluída com Sucesso"
 }
@@ -1694,6 +1727,7 @@ alias update-editors = uped;
 alias update-profile = uprc;
 alias update-vault = upvt;
 alias update-shell = upsh;
+alias update-agy = upagy;
 alias update-system = upsys;
 alias update-all = upall;
 alias u = upall;

@@ -1263,6 +1263,50 @@ Limpeza de caches de pacotes e dependências obsoletas no Windows.
 	_ui_ok "Limpeza do sistema concluída!"
 }
 
+function Update-Agy {
+	param(
+		[alias("s")][switch]$Status,
+		[alias("n")][switch]$DryRun,
+		[alias("h")][switch]$Help
+	)
+	if ($Help) {
+		Write-Host @"
+Uso: Update-Agy [-Status] [-DryRun] [-Help] (alias: upagy)
+
+Atualiza o binário do Antigravity CLI (agy update).
+
+Parâmetros:
+  -Status, -s        Exibe a versão atual e o caminho do binário
+  -DryRun, -n        Simula o comando de atualização sem executá-lo
+  -Help, -h          Exibe esta ajuda
+"@
+		return
+	}
+	$agyCmd = Get-Command agy -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+	if (-not $agyCmd) {
+		_ui_err "Antigravity CLI (agy) não encontrado no sistema."
+		return
+	}
+	$agyBin = $agyCmd.Source
+	if ($Status) {
+		$ver = (& $agyBin --version 2>$null | Select-Object -First 1)
+		if (-not $ver) { $ver = "versão desconhecida" }
+		_ui_ok "Antigravity CLI (agy): $ver ($agyBin)"
+		return
+	}
+	if ($DryRun) {
+		_ui_sub "[DRY-RUN] $agyBin update"
+		return
+	}
+	_ui_step "Atualizando Antigravity CLI ($agyBin)..."
+	& $agyBin update
+	if ($LASTEXITCODE -eq 0) {
+		_ui_ok "Antigravity CLI (agy) atualizado com sucesso!"
+	} else {
+		_ui_err "Falha ao atualizar Antigravity CLI (código $LASTEXITCODE)."
+	}
+}
+
 function Update-All {
 	param(
 		[alias("s")][switch]$Status,
@@ -1282,12 +1326,14 @@ Parâmetros:
 "@
 		return
 	}
+	$hasAgy = [bool](Get-Command agy -CommandType Application -ErrorAction SilentlyContinue)
 	if ($Status) {
 		_ui_banner "Status Global do Ecossistema"
 		Update-Profile -Status
 		Update-Vault -Status
 		Update-Shell -Status
 		Update-Editors -Status
+		if ($hasAgy) { Update-Agy -Status }
 		_ui_banner "Verificação de Status Concluída"
 		return
 	}
@@ -1297,6 +1343,7 @@ Parâmetros:
 		Update-Vault -DryRun
 		Update-Shell -DryRun
 		Update-Editors -DryRun
+		if ($hasAgy) { Update-Agy -DryRun }
 		_ui_banner "Simulação Concluída"
 		return
 	}
@@ -1306,6 +1353,7 @@ Parâmetros:
 	Update-Vault
 	Update-Shell
 	Update-Editors
+	if ($hasAgy) { Update-Agy }
 	Clean-System
 	_ui_banner "Atualização Global Concluída com Sucesso"
 }
@@ -1347,6 +1395,8 @@ Set-Alias "upget" "Update-Winget" -Force -Option AllScope
 Set-Alias "upscp" "Update-Scoop" -Force -Option AllScope
 Set-Alias "upcho" "Update-Choco" -Force -Option AllScope
 Set-Alias "upsys" "Update-System" -Force -Option AllScope
+Set-Alias "upagy" "Update-Agy" -Force -Option AllScope
+Set-Alias "update-agy" "Update-Agy" -Force -Option AllScope
 Set-Alias "upsh" "Update-Shell" -Force -Option AllScope
 Set-Alias "upmod" "Update-Module" -Force -Option AllScope
 Set-Alias "upwin" "Update-Windows" -Force -Option AllScope

@@ -221,6 +221,7 @@ update-all() {
 				  3. Universal Vault (~/.local/share/vault)
 				  4. Suíte de Editores (Emacs, Helix, NeoVim, Vim)
 				  5. Universal Profile (~/.local/share/profile)
+				  6. Antigravity CLI (agy)
 
 				Opções:
 				  -s, --status        Executa auditoria e diagnóstico geral sem atualizar
@@ -307,6 +308,11 @@ update-all() {
 	if [ -e "${HOME}/.local/share/profile/.git" ] || [ -e "${HOME}/.config/profile/.git" ]; then
 		echo ""
 		update-profile "$@"
+	fi
+
+	if { command -v _agy_has_local_bin > "/dev/null" 2>&1 && _agy_has_local_bin; } || [ -x "/usr/local/bin/agy" ] || [ -x "${HOME}/.gemini/antigravity-cli/bin/agy" ] || [ -x "${HOME}/.local/bin/agy" ]; then
+		echo ""
+		update-agy "$@"
 	fi
 
 	if [ "${_is_query}" -eq 1 ]; then

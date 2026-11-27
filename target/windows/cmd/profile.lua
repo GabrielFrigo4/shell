@@ -1990,6 +1990,49 @@ local function cmd_clean_system(args)
 	_ui_ok("Limpeza do sistema concluída!")
 end
 
+local function cmd_upagy(args)
+	local flags = args and trim(args) or ""
+	if flags:find("%-%-help") or flags:find("%-h") then
+		print("Uso: upagy [opções] (alias: update-agy)")
+		print("")
+		print("Atualiza o binário do Antigravity CLI (agy update).")
+		print("")
+		print("Opções:")
+		print("  -s, --status    Exibe a versão atual e o caminho do binário")
+		print("  -n, --dry-run   Simula o comando sem executar a atualização")
+		print("  -h, --help      Exibe esta ajuda")
+		return
+	end
+	if not has_cmd("agy") then
+		_ui_err("Antigravity CLI (agy) não encontrado no sistema.")
+		return
+	end
+	local path_pipe = io.popen([[where agy 2>nul]])
+	local agy_path = path_pipe and path_pipe:read("*l") or "agy"
+	if path_pipe then path_pipe:close() end
+	agy_path = trim(agy_path)
+	if flags:find("%-%-status") or flags:find("%-s") then
+		local ver_pipe = io.popen([[agy --version 2>nul]])
+		local ver = ver_pipe and ver_pipe:read("*l") or ""
+		if ver_pipe then ver_pipe:close() end
+		ver = trim(ver)
+		if ver == "" then ver = "versão desconhecida" end
+		_ui_ok("Antigravity CLI (agy): " .. ver .. " (" .. agy_path .. ")")
+		return
+	end
+	if flags:find("%-%-dry%-run") or flags:find("%-n") then
+		_ui_sub("[DRY-RUN] " .. agy_path .. " update")
+		return
+	end
+	_ui_step("Atualizando Antigravity CLI (" .. agy_path .. ")...")
+	local ok = os.execute([[agy update]])
+	if ok == 0 or ok == true then
+		_ui_ok("Antigravity CLI (agy) atualizado com sucesso!")
+	else
+		_ui_err("Falha ao atualizar Antigravity CLI.")
+	end
+end
+
 local function cmd_upall(args)
 	local flags = args and trim(args) or ""
 	if flags:find("%-%-help") or flags:find("%-h") then
@@ -2005,6 +2048,7 @@ local function cmd_upall(args)
 	end
 	local is_status = flags:find("%-%-status") or flags:find("%-s")
 	local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
+	local has_agy = has_cmd("agy")
 
 	if is_status then
 		_ui_banner("Status Global do Ecossistema")
@@ -2012,6 +2056,7 @@ local function cmd_upall(args)
 		cmd_upvt(args)
 		cmd_upsh(args)
 		cmd_uped(args)
+		if has_agy then cmd_upagy(args) end
 		_ui_banner("Verificação de Status Concluída")
 		return
 	end
@@ -2021,6 +2066,7 @@ local function cmd_upall(args)
 		cmd_upvt(args)
 		cmd_upsh(args)
 		cmd_uped(args)
+		if has_agy then cmd_upagy(args) end
 		_ui_banner("Simulação Concluída")
 		return
 	end
@@ -2030,6 +2076,7 @@ local function cmd_upall(args)
 	cmd_upvt()
 	cmd_upsh()
 	cmd_uped()
+	if has_agy then cmd_upagy() end
 	cmd_clean_system()
 	_ui_banner("Atualização Global Concluída com Sucesso")
 end
@@ -2060,6 +2107,8 @@ local updater_commands = {
 	["update-shell"] = cmd_upsh,
 	["upsys"] = cmd_upsys,
 	["update-system"] = cmd_upsys,
+	["upagy"] = cmd_upagy,
+	["update-agy"] = cmd_upagy,
 	["upall"] = cmd_upall,
 	["update-all"] = cmd_upall,
 	["u"] = cmd_upall,
