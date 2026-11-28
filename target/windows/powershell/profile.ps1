@@ -370,6 +370,101 @@ function Update-Windows {
 	_ui_ok "Windows Update finalizado!"
 }
 
+function _Test-ProdRepo([string]$RepoPath) {
+	if (-not $RepoPath -or -not (Test-Path -LiteralPath $RepoPath)) { return $false }
+	try {
+		$fullRepo = [System.IO.Path]::GetFullPath($RepoPath).TrimEnd('\', '/')
+	} catch {
+		return $false
+	}
+	if ([string]::Equals($fullRepo, "C:\Program Files\Shell", [System.StringComparison]::OrdinalIgnoreCase)) {
+		return $true
+	}
+	$bases = [System.Collections.Generic.List[string]]::new()
+	foreach ($b in @($HOME, $env:USERPROFILE, $MsysHome)) {
+		if ($b -and (Test-Path -LiteralPath $b)) {
+			try {
+				$fb = [System.IO.Path]::GetFullPath($b).TrimEnd('\', '/')
+				if (-not $bases.Contains($fb)) { $bases.Add($fb) }
+			} catch {}
+		}
+	}
+	$rels = @(
+		".local\share\profile", ".local\share\shell", ".local\share\setup", ".local\share\vault",
+		".config\profile", ".config\shell", ".config\setup", ".config\vault",
+		".config\nvim", ".config\helix", ".config\emacs",
+		".profile", ".shell", ".setup", ".vault", ".emacs.d", ".vim", "vimfiles",
+		"AppData\Roaming\helix", "AppData\Roaming\.emacs.d", "AppData\Local\nvim"
+	)
+	foreach ($base in $bases) {
+		foreach ($rel in $rels) {
+			if ([string]::Equals($fullRepo, [System.IO.Path]::Combine($base, $rel), [System.StringComparison]::OrdinalIgnoreCase)) {
+				return $true
+			}
+		}
+	}
+	return $false
+}
+
+function _Invoke-GitPullResilient {
+	param(
+		[Parameter(Mandatory = $true)][string]$RepoPath,
+		[switch]$CleanProd
+	)
+	if (-not $RepoPath -or (-not (Test-Path (Join-Path $RepoPath ".git")))) { return $false }
+	$numstat = git -C $RepoPath diff --numstat 2>$null
+	foreach ($line in $numstat) {
+		if ($line -match '^0\t0\t(.+)$') {
+			git -C $RepoPath checkout -- $Matches[1] *>$null
+		}
+	}
+	$hasStash = $false
+	$st = git -C $RepoPath status --porcelain 2>$null
+	if ($st) {
+		$stashBefore = git -C $RepoPath rev-parse -q --verify refs/stash 2>$null
+		_ui_warn "Alterações locais ou arquivos novos detectados em $RepoPath."
+		_ui_sub "Criando auto-stash defensivo antes da sincronização..."
+		$ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+		git -C $RepoPath stash push -u -m "autostash-before-update-$ts" *>$null
+		$stashAfter = git -C $RepoPath rev-parse -q --verify refs/stash 2>$null
+		if ($stashAfter -and ($stashBefore -ne $stashAfter)) {
+			$hasStash = $true
+		}
+	}
+	$pullOk = $false
+	git -C $RepoPath pull --ff-only *>$null
+	if ($LASTEXITCODE -eq 0) {
+		$pullOk = $true
+	} else {
+		git -C $RepoPath pull --rebase *>$null
+		if ($LASTEXITCODE -eq 0) {
+			$pullOk = $true
+		} else {
+			git -C $RepoPath pull
+			if ($LASTEXITCODE -eq 0) {
+				$pullOk = $true
+			}
+		}
+	}
+	if ($pullOk) {
+		if ($hasStash) {
+			if ($CleanProd) {
+				_ui_warn "Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado)."
+			} else {
+				git -C $RepoPath stash pop *>$null
+				if ($LASTEXITCODE -ne 0) {
+					git -C $RepoPath reset --merge *>$null
+					_ui_warn "Conflito detectado ao restaurar alterações locais em $RepoPath."
+					_ui_info "Sua versão local foi preservada com segurança em 'git stash list'."
+				}
+			}
+		}
+		return $true
+	}
+	_ui_err "Falha na sincronização Git de $RepoPath."
+	return $false
+}
+
 function Update-Git {
 	param(
 		[parameter(Position=0, Mandatory=$false)][string] $Path = ".",
@@ -427,10 +522,7 @@ Parâmetros:
 			_ui_sub "[DRY-RUN PULL] $repoDir [$branch]"
 		} else {
 			_ui_sub "Atualizando $repoDir..."
-			git -C $repoDir pull --ff-only 2>$null
-			if ($LASTEXITCODE -ne 0) {
-				git -C $repoDir pull
-			}
+			_Invoke-GitPullResilient $repoDir -CleanProd:(_Test-ProdRepo $repoDir) | Out-Null
 		}
 	}
 	Write-Host ""
@@ -706,7 +798,7 @@ Parâmetros:
 			if (Test-Path (Join-Path $emacsPath "usr\local")) {
 				git -C $emacsPath clean -fd "usr/local" 2>$null
 			}
-			git -C $emacsPath pull --ff-only
+			_Invoke-GitPullResilient $emacsPath -CleanProd | Out-Null
 			if (Test-Path (Join-Path $emacsPath ".gitmodules")) {
 				_ui_sub "Sincronizando submódulos Elisp..."
 				git -C $emacsPath submodule update --init --recursive --remote --merge
@@ -732,7 +824,7 @@ Parâmetros:
 			_ui_sub "git -C $helixPath pull --ff-only"
 		} else {
 			_ui_sub "Atualizando Helix em $helixPath..."
-			git -C $helixPath pull --ff-only
+			_Invoke-GitPullResilient $helixPath -CleanProd | Out-Null
 			_ui_ok "Helix atualizado com sucesso!"
 		}
 	}
@@ -754,7 +846,7 @@ Parâmetros:
 			_ui_sub "git -C $nvimPath pull --ff-only"
 		} else {
 			_ui_sub "Atualizando NeoVim em $nvimPath..."
-			git -C $nvimPath pull --ff-only
+			_Invoke-GitPullResilient $nvimPath -CleanProd | Out-Null
 			_ui_ok "NeoVim atualizado com sucesso!"
 		}
 	}
@@ -777,7 +869,7 @@ Parâmetros:
 			_ui_sub "git -C $vimPath pull --ff-only"
 		} else {
 			_ui_sub "Atualizando Vim em $vimPath..."
-			git -C $vimPath pull --ff-only
+			_Invoke-GitPullResilient $vimPath -CleanProd | Out-Null
 			_ui_ok "Vim atualizado com sucesso!"
 		}
 	}
@@ -970,12 +1062,7 @@ Parâmetros:
 			_ui_sub "git -C $target pull --ff-only"
 		} else {
 			_ui_step "Atualizando Universal Profile em: $target..."
-			$dirty = git -C $target status --porcelain 2>$null
-			if ($dirty) {
-				_ui_warn "Alterações locais não commitadas detectadas em: $target. Ignorando git pull para preservar dados."
-			} else {
-				git -C $target pull --ff-only
-			}
+			_Invoke-GitPullResilient $target -CleanProd | Out-Null
 		}
 
 		$shSync = Join-Path $target "profile.sh"
@@ -1069,7 +1156,7 @@ Parâmetros:
 			return
 		}
 		_ui_step "Atualizando Universal Vault em: $target..."
-		git -C $target pull --ff-only
+		_Invoke-GitPullResilient $target -CleanProd | Out-Null
 		$vaultScript = Join-Path $target "vault.ps1"
 		if (Test-Path $vaultScript) {
 			_ui_sub "Recarregando variáveis e chaves de segurança..."
@@ -1149,7 +1236,7 @@ Parâmetros:
 			return
 		}
 		_ui_step "Atualizando Universal Shell em: $target..."
-		git -C $target pull --ff-only
+		_Invoke-GitPullResilient $target -CleanProd | Out-Null
 		$pwshDir = Join-Path $target "target\windows\powershell"
 		$pwshScript = Join-Path $pwshDir "profile.ps1"
 		$pwshVisual = Join-Path $pwshDir "Microsoft.PowerShell_profile.ps1"
@@ -1418,7 +1505,7 @@ Atualiza o clone local do Universal Setup via git pull sem executar receitas.
 		return
 	}
 	_ui_step "Atualizando Universal Setup em: $target..."
-	git -C $target pull --ff-only
+	_Invoke-GitPullResilient $target -CleanProd | Out-Null
 	_ui_ok "Universal Setup atualizado com sucesso!"
 }
 

@@ -1074,6 +1074,85 @@ def clean-system [...args: string] {
 	_ui_ok "Limpeza do sistema concluída!"
 }
 
+def _is_prod_repo [repo: string] {
+	if ($repo | is-empty) or not ($repo | path exists) { return false }
+	let norm = (try { ($repo | path expand | str replace -a '\' '/' | str trim -r -c '/' | str downcase) } catch { ($repo | str replace -a '\' '/' | str trim -r -c '/' | str downcase) })
+	if $norm in ["c:/program files/shell", "/usr/local/share/shell", "/usr/local/share/profile", "/usr/local/share/setup"] {
+		return true
+	}
+	mut bases = []
+	for b in [($env.HOME? | default ""), ($env.USERPROFILE? | default ""), $MsysHome] {
+		if ($b | is-not-empty) and ($b | path exists) {
+			let nb = (try { ($b | path expand | str replace -a '\' '/' | str trim -r -c '/' | str downcase) } catch { "" })
+			if ($nb | is-not-empty) and not ($nb in $bases) {
+				$bases = ($bases | append $nb)
+			}
+		}
+	}
+	let rels = [
+		".local/share/profile", ".local/share/shell", ".local/share/setup", ".local/share/vault",
+		".config/profile", ".config/shell", ".config/setup", ".config/vault",
+		".config/nvim", ".config/helix", ".config/emacs",
+		".profile", ".shell", ".setup", ".vault", ".emacs.d", ".vim", "vimfiles",
+		"appdata/roaming/helix", "appdata/roaming/.emacs.d", "appdata/local/nvim"
+	]
+	for base in $bases {
+		for rel in $rels {
+			if $norm == $"($base)/($rel)" { return true }
+		}
+	}
+	false
+}
+
+def _git_pull_resilient [repo: string, --clean-prod] {
+	if ($repo | is-empty) or not ([$repo, ".git"] | path join | path exists) { return false }
+	let git_bin = (get-git-cmd)
+	let numstat = ((do { ^$git_bin -C $repo diff --numstat } | complete).stdout | lines)
+	for line in $numstat {
+		let cols = ($line | split row "\t")
+		if ($cols | length) >= 3 and ($cols | get 0) == "0" and ($cols | get 1) == "0" and (($cols | get 2) | is-not-empty) {
+			do { ^$git_bin -C $repo checkout -- ($cols | get 2) } | complete | ignore
+		}
+	}
+	mut has_stash = false
+	let st = ((do { ^$git_bin -C $repo status --porcelain } | complete).stdout | str trim)
+	if ($st | is-not-empty) {
+		let stash_before = ((do { ^$git_bin -C $repo rev-parse -q --verify refs/stash } | complete).stdout | str trim)
+		_ui_warn $"Alterações locais ou arquivos novos detectados em ($repo)."
+		_ui_sub "Criando auto-stash defensivo antes da sincronização..."
+		let ts = (date now | format date "%s")
+		do { ^$git_bin -C $repo stash push -u -m $"autostash-before-update-($ts)" } | complete | ignore
+		let stash_after = ((do { ^$git_bin -C $repo rev-parse -q --verify refs/stash } | complete).stdout | str trim)
+		if ($stash_after | is-not-empty) and ($stash_before != $stash_after) {
+			$has_stash = true
+		}
+	}
+	mut pull_ok = ((do { ^$git_bin -C $repo pull --ff-only } | complete).exit_code == 0)
+	if not $pull_ok {
+		$pull_ok = ((do { ^$git_bin -C $repo pull --rebase } | complete).exit_code == 0)
+	}
+	if not $pull_ok {
+		$pull_ok = ((do { ^$git_bin -C $repo pull } | complete).exit_code == 0)
+	}
+	if $pull_ok {
+		if $has_stash {
+			if $clean_prod {
+				_ui_warn "Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado)."
+			} else {
+				let pop_res = (do { ^$git_bin -C $repo stash pop } | complete)
+				if $pop_res.exit_code != 0 {
+					do { ^$git_bin -C $repo reset --merge } | complete | ignore
+					_ui_warn $"Conflito detectado ao restaurar alterações locais em ($repo)."
+					_ui_info "Sua versão local foi preservada com segurança em 'git stash list'."
+				}
+			}
+		}
+		return true
+	}
+	_ui_err $"Falha na sincronização Git de ($repo)."
+	false
+}
+
 def upgit [
 	root?: string      # Diretório raiz para busca (padrão: '.')
 	--status (-s)      # Audita status de branches, commits divergentes e alterações
@@ -1119,9 +1198,10 @@ def upgit [
 			_ui_sub $"[DRY-RUN PULL] ($dir) [($branch_lbl)]"
 		} else {
 			_ui_sub $"Atualizando ($dir)..."
-			let res = (do { ^$git_bin -C $dir pull --ff-only } | complete)
-			if $res.exit_code != 0 {
-				^$git_bin -C $dir pull
+			if (_is_prod_repo $dir) {
+				_git_pull_resilient $dir --clean-prod | ignore
+			} else {
+				_git_pull_resilient $dir | ignore
 			}
 		}
 	}
@@ -1358,7 +1438,7 @@ def uped [
 			if ([$emacs_dir, "usr", "local"] | path join | path exists) {
 				do -i { ^git -C $emacs_dir clean -fd "usr/local" }
 			}
-			^git -C $emacs_dir pull --ff-only
+			_git_pull_resilient $emacs_dir --clean-prod | ignore
 			if ([$emacs_dir, ".gitmodules"] | path join | path exists) {
 				_ui_sub "Sincronizando submódulos Elisp..."
 				^git -C $emacs_dir submodule update --init --recursive --remote --merge
@@ -1384,7 +1464,7 @@ def uped [
 			_ui_sub $"git -C ($helix_dir) pull --ff-only"
 		} else {
 			_ui_sub $"Atualizando Helix em ($helix_dir)..."
-			^git -C $helix_dir pull --ff-only
+			_git_pull_resilient $helix_dir --clean-prod | ignore
 			_ui_ok "Helix atualizado com sucesso!"
 		}
 	}
@@ -1406,7 +1486,7 @@ def uped [
 			_ui_sub $"git -C ($nvim_dir) pull --ff-only"
 		} else {
 			_ui_sub $"Atualizando NeoVim em ($nvim_dir)..."
-			^git -C $nvim_dir pull --ff-only
+			_git_pull_resilient $nvim_dir --clean-prod | ignore
 			_ui_ok "NeoVim atualizado com sucesso!"
 		}
 	}
@@ -1429,7 +1509,7 @@ def uped [
 			_ui_sub $"git -C ($vim_dir) pull --ff-only"
 		} else {
 			_ui_sub $"Atualizando Vim em ($vim_dir)..."
-			^git -C $vim_dir pull --ff-only
+			_git_pull_resilient $vim_dir --clean-prod | ignore
 			_ui_ok "Vim atualizado com sucesso!"
 		}
 	}
@@ -1492,13 +1572,7 @@ def uprc [
 	if ($target | is-not-empty) {
 		if (not $is_query) and (not $is_pull) and (not $is_dry) {
 			_ui_step $"Atualizando Universal Profile em: ($target)..."
-			let git_bin = (get-git-cmd)
-			let dirty = (^$git_bin -C $target status --porcelain | str trim)
-			if ($dirty | is-not-empty) {
-				_ui_warn $"Alterações locais não commitadas detectadas em: ($target). Ignorando git pull para preservar dados."
-			} else {
-				^$git_bin -C $target pull --ff-only
-			}
+			_git_pull_resilient $target --clean-prod | ignore
 		}
 		let sh_sync = ([$target, "profile.sh"] | path join)
 		if ($sh_sync | path exists) {
@@ -1823,6 +1897,26 @@ def upvt [
 		let _sig_file = (if ($env.LOCALAPPDATA? | is-not-empty) { [$env.LOCALAPPDATA, "shell", "ssh_keys_sig"] | path join } else { [$env.HOME, ".cache", "shell", "ssh_keys_sig"] | path join })
 		if ($_sig_file | path exists) { try { rm -f $_sig_file } }
 
+		let numstat = ((do { ^$git_bin -C $target diff --numstat } | complete).stdout | lines)
+		for line in $numstat {
+			let cols = ($line | split row "\t")
+			if ($cols | length) >= 3 and ($cols | get 0) == "0" and ($cols | get 1) == "0" and (($cols | get 2) | is-not-empty) {
+				do { ^$git_bin -C $target checkout -- ($cols | get 2) } | complete | ignore
+			}
+		}
+		let st = ((do { ^$git_bin -C $target status --porcelain } | complete).stdout | str trim)
+		if ($st | is-not-empty) {
+			let stash_before = ((do { ^$git_bin -C $target rev-parse -q --verify refs/stash } | complete).stdout | str trim)
+			_ui_warn $"Alterações locais ou arquivos novos detectados em ($target)."
+			_ui_sub "Criando auto-stash defensivo antes da sincronização..."
+			let ts = (date now | format date "%s")
+			do { ^$git_bin -C $target stash push -u -m $"autostash-before-update-($ts)" } | complete | ignore
+			let stash_after = ((do { ^$git_bin -C $target rev-parse -q --verify refs/stash } | complete).stdout | str trim)
+			if ($stash_after | is-not-empty) and ($stash_before != $stash_after) {
+				_ui_warn "Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado)."
+			}
+		}
+
 		let pull_res = (do { ^$git_bin -C $target pull --ff-only } | complete)
 		if $pull_res.exit_code == 0 {
 			if ($pull_res.stdout | str trim | is-not-empty) { print ($pull_res.stdout | str trim) }
@@ -1904,7 +1998,7 @@ def upsh [
 			return
 		}
 		_ui_step $"Atualizando Universal Shell em: ($target)..."
-		^$git_bin -C $target pull --ff-only
+		_git_pull_resilient $target --clean-prod | ignore
 		let nu_dir = ([$target, "target", "windows", "nushell"] | path join)
 		if ($nu_dir | path exists) and ($env.APPDATA? | is-not-empty) {
 			let app_nu = ([$env.APPDATA, "nushell"] | path join)
@@ -2108,7 +2202,7 @@ def upstp [
 		return
 	}
 	_ui_step $"Atualizando Universal Setup em: ($target)..."
-	^$git_bin -C $target pull --ff-only
+	_git_pull_resilient $target --clean-prod | ignore
 	_ui_ok "Universal Setup atualizado com sucesso!"
 }
 

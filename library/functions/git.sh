@@ -289,6 +289,32 @@ _got_push_resilient() {
 	)
 }
 
+_git_is_prod_clone() {
+	local _raw="${1:-}" _real="" _home_real="" _win_home="" _base="" _rel=""
+	[ -n "${_raw}" ] && [ -d "${_raw}" ] || return 1
+	_real="$(CDPATH="" cd -P "${_raw}" 2> "/dev/null" && pwd -P || printf '%s' "${_raw}")"
+	case "${_real}" in
+		/usr/local/share/shell|/usr/local/share/profile|/usr/local/share/setup) return 0 ;;
+	esac
+	_home_real="$(CDPATH="" cd -P "${HOME}" 2> "/dev/null" && pwd -P || printf '%s' "${HOME}")"
+	if [ -n "${USERPROFILE:-}" ] && command -v cygpath > "/dev/null" 2>&1; then
+		_win_home="$(cygpath -u "${USERPROFILE}" 2> "/dev/null" || true)"
+		[ -n "${_win_home}" ] && [ -d "${_win_home}" ] && _win_home="$(CDPATH="" cd -P "${_win_home}" 2> "/dev/null" && pwd -P || printf '%s' "${_win_home}")"
+	fi
+	for _base in "${_home_real}" "${_win_home}"; do
+		[ -n "${_base}" ] || continue
+		for _rel in \
+			".local/share/profile" ".local/share/shell" ".local/share/setup" ".local/share/vault" \
+			".config/profile" ".config/shell" ".config/setup" ".config/vault" \
+			".config/nvim" ".config/helix" ".config/emacs" \
+			".profile" ".shell" ".setup" ".vault" ".emacs.d" ".vim" "vimfiles" \
+			"AppData/Roaming/helix" "AppData/Roaming/.emacs.d" "AppData/Local/nvim"; do
+			[ "${_real}" = "${_base}/${_rel}" ] && return 0
+		done
+	done
+	return 1
+}
+
 ### --------------------------------
 ### UPDATE & PUSH GIT REPOSITORIES
 ### --------------------------------
@@ -430,6 +456,11 @@ EOF
 				if [ "${_entry_kind}" = ".got" ]; then
 					if ! _got_pull_resilient "${_repo_dir}"; then
 						_ui_warn "Falha ao atualizar worktree Got ${_repo_dir}"
+						_fail_count="$(( _fail_count + 1 ))"
+					fi
+				elif _git_is_prod_clone "${_repo_dir}"; then
+					if ! _git_pull_resilient "${_repo_dir}" --clean-prod; then
+						_ui_warn "Falha ao atualizar ${_repo_dir}"
 						_fail_count="$(( _fail_count + 1 ))"
 					fi
 				elif ! _git_pull_resilient "${_repo_dir}"; then

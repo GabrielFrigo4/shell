@@ -2,6 +2,96 @@
 # Module: Fish Shell Ecosystem Orchestration & Update Functions
 # ----------------------------------------------------------------
 
+function _git_is_prod_clone --argument-names dir
+    test -n "$dir"; and test -d "$dir"; or return 1
+    set -l real (realpath "$dir" 2>/dev/null; or command sh -c 'CDPATH="" cd -P "$1" 2>/dev/null && pwd -P' _ "$dir"; or echo "$dir")
+    switch "$real"
+        case "/usr/local/share/shell" "/usr/local/share/profile" "/usr/local/share/setup"
+            return 0
+    end
+    set -l home_real (realpath "$HOME" 2>/dev/null; or command sh -c 'CDPATH="" cd -P "$1" 2>/dev/null && pwd -P' _ "$HOME"; or echo "$HOME")
+    set -l bases "$home_real"
+    if set -q USERPROFILE; and test -n "$USERPROFILE"
+        set -l win_home "$USERPROFILE"
+        if type -q cygpath
+            set win_home (cygpath -u "$USERPROFILE" 2>/dev/null; or echo "$USERPROFILE")
+        else
+            set win_home (string replace -a '\\' '/' -- "$USERPROFILE")
+        end
+        set win_home (realpath "$win_home" 2>/dev/null; or echo "$win_home")
+        if test -n "$win_home"; and not contains -- "$win_home" $bases
+            set bases $bases "$win_home"
+        end
+    end
+    for base in $bases
+        for rel in \
+            ".local/share/profile" ".local/share/shell" ".local/share/setup" ".local/share/vault" \
+            ".config/profile" ".config/shell" ".config/setup" ".config/vault" \
+            ".config/nvim" ".config/helix" ".config/emacs" \
+            ".profile" ".shell" ".setup" ".vault" ".emacs.d" ".vim" "vimfiles" \
+            "AppData/Roaming/helix" "AppData/Roaming/.emacs.d" "AppData/Local/nvim"
+            if test "$real" = "$base/$rel"
+                return 0
+            end
+        end
+    end
+    return 1
+end
+
+function _git_pull_resilient --argument-names dir mode
+    test -n "$dir"; and begin test -d "$dir/.git"; or test -f "$dir/.git"; end; or return 1
+    set -l clean_prod 0
+    if test "$mode" = "--clean-prod"
+        set clean_prod 1
+    end
+
+    for line in (command git -C "$dir" diff --numstat 2>/dev/null)
+        set -l parts (string split \t -- "$line")
+        if test (count $parts) -ge 3; and test "$parts[1]" = "0"; and test "$parts[2]" = "0"; and test -n "$parts[3]"
+            command git -C "$dir" checkout -- "$parts[3]" </dev/null >/dev/null 2>&1; or true
+        end
+    end
+
+    set -l has_stash 0
+    set -l st (command git -C "$dir" status --porcelain 2>/dev/null | string collect)
+    if test -n "$st"
+        set -l stash_before (command git -C "$dir" rev-parse -q --verify refs/stash 2>/dev/null)
+        _ui_warn "Alterações locais ou arquivos novos detectados em $dir."
+        _ui_sub "Criando auto-stash defensivo antes da sincronização..."
+        command git -C "$dir" stash push -u -m "autostash-before-update-"(date +%s) >/dev/null 2>&1; or true
+        set -l stash_after (command git -C "$dir" rev-parse -q --verify refs/stash 2>/dev/null)
+        if test -n "$stash_after"; and test "$stash_before" != "$stash_after"
+            set has_stash 1
+        end
+    end
+
+    set -l pull_ok 0
+    if command git -C "$dir" pull --ff-only >/dev/null 2>&1
+        set pull_ok 1
+    else if command git -C "$dir" pull --rebase >/dev/null 2>&1
+        set pull_ok 1
+    else if command git -C "$dir" pull >/dev/null 2>&1
+        set pull_ok 1
+    end
+
+    if test $pull_ok -eq 1
+        if test $has_stash -eq 1
+            if test $clean_prod -eq 1
+                _ui_warn "Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado)."
+            else
+                if not command git -C "$dir" stash pop >/dev/null 2>&1
+                    command git -C "$dir" reset --merge >/dev/null 2>&1; or command git -C "$dir" checkout -f >/dev/null 2>&1; or true
+                    _ui_warn "Conflito detectado ao restaurar alterações locais em $dir."
+                    _ui_info "Sua versão local foi preservada com segurança em 'git stash list'."
+                end
+            end
+        end
+        return 0
+    end
+    _ui_err "Falha na sincronização Git de $dir."
+    return 1
+end
+
 function update-setup -d "Atualiza o clone local do Universal Setup via git pull sem executar receitas"
     for arg in $argv
         switch $arg
@@ -79,7 +169,7 @@ function update-setup -d "Atualiza o clone local do Universal Setup via git pull
     end
 
     _ui_step "Atualizando Universal Setup em $target..."
-    git -C "$target" pull --ff-only
+    _git_pull_resilient "$target" --clean-prod
     chmod 0755 "$target/setup.sh" "$target/bootstrap.sh" "$target/.githooks/"* 2>/dev/null
     _ui_ok "Universal Setup atualizado com sucesso!"
 end
@@ -152,7 +242,7 @@ function update-shell -d "Atualiza o repositório Universal Shell via git pull"
     end
 
     _ui_step "Atualizando Universal Shell em $target..."
-    git -C "$target" pull --ff-only
+    _git_pull_resilient "$target" --clean-prod
     _ui_ok "Universal Shell atualizado com sucesso!"
 end
 alias upsh="update-shell"
@@ -212,7 +302,7 @@ function update-vault -d "Sincroniza o repositório Universal Vault e recarrega"
     end
 
     _ui_step "Atualizando Universal Vault em: $target..."
-    git -C "$target" pull --ff-only
+    _git_pull_resilient "$target" --clean-prod
     set -l _cache_dir "$HOME/.cache/shell"
     if set -q XDG_RUNTIME_DIR; and test -n "$XDG_RUNTIME_DIR"
         set -l _uid (id -un 2> "/dev/null")
@@ -445,7 +535,7 @@ function update-editors -d "Atualiza os repositórios da Suíte de Editores"
                 _ui_sub "[DRY-RUN] Atualização de $ed_name em $ed"
             else
                 _ui_sub "Atualizando $ed_name em $ed..."
-                git -C "$ed" pull --ff-only
+                _git_pull_resilient "$ed" --clean-prod
             end
         end
     end
@@ -511,7 +601,7 @@ function update-profile -d "Atualiza Universal Profile e sincroniza dotfiles"
     end
 
     _ui_step "Atualizando Universal Profile em: $target..."
-    git -C "$target" pull --ff-only
+    _git_pull_resilient "$target" --clean-prod
     if test -f "$target/profile.sh"
         _ui_sub "Sincronizando dotfiles via profile.sh..."
         sh "$target/profile.sh" sync $argv
@@ -549,7 +639,11 @@ function update-git -d "Varre e atualiza recursivamente repositórios Git"
         else
             set -l branch (git -C "$repo" branch --show-current 2>/dev/null; or echo "detached")
             _ui_sub "Atualizando $repo [$branch]..."
-            git -C "$repo" pull --ff-only 2>/dev/null; or git -C "$repo" pull 2>/dev/null
+            if _git_is_prod_clone "$repo"
+                _git_pull_resilient "$repo" --clean-prod
+            else
+                _git_pull_resilient "$repo"
+            end
         end
     end
     _ui_ok "Operação Git/Got concluída!"

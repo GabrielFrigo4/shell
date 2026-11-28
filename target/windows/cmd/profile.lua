@@ -1378,6 +1378,88 @@ end
 -- UPDATE COMMANDS ECOSYSTEM
 -- ================================
 
+local function is_prod_repo(dir_path)
+	if not dir_path or dir_path == "" then return false end
+	local norm = dir_path:gsub("/", "\\"):gsub("\\+$", ""):lower()
+	if norm == [[c:\program files\shell]] then return true end
+	local bases = {}
+	local function add_base(b)
+		if b and b ~= "" then
+			table.insert(bases, b:gsub("/", "\\"):gsub("\\+$", ""):lower())
+		end
+	end
+	add_base(get_home_dir())
+	add_base(os.getenv("USERPROFILE"))
+	add_base(MSYS_HOME)
+	local rels = {
+		[[\.local\share\profile]], [[\.local\share\shell]], [[\.local\share\setup]], [[\.local\share\vault]],
+		[[\.config\profile]], [[\.config\shell]], [[\.config\setup]], [[\.config\vault]],
+		[[\.config\nvim]], [[\.config\helix]], [[\.config\emacs]],
+		[[\.profile]], [[\.shell]], [[\.setup]], [[\.vault]], [[\.emacs.d]], [[\.vim]], [[\vimfiles]],
+		[[\appdata\roaming\helix]], [[\appdata\roaming\.emacs.d]], [[\appdata\local\nvim]],
+	}
+	for _, base in ipairs(bases) do
+		for _, rel in ipairs(rels) do
+			if norm == (base .. rel) then return true end
+		end
+	end
+	return false
+end
+
+local function git_pull_resilient(dir_path, clean_prod)
+	if not is_git_repo(dir_path) then return false end
+	local function exec_ok(r) return r == true or r == 0 end
+	local num_pipe = io.popen([[git -C "]] .. dir_path .. [[" diff --numstat 2>nul]])
+	if num_pipe then
+		for line in num_pipe:lines() do
+			local a, d, f = line:match("^(%d+)\t(%d+)\t(.+)$")
+			if a == "0" and d == "0" and f and f ~= "" then
+				os.execute([[git -C "]] .. dir_path .. [[" checkout -- "]] .. f .. [[" >nul 2>nul]])
+			end
+		end
+		num_pipe:close()
+	end
+	local has_stash = false
+	local st_pipe = io.popen([[git -C "]] .. dir_path .. [[" status --porcelain 2>nul]])
+	local st_out = st_pipe and st_pipe:read("*a") or ""
+	if st_pipe then st_pipe:close() end
+	if st_out:match("%S") then
+		local b_pipe = io.popen([[git -C "]] .. dir_path .. [[" rev-parse -q --verify refs/stash 2>nul]])
+		local stash_before = b_pipe and trim(b_pipe:read("*a") or "") or ""
+		if b_pipe then b_pipe:close() end
+		_ui_warn("Alterações locais ou arquivos novos detectados em " .. dir_path .. ".")
+		_ui_sub("Criando auto-stash defensivo antes da sincronização...")
+		os.execute([[git -C "]] .. dir_path .. [[" stash push -u -m "autostash-before-update-]] .. tostring(os.time()) .. [[" >nul 2>nul]])
+		local a_pipe = io.popen([[git -C "]] .. dir_path .. [[" rev-parse -q --verify refs/stash 2>nul]])
+		local stash_after = a_pipe and trim(a_pipe:read("*a") or "") or ""
+		if a_pipe then a_pipe:close() end
+		if stash_after ~= "" and stash_after ~= stash_before then
+			has_stash = true
+		end
+	end
+	local pull_ok = exec_ok(os.execute([[git -C "]] .. dir_path .. [[" pull --ff-only >nul 2>nul]]))
+	if not pull_ok then
+		pull_ok = exec_ok(os.execute([[git -C "]] .. dir_path .. [[" pull --rebase >nul 2>nul]]))
+	end
+	if not pull_ok then
+		pull_ok = exec_ok(os.execute([[git -C "]] .. dir_path .. [[" pull]]))
+	end
+	if pull_ok then
+		if has_stash then
+			if clean_prod then
+				_ui_warn("Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado).")
+			elseif not exec_ok(os.execute([[git -C "]] .. dir_path .. [[" stash pop >nul 2>nul]])) then
+				os.execute([[git -C "]] .. dir_path .. [[" reset --merge >nul 2>nul]])
+				_ui_warn("Conflito detectado ao restaurar alterações locais em " .. dir_path .. ".")
+				_ui_info("Sua versão local foi preservada com segurança em 'git stash list'.")
+			end
+		end
+		return true
+	end
+	_ui_err("Falha na sincronização Git de " .. dir_path .. ".")
+	return false
+end
+
 local function cmd_upgit(args)
 	local flags = args and trim(args) or ""
 	if flags:find("%-%-help") or flags:find("%-h") then
@@ -1464,10 +1546,7 @@ local function cmd_upgit(args)
 			_ui_sub("[DRY-RUN PULL] " .. repo_path .. " [" .. branch_label .. "]")
 		else
 			_ui_sub("Atualizando " .. repo_path .. "...")
-			local ok = os.execute([[git -C "]] .. repo_path .. [[" pull --ff-only 2>nul]])
-			if ok ~= true and ok ~= 0 then
-				os.execute([[git -C "]] .. repo_path .. [[" pull]])
-			end
+			git_pull_resilient(repo_path, is_prod_repo(repo_path))
 		end
 	end
 	print("")
@@ -1744,7 +1823,7 @@ local function cmd_uped(args)
 				if name == "Emacs" and is_dir(dir_path .. [[\usr\local]]) then
 					os.execute([[git -C "]] .. dir_path .. [[" clean -fd usr/local >nul 2>&1]])
 				end
-				os.execute([[git -C "]] .. dir_path .. [[" pull --ff-only]])
+				git_pull_resilient(dir_path, true)
 				if has_submodules and exists(dir_path .. [[\.gitmodules]]) then
 					_ui_sub("Sincronizando submódulos Elisp...")
 					os.execute([[git -C "]] .. dir_path .. [[" submodule update --init --recursive --remote --merge]])
@@ -1842,14 +1921,7 @@ local function cmd_uprc(args)
 		local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
 		if not is_query and not is_pull and not is_dry then
 			_ui_step("Atualizando Universal Profile em: " .. target_dir .. "...")
-			local handle = io.popen([[git -C "]] .. target_dir .. [[" status --porcelain 2>nul]])
-			local status_out = handle and handle:read("*a") or ""
-			if handle then handle:close() end
-			if status_out and status_out:match("%S") then
-				_ui_warn("Alterações locais não commitadas detectadas em: " .. target_dir .. ". Ignorando git pull para preservar dados.")
-			else
-				os.execute([[git -C "]] .. target_dir .. [[" pull --ff-only]])
-			end
+			git_pull_resilient(target_dir, true)
 		end
 		local script_path = target_dir .. [[\profile.sh]]
 		if exists(script_path) then
@@ -1923,7 +1995,7 @@ local function cmd_upvt(args)
 			return
 		end
 		_ui_step("Atualizando Universal Vault em: " .. target_dir .. "...")
-		os.execute([[git -C "]] .. target_dir .. [[" pull --ff-only]])
+		git_pull_resilient(target_dir, true)
 		local vault_lua = target_dir .. [[\vault.lua]]
 		if is_file(vault_lua) then
 			_ui_sub("Recarregando segredos e ambiente do Vault...")
@@ -1997,7 +2069,7 @@ local function cmd_upsh(args)
 			return
 		end
 		_ui_step("Atualizando Universal Shell em: " .. target_dir .. "...")
-		os.execute([[git -C "]] .. target_dir .. [[" pull --ff-only]])
+		git_pull_resilient(target_dir, true)
 		local sync_script = "$r=" .. ps_single_quote(target_dir)
 			.. ";function s($src,$dst){if(-not(Test-Path $src)){return};if(Test-Path $dst){$i=Get-Item $dst -Force -EA SilentlyContinue;if($i -and($i.LinkType -or $i.FullName -eq(Get-Item $src -Force).FullName)){return}};$p=Split-Path $dst;if($p -and -not(Test-Path $p)){New-Item -ItemType Directory -Path $p -Force -EA SilentlyContinue|Out-Null};Copy-Item $src $dst -Force -EA SilentlyContinue}"
 			.. ";$h=if($env:USERPROFILE){$env:USERPROFILE}else{$HOME}"
