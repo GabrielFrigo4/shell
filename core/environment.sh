@@ -572,6 +572,7 @@ alias bsh="bench-shell" shell-bench="bench-shell"
 ### --------------------------------
 alias u="update-all" upall="update-all" upsys="update-system" upagy="update-agy"
 alias upsh="update-shell" uped="update-editors" upmodes="update-emacs-modes"
+alias upstp="update-setup" upsetup="update-setup" setup="setup-run"
 alias uprc="update-profile" upprofile="update-profile" sync-profile="update-profile"
 alias upext="sync-extensions" update-extensions="sync-extensions"
 alias upgit="update-git" plgit="pull-git" psgit="push-git"
@@ -600,10 +601,10 @@ alias upflat="update-flatpak" upsnap="update-snap"
 ### ================================
 alias gs="vcs-status" gd="vcs-diff" gst="git status"
 alias gco="git checkout" gcb="git checkout -b"
-alias gsw="git switch" gswc="git switch -c"
-alias gcm="git commit -m" gaa="git add --all"
-alias gl="git pull" gp="git push"
-alias glog="git log --oneline --decorate --graph -n 20"
+alias gsw="vcs-switch" gswc="git switch -c" gbr="vcs-branch" grev="vcs-revert"
+alias gcm="vcs-commit -m" gaa="git add --all"
+alias gl="vcs-pull" gp="vcs-push"
+alias glog="vcs-log"
 
 if command -v tog > "/dev/null" 2>&1; then
 	alias tg="tog" tgl="tog log" tgd="tog diff" tgb="tog blame" tgt="tog tree"

@@ -15,7 +15,8 @@ _theme_layout() {
 		_git_frame_string=" ${_theme_color_blue}(${_theme_color_red}${_indicator}${_theme_color_blue})"
 	fi
 
-	_fixed_string="${_user_color}${_user}${_theme_color_blue}@${_theme_color_magenta}${_host} ${_theme_color_blue}(${_theme_color_cyan}${_shell_name}${_theme_color_blue})${_theme_color_tty_gray}:[${_theme_color_yellow}${_theme_color_tty_gray}]${_git_frame_string} ${_prompt_symbol_color}${_prompt_symbol}${_theme_color_reset} "
+	local _sub_label="${_subsystem:+${_subsystem}/}${_shell_name}"
+	_fixed_string="${_user_color}${_user}${_theme_color_blue}@${_theme_color_magenta}${_host} ${_theme_color_blue}(${_theme_color_cyan}${_sub_label}${_theme_color_blue})${_theme_color_tty_gray}:[${_theme_color_yellow}${_theme_color_tty_gray}]${_git_frame_string} ${_prompt_symbol_color}${_prompt_symbol}${_theme_color_reset} "
 }
 
 _theme_render() {
@@ -26,7 +27,8 @@ _theme_render() {
 		_git_info=" ${_theme_color_blue}(${_theme_color_red}${_branch}${_indicator}${_theme_color_blue})"
 	fi
 
-	PS1="${_user_color}${_user}${_theme_color_blue}@${_theme_color_magenta}${_host} ${_theme_color_blue}(${_theme_color_cyan}${_shell_name}${_theme_color_blue})${_theme_color_tty_gray}:[${_theme_color_yellow}${_pwd}${_theme_color_tty_gray}]${_git_info} ${_prompt_symbol_color}${_prompt_symbol}${_theme_color_reset} "
+	local _sub_label="${_subsystem:+${_subsystem}/}${_shell_name}"
+	PS1="${_user_color}${_user}${_theme_color_blue}@${_theme_color_magenta}${_host} ${_theme_color_blue}(${_theme_color_cyan}${_sub_label}${_theme_color_blue})${_theme_color_tty_gray}:[${_theme_color_yellow}${_pwd}${_theme_color_tty_gray}]${_git_info} ${_prompt_symbol_color}${_prompt_symbol}${_theme_color_reset} "
 	[ -n "${ZSH_VERSION:-}" ] && export PROMPT="${PS1}"
 	return 0
 }

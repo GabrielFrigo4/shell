@@ -1351,6 +1351,106 @@ Parâmetros:
 	}
 }
 
+function Update-Setup {
+	param(
+		[alias("s")][switch]$Status,
+		[alias("d")][switch]$Doctor,
+		[alias("n")][switch]$DryRun,
+		[switch]$Install,
+		[alias("h")][switch]$Help
+	)
+	if ($Help) {
+		Write-Host @"
+Uso: Update-Setup [-Status] [-Doctor] [-DryRun] [-Install] [-Help] (aliases: upstp, upsetup)
+
+Atualiza o clone local do Universal Setup via git pull sem executar receitas.
+"@
+		return
+	}
+	$candidates = @(
+		$env:SETUP_DIR,
+		(Join-Path $HOME ".local\share\setup"),
+		(Join-Path $HOME ".config\setup"),
+		(Join-Path $HOME ".setup")
+	)
+	if ($MsysHome) {
+		$candidates += @(
+			(Join-Path $MsysHome ".local\share\setup"),
+			(Join-Path $MsysHome ".config\setup"),
+			(Join-Path $MsysHome ".setup")
+		)
+	}
+	$target = $candidates | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1
+
+	if (-not $target) {
+		if ($Install) {
+			$dest = Join-Path $HOME ".local\share\setup"
+			New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
+			_ui_step "Clonando Universal Setup em $dest..."
+			$ghCmd = Get-Command gh -ErrorAction SilentlyContinue
+			if ($ghCmd) {
+				& $ghCmd.Source repo clone "GabrielFrigo4/setup" $dest
+			} else {
+				git clone "https://github.com/GabrielFrigo4/setup.git" $dest
+			}
+			_ui_ok "Universal Setup clonado em $dest!"
+			return
+		}
+		_ui_info "Repositório do Setup não encontrado."
+		return
+	}
+	if ($Status) {
+		_ui_step "Status do Universal Setup em: $target..."
+		git -C $target status -s -b
+		return
+	}
+	if ($DryRun) {
+		_ui_sub "[DRY-RUN] git -C $target pull --ff-only"
+		return
+	}
+	if ($Doctor) {
+		$sh = Get-Msys2Shell
+		if ($sh) {
+			& $sh "$target/setup.sh" doctor
+		} else {
+			_ui_warn "Ambiente MSYS2/POSIX não encontrado para setup.sh doctor."
+		}
+		return
+	}
+	_ui_step "Atualizando Universal Setup em: $target..."
+	git -C $target pull --ff-only
+	_ui_ok "Universal Setup atualizado com sucesso!"
+}
+
+function Invoke-Setup {
+	param([parameter(ValueFromRemainingArguments=$true)][string[]]$Args)
+	$candidates = @(
+		$env:SETUP_DIR,
+		(Join-Path $HOME ".local\share\setup"),
+		(Join-Path $HOME ".config\setup"),
+		(Join-Path $HOME ".setup")
+	)
+	if ($MsysHome) {
+		$candidates += (Join-Path $MsysHome ".local\share\setup")
+	}
+	$target = $candidates | Where-Object { $_ -and (Test-Path (Join-Path $_ "setup.sh")) } | Select-Object -First 1
+	if (-not $target) {
+		Update-Setup -Install
+		$target = Join-Path $HOME ".local\share\setup"
+	}
+	$sh = Get-Msys2Shell
+	if ($sh) {
+		$argStr = ($Args | ForEach-Object { "'$($_ -replace "'", "'\''")'" }) -join " "
+		$targetPosix = ($target -replace '\\', '/')
+		if ($targetPosix -match '^[A-Za-z]:') {
+			$targetPosix = "/" + $targetPosix.Substring(0, 1).ToLower() + $targetPosix.Substring(2)
+		}
+		& $sh -c "SETUP_DIR='$targetPosix' sh '$targetPosix/setup.sh' $argStr"
+	} else {
+		_ui_warn "Ambiente MSYS2/POSIX shell não detectado para setup.sh."
+	}
+}
+
 function Update-All {
 	param(
 		[alias("s")][switch]$Status,
@@ -1371,8 +1471,10 @@ Parâmetros:
 		return
 	}
 	$hasAgy = [bool](Get-Command agy -CommandType Application -ErrorAction SilentlyContinue)
+	$hasSetup = [bool](@($env:SETUP_DIR, (Join-Path $HOME ".local\share\setup"), (Join-Path $HOME ".config\setup"), (Join-Path $HOME ".setup")) | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
 	if ($Status) {
 		_ui_banner "Status Global do Ecossistema"
+		if ($hasSetup) { Update-Setup -Status }
 		Update-Profile -Status
 		Update-Vault -Status
 		Update-Shell -Status
@@ -1383,6 +1485,7 @@ Parâmetros:
 	}
 	if ($DryRun) {
 		_ui_banner "Simulação Global do Ecossistema (Dry-Run)"
+		if ($hasSetup) { Update-Setup -DryRun }
 		Update-Profile -DryRun
 		Update-Vault -DryRun
 		Update-Shell -DryRun
@@ -1393,6 +1496,7 @@ Parâmetros:
 	}
 	_ui_banner "Atualização Global do Ecossistema e Sistema"
 	Update-System
+	if ($hasSetup) { Update-Setup }
 	Update-Profile
 	Update-Vault
 	Update-Shell
@@ -1456,6 +1560,10 @@ Set-Alias "uprc" "Update-Profile" -Force -Option AllScope
 Set-Alias "upprofile" "Update-Profile" -Force -Option AllScope
 Set-Alias "sync-profile" "Update-Profile" -Force -Option AllScope
 Set-Alias "upvt" "Update-Vault" -Force -Option AllScope
+Set-Alias "upstp" "Update-Setup" -Force -Option AllScope
+Set-Alias "upsetup" "Update-Setup" -Force -Option AllScope
+Set-Alias "update-setup" "Update-Setup" -Force -Option AllScope
+Set-Alias "setup" "Invoke-Setup" -Force -Option AllScope
 Set-Alias "update-shell" "Update-Shell" -Force -Option AllScope
 Set-Alias "update-vault" "Update-Vault" -Force -Option AllScope
 Set-Alias "update-profile" "Update-Profile" -Force -Option AllScope

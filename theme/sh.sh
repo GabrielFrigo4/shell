@@ -51,7 +51,7 @@ _calc_c_len() {
 
 	local _utf8_extra=0
 	local _glyph
-	for _glyph in "" "" "" "" "" "" "" "" "󰊢" "" "" "🐡" "" "" "" "" "" "" "󰖨" "" "" "󰣆"; do
+	for _glyph in "" "" "" "" "" "" "" "" "" "󰊢" "" "" "🐡" "" "" "" "" "" "" "󰖨" "" "" "󰣆"; do
 		local _scan="${_string}"
 		local _weight=2
 		case "${_glyph}" in

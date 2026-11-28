@@ -16,7 +16,7 @@ _update_prompt() {
 	local _host="${(%):-%m}"
 	local _pwd="${(%):-%c}"
 	local _shell_name="zsh"
-	local _shell_display="${_shell_name}${PROMPT_SHELL_SUBSYSTEM:+ (${PROMPT_SHELL_SUBSYSTEM})}"
+	local _subsystem="${PROMPT_SHELL_SUBSYSTEM:-}"
 	local _os_icon="${PROMPT_OS_ICON:-${_DETECTED_DISTRO_ICON:- }}"
 	if [ -z "${PROMPT_OS_NAME:-}" ] && [ -z "${_DETECTED_DISTRO_VERSION:-}" ] && [ -z "${_THEME_FALLBACK_OS_NAME:-}" ]; then
 		_THEME_FALLBACK_OS_NAME="$(_detect_distro_version 2> "/dev/null" || _detect_kernel_release 2> "/dev/null" || uname -r 2> "/dev/null" || uname -s 2> "/dev/null" || echo "UNIX")"
@@ -80,7 +80,7 @@ _update_prompt() {
 	local _branch _is_dirty
 	_git_branch
 
-	typeset -g _theme_ps1_pwd _theme_ps1_branch _theme_ps1_user _theme_ps1_host _theme_ps1_os_name _theme_ps1_os_icon _theme_ps1_kernel _theme_ps1_shell
+	typeset -g _theme_ps1_pwd _theme_ps1_branch _theme_ps1_user _theme_ps1_host _theme_ps1_os_name _theme_ps1_os_icon _theme_ps1_kernel _theme_ps1_shell _theme_ps1_subsystem
 	if [[ -o promptsubst ]]; then
 		_theme_ps1_pwd="${_pwd//\%/%%}"
 		_pwd='${_theme_ps1_pwd}'
@@ -98,8 +98,14 @@ _update_prompt() {
 		_os_name='${_theme_ps1_os_name}'
 		_theme_ps1_os_icon="${_os_icon//\%/%%}"
 		_os_icon='${_theme_ps1_os_icon}'
-		_theme_ps1_shell="${_shell_display//\%/%%}"
-		_shell_display='${_theme_ps1_shell}'
+		_theme_ps1_shell="${_shell_name//\%/%%}"
+		_shell_name='${_theme_ps1_shell}'
+		if [ -n "${_subsystem}" ]; then
+			_theme_ps1_subsystem="${_subsystem//\%/%%}"
+			_subsystem='${_theme_ps1_subsystem}'
+		else
+			_theme_ps1_subsystem=""
+		fi
 		if [ -n "${_kernel_release}" ]; then
 			_theme_ps1_kernel="${_kernel_release//\%/%%}"
 			_kernel_release='${_theme_ps1_kernel}'
@@ -113,7 +119,8 @@ _update_prompt() {
 		_host="${_host//\%/%%}"
 		_os_name="${_os_name//\%/%%}"
 		_os_icon="${_os_icon//\%/%%}"
-		_shell_display="${_shell_display//\%/%%}"
+		_shell_name="${_shell_name//\%/%%}"
+		_subsystem="${_subsystem//\%/%%}"
 		_kernel_release="${_kernel_release//\%/%%}"
 	fi
 

@@ -28,6 +28,7 @@ Para ferramentas e comandos com ciclo de vida gráfico, o ecossistema segue a si
 
 | Comando / Alias                              | Descrição                                                                                                                                | Compatibilidade |
 | :------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- | :-------------- |
+| `update-setup` / `upstp` / `setup`           | Atualiza o clone local do Setup (`git pull` sem rodar receitas) ou dispara `setup.sh`                                                    | Universal       |
 | `update-shell` / `upsh`                      | Atualiza o repositório ativo do shell (`$SHELL_REPO_DIR` ou `/usr/local/share/shell`), limpa cache e recarrega.                          | Universal       |
 | `update-editors` / `uped`                    | Atualiza as configurações residentes ativas dos editores (`~/.emacs.d`, `~/.config/nvim`, etc.).                                         | Universal       |
 | `update-emacs-modes` / `upmodes`             | Sincroniza diretamente os submódulos Elisp locais (`~/.emacs.d/usr/local/*`) com o upstream remoto.                                      | Universal       |
@@ -271,16 +272,18 @@ flowchart TD
 | :----------------------- | :--------------------------------------------------------------------------------- | :------------------------------------------- |
 | `vcs-status` / `gs`      | Status inteligente e contextual: roda `got status` em Got ou `git status --short`. | Got (`.got/`) > Git (`.git/`)                |
 | `vcs-diff` / `gd`        | Diff inteligente e contextual: roda `got diff` em Got ou `git diff`.               | Got (`.got/`) > Git (`.git/`)                |
+| `vcs-commit` / `gcm`     | Grava commit com mensagem informada (`got commit` ou `git commit -m`).             | Got (`.got/`) > Git (`.git/`)                |
+| `vcs-pull` / `gl`        | Puxa alterações remotas (`got fetch && got update` ou `git pull`).                 | Got (`.got/`) > Git (`.git/`)                |
+| `vcs-push` / `gp`        | Envia commits locais para o repositório remoto (`got send` ou `git push`).         | Got (`.got/`) > Git (`.git/`)                |
+| `vcs-switch` / `gsw`     | Alterna entre branches locais (`got update -b` ou `git switch`).                   | Got (`.got/`) > Git (`.git/`)                |
+| `vcs-branch` / `gbr`     | Lista ou cria branches locais (`got branch` ou `git branch`).                      | Got (`.got/`) > Git (`.git/`)                |
+| `vcs-add` / `vcs-revert` | Adiciona ou reverte arquivos na árvore de trabalho (`got` ou `git`).               | Got (`.got/`) > Git (`.git/`)                |
+| `vcs-log` / `glog`       | Visualiza histórico conciso (últimos 20 commits).                                  | `got log -l 20` > `git log --oneline ...`    |
 | `gst`                    | Status completo do repositório Git.                                                | `git status`                                 |
 | `gco <branch/ref>`       | Alterna para branch ou checkout de arquivos.                                       | `git checkout`                               |
 | `gcb <nova-branch>`      | Cria e alterna imediatamente para uma nova branch.                                 | `git checkout -b`                            |
-| `gsw <branch>`           | Alterna entre branches locais.                                                     | `git switch`                                 |
 | `gswc <nova-branch>`     | Cria e alterna para nova branch via `switch`.                                      | `git switch -c`                              |
-| `gcm <mensagem>`         | Grava commit com mensagem informada.                                               | `git commit -m`                              |
 | `gaa`                    | Estagia todas as alterações no índice Git.                                         | `git add --all`                              |
-| `gl`                     | Puxa alterações remotas integrando com o upstream.                                 | `git pull`                                   |
-| `gp`                     | Envia commits locais para o repositório remoto.                                    | `git push`                                   |
-| `glog`                   | Visualiza histórico conciso e decorado em grafo (últimos 20).                      | `git log --oneline --decorate --graph -n 20` |
 | `got-init <url> <dir>`   | Helper de bootstrapping: clona repositório bare (`.git`) e extrai a work tree.     | Game of Trees (`got clone` + `got checkout`) |
 | `tg` / `tog`             | Inicia o navegador interativo TUI do Game of Trees.                                | `tog`                                        |
 | `tgl`                    | Abre o navegador de histórico e grafo de commits.                                  | `tog log`                                    |

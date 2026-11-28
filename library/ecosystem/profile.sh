@@ -52,7 +52,7 @@ update-profile() {
 		if [ "${_is_dry}" -eq 0 ] && [ "${_is_status}" -eq 0 ]; then
 			_ui_step "Atualizando Universal Profile em ${_target}..."
 			_ui_sub "Sincronizando com o upstream com autoproteção..."
-			if _git_pull_resilient "${_target}"; then
+			if _git_pull_resilient "${_target}" --clean-prod; then
 				_ui_ok "Repositório Profile atualizado!"
 			else
 				_ui_warn "Profile: sincronização falhou."

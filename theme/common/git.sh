@@ -72,5 +72,10 @@ _git_branch() {
 		if [ -z "${_branch}" ] && command -v got > "/dev/null" 2>&1; then
 			_branch="$(command got info 2> "/dev/null" | command awk '/work tree branch( reference)?:/ {sub(/^refs\/heads\//, "", $NF); print $NF; exit}')"
 		fi
+		if [ -n "${_branch}" ] && command -v got > "/dev/null" 2>&1; then
+			if command got status 2> "/dev/null" | command grep -Eq '^[MADRC!~]'; then
+				_is_dirty="*"
+			fi
+		fi
 	fi
 }

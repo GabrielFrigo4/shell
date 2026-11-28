@@ -71,7 +71,7 @@ update-shell() {
 
 	_ui_step "Atualizando repositório do Universal Shell em ${_target}..."
 	_ui_sub "Sincronizando com o upstream com autoproteção contra conflitos..."
-	_git_pull_resilient "${_target}" || _ui_warn "Falha ao sincronizar ${_target}"
+	_git_pull_resilient "${_target}" --clean-prod || _ui_warn "Falha ao sincronizar ${_target}"
 
 	if [ -d "${OSH:-${HOME}/.oh-my-bash}" ]; then
 		_ui_sub "Atualizando Oh-My-Bash..."

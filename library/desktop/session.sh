@@ -382,8 +382,11 @@ _setup_cursor_env() {
 
 	local _xdg_icons_default="${XDG_DATA_HOME:-${HOME}/.local/share}/icons/default"
 	mkdir -p "${HOME}/.icons/default" "${_xdg_icons_default}" 2> "/dev/null" || true
-	printf '[Icon Theme]\nInherits=%s\n' "${_valid_theme}" >| "${HOME}/.icons/default/index.theme" 2> "/dev/null" || true
-	printf '[Icon Theme]\nInherits=%s\n' "${_valid_theme}" >| "${_xdg_icons_default}/index.theme" 2> "/dev/null" || true
+	local _idx_dst
+	for _idx_dst in "${HOME}/.icons/default/index.theme" "${_xdg_icons_default}/index.theme"; do
+		[ -L "${_idx_dst}" ] && rm -f "${_idx_dst}" 2> "/dev/null" || true
+		printf '[Icon Theme]\nName=Default\nInherits=%s\n' "${_valid_theme}" >| "${_idx_dst}" 2> "/dev/null" || true
+	done
 
 	local _de_key="${_flavor:-$(_detect_desktop_theme 2> "/dev/null" || echo "gnome")}"
 	case "${_de_key}" in

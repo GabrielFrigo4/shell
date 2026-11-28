@@ -2164,6 +2164,14 @@ local function cmd_upagy(args)
 	end
 end
 
+local function cmd_upstp(args)
+	run_pwsh_fn("Update-Setup", args)
+end
+
+local function cmd_setup(args)
+	run_pwsh_fn("Invoke-Setup", args)
+end
+
 local function cmd_upall(args)
 	local flags = args and trim(args) or ""
 	if flags:find("%-%-help") or flags:find("%-h") then
@@ -2180,9 +2188,16 @@ local function cmd_upall(args)
 	local is_status = flags:find("%-%-status") or flags:find("%-s")
 	local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
 	local has_agy = has_cmd("agy")
+	local home_dir = get_home_dir()
+	local setup_cand = os.getenv("SETUP_DIR")
+	local has_setup = (setup_cand and is_git_repo(setup_cand))
+		or is_git_repo(home_dir .. [[\.local\share\setup]])
+		or is_git_repo(home_dir .. [[\.config\setup]])
+		or is_git_repo(home_dir .. [[\.setup]])
 
 	if is_status then
 		_ui_banner("Status Global do Ecossistema")
+		if has_setup then cmd_upstp(args) end
 		cmd_uprc(args)
 		cmd_upvt(args)
 		cmd_upsh(args)
@@ -2193,6 +2208,7 @@ local function cmd_upall(args)
 	end
 	if is_dry then
 		_ui_banner("Simulação Global do Ecossistema (Dry-Run)")
+		if has_setup then cmd_upstp(args) end
 		cmd_uprc(args)
 		cmd_upvt(args)
 		cmd_upsh(args)
@@ -2203,6 +2219,7 @@ local function cmd_upall(args)
 	end
 	_ui_banner("Atualização Global do Ecossistema e Sistema")
 	cmd_upsys()
+	if has_setup then cmd_upstp() end
 	cmd_uprc()
 	cmd_upvt()
 	cmd_upsh()
@@ -2217,6 +2234,10 @@ end
 -- ================================
 
 local updater_commands = {
+	["upstp"] = cmd_upstp,
+	["upsetup"] = cmd_upstp,
+	["update-setup"] = cmd_upstp,
+	["setup"] = cmd_setup,
 	["upgit"] = cmd_upgit,
 	["plgit"] = cmd_upgit,
 	["pull-git"] = cmd_upgit,

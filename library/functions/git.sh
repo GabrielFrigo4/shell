@@ -62,6 +62,8 @@ _git_pull_heal_perms() {
 
 _git_pull_resilient() {
 	local _dir="$1"
+	local _clean_prod=0
+	[ "${2:-}" = "--clean-prod" ] && _clean_prod=1
 	if command -v cygpath > "/dev/null" 2>&1; then
 		_dir="$(cygpath -u "${_dir}" 2> "/dev/null" || echo "${_dir}")"
 	else
@@ -189,16 +191,20 @@ _git_pull_resilient() {
 
 	if [ "${_pull_ok}" -eq 1 ]; then
 		if [ "${_has_stash}" -eq 1 ]; then
-			if ! _git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" stash pop > "/dev/null" 2>&1; then
-				_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" reset --merge > "/dev/null" 2>&1 || _git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" checkout -f > "/dev/null" 2>&1 || true
-				_ui_warn "Conflito detectado ao restaurar alterações locais em ${_dir}."
-				_ui_info "Sua versão local foi preservada com segurança em 'git stash list'."
-			fi
-			_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" diff --numstat 2> "/dev/null" | while IFS="$(printf '\t')" read -r _additions _deletions _file; do
-				if [ "${_additions}" = "0" ] && [ "${_deletions}" = "0" ] && [ -n "${_file}" ]; then
-					_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" checkout -- "${_file}" < "/dev/null" > "/dev/null" 2>&1 || true
+			if [ "${_clean_prod}" -eq 1 ]; then
+				_ui_warn "Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado)."
+			else
+				if ! _git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" stash pop > "/dev/null" 2>&1; then
+					_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" reset --merge > "/dev/null" 2>&1 || _git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" checkout -f > "/dev/null" 2>&1 || true
+					_ui_warn "Conflito detectado ao restaurar alterações locais em ${_dir}."
+					_ui_info "Sua versão local foi preservada com segurança em 'git stash list'."
 				fi
-			done
+				_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" diff --numstat 2> "/dev/null" | while IFS="$(printf '\t')" read -r _additions _deletions _file; do
+					if [ "${_additions}" = "0" ] && [ "${_deletions}" = "0" ] && [ -n "${_file}" ]; then
+						_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" checkout -- "${_file}" < "/dev/null" > "/dev/null" 2>&1 || true
+					fi
+				done
+			fi
 		fi
 
 		if [ -d "${_dir}/.githooks" ]; then
@@ -257,6 +263,30 @@ _git_push_resilient() {
 		_ui_err "${_dir}: falha ao enviar commits para o remote."
 		return 1
 	fi
+}
+
+_got_pull_resilient() {
+	local _dir="$1"
+	command -v got > "/dev/null" 2>&1 || { _ui_warn "got não encontrado para atualizar ${_dir}"; return 1; }
+	(
+		CDPATH="" cd "${_dir}" 2> "/dev/null" || exit 1
+		command got fetch > "/dev/null" 2>&1 || true
+		command got update > "/dev/null" 2>&1 || exit 1
+	)
+}
+
+_got_push_resilient() {
+	local _dir="$1"
+	command -v got > "/dev/null" 2>&1 || { _ui_warn "got não encontrado para enviar ${_dir}"; return 1; }
+	(
+		CDPATH="" cd "${_dir}" 2> "/dev/null" || exit 1
+		if command got send > "/dev/null" 2>&1; then
+			_ui_ok "${_dir}: got send concluído com sucesso!"
+			exit 0
+		fi
+		_ui_err "${_dir}: falha ao enviar commits via got send."
+		exit 1
+	)
 }
 
 ### --------------------------------
@@ -339,7 +369,7 @@ update-git() {
 		set -- "$@" -maxdepth "$(( _max_depth + 1 ))"
 	fi
 
-	_repo_list="$(find "$@" \( -type d -name ".git" -print -prune \) -o \( -type f -name ".git" -print \) 2> "/dev/null" | \
+	_repo_list="$(find "$@" \( -type d -name ".git" -print -prune \) -o \( -type f -name ".git" -print \) -o \( -type d -name ".got" -print -prune \) 2> "/dev/null" | \
 		awk '{ n=split($0, a, "/"); print n, $0 }' | \
 		sort -n -k1,1 | \
 		cut -d' ' -f2-)"
@@ -349,7 +379,24 @@ update-git() {
 		while IFS= read -r _git_entry <&3; do
 			[ -z "${_git_entry}" ] && continue
 			_repo_dir="$(dirname "${_git_entry}")"
+			_entry_kind="$(basename "${_git_entry}")"
 			if [ "${_git_mode}" = "status" ]; then
+				if [ "${_entry_kind}" = ".got" ]; then
+					_branch="$( (CDPATH="" cd "${_repo_dir}" 2> "/dev/null" && command got info 2> "/dev/null" | awk '/work tree branch( reference)?:/ {sub(/^refs\/heads\//, "", $NF); print $NF; exit}') || true)"
+					[ -z "${_branch}" ] && _branch="got"
+					_status="$( (CDPATH="" cd "${_repo_dir}" 2> "/dev/null" && command got status 2> "/dev/null") || true)"
+					if [ -n "${_status}" ]; then
+						_ui_warn "${_repo_dir} [${_branch}]: alterações na worktree Got"
+						while IFS= read -r _status_line <&4; do
+							[ -n "${_status_line}" ] && _ui_sub "    ${_status_line}"
+						done 4<< EOF
+$(printf '%s\n' "${_status}" | head -n 5)
+EOF
+					else
+						_ui_ok "${_repo_dir} [${_branch}]: sincronizado e limpo"
+					fi
+					continue
+				fi
 				_branch="$(git -C "${_repo_dir}" branch --show-current 2> "/dev/null" || true)"
 				[ -z "${_branch}" ] && _branch="detached"
 				_status="$(git -C "${_repo_dir}" status -s 2> "/dev/null" || true)"
@@ -377,10 +424,15 @@ EOF
 					_ui_ok "${_repo_dir} [${_branch}]: sincronizado e limpo"
 				fi
 			elif [ "${_git_mode}" = "dry-run" ]; then
-				_ui_sub "[DRY-RUN PULL] ${_repo_dir}"
+				_ui_sub "[DRY-RUN PULL] ${_repo_dir} (${_entry_kind})"
 			else
 				_ui_sub "Atualizando ${_repo_dir}..."
-				if ! _git_pull_resilient "${_repo_dir}"; then
+				if [ "${_entry_kind}" = ".got" ]; then
+					if ! _got_pull_resilient "${_repo_dir}"; then
+						_ui_warn "Falha ao atualizar worktree Got ${_repo_dir}"
+						_fail_count="$(( _fail_count + 1 ))"
+					fi
+				elif ! _git_pull_resilient "${_repo_dir}"; then
 					_ui_warn "Falha ao atualizar ${_repo_dir}"
 					_fail_count="$(( _fail_count + 1 ))"
 				fi
@@ -478,7 +530,7 @@ push-git() {
 		set -- "$@" -maxdepth "$(( _max_depth + 1 ))"
 	fi
 
-	_repo_list="$(find "$@" \( -type d -name ".git" -print -prune \) -o \( -type f -name ".git" -print \) 2> "/dev/null" | \
+	_repo_list="$(find "$@" \( -type d -name ".git" -print -prune \) -o \( -type f -name ".git" -print \) -o \( -type d -name ".got" -print -prune \) 2> "/dev/null" | \
 		awk '{ n=split($0, a, "/"); print n, $0 }' | \
 		sort -nr -k1,1 | \
 		cut -d' ' -f2-)"
@@ -488,6 +540,20 @@ push-git() {
 		while IFS= read -r _git_entry <&3; do
 			[ -z "${_git_entry}" ] && continue
 			_repo_dir="$(dirname "${_git_entry}")"
+			_entry_kind="$(basename "${_git_entry}")"
+			if [ "${_entry_kind}" = ".got" ]; then
+				if [ "${_git_mode}" = "status" ]; then
+					_ui_sub "${_repo_dir} [got]: verificar com 'got send -n' ou 'got log'"
+				elif [ "${_git_mode}" = "dry-run" ]; then
+					_ui_sub "[DRY-RUN PUSH] ${_repo_dir} (got send)"
+				else
+					_ui_sub "Enviando worktree Got ${_repo_dir}..."
+					if ! _got_push_resilient "${_repo_dir}"; then
+						_fail_count="$(( _fail_count + 1 ))"
+					fi
+				fi
+				continue
+			fi
 			_unpushed="$(git -C "${_repo_dir}" cherry -v 2> "/dev/null" || true)"
 			_branch="$(git -C "${_repo_dir}" branch --show-current 2> "/dev/null" || true)"
 			[ -z "${_branch}" ] && _branch="detached"
@@ -565,10 +631,98 @@ vcs-diff() {
 	fi
 }
 
+vcs-log() {
+	if _is_got_worktree; then
+		got log -l 20 "$@"
+	elif [ -d ".git" ] || git rev-parse --git-dir > "/dev/null" 2>&1; then
+		git log --oneline --decorate --graph -n 20 "$@"
+	else
+		_ui_warn "Não é um repositório Git ou Work Tree Got."
+		return 1
+	fi
+}
+
+vcs-commit() {
+	if _is_got_worktree; then
+		got commit "$@"
+	elif [ -d ".git" ] || git rev-parse --git-dir > "/dev/null" 2>&1; then
+		git commit "$@"
+	else
+		_ui_warn "Não é um repositório Git ou Work Tree Got."
+		return 1
+	fi
+}
+
+vcs-pull() {
+	if _is_got_worktree; then
+		got fetch && got update "$@"
+	elif [ -d ".git" ] || git rev-parse --git-dir > "/dev/null" 2>&1; then
+		git pull "$@"
+	else
+		_ui_warn "Não é um repositório Git ou Work Tree Got."
+		return 1
+	fi
+}
+
+vcs-push() {
+	if _is_got_worktree; then
+		got send "$@"
+	elif [ -d ".git" ] || git rev-parse --git-dir > "/dev/null" 2>&1; then
+		git push "$@"
+	else
+		_ui_warn "Não é um repositório Git ou Work Tree Got."
+		return 1
+	fi
+}
+
+vcs-branch() {
+	if _is_got_worktree; then
+		got branch "$@"
+	elif [ -d ".git" ] || git rev-parse --git-dir > "/dev/null" 2>&1; then
+		git branch "$@"
+	else
+		_ui_warn "Não é um repositório Git ou Work Tree Got."
+		return 1
+	fi
+}
+
+vcs-switch() {
+	if _is_got_worktree; then
+		got update -b "$@"
+	elif [ -d ".git" ] || git rev-parse --git-dir > "/dev/null" 2>&1; then
+		git switch "$@"
+	else
+		_ui_warn "Não é um repositório Git ou Work Tree Got."
+		return 1
+	fi
+}
+
+vcs-add() {
+	if _is_got_worktree; then
+		got add "$@"
+	elif [ -d ".git" ] || git rev-parse --git-dir > "/dev/null" 2>&1; then
+		git add "$@"
+	else
+		_ui_warn "Não é um repositório Git ou Work Tree Got."
+		return 1
+	fi
+}
+
+vcs-revert() {
+	if _is_got_worktree; then
+		got revert "$@"
+	elif [ -d ".git" ] || git rev-parse --git-dir > "/dev/null" 2>&1; then
+		git restore "$@"
+	else
+		_ui_warn "Não é um repositório Git ou Work Tree Got."
+		return 1
+	fi
+}
+
 got-init() {
 	if [ "$#" -lt 2 ]; then
 		_ui_err "Uso: got-init <url-do-repositorio> <diretorio-destino>"
-		_ui_info "Exemplo: got-init https://github.com/usuario/repo.git meu-projeto"
+		_ui_info "Exemplo: got-init git@github.com:usuario/repo.git meu-projeto"
 		return 1
 	fi
 	_got_url="$1"

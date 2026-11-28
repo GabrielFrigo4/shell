@@ -15,6 +15,7 @@ Esta pasta fornece o runtime modular compartilhado (`0644`, carregado via `sourc
     - **`system/firewall.sh`**: Gestão interativa do firewall PF no FreeBSD/OpenBSD, âncoras efêmeras de laboratório `dev/*`, inspeção `pflog0` e tabela `<bruteforce>` (`pf-status`, `pf-open`, `pf-close`, `pf-log`, `pf-unban`).
     - **`system/lifecycle.sh`**: Orquestração e ciclo de energia (`update-all` / `upall`, `clean-system`, `poweroff`, `reboot`).
 - **`ecosystem.sh`** ➔ `library/ecosystem/`
+    - **`ecosystem/setup.sh`**: Atualização e despacho do Universal Setup (`update-setup` / `upstp`, `setup-run` / `setup`).
     - **`ecosystem/shell.sh`**: Auto-atualização, reinstalação e benchmark do Shell (`update-shell`, `reinstall-shell`, `bench-shell`).
     - **`ecosystem/profile.sh`**: Sincronização do Profile e extensões de IDE (`update-profile`, `sync-extensions`).
     - **`ecosystem/editors.sh`**: Atualizadores da Suíte de Editores (`update-editors`, `update-emacs-modes`, gerenciamento automático de junction `.vim` no Windows).

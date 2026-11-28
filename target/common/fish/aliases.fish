@@ -2,6 +2,103 @@
 # Module: Fish Shell Ecosystem Orchestration & Update Functions
 # ----------------------------------------------------------------
 
+function update-setup -d "Atualiza o clone local do Universal Setup via git pull sem executar receitas"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: upstp [opções] (aliases: update-setup, upsetup)"
+                echo ""
+                echo "Atualiza o clone local do Universal Setup sem executar receitas."
+                echo ""
+                echo "Opções:"
+                echo "  -s, --status    Audita o status do repositório Git do Setup"
+                echo "  -d, --doctor    Executa diagnóstico do Setup (setup.sh doctor)"
+                echo "  -n, --dry-run   Simula a atualização sem alterar arquivos"
+                echo "  --install       Clona o Setup em ~/.local/share/setup caso ausente"
+                echo "  -h, --help      Exibe esta ajuda"
+                return 0
+        end
+    end
+
+    set -l mode "update"
+    for arg in $argv
+        switch $arg
+            case '-s' '--status'
+                set mode "status"
+            case '-d' '--doctor'
+                set mode "doctor"
+            case '-n' '--dry-run'
+                set mode "dry-run"
+            case '--install'
+                set mode "install"
+        end
+    end
+
+    set -l target ""
+    set -l candidates "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
+    for cand in $candidates
+        if test -n "$cand"; and begin; test -e "$cand/.git"; or test -f "$cand/setup.sh"; end
+            set target "$cand"
+            break
+        end
+    end
+
+    if test -z "$target"
+        if test "$mode" = "install"
+            set target "$HOME/.local/share/setup"
+            _ui_step "Clonando Universal Setup em $target..."
+            mkdir -p (dirname "$target") 2>/dev/null
+            if type -q gh; and gh repo clone "GabrielFrigo4/setup" "$target" 2>/dev/null
+                chmod 0755 "$target/setup.sh" "$target/bootstrap.sh" "$target/.githooks/"* 2>/dev/null
+                _ui_ok "Universal Setup clonado em $target!"
+                return 0
+            else if git clone "https://github.com/GabrielFrigo4/setup.git" "$target"
+                chmod 0755 "$target/setup.sh" "$target/bootstrap.sh" "$target/.githooks/"* 2>/dev/null
+                _ui_ok "Universal Setup clonado em $target!"
+                return 0
+            end
+            _ui_err "Falha ao clonar Universal Setup."
+            return 1
+        end
+        _ui_info "Nenhum repositório do Setup encontrado."
+        return 1
+    end
+
+    if test "$mode" = "status"
+        _ui_step "Auditando Universal Setup em $target..."
+        git -C "$target" status -s -b
+        return 0
+    else if test "$mode" = "dry-run"
+        _ui_sub "[DRY-RUN PULL] $target"
+        return 0
+    else if test "$mode" = "doctor"
+        sh "$target/setup.sh" doctor
+        return $status
+    end
+
+    _ui_step "Atualizando Universal Setup em $target..."
+    git -C "$target" pull --ff-only
+    chmod 0755 "$target/setup.sh" "$target/bootstrap.sh" "$target/.githooks/"* 2>/dev/null
+    _ui_ok "Universal Setup atualizado com sucesso!"
+end
+alias upstp="update-setup"
+alias upsetup="update-setup"
+
+function setup -d "Executa o orquestrador Universal Setup (setup.sh)"
+    set -l target ""
+    for cand in "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
+        if test -n "$cand" -a -f "$cand/setup.sh"
+            set target "$cand"
+            break
+        end
+    end
+    if test -z "$target"
+        update-setup --install; or return 1
+        set target "$HOME/.local/share/setup"
+    end
+    env SETUP_DIR="$target" sh "$target/setup.sh" $argv
+end
+
 function update-shell -d "Atualiza o repositório Universal Shell via git pull"
     for arg in $argv
         switch $arg
@@ -434,14 +531,21 @@ function update-git -d "Varre e atualiza recursivamente repositórios Git"
         end
     end
 
-    _ui_step "Buscando repositórios Git em: $root_dir"
-    for git_dir in (find "$root_dir" -maxdepth 3 -type d -name ".git" 2>/dev/null)
-        set -l repo (dirname "$git_dir")
-        set -l branch (git -C "$repo" branch --show-current 2>/dev/null; or echo "detached")
-        _ui_sub "Atualizando $repo [$branch]..."
-        git -C "$repo" pull --ff-only 2>/dev/null; or git -C "$repo" pull 2>/dev/null
+    _ui_step "Buscando repositórios Git/Got em: $root_dir"
+    for vcs_dir in (find "$root_dir" -maxdepth 3 \( -type d -name ".git" -print -prune \) -o \( -type d -name ".got" -print -prune \) 2>/dev/null)
+        set -l repo (dirname "$vcs_dir")
+        if test (basename "$vcs_dir") = ".got"
+            _ui_sub "Atualizando worktree Got $repo..."
+            if type -q got
+                command sh -c 'cd "$1" && got fetch > "/dev/null" 2>&1 || true; got update' _ "$repo"
+            end
+        else
+            set -l branch (git -C "$repo" branch --show-current 2>/dev/null; or echo "detached")
+            _ui_sub "Atualizando $repo [$branch]..."
+            git -C "$repo" pull --ff-only 2>/dev/null; or git -C "$repo" pull 2>/dev/null
+        end
     end
-    _ui_ok "Operação Git concluída!"
+    _ui_ok "Operação Git/Got concluída!"
 end
 alias upgit="update-git"
 
@@ -582,6 +686,12 @@ alias upagy="update-agy"
 
 function update-all -d "Orquestra atualização completa do sistema e ecossistema"
     _ui_banner "Atualização Global do Ecossistema e Sistema"
+    for cand in "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
+        if test -n "$cand" -a -e "$cand/.git"
+            update-setup $argv
+            break
+        end
+    end
     update-shell $argv
     update-profile $argv
     update-vault $argv
@@ -1071,6 +1181,52 @@ function agy -d "Despachante universal do Antigravity CLI"
         . "${SHELL_REPO_DIR}/core/runtime.sh"
         agy "$@"
     ' _ $argv
+end
+
+function _is_got_worktree
+    set -l d "$PWD"
+    while test -n "$d"
+        if test -d "$d/.got" -o -f "$d/.got/base-commit"
+            return 0
+        end
+        test "$d" = "/"; and return 1
+        set d (dirname "$d")
+    end
+    return 1
+end
+
+function vcs-status; if _is_got_worktree; got status $argv; else; git status --short $argv; end; end
+function vcs-diff; if _is_got_worktree; got diff $argv; else; git diff $argv; end; end
+function vcs-log; if _is_got_worktree; got log -l 20 $argv; else; git log --oneline --decorate --graph -n 20 $argv; end; end
+function vcs-commit; if _is_got_worktree; got commit $argv; else; git commit $argv; end; end
+function vcs-pull; if _is_got_worktree; got fetch; and got update $argv; else; git pull $argv; end; end
+function vcs-push; if _is_got_worktree; got send $argv; else; git push $argv; end; end
+function vcs-branch; if _is_got_worktree; got branch $argv; else; git branch $argv; end; end
+function vcs-switch; if _is_got_worktree; got update -b $argv; else; git switch $argv; end; end
+function vcs-add; if _is_got_worktree; got add $argv; else; git add $argv; end; end
+function vcs-revert; if _is_got_worktree; got revert $argv; else; git restore $argv; end; end
+
+alias gs="vcs-status"
+alias gd="vcs-diff"
+alias glog="vcs-log"
+alias gcm="vcs-commit -m"
+alias gl="vcs-pull"
+alias gp="vcs-push"
+alias gsw="vcs-switch"
+alias gbr="vcs-branch"
+alias grev="vcs-revert"
+alias gst="git status"
+alias gco="git checkout"
+alias gcb="git checkout -b"
+alias gswc="git switch -c"
+alias gaa="git add --all"
+
+if type -q tog
+    alias tg="tog"
+    alias tgl="tog log"
+    alias tgd="tog diff"
+    alias tgb="tog blame"
+    alias tgt="tog tree"
 end
 
 alias a="agy"

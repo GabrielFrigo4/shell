@@ -30,6 +30,14 @@ _perms_resolve_git_dir() {
 	printf '%s\n' "${_git_dir}"
 }
 
+_perms_add_safe_directory() {
+	local _safe_dir="${1:-}"
+	[ -n "${_safe_dir}" ] && command -v git > "/dev/null" 2>&1 || return 0
+	if ! command git config --global --get-all safe.directory 2> "/dev/null" | grep -Fxq -- "${_safe_dir}"; then
+		command git config --global --add safe.directory "${_safe_dir}" 2> "/dev/null" || true
+	fi
+}
+
 _perms_apply_entrypoints() {
 	local _repo_dir="${1:-}"
 	local _script_item=""
@@ -91,7 +99,7 @@ _self_heal_perms() {
 
 	if { [ -d "${_repo_dir}/.git" ] || [ -f "${_repo_dir}/.git" ]; } && command -v git > "/dev/null" 2>&1; then
 		git -C "${_repo_dir}" config core.hooksPath .githooks 2> "/dev/null" || true
-		git config --global --add safe.directory "${_repo_dir}" 2> "/dev/null" || true
+		_perms_add_safe_directory "${_repo_dir}"
 	fi
 	_perms_apply_entrypoints "${_repo_dir}"
 }
@@ -125,7 +133,7 @@ _install_repo_perms() {
 		find "${_repo_dir}" -path "${_repo_dir}/.git" -prune -o -type d -exec chmod 0755 {} + 2> "/dev/null" || true
 		find "${_repo_dir}" -path "${_repo_dir}/.git" -prune -o -type f -exec chmod 0644 {} + 2> "/dev/null" || true
 		_perms_apply_entrypoints "${_repo_dir}"
-		command git config --global --add safe.directory "${_repo_dir}" 2> "/dev/null" || true
+		_perms_add_safe_directory "${_repo_dir}"
 	fi
 
 	if { [ -d "${_repo_dir}/.git" ] || [ -f "${_repo_dir}/.git" ]; } && command -v git > "/dev/null" 2>&1; then

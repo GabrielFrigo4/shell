@@ -2054,6 +2054,86 @@ def upagy [
 	}
 }
 
+def upstp [
+	--status (-s)      # Audita o status do repositório do Setup
+	--doctor (-d)      # Executa diagnóstico setup.sh doctor
+	--dry-run (-n)     # Simula o pull sem aplicar alterações
+	--install          # Clona o Setup em ~/.local/share/setup caso ausente
+	...args: string
+] {
+	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
+	let candidates = [
+		($env.SETUP_DIR? | default ""),
+		(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }),
+		(if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }),
+		(if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" }),
+		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "setup"] | path join } else { "" })
+	]
+	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
+	let git_bin = (get-git-cmd)
+	let gh_bin = (get-gh-cmd)
+
+	if ($target | is-empty) {
+		if $install {
+			let dest = ([$user_home, ".local", "share", "setup"] | path join)
+			mkdir ([$user_home, ".local", "share"] | path join)
+			_ui_step $"Clonando Universal Setup em ($dest)..."
+			if ($gh_bin | is-not-empty) {
+				^$gh_bin repo clone "GabrielFrigo4/setup" $dest
+			} else {
+				^$git_bin clone "https://github.com/GabrielFrigo4/setup.git" $dest
+			}
+			_ui_ok $"Universal Setup clonado em ($dest)!"
+			return
+		}
+		_ui_info "Repositório do Setup não encontrado."
+		return
+	}
+	if $status {
+		_ui_step $"Status do Universal Setup em: ($target)..."
+		^$git_bin -C $target status -s -b
+		return
+	}
+	if $dry_run {
+		_ui_sub $"[DRY-RUN] git -C ($target) pull --ff-only"
+		return
+	}
+	if $doctor {
+		let sh = (get-msys-shell)
+		if ($sh | is-not-empty) {
+			^$sh $"($target)/setup.sh" doctor
+		} else {
+			_ui_warn "Ambiente MSYS2/POSIX não encontrado."
+		}
+		return
+	}
+	_ui_step $"Atualizando Universal Setup em: ($target)..."
+	^$git_bin -C $target pull --ff-only
+	_ui_ok "Universal Setup atualizado com sucesso!"
+}
+
+def setup [...args: string] {
+	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
+	let candidates = [
+		($env.SETUP_DIR? | default ""),
+		(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }),
+		(if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }),
+		(if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" }),
+		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "setup"] | path join } else { "" })
+	]
+	let found = ($candidates | where { |p| ($p | is-not-empty) and ([$p, "setup.sh"] | path join | path exists) } | get -o 0)
+	if ($found | is-empty) {
+		upstp --install
+	}
+	let target = (if ($found | is-not-empty) { $found } else { [$user_home, ".local", "share", "setup"] | path join })
+	let sh = (get-msys-shell)
+	if ($sh | is-not-empty) {
+		^$sh $"($target)/setup.sh" ...$args
+	} else {
+		_ui_warn "Ambiente MSYS2/POSIX não detectado."
+	}
+}
+
 def upall [
 	--status (-s)      # Executa auditoria e diagnóstico geral sem atualizar
 	--dry-run (-n)     # Simula a atualização de todos os componentes
@@ -2062,9 +2142,12 @@ def upall [
 	let is_status = $status
 	let is_dry = $dry_run
 	let has_agy = ((which agy | where type == external | length) > 0)
+	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
+	let has_setup = (([($env.SETUP_DIR? | default ""), (if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" })] | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | length) > 0)
 
 	if ($is_status) {
 		_ui_banner "Status Global do Ecossistema"
+		if ($has_setup) { upstp --status }
 		uprc --status
 		upvt --status
 		upsh --status
@@ -2075,6 +2158,7 @@ def upall [
 	}
 	if ($is_dry) {
 		_ui_banner "Simulação Global do Ecossistema (Dry-Run)"
+		if ($has_setup) { upstp --dry-run }
 		uprc --dry-run
 		upvt --dry-run
 		upsh --dry-run
@@ -2085,6 +2169,7 @@ def upall [
 	}
 	_ui_banner "Atualização Global do Ecossistema e Sistema"
 	upsys
+	if ($has_setup) { upstp }
 	uprc
 	upvt
 	upsh
@@ -2105,6 +2190,8 @@ alias push-git = psgit;
 alias update-editors = uped;
 alias update-profile = uprc;
 alias update-vault = upvt;
+alias update-setup = upstp;
+alias upsetup = upstp;
 alias update-shell = upsh;
 alias update-agy = upagy;
 alias update-system = upsys;

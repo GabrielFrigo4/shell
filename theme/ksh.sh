@@ -32,7 +32,7 @@ _ksh_prompt() {
 	fi
 
 	local _shell_name="ksh"
-	local _shell_display="${_shell_name}${PROMPT_SHELL_SUBSYSTEM:+ (${PROMPT_SHELL_SUBSYSTEM})}"
+	local _subsystem="${PROMPT_SHELL_SUBSYSTEM:-}"
 	local _branch _is_dirty
 	_git_branch
 

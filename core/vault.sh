@@ -152,7 +152,7 @@ update-vault() {
 	_ui_step "Atualizando Universal Vault em ${_target}..."
 	_ui_sub "Sincronizando com o upstream com autoproteção..."
 	if command -v _git_pull_resilient > "/dev/null" 2>&1; then
-		_git_pull_resilient "${_target}" || _ui_warn "Falha ao sincronizar ${_target}"
+		_git_pull_resilient "${_target}" --clean-prod || _ui_warn "Falha ao sincronizar ${_target}"
 	else
 		git -C "${_target}" pull || _ui_warn "Falha ao sincronizar ${_target}"
 	fi

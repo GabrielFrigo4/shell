@@ -344,13 +344,41 @@ function fish_prompt
         set -l st (git status --porcelain=v1 -uno --ignore-submodules=dirty 2>/dev/null)
         test -n "$st"; and set dirty "*"
         set git_info " "(set_color -o brblack)""(set_color -o brred)"󰊢 "(set_color -o brmagenta)"$branch"(set_color -o bryellow)"$dirty"(set_color -o brblack)""
+    else
+        set -l got_dir "$PWD"
+        set -l got_root ""
+        while test -n "$got_dir"
+            if test -d "$got_dir/.got"
+                set got_root "$got_dir/.got"
+                break
+            end
+            test "$got_dir" = "/"; and break
+            set got_dir (dirname "$got_dir")
+        end
+        if test -n "$got_root"
+            set -l got_branch ""
+            if test -r "$got_root/head-ref"
+                read -l got_ref < "$got_root/head-ref" 2>/dev/null
+                set got_branch (string replace -r '^refs/(heads|remotes)/' '' -- "$got_ref")
+            end
+            if test -z "$got_branch"; and type -q got
+                set got_branch (got info 2>/dev/null | awk '/work tree branch( reference)?:/ {sub(/^refs\/heads\//, "", $NF); print $NF; exit}')
+            end
+            if test -n "$got_branch"
+                set -l dirty ""
+                if type -q got; and got status 2>/dev/null | grep -Eq '^[MADRC!~]'
+                    set dirty "*"
+                end
+                set git_info " "(set_color -o brblack)""(set_color -o brred)"󰊢 "(set_color -o brmagenta)"$got_branch"(set_color -o bryellow)"$dirty"(set_color -o brblack)""
+            end
+        end
     end
 
     set -l os_icon "$_fish_prompt_os_icon"
     set -l os_name "$_fish_prompt_os_name"
     set -l os_color_name "$_fish_prompt_os_color_name"
     set -l kernel_rel "$_fish_prompt_kernel_rel"
-    set -l shell_label "fish"
+    set -l sub_rel ""
     if test "$_fish_prompt_is_win" = "1"
         set -l win_sub ""
         if set -q MSYSTEM; and test -n "$MSYSTEM"
@@ -358,7 +386,7 @@ function fish_prompt
         else
             set win_sub (string replace -r '[_-].*' '' -- "$_fish_prompt_os_sys")
         end
-        test -n "$win_sub"; and set shell_label "fish ($win_sub)"
+        test -n "$win_sub"; and set sub_rel " "(set_color -o brblue)" "(set_color -o brmagenta)"$win_sub"
     end
 
     if set -q PROMPT_OS_ICON; and test -n "$PROMPT_OS_ICON"
@@ -394,7 +422,7 @@ function fish_prompt
     end
 
     set -l sep (set_color -o brblack)
-    set -l l1 "$sep"(set_color -o $os_color)"$os_icon "(set_color -o brmagenta)"$os_name"$kernel_rel" "(set_color -o brblue)" "(set_color -o brmagenta)"$shell_label"$sep""
+    set -l l1 "$sep"(set_color -o $os_color)"$os_icon "(set_color -o brmagenta)"$os_name"$kernel_rel"$sub_rel" "(set_color -o brblue)" "(set_color -o brmagenta)"fish"$sep""
     set -l l2 "$sep┌──"(set_color -o brblue)" "(set_color -o brgreen)"$time"$sep"─"(set_color -o brblue)" "(set_color -o brgreen)"$c_date"$sep"─"(set_color -o bryellow)" "(set_color -o brcyan)"$pwd_segment"$sep"─ "(set_color -o $user_icon_color)" "(set_color -o $user_color)"$user"$sep"$git_info"
     set -l l3 "$sep└─"(set_color -o $terminal_color)""(set_color normal)" "
 

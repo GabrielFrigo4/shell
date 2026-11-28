@@ -226,7 +226,7 @@ _update_editor_candidates() {
 			_ui_sub "[DRY-RUN PULL] ${_editor} -> ${_target}"
 		else
 			_ui_sub "Atualizando ${_editor} em ${_target}..."
-			if _git_pull_resilient "${_target}"; then
+			if _git_pull_resilient "${_target}" --clean-prod; then
 				_ui_ok "${_editor} atualizado com sucesso!"
 			else
 				_ui_warn "${_editor}: sincronização falhou."

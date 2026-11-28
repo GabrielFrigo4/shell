@@ -217,11 +217,12 @@ update-all() {
 
 				Componentes sincronizados:
 				  1. Gerenciadores de pacotes do SO (pacman, apt, dnf, pkg, brew, etc.)
-				  2. Universal Shell (~/.local/share/shell)
-				  3. Universal Vault (~/.local/share/vault)
-				  4. Suíte de Editores (Emacs, Helix, NeoVim, Vim)
-				  5. Universal Profile (~/.local/share/profile)
-				  6. Antigravity CLI (agy)
+				  2. Universal Setup (~/.local/share/setup)
+				  3. Universal Shell (/usr/local/share/shell ou ~/.local/share/shell)
+				  4. Universal Vault (~/.local/share/vault)
+				  5. Suíte de Editores (Emacs, Helix, NeoVim, Vim)
+				  6. Universal Profile (~/.local/share/profile)
+				  7. Antigravity CLI (agy)
 
 				Opções:
 				  -s, --status        Executa auditoria e diagnóstico geral sem atualizar
@@ -288,6 +289,11 @@ update-all() {
 
 		echo ""
 		clean-system
+	fi
+
+	if [ -e "${HOME}/.local/share/setup/.git" ] || [ -e "${HOME}/.config/setup/.git" ] || [ -e "${HOME}/.setup/.git" ] || [ -e "/usr/local/share/setup/.git" ]; then
+		echo ""
+		update-setup "$@"
 	fi
 
 	if [ -e "${HOME}/.local/share/shell/.git" ] || [ -e "${HOME}/.config/shell/.git" ] || [ -e "/usr/local/share/shell/.git" ] || [ -e "${HOME}/.shell/.git" ]; then
