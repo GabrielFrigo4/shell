@@ -210,7 +210,7 @@ _emacs_kill() {
 }
 _emacs_start() {
 	command -v runemacs > "/dev/null" 2>&1 || { _ui_err "runemacs not found."; return 127; }
-	command runemacs --fg-daemon
+	command runemacs --no-site-file --fg-daemon
 	local _status=$?
 	_restore_tty_cursor
 	return ${_status}

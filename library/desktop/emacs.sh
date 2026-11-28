@@ -544,7 +544,7 @@ _emacs_start_daemon() {
 		-u XCURSOR_THEME \
 		-u XCURSOR_SIZE \
 		TERM="xterm-256color" \
-		emacs --daemon="${_daemon_sock}" || return $?
+		emacs --no-site-file --daemon="${_daemon_sock}" || return $?
 
 	while [ "${_attempt}" -lt 25 ]; do
 		_live_sock="$(_emacs_live_socket "${_target_sock}" || true)"
