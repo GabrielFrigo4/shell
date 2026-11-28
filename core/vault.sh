@@ -13,8 +13,6 @@ if [ -z "${VAULT_DIR:-}" ]; then
 		VAULT_DIR="${HOME}/.config/vault"
 	elif [ -d "${HOME}/.vault" ]; then
 		VAULT_DIR="${HOME}/.vault"
-	elif [ -d "/usr/local/share/vault" ]; then
-		VAULT_DIR="/usr/local/share/vault"
 	else
 		VAULT_DIR="${HOME}/.local/share/vault"
 	fi
@@ -37,6 +35,7 @@ _vault_load_runtime() {
 if [ -f "${VAULT_DIR}/core/env.sh" ]; then
 	. "${VAULT_DIR}/core/env.sh"
 	vault_keys()        { _vault_load_runtime && vault_keys "$@"; }
+	vault_ssh_config()  { _vault_load_runtime && vault_ssh_config "$@"; }
 	vault_status()      { _vault_load_runtime && vault_status "$@"; }
 	vault_lock()        { _vault_load_runtime && vault_lock "$@"; }
 	vault_unlock()      { _vault_load_runtime && vault_unlock "$@"; }
@@ -48,6 +47,7 @@ if [ -f "${VAULT_DIR}/core/env.sh" ]; then
 	vault_backup()      { _vault_load_runtime && vault_backup "$@"; }
 
 	alias vault-keys=vault_keys 2> "/dev/null" || true
+	alias vault-ssh-config=vault_ssh_config 2> "/dev/null" || true
 	alias vault-status=vault_status 2> "/dev/null" || true
 	alias vault-lock=vault_lock 2> "/dev/null" || true
 	alias vault-unlock=vault_unlock 2> "/dev/null" || true
@@ -65,17 +65,21 @@ fi
 ### --------------------------------
 ### SSH KEYS
 ### --------------------------------
-_ssh_cache="${_SHELL_CACHE_DIR:-${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-user}}/ssh_agent_verified"
-if [ -n "${SSH_AUTH_SOCK:-}" ] && [ -S "${SSH_AUTH_SOCK}" ]; then
-	if [ -z "${SSH_AUTH_CHECKED:-}" ] && [ ! -f "${_ssh_cache}" ]; then
-		if ! ssh-add -l > "/dev/null" 2>&1; then
-			command -v vault-keys > "/dev/null" 2>&1 && vault-keys > "/dev/null" 2>&1
-		fi
-		[ -d "${_SHELL_CACHE_DIR:-}" ] && : >| "${_ssh_cache}" 2> "/dev/null" || true
-		export SSH_AUTH_CHECKED=1
+_ssh_cache_dir="${_SHELL_CACHE_DIR:-${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-user}}"
+_ssh_sig_file="${_ssh_cache_dir}/ssh_keys_sig"
+_ssh_keys_dir="${VAULT_DIR}/keys/ssh"
+[ -d "${_ssh_keys_dir}" ] || _ssh_keys_dir="${VAULT_DIR}/keys"
+if [ -d "${_ssh_keys_dir}" ]; then
+	_ssh_sig="${SSH_AUTH_SOCK:-}|$(ls -ln "${_ssh_keys_dir}" 2> "/dev/null" | awk '{print $5,$6,$7,$8,$9}' | tr '\n' ';')"
+	_ssh_prev=""
+	[ -r "${_ssh_sig_file}" ] && IFS= read -r _ssh_prev < "${_ssh_sig_file}" 2> "/dev/null" || _ssh_prev=""
+	if [ "${_ssh_sig}" != "${_ssh_prev}" ]; then
+		command -v vault-keys > "/dev/null" 2>&1 && vault-keys --quiet > "/dev/null" 2>&1 || true
+		[ -d "${_ssh_cache_dir}" ] || mkdir -p "${_ssh_cache_dir}" 2> "/dev/null" || true
+		printf '%s\n' "${_ssh_sig}" >| "${_ssh_sig_file}" 2> "/dev/null" || true
 	fi
 fi
-unset _ssh_cache
+unset _ssh_cache_dir _ssh_sig_file _ssh_keys_dir _ssh_sig _ssh_prev
 
 
 ### --------------------------------
@@ -111,8 +115,6 @@ update-vault() {
 		_target="${HOME}/.config/vault"
 	elif [ -e "${HOME}/.vault/.git" ]; then
 		_target="${HOME}/.vault"
-	elif [ -e "/usr/local/share/vault/.git" ]; then
-		_target="/usr/local/share/vault"
 	fi
 
 	if [ -z "${_target}" ]; then
@@ -155,6 +157,7 @@ update-vault() {
 		git -C "${_target}" pull || _ui_warn "Falha ao sincronizar ${_target}"
 	fi
 
+	rm -f "${_SHELL_CACHE_DIR:-${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-user}}/ssh_keys_sig" 2> "/dev/null" || true
 	command -v vault-perms > "/dev/null" 2>&1 && vault-perms > "/dev/null" 2>&1 || true
 	command -v vault-keys > "/dev/null" 2>&1 && vault-keys > "/dev/null" 2>&1 || true
 

@@ -97,7 +97,17 @@ let _vault_candidates = [
 let _active_vault = ($_vault_candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0)
 
 if ($_active_vault | is-not-empty) {
+	$env.VAULT_DIR = $_active_vault
+	let _key_path = ([$_active_vault, "keys", "vault.key"] | path join)
 	let _pattern = ($"($_active_vault)/**/*.env" | str replace -a '\' '/')
+	if ($_key_path | path exists) and (which git-crypt | is-not-empty) {
+		let _has_locked = ((glob $_pattern) | any { |f|
+			try { (open --raw $f | bytes at 0..10 | decode | str contains "GITCRYPT") } catch { false }
+		})
+		if $_has_locked {
+			try { do { cd $_active_vault; ^git-crypt unlock $_key_path } | complete }
+		}
+	}
 	let _vault_home = ($env.USERPROFILE? | default ($env.HOME? | default "~"))
 	for f in (glob $_pattern) {
 		let base_name = ($f | path basename)
@@ -177,12 +187,19 @@ def resolve-vault-ssh-key [explicit_key: string, key_name: string] {
 	}
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default "~"))
 	let candidates = [
+		(if ($env.VAULT_DIR? | is-not-empty) { [$env.VAULT_DIR, "keys", "ssh", $key_name] | path join } else { "" }),
 		(if ($env.VAULT_DIR? | is-not-empty) { [$env.VAULT_DIR, "keys", $key_name] | path join } else { "" }),
+		([$user_home, ".local", "share", "vault", "keys", "ssh", $key_name] | path join),
 		([$user_home, ".local", "share", "vault", "keys", $key_name] | path join),
+		([$user_home, ".config", "vault", "keys", "ssh", $key_name] | path join),
 		([$user_home, ".config", "vault", "keys", $key_name] | path join),
+		([$user_home, ".vault", "keys", "ssh", $key_name] | path join),
 		([$user_home, ".vault", "keys", $key_name] | path join),
+		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "vault", "keys", "ssh", $key_name] | path join } else { "" }),
 		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "vault", "keys", $key_name] | path join } else { "" }),
+		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault", "keys", "ssh", $key_name] | path join } else { "" }),
 		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault", "keys", $key_name] | path join } else { "" }),
+		(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault", "keys", "ssh", $key_name] | path join } else { "" }),
 		(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault", "keys", $key_name] | path join } else { "" })
 	]
 	$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0
@@ -230,7 +247,7 @@ def --wrapped personal-server [...rest] {
 		return
 	}
 	let user = ($env.PERSONAL_SERVER_USER? | default "ubuntu")
-	let key = (resolve-vault-ssh-key ($env.PERSONAL_SERVER_KEY? | default "") "ssh-key-personal-server.key")
+	let key = (resolve-vault-ssh-key ($env.PERSONAL_SERVER_KEY? | default "") "personal-server.key")
 	if ($key | is-not-empty) {
 		$env.PERSONAL_SERVER_KEY = $key
 		ssh -i $key $"($user)@($ip)" ...$rest
@@ -246,7 +263,7 @@ def --wrapped venture-server [...rest] {
 		return
 	}
 	let user = ($env.VENTURE_SERVER_USER? | default "ubuntu")
-	let key = (resolve-vault-ssh-key ($env.VENTURE_SERVER_KEY? | default "") "ssh-key-venture-server.key")
+	let key = (resolve-vault-ssh-key ($env.VENTURE_SERVER_KEY? | default "") "venture-server.key")
 	if ($key | is-not-empty) {
 		$env.VENTURE_SERVER_KEY = $key
 		ssh -i $key $"($user)@($ip)" ...$rest
@@ -259,6 +276,39 @@ alias ek = taskkill /IM emacs.exe /F;
 alias es = runemacs --fg-daemon;
 alias ec = emacsclientw --create-frame --alternate-editor "";
 alias oe = emacsclientw --create-frame --alternate-editor "" .;
+alias emacs-kill = ek;
+alias emacs-start = es;
+alias emacs-client = ec;
+alias emacs-open = oe;
+alias clr = clear;
+alias .. = cd ..;
+alias ... = cd ../..;
+alias .... = cd ../../..;
+alias ~ = cd $Home;
+def poweroff [] { ^shutdown.exe /s /t 0 }
+def reboot [] { ^shutdown.exe /r /t 0 }
+def --env --wrapped z [...rest] {
+	if ($rest | is-empty) {
+		cd $Home
+	} else if (which zoxide | is-not-empty) {
+		let target = (do { ^zoxide query --exclude $env.PWD ...$rest } | complete)
+		if $target.exit_code == 0 and ($target.stdout | str trim | is-not-empty) {
+			cd ($target.stdout | str trim)
+		} else {
+			cd ($rest | first)
+		}
+	} else {
+		cd ($rest | first)
+	}
+}
+def --env --wrapped zi [...rest] {
+	if (which zoxide | is-not-empty) {
+		let target = (do { ^zoxide query -i ...$rest } | complete)
+		if $target.exit_code == 0 and ($target.stdout | str trim | is-not-empty) {
+			cd ($target.stdout | str trim)
+		}
+	}
+}
 def --wrapped emacs-nw [...rest] {
 	if (which emacs | is-not-empty) {
 		^emacs -nw ...$rest
@@ -766,7 +816,13 @@ def _runtime_normalize [mode?: string] {
 			"wsl"
 		}
 	} else if ($m == "vm") {
-		"wsl"
+		if (which wsl.exe | is-not-empty) {
+			"wsl"
+		} else if ($env.HYPERV_HOST_IP? | default "" | is-not-empty) {
+			"hyperv"
+		} else {
+			"wsl"
+		}
 	} else {
 		""
 	}
@@ -781,10 +837,69 @@ def --wrapped agy-wsl [...rest] {
 	^wsl.exe --cd $win_pwd -- agy ...$rest
 }
 
+def --wrapped runtime-exec [...rest] {
+	mut mode = ""
+	mut args_list = $rest
+	if ($args_list | length) > 0 {
+		let first = ($args_list | get 0)
+		if ($first | str starts-with "-m=") or ($first | str starts-with "--mode=") {
+			$mode = ($first | split row -n 2 "=" | get 1)
+			$args_list = ($args_list | skip 1)
+		} else if ($args_list | length) >= 2 and ($first == "-m" or $first == "--mode") {
+			$mode = ($args_list | get 1)
+			$args_list = ($args_list | skip 2)
+		}
+	}
+	if ($args_list | length) > 0 and ($args_list | get 0) == "--" {
+		$args_list = ($args_list | skip 1)
+	}
+	if ($args_list | is-empty) {
+		error make { msg: "Uso: runtime-exec [-m <auto|native|compat|container|vm>] <comando> [args...]" }
+	}
+	let eff = if ($mode | is-not-empty) { $mode } else { ($env.SHELL_RUNTIME? | default "auto") }
+	let res = (_runtime_normalize $eff)
+	if ($res | is-empty) {
+		error make { msg: $"Modo de runtime inválido '($eff)'." }
+	}
+	let bin = ($args_list | get 0)
+	let cmd_rest = ($args_list | skip 1)
+	if $res == "wsl" {
+		^wsl.exe --cd ($env.PWD | str trim) -- $bin ...$cmd_rest
+	} else if ($res in ["podman", "docker"]) {
+		let ct = ($env.RUNTIME_CONTAINER_NAME? | default "dev")
+		let img = ($env.RUNTIME_CONTAINER_IMAGE? | default "debian:stable")
+		let st = (do -i { ^$res container inspect -f '{{.State.Running}}' $ct } | complete | get stdout | str trim)
+		if $st == "true" {
+			^$res exec -it $ct $bin ...$cmd_rest
+		} else {
+			^$res run --rm -it -v $"($env.PWD):/work" -w /work $img $bin ...$cmd_rest
+		}
+	} else if $res == "hyperv" {
+		if ($env.HYPERV_HOST_IP? | is-not-empty) and ($env.HYPERV_HOST_USER? | is-not-empty) {
+			^ssh $"($env.HYPERV_HOST_USER)@($env.HYPERV_HOST_IP)" $bin ...$cmd_rest
+		} else {
+			error make { msg: "Backend hyperv sem HYPERV_HOST_IP/HYPERV_HOST_USER configurado." }
+		}
+	} else {
+		^$bin ...$cmd_rest
+	}
+}
+alias rt = runtime-exec;
+
+def --wrapped agy-container [...rest] {
+	runtime-exec -m container -- agy ...$rest
+}
+alias agy-ct = agy-container;
+
 def --env --wrapped runtime [...rest] {
 	let action = if ($rest | is-empty) { "status" } else { $rest | first | str downcase }
 	if ($action in ["-h", "--help", "help"]) {
-		print "Uso: runtime [auto|native|compat|container|vm|status]"
+		print "Uso: runtime [auto|native|compat|container|vm|status|exec <cmd>...]"
+		return
+	}
+	if ($action == "exec") {
+		let cmd_rest = ($rest | skip 1)
+		runtime-exec ...$cmd_rest
 		return
 	}
 	if ($action == "status") {
@@ -840,6 +955,8 @@ alias agy-return-danger = agy -c --dangerously-skip-permissions;
 
 def --wrapped gs [...rest] { ^git status -sb ...$rest }
 def --wrapped gd [...rest] { ^git diff ...$rest }
+alias vcs-status = gs;
+alias vcs-diff = gd;
 def --wrapped gst [...rest] { ^git status ...$rest }
 def --wrapped gco [...rest] { ^git checkout ...$rest }
 def --wrapped gcb [...rest] { ^git checkout -b ...$rest }
@@ -1414,6 +1531,218 @@ def uprc [
 	}
 }
 
+def _resolve_vault_root [] {
+	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default "~"))
+	let candidates = [
+		($env.VAULT_DIR? | default ""),
+		([$user_home, ".local", "share", "vault"] | path join),
+		([$user_home, ".config", "vault"] | path join),
+		([$user_home, ".vault"] | path join),
+		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "vault"] | path join } else { "" }),
+		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault"] | path join } else { "" }),
+		(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault"] | path join } else { "" })
+	]
+	$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0
+}
+
+def _get_vault_ssh_dir [vault_root: string] {
+	let sub = ([$vault_root, "keys", "ssh"] | path join)
+	if ($sub | path exists) { $sub } else { ([$vault_root, "keys"] | path join) }
+}
+
+def vault-ssh-config [--quiet (-q)] {
+	let target = (_resolve_vault_root)
+	if ($target | is-empty) {
+		if not $quiet { _ui_err "Diretório do Vault não encontrado." }
+		return
+	}
+	if ($nu.os-info.name != "windows") {
+		let vault_sh = ([$target, "vault.sh"] | path join)
+		if ($vault_sh | path exists) {
+			if $quiet { ^$vault_sh ssh-config --quiet } else { ^$vault_sh ssh-config }
+			return
+		}
+	}
+	let ssh_dir = (_get_vault_ssh_dir $target)
+	if not ($ssh_dir | path exists) { return }
+	let home = ($env.USERPROFILE? | default ($env.HOME? | default "~") | path expand)
+	let conf_d = ($home | path join ".ssh" "config.d")
+	let vault_conf = ($conf_d | path join "vault.conf")
+	let main_conf = ($home | path join ".ssh" "config")
+	mkdir $conf_d
+
+	mut blocks = [
+		"# ----------------------------------------------------------------",
+		"# Managed by Universal Vault (vault-ssh-config)",
+		"# ----------------------------------------------------------------",
+		""
+	]
+	let pat = ($"($ssh_dir)/*.key" | str replace -a '\' '/')
+	for k in (glob $pat) {
+		let name = ($k | path basename)
+		if ($name == "vault.key") or ($name == "age.key") or ($name | str contains ".age") { continue }
+		let is_locked = (try { (open --raw $k | bytes at 0..10 | decode | str contains "GITCRYPT") } catch { false })
+		if $is_locked { continue }
+		let k_posix = ($k | str replace -a '\' '/')
+		mut h_alias = ""
+		mut h_name = ""
+		mut h_user = "git"
+		if $name == "github.key" { $h_alias = "github.com"; $h_name = "github.com" }
+		else if $name == "gitlab.key" { $h_alias = "gitlab.com"; $h_name = "gitlab.com" }
+		else if $name == "codeberg.key" { $h_alias = "codeberg.org"; $h_name = "codeberg.org" }
+		else if $name == "bitbucket.key" { $h_alias = "bitbucket.org"; $h_name = "bitbucket.org" }
+		else if $name == "srht.key" { $h_alias = "git.sr.ht"; $h_name = "git.sr.ht" }
+		else if $name == "personal-server.key" and ($env.PERSONAL_SERVER_IP? | is-not-empty) {
+			$h_alias = "personal-server"
+			$h_name = $env.PERSONAL_SERVER_IP
+			$h_user = ($env.PERSONAL_SERVER_USER? | default "ubuntu")
+		} else if $name == "venture-server.key" and ($env.VENTURE_SERVER_IP? | is-not-empty) {
+			$h_alias = "venture-server"
+			$h_name = $env.VENTURE_SERVER_IP
+			$h_user = ($env.VENTURE_SERVER_USER? | default "ubuntu")
+		}
+		if ($h_alias | is-not-empty) {
+			$blocks = ($blocks | append [
+				$"Host ($h_alias)",
+				$"    HostName ($h_name)",
+				$"    User ($h_user)",
+				$"    IdentityFile \"($k_posix)\"",
+				"    IdentitiesOnly yes",
+				"    AddKeysToAgent yes",
+				""
+			])
+		}
+	}
+	let content = ($blocks | str join "\n")
+	let existing = if ($vault_conf | path exists) { (open --raw $vault_conf | decode utf-8) } else { "" }
+	if $existing != $content { $content | save -f $vault_conf }
+
+	if not ($main_conf | path exists) {
+		"Include config.d/vault.conf\n" | save -f $main_conf
+	} else {
+		let main_txt = (open --raw $main_conf | decode utf-8)
+		if not ($main_txt =~ '(?m)^\s*Include\s+(config\.d/\*\.conf|config\.d/vault\.conf)(\s|$)') {
+			$"Include config.d/vault.conf\n\n($main_txt)" | save -f $main_conf
+		}
+	}
+	if not $quiet {
+		_ui_ok $"Configuração OpenSSH sincronizada em ($vault_conf)."
+	}
+}
+
+def vault-keys [--quiet (-q), --no-config] {
+	let target = (_resolve_vault_root)
+	if ($target | is-empty) {
+		if not $quiet { _ui_err "Diretório do Vault não encontrado." }
+		return
+	}
+	if ($nu.os-info.name != "windows") {
+		let vault_sh = ([$target, "vault.sh"] | path join)
+		if ($vault_sh | path exists) {
+			mut vargs = ["keys"]
+			if $quiet { $vargs = ($vargs | append "--quiet") }
+			if $no_config { $vargs = ($vargs | append "--no-config") }
+			^$vault_sh ...$vargs
+			return
+		}
+	}
+	if not $no_config { vault-ssh-config --quiet }
+	if (which ssh-add | is-empty) {
+		if not $quiet { _ui_warn "ssh-add não encontrado no PATH." }
+		return
+	}
+	let loaded = (do -i { ^ssh-add -l } | complete | get stdout | default "")
+	let ssh_dir = (_get_vault_ssh_dir $target)
+	mut added = 0
+	mut skipped = 0
+	mut total = 0
+	if ($ssh_dir | path exists) {
+		let pat = ($"($ssh_dir)/*.key" | str replace -a '\' '/')
+		for k in (glob $pat) {
+			let name = ($k | path basename)
+			if ($name == "vault.key") or ($name == "age.key") or ($name | str contains ".age") { continue }
+			let is_locked = (try { (open --raw $k | bytes at 0..10 | decode | str contains "GITCRYPT") } catch { false })
+			if $is_locked { continue }
+			$total += 1
+			let pub1 = $"($k).pub"
+			let pub2 = ($k | str replace -r '\.key$' '.pub')
+			let probe = if ($pub1 | path exists) { $pub1 } else if ($pub2 | path exists) { $pub2 } else { $k }
+			let fp_out = (do -i { ^ssh-keygen -lf $probe } | complete | get stdout | str trim)
+			let fp = if ($fp_out | is-not-empty) { ($fp_out | split row -r '\s+' | get -o 1 | default "") } else { "" }
+			if ($fp | is-not-empty) and ($loaded | str contains $fp) {
+				$skipped += 1
+				continue
+			}
+			let res = if $quiet {
+				with-env { SSH_ASKPASS_REQUIRE: "never" } { do -i { ^ssh-add $k } | complete }
+			} else {
+				do -i { ^ssh-add $k } | complete
+			}
+			if $res.exit_code == 0 { $added += 1 }
+		}
+	}
+	if not $quiet {
+		if $total > 0 {
+			_ui_ok $"SSH agent sincronizado \(($added) adicionada\(s\), ($skipped) já ativa\(s\)\)."
+		} else {
+			_ui_info $"Nenhuma chave SSH \(.key\) encontrada em ($ssh_dir)."
+		}
+	}
+}
+
+def vault-status [] {
+	let target = (_resolve_vault_root)
+	if ($target | is-empty) { return }
+	if (which git-crypt | is-not-empty) {
+		do { cd $target; ^git-crypt status }
+	} else {
+		^git -C $target status -s -b
+	}
+}
+
+def vault-lock [] {
+	let target = (_resolve_vault_root)
+	if ($target | is-empty) { return }
+	if (which git-crypt | is-not-empty) {
+		do { cd $target; ^git-crypt lock }
+	}
+}
+
+def vault-unlock [key_path?: string] {
+	let target = (_resolve_vault_root)
+	if ($target | is-empty) { return }
+	let kp = if ($key_path | is-not-empty) { $key_path } else { ([$target, "keys", "vault.key"] | path join) }
+	if ($kp | path exists) and (which git-crypt | is-not-empty) {
+		do { cd $target; ^git-crypt unlock $kp }
+	}
+}
+
+def vault-audit [] {
+	let target = (_resolve_vault_root)
+	if ($target | is-empty) { return }
+	let vault_sh = ([$target, "vault.sh"] | path join)
+	if (which sh | is-not-empty) and ($vault_sh | path exists) {
+		^sh $vault_sh audit $target
+	} else {
+		vault-status
+	}
+}
+
+if ($_active_vault | is-not-empty) {
+	let _ssh_dir = (_get_vault_ssh_dir $_active_vault)
+	if ($_ssh_dir | path exists) {
+		let _cache_root = (if ($env.LOCALAPPDATA? | is-not-empty) { [$env.LOCALAPPDATA, "shell"] | path join } else { [$env.HOME, ".cache", "shell"] | path join })
+		let _sig_file = ([$_cache_root, "ssh_keys_sig"] | path join)
+		let _sig = (ls $_ssh_dir | sort-by name | each { |r| $"($r.name | path basename)|($r.size)|($r.modified | into int)" } | str join ";")
+		let _prev = (try { (open --raw $_sig_file | decode utf-8 | str trim) } catch { "" })
+		if $_sig != $_prev {
+			try { vault-keys --quiet }
+			mkdir $_cache_root
+			$_sig | save -f $_sig_file
+		}
+	}
+}
+
 def vault-perms [path?: string] {
 	let user = ($env.USERNAME? | default ($env.USER? | default "user"))
 	let home = ($env.USERPROFILE? | default ($env.HOME? | default "~"))
@@ -1445,10 +1774,14 @@ def vault-perms [path?: string] {
 
 def upvt [
 	--status (-s)      # Audita o status do repositório do cofre
+	--keys (-k)        # Sincroniza chaves SSH do cofre
+	--perms (-p)       # Auto-cura permissões restritas do cofre
 	--dry-run (-n)     # Simula o pull sem aplicar alterações
 	...args: string
 ] {
 	let is_status = $status
+	let is_keys = $keys
+	let is_perms = $perms
 	let is_dry = $dry_run
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 
@@ -1471,17 +1804,30 @@ def upvt [
 			^$git_bin -C $target status -s -b
 			return
 		}
+		if ($is_keys) {
+			_ui_step "Sincronizando chaves SSH do Vault..."
+			vault-keys
+			return
+		}
+		if ($is_perms) {
+			_ui_step "Auto-curando permissões do Vault..."
+			vault-perms $target
+			return
+		}
 		if ($is_dry) {
 			_ui_step $"[DRY-RUN] Atualização do Universal Vault em: ($target)..."
 			_ui_sub $"git -C ($target) pull --ff-only"
 			return
 		}
 		_ui_step $"Atualizando Universal Vault em: ($target)..."
+		let _sig_file = (if ($env.LOCALAPPDATA? | is-not-empty) { [$env.LOCALAPPDATA, "shell", "ssh_keys_sig"] | path join } else { [$env.HOME, ".cache", "shell", "ssh_keys_sig"] | path join })
+		if ($_sig_file | path exists) { try { rm -f $_sig_file } }
 
 		let pull_res = (do { ^$git_bin -C $target pull --ff-only } | complete)
 		if $pull_res.exit_code == 0 {
 			if ($pull_res.stdout | str trim | is-not-empty) { print ($pull_res.stdout | str trim) }
 			vault-perms $target
+			vault-keys --quiet
 			_ui_ok "Universal Vault atualizado com sucesso!"
 			return
 		}
@@ -1498,6 +1844,7 @@ def upvt [
 			if $token_res.exit_code == 0 {
 				if ($token_res.stdout | str trim | is-not-empty) { print ($token_res.stdout | str trim) }
 				vault-perms $target
+				vault-keys --quiet
 				_ui_ok "Universal Vault atualizado com sucesso via GitHub CLI Token!"
 				return
 			}
@@ -1510,6 +1857,7 @@ def upvt [
 			if $helper_res.exit_code == 0 {
 				if ($helper_res.stdout | str trim | is-not-empty) { print ($helper_res.stdout | str trim) }
 				vault-perms $target
+				vault-keys --quiet
 				_ui_ok "Universal Vault atualizado com sucesso!"
 				return
 			}
@@ -1612,6 +1960,21 @@ def upsh [
 				if $pwsh_synced {
 					_ui_sub $"Sincronizados perfis físicos PowerShell em: ($d)"
 				}
+				let win_ps_dir = (($d | path dirname) | path join "WindowsPowerShell")
+				if ($win_ps_dir | path exists) {
+					for f in ["profile.ps1", "Microsoft.PowerShell_profile.ps1"] {
+						let src = ([$pwsh_dir, $f] | path join)
+						let dst = ([$win_ps_dir, $f] | path join)
+						if ($src | path exists) {
+							let is_same = if ($dst | path exists) {
+								try { ($dst | path expand) == ($src | path expand) } catch { false }
+							} else {
+								false
+							}
+							if not $is_same { do -i { cp -f $src $dst } }
+						}
+					}
+				}
 				break
 			}
 		}
@@ -1637,6 +2000,20 @@ def upsh [
 				}
 				if $clink_synced {
 					_ui_sub $"Sincronizados perfis físicos Clink em: ($app_clink)"
+				}
+			}
+		}
+		if ($cmd_dir | path exists) and ($user_home | is-not-empty) {
+			for f in ["profile.cmd", "autorun.cmd"] {
+				let src = ([$cmd_dir, $f] | path join)
+				let dst = ([$user_home, $f] | path join)
+				if ($src | path exists) {
+					let is_same = if ($dst | path exists) {
+						try { ($dst | path expand) == ($src | path expand) } catch { false }
+					} else {
+						false
+					}
+					if not $is_same { do -i { cp -f $src $dst } }
 				}
 			}
 		}
@@ -1667,8 +2044,10 @@ def upagy [
 		return
 	}
 	_ui_step $"Atualizando Antigravity CLI \(($agy_bin)\)..."
-	^$agy_bin update
-	if ($env.LAST_EXIT_CODE? | default 0) == 0 {
+	let agy_res = (do { ^$agy_bin update } | complete)
+	if ($agy_res.stdout | str trim | is-not-empty) { print ($agy_res.stdout | str trim) }
+	if ($agy_res.stderr | str trim | is-not-empty) { print -e ($agy_res.stderr | str trim) }
+	if $agy_res.exit_code == 0 {
 		_ui_ok "Antigravity CLI (agy) atualizado com sucesso!"
 	} else {
 		_ui_err "Falha ao atualizar Antigravity CLI."
@@ -1754,6 +2133,8 @@ def update-emacs-modes [] {
 	^git -C $emacs_dir submodule update --init --recursive --remote --merge
 	_ui_ok "Submódulos Elisp atualizados com sucesso!"
 }
+alias open-mail = open-thunderbird;
+alias update-emacs-modes = update-emacs-modes;
 alias upmodes = update-emacs-modes;
 
 def reinstall-shell [] {

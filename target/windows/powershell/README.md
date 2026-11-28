@@ -35,8 +35,10 @@ sh install.sh -s pwsh
 ### Windows (PowerShell):
 
 ```powershell
-New-Item -ItemType Directory -Force -Path (Split-Path $PROFILE)
-Copy-Item "profile.ps1" $PROFILE -Force
+$pwshDir = Split-Path $PROFILE
+New-Item -ItemType Directory -Force -Path $pwshDir
+Copy-Item "profile.ps1" (Join-Path $pwshDir "profile.ps1") -Force
+Copy-Item "Microsoft.PowerShell_profile.ps1" $PROFILE -Force
 ```
 
 ---
@@ -49,7 +51,8 @@ Copy-Item "profile.ps1" $PROFILE -Force
 | `uped`                                                    | Atualiza a Suíte de Editores (`~/.emacs.d`, `helix`, `nvim`, `vimfiles`)        |
 | `uprc` / `upprofile`                                      | Atualiza o Universal Profile e sincroniza dotfiles via `profile.sh` (MSYS2)     |
 | `sync-profile`                                            | Sincroniza dotfiles via `profile.sh` (`-Status`, `-Pull`, `-DryRun`, `-Backup`) |
-| `upvt`                                                    | Atualiza o repositório privado Universal Vault                                  |
+| `upvt`                                                    | Atualiza o repositório privado Universal Vault (`-Keys`, `-Perms`)              |
+| `vault-keys` / `vault-ssh-config`                         | Sincroniza chaves SSH sem duplicatas e gera `~/.ssh/config.d/vault.conf`        |
 | `vault-perms`                                             | Ajusta e endurece permissões de segurança do Vault (`icacls` / `chmod`)         |
 | `upsh`                                                    | Atualiza o repositório Universal Shell                                          |
 | `upagy` / `update-agy`                                    | Atualiza o binário do Antigravity CLI (`agy update`)                            |

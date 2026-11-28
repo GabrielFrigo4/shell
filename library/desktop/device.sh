@@ -16,11 +16,14 @@ _resolve_vault_ssh_key() {
 	fi
 
 	for _candidate in \
+		"${VAULT_DIR:-}/keys/ssh/${_key_name}" \
 		"${VAULT_DIR:-}/keys/${_key_name}" \
+		"${XDG_DATA_HOME:-${HOME}/.local/share}/vault/keys/ssh/${_key_name}" \
 		"${XDG_DATA_HOME:-${HOME}/.local/share}/vault/keys/${_key_name}" \
+		"${XDG_CONFIG_HOME:-${HOME}/.config}/vault/keys/ssh/${_key_name}" \
 		"${XDG_CONFIG_HOME:-${HOME}/.config}/vault/keys/${_key_name}" \
-		"${HOME}/.vault/keys/${_key_name}" \
-		"/usr/local/share/vault/keys/${_key_name}"; do
+		"${HOME}/.vault/keys/ssh/${_key_name}" \
+		"${HOME}/.vault/keys/${_key_name}"; do
 		if [ -n "${_candidate}" ] && [ -f "${_candidate}" ]; then
 			chmod 0600 "${_candidate}" 2> "/dev/null" || true
 			echo "${_candidate}"
@@ -38,7 +41,7 @@ personal-server() {
 		return 1
 	fi
 	_user="${PERSONAL_SERVER_USER:-ubuntu}"
-	_key="$(_resolve_vault_ssh_key "${PERSONAL_SERVER_KEY:-}" "ssh-key-personal-server.key")"
+	_key="$(_resolve_vault_ssh_key "${PERSONAL_SERVER_KEY:-}" "personal-server.key")"
 
 	_ssh_opts=""
 	if command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; then
@@ -62,7 +65,7 @@ venture-server() {
 		return 1
 	fi
 	_user="${VENTURE_SERVER_USER:-ubuntu}"
-	_key="$(_resolve_vault_ssh_key "${VENTURE_SERVER_KEY:-}" "ssh-key-venture-server.key")"
+	_key="$(_resolve_vault_ssh_key "${VENTURE_SERVER_KEY:-}" "venture-server.key")"
 
 	_ssh_opts=""
 	if command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; then

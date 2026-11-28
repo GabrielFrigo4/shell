@@ -34,7 +34,8 @@ Para ferramentas e comandos com ciclo de vida gráfico, o ecossistema segue a si
 | `update-profile` / `uprc` / `sync-profile`   | Atualiza o repositório do profile (`~/.config/profile`), reaplica dotfiles/skills e recarrega `~/.profile`.                              | Universal       |
 | `sync-extensions` / `upext`                  | Sincroniza em lote ou exporta extensões declaradas de IDE (VS Code, Antigravity, VSCodium).                                              | Universal       |
 | `reinstall-shell` / `resh`                   | Reexecuta o instalador `install.sh` preservando o contexto ativo (`desktop`, `server`, etc.).                                            | Universal       |
-| `update-vault` / `upvt`                      | Sincroniza o repositório do cofre (`~/.local/share/vault`) e recarrega chaves e variáveis.                                               | Universal       |
+| `update-vault` / `upvt`                      | Sincroniza o repositório do cofre (`~/.local/share/vault`) e recarrega chaves SSH sem duplicatas.                                        | Universal       |
+| `vault-keys` / `vault-ssh-config`            | Sincroniza chaves SSH de `keys/ssh/*.key` no `ssh-agent` e atualiza `~/.ssh/config.d/vault.conf`.                                        | Universal       |
 | `vault-backup`                               | Gera backup seguro do cofre de segredos sob demanda via `_vault_load_runtime`.                                                           | Universal       |
 | `bench-shell` / `bsh` / `shell-bench`        | Mede a latência de inicialização dos shells (`zsh`, `bash`, `sh`, `ksh`, `fish`) e módulos isolados.                                     | Universal       |
 | `userland [gnu \| bsd \| default \| status]` | Alterna ou inspeciona a precedência GNU vs. BSD no `$PATH` (`gnu`, `bsd`, `default`).                                                    | Universal       |

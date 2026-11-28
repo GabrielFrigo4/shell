@@ -55,3 +55,36 @@ if test -n "$fish_dir"
     test -f "$fish_dir/prompt.fish"; and source "$fish_dir/prompt.fish"
     test -f "$fish_dir/aliases.fish"; and source "$fish_dir/aliases.fish"
 end
+
+### --------------------------------
+### VAULT & SSH AUTO-SYNC
+### --------------------------------
+set -l _vault_root ""
+for _vc in "$VAULT_DIR" "$HOME/.local/share/vault" "$HOME/.config/vault" "$HOME/.vault"
+    if test -n "$_vc" -a -f "$_vc/vault.fish"
+        set _vault_root "$_vc"
+        break
+    end
+end
+if test -n "$_vault_root"
+    source "$_vault_root/vault.fish"
+    set -l _ssh_dir "$_vault_root/keys/ssh"
+    test -d "$_ssh_dir"; or set _ssh_dir "$_vault_root/keys"
+    if test -d "$_ssh_dir"
+        set -l _cache_dir "$HOME/.cache/shell"
+        set -q XDG_RUNTIME_DIR; and test -n "$XDG_RUNTIME_DIR"; and set _cache_dir "$XDG_RUNTIME_DIR/.universal_shell_cache_"(id -un 2> "/dev/null" || echo "user")
+        set -l _sig_file "$_cache_dir/ssh_keys_sig"
+        set -l _sock ""
+        set -q SSH_AUTH_SOCK; and set _sock "$SSH_AUTH_SOCK"
+        set -l _ssh_sig "$_sock|"(ls -ln "$_ssh_dir" 2> "/dev/null" | awk '{print $5,$6,$7,$8,$9}' | tr '\n' ';')
+        set -l _prev_sig ""
+        if test -r "$_sig_file"
+            read -l _prev_sig < "$_sig_file" 2> "/dev/null"
+        end
+        if test "$_ssh_sig" != "$_prev_sig"
+            type -q vault-keys; and vault-keys --quiet > "/dev/null" 2>&1
+            mkdir -p "$_cache_dir" 2> "/dev/null"
+            printf '%s\n' "$_ssh_sig" > "$_sig_file" 2> "/dev/null"
+        end
+    end
+end

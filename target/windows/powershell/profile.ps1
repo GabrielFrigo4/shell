@@ -85,6 +85,25 @@ foreach ($candidate in $vaultCandidates) {
 
 if ($vaultDir) {
 	. ([System.IO.Path]::Combine($vaultDir, 'vault.ps1'))
+	$sshKeysDir = [System.IO.Path]::Combine($vaultDir, 'keys\ssh')
+	if (-not [System.IO.Directory]::Exists($sshKeysDir)) {
+		$sshKeysDir = [System.IO.Path]::Combine($vaultDir, 'keys')
+	}
+	if ([System.IO.Directory]::Exists($sshKeysDir) -and (Get-Command "vault-keys" -ErrorAction SilentlyContinue)) {
+		$cacheRoot = if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell') } else { [System.IO.Path]::Combine($HOME, '.cache', 'shell') }
+		$sigFile = [System.IO.Path]::Combine($cacheRoot, 'ssh_keys_sig')
+		$sigParts = Get-ChildItem -Path $sshKeysDir -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { "$($_.Name)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }
+		$sshSig = ($sigParts -join ';')
+		$prevSig = if ([System.IO.File]::Exists($sigFile)) { [System.IO.File]::ReadAllText($sigFile).Trim() } else { "" }
+		if ($sshSig -ne $prevSig) {
+			vault-keys -Quiet *>$null
+			if (-not [System.IO.Directory]::Exists($cacheRoot)) {
+				$null = [System.IO.Directory]::CreateDirectory($cacheRoot)
+			}
+			$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+			[System.IO.File]::WriteAllText($sigFile, $sshSig, $utf8NoBom)
+		}
+	}
 }
 
 $shellCandidates = @(
@@ -992,18 +1011,20 @@ function Update-Vault {
 	param(
 		[alias("s")][switch]$Status,
 		[alias("k")][switch]$Keys,
+		[alias("p")][switch]$Perms,
 		[alias("n")][switch]$DryRun,
 		[alias("h")][switch]$Help
 	)
 	if ($Help) {
 		Write-Host @"
-Uso: Update-Vault [-Status] [-Keys] [-DryRun] [-Help] (alias: upvt)
+Uso: Update-Vault [-Status] [-Keys] [-Perms] [-DryRun] [-Help] (alias: upvt)
 
 Atualiza o repositório Universal Vault e recarrega variáveis e chaves de segurança.
 
 Parâmetros:
   -Status, -s        Audita o status do repositório do cofre
-  -Keys, -k          Recarrega variáveis e chaves do cofre
+  -Keys, -k          Recarrega variáveis e chaves SSH do cofre
+  -Perms, -p         Auto-cura permissões restritas do cofre
   -DryRun, -n        Simula o pull sem aplicar alterações
   -Help, -h          Exibe esta ajuda
 "@
@@ -1030,6 +1051,18 @@ Parâmetros:
 			git -C $target status -s -b
 			return
 		}
+		if ($Keys) {
+			_ui_step "Sincronizando chaves SSH do Vault..."
+			if (Get-Command "vault-keys" -ErrorAction SilentlyContinue) { vault-keys }
+			else { _ui_warn "vault-keys indisponível" }
+			return
+		}
+		if ($Perms) {
+			_ui_step "Auto-curando permissões do Vault..."
+			if (Get-Command "vault-perms" -ErrorAction SilentlyContinue) { vault-perms $target }
+			else { _ui_warn "vault-perms indisponível" }
+			return
+		}
 		if ($DryRun) {
 			_ui_step "[DRY-RUN] Atualização do Universal Vault em: $target..."
 			_ui_sub "git -C $target pull --ff-only"
@@ -1040,12 +1073,33 @@ Parâmetros:
 		$vaultScript = Join-Path $target "vault.ps1"
 		if (Test-Path $vaultScript) {
 			_ui_sub "Recarregando variáveis e chaves de segurança..."
-			& $vaultScript
+			. $vaultScript
 		}
+		if ($env:LOCALAPPDATA) {
+			Remove-Item ([System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell\ssh_keys_sig')) -Force -ErrorAction SilentlyContinue
+		}
+		if (Get-Command "vault-perms" -ErrorAction SilentlyContinue) { vault-perms $target *>$null }
+		if (Get-Command "vault-keys" -ErrorAction SilentlyContinue) { vault-keys *>$null }
 		_ui_ok "Universal Vault atualizado com sucesso!"
 	} else {
 		_ui_info "Repositório do Vault não encontrado."
 	}
+}
+
+function _Sync-PhysicalFile([string]$Src, [string]$Dst) {
+	if (-not (Test-Path $Src)) { return $false }
+	if (Test-Path $Dst) {
+		$item = Get-Item $Dst -Force -ErrorAction SilentlyContinue
+		if ($item -and ($item.LinkType -or ($item.FullName -eq (Get-Item $Src -Force).FullName))) {
+			return $false
+		}
+	}
+	$parent = Split-Path $Dst
+	if ($parent -and -not (Test-Path $parent)) {
+		New-Item -ItemType Directory -Path $parent -Force -ErrorAction SilentlyContinue | Out-Null
+	}
+	Copy-Item $Src $Dst -Force -ErrorAction SilentlyContinue
+	return $true
 }
 
 function Update-Shell {
@@ -1096,24 +1150,36 @@ Parâmetros:
 		}
 		_ui_step "Atualizando Universal Shell em: $target..."
 		git -C $target pull --ff-only
-		$pwshScript = Join-Path $target "target\windows\powershell\profile.ps1"
+		$pwshDir = Join-Path $target "target\windows\powershell"
+		$pwshScript = Join-Path $pwshDir "profile.ps1"
+		$pwshVisual = Join-Path $pwshDir "Microsoft.PowerShell_profile.ps1"
 		if (Test-Path $pwshScript) {
 			_ui_sub "Recarregando perfis e funções do Universal Shell..."
 			. $pwshScript
-			if ($PROFILE -and (Test-Path $PROFILE)) {
-				$profItem = Get-Item $PROFILE -Force -ErrorAction SilentlyContinue
-				$isSymlink = $profItem.LinkType -or ($profItem.FullName -eq (Get-Item $pwshScript -Force).FullName)
-				if (-not $isSymlink) {
-					Copy-Item $pwshScript $PROFILE -Force -ErrorAction SilentlyContinue
-					_ui_sub "Sincronizado perfil físico em: $PROFILE"
+			if (Test-Path $pwshVisual) { . $pwshVisual }
+
+			$pwshDirs = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+			if ($PROFILE) {
+				$profDir = Split-Path $PROFILE
+				if ($profDir -and (Test-Path $profDir)) { $null = $pwshDirs.Add($profDir) }
+			}
+			foreach ($baseDoc in @(
+				(Join-Path $HOME "OneDrive\Documentos"),
+				(Join-Path $HOME "OneDrive\Documents"),
+				(Join-Path $HOME "Documentos"),
+				(Join-Path $HOME "Documents")
+			)) {
+				foreach ($sub in @("PowerShell", "WindowsPowerShell")) {
+					$candDir = Join-Path $baseDoc $sub
+					if (Test-Path $candDir) { $null = $pwshDirs.Add($candDir) }
 				}
-				$docDir = Split-Path $PROFILE
-				$commonProfile = Join-Path $docDir "profile.ps1"
-				if (Test-Path $commonProfile) {
-					$comItem = Get-Item $commonProfile -Force -ErrorAction SilentlyContinue
-					if ($comItem -and (-not $comItem.LinkType) -and ($comItem.FullName -ne (Get-Item $pwshScript -Force).FullName)) {
-						Copy-Item $pwshScript $commonProfile -Force -ErrorAction SilentlyContinue
-					}
+			}
+			foreach ($pDir in $pwshDirs) {
+				$synced = $false
+				if (_Sync-PhysicalFile $pwshScript (Join-Path $pDir "profile.ps1")) { $synced = $true }
+				if (_Sync-PhysicalFile $pwshVisual (Join-Path $pDir "Microsoft.PowerShell_profile.ps1")) { $synced = $true }
+				if ($synced) {
+					_ui_sub "Sincronizados perfis físicos PowerShell em: $pDir"
 				}
 			}
 
@@ -1123,21 +1189,7 @@ Parâmetros:
 				if ((Test-Path $appNu) -and (Test-Path $nuSrc)) {
 					$nuSynced = $false
 					foreach ($f in @("config.nu", "env.nu")) {
-						$srcF = Join-Path $nuSrc $f
-						$dstF = Join-Path $appNu $f
-						if (Test-Path $srcF) {
-							$isLink = $false
-							if (Test-Path $dstF) {
-								$item = Get-Item $dstF -Force -ErrorAction SilentlyContinue
-								if ($item -and ($item.LinkType -or ($item.FullName -eq (Get-Item $srcF -Force).FullName))) {
-									$isLink = $true
-								}
-							}
-							if (-not $isLink) {
-								Copy-Item $srcF $dstF -Force -ErrorAction SilentlyContinue
-								$nuSynced = $true
-							}
-						}
+						if (_Sync-PhysicalFile (Join-Path $nuSrc $f) (Join-Path $appNu $f)) { $nuSynced = $true }
 					}
 					if ($nuSynced) {
 						_ui_sub "Sincronizados perfis físicos NuShell em: $appNu"
@@ -1150,24 +1202,16 @@ Parâmetros:
 				if ((Test-Path $appClink) -and (Test-Path $cmdSrc)) {
 					$clinkSynced = $false
 					foreach ($f in @("profile.lua", "profile.cmd")) {
-						$srcF = Join-Path $cmdSrc $f
-						$dstF = Join-Path $appClink $f
-						if (Test-Path $srcF) {
-							$isLink = $false
-							if (Test-Path $dstF) {
-								$item = Get-Item $dstF -Force -ErrorAction SilentlyContinue
-								if ($item -and ($item.LinkType -or ($item.FullName -eq (Get-Item $srcF -Force).FullName))) {
-									$isLink = $true
-								}
-							}
-							if (-not $isLink) {
-								Copy-Item $srcF $dstF -Force -ErrorAction SilentlyContinue
-								$clinkSynced = $true
-							}
-						}
+						if (_Sync-PhysicalFile (Join-Path $cmdSrc $f) (Join-Path $appClink $f)) { $clinkSynced = $true }
 					}
 					if ($clinkSynced) {
 						_ui_sub "Sincronizados perfis físicos Clink em: $appClink"
+					}
+				}
+				$winUserHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+				if ((Test-Path $cmdSrc) -and $winUserHome) {
+					foreach ($f in @("profile.cmd", "autorun.cmd")) {
+						$null = _Sync-PhysicalFile (Join-Path $cmdSrc $f) (Join-Path $winUserHome $f)
 					}
 				}
 			}
@@ -1402,7 +1446,9 @@ Set-Alias "upmod" "Update-Module" -Force -Option AllScope
 Set-Alias "upwin" "Update-Windows" -Force -Option AllScope
 Set-Alias "upgit" "Update-Git" -Force -Option AllScope
 Set-Alias "plgit" "Update-Git" -Force -Option AllScope
+Set-Alias "pull-git" "Update-Git" -Force -Option AllScope
 Set-Alias "psgit" "Push-Git" -Force -Option AllScope
+Set-Alias "push-git" "Push-Git" -Force -Option AllScope
 Set-Alias "uped" "Update-Editors" -Force -Option AllScope
 Set-Alias "update-extensions" "Sync-Extensions" -Force -Option AllScope
 Set-Alias "upext" "Sync-Extensions" -Force -Option AllScope
@@ -1410,29 +1456,45 @@ Set-Alias "uprc" "Update-Profile" -Force -Option AllScope
 Set-Alias "upprofile" "Update-Profile" -Force -Option AllScope
 Set-Alias "sync-profile" "Update-Profile" -Force -Option AllScope
 Set-Alias "upvt" "Update-Vault" -Force -Option AllScope
+Set-Alias "update-shell" "Update-Shell" -Force -Option AllScope
+Set-Alias "update-vault" "Update-Vault" -Force -Option AllScope
+Set-Alias "update-profile" "Update-Profile" -Force -Option AllScope
+Set-Alias "update-editors" "Update-Editors" -Force -Option AllScope
+Set-Alias "update-system" "Update-System" -Force -Option AllScope
+Set-Alias "update-windows" "Update-Windows" -Force -Option AllScope
+Set-Alias "update-git" "Update-Git" -Force -Option AllScope
+Set-Alias "update-all" "Update-All" -Force -Option AllScope
 Set-Alias "u" "Update-All" -Force -Option AllScope
 Set-Alias "upall" "Update-All" -Force -Option AllScope
 Set-Alias "update-emacs-modes" "Update-EmacsModes" -Force -Option AllScope
 Set-Alias "upmodes" "Update-EmacsModes" -Force -Option AllScope
+Set-Alias "reinstall-shell" "Reinstall-Shell" -Force -Option AllScope
 Set-Alias "resh" "Reinstall-Shell" -Force -Option AllScope
+Set-Alias "bench-shell" "Bench-Shell" -Force -Option AllScope
 Set-Alias "bsh" "Bench-Shell" -Force -Option AllScope
 Set-Alias "shell-bench" "Bench-Shell" -Force -Option AllScope
+Set-Alias "clean-cache" "Clean-Cache" -Force -Option AllScope
 Set-Alias "ccache" "Clean-Cache" -Force -Option AllScope
 Set-Alias "cleancache" "Clean-Cache" -Force -Option AllScope
+Set-Alias "update-wifi" "Update-Wifi" -Force -Option AllScope
 Set-Alias "upwf" "Update-Wifi" -Force -Option AllScope
+Set-Alias "update-network" "Update-Network" -Force -Option AllScope
 Set-Alias "upnet" "Update-Network" -Force -Option AllScope
 Set-Alias "cleansys" "Clean-System" -Force -Option AllScope
 Set-Alias "clearsys" "Clean-System" -Force -Option AllScope
 Set-Alias "sysclean" "Clean-System" -Force -Option AllScope
 Set-Alias "syscls" "Clean-System" -Force -Option AllScope
+Set-Alias "clean-system" "Clean-System" -Force -Option AllScope
 Set-Alias "clear-system" "Clean-System" -Force -Option AllScope
 
 Remove-Item -Path @("alias:gl", "alias:gp", "alias:gcm") -Force -ErrorAction Ignore
 
 function Invoke-GitStatusSb { git status -sb @args }
 Set-Alias "gs" "Invoke-GitStatusSb" -Force -Option AllScope
+Set-Alias "vcs-status" "Invoke-GitStatusSb" -Force -Option AllScope
 function Invoke-GitDiff { git diff @args }
 Set-Alias "gd" "Invoke-GitDiff" -Force -Option AllScope
+Set-Alias "vcs-diff" "Invoke-GitDiff" -Force -Option AllScope
 function Invoke-GitStatus { git status @args }
 Set-Alias "gst" "Invoke-GitStatus" -Force -Option AllScope
 function Invoke-GitCheckout { git checkout @args }
@@ -1471,16 +1533,23 @@ function Resolve-VaultSshKey([string]$explicitKey, [string]$keyName) {
 	$homeDir = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { "~" }
 
 	$candidates = @(
+		$(if ($env:VAULT_DIR) { Join-Path $env:VAULT_DIR "keys\ssh\$keyName" }),
 		$(if ($env:VAULT_DIR) { Join-Path $env:VAULT_DIR "keys\$keyName" }),
+		(Join-Path $homeDir ".local\share\vault\keys\ssh\$keyName"),
 		(Join-Path $homeDir ".local\share\vault\keys\$keyName"),
+		(Join-Path $homeDir ".config\vault\keys\ssh\$keyName"),
 		(Join-Path $homeDir ".config\vault\keys\$keyName"),
+		(Join-Path $homeDir ".vault\keys\ssh\$keyName"),
 		(Join-Path $homeDir ".vault\keys\$keyName")
 	)
 
 	if ($MsysHome) {
 		$candidates += @(
+			(Join-Path $MsysHome ".local\share\vault\keys\ssh\$keyName"),
 			(Join-Path $MsysHome ".local\share\vault\keys\$keyName"),
+			(Join-Path $MsysHome ".config\vault\keys\ssh\$keyName"),
 			(Join-Path $MsysHome ".config\vault\keys\$keyName"),
+			(Join-Path $MsysHome ".vault\keys\ssh\$keyName"),
 			(Join-Path $MsysHome ".vault\keys\$keyName")
 		)
 	}
@@ -1495,7 +1564,7 @@ function personal-server {
 		return
 	}
 	$user = if ($env:PERSONAL_SERVER_USER) { $env:PERSONAL_SERVER_USER } else { "ubuntu" }
-	$key = Resolve-VaultSshKey $env:PERSONAL_SERVER_KEY "ssh-key-personal-server.key"
+	$key = Resolve-VaultSshKey $env:PERSONAL_SERVER_KEY "personal-server.key"
 	if ($key) {
 		$env:PERSONAL_SERVER_KEY = $key
 		ssh -i $key "${user}@${ip}" $args
@@ -1511,7 +1580,7 @@ function venture-server {
 		return
 	}
 	$user = if ($env:VENTURE_SERVER_USER) { $env:VENTURE_SERVER_USER } else { "ubuntu" }
-	$key = Resolve-VaultSshKey $env:VENTURE_SERVER_KEY "ssh-key-venture-server.key"
+	$key = Resolve-VaultSshKey $env:VENTURE_SERVER_KEY "venture-server.key"
 	if ($key) {
 		$env:VENTURE_SERVER_KEY = $key
 		ssh -i $key "${user}@${ip}" $args
@@ -1591,6 +1660,11 @@ function oe {
 	Start-Process -FilePath $app -ArgumentList $argList -WindowStyle Hidden
 	_restore_tty_cursor
 }
+Set-Alias "emacs-start" "es" -Force -Option AllScope
+Set-Alias "emacs-kill" "ek" -Force -Option AllScope
+Set-Alias "emacs-restart" "er" -Force -Option AllScope
+Set-Alias "emacs-client" "ec" -Force -Option AllScope
+Set-Alias "emacs-open" "oe" -Force -Option AllScope
 
 ### ================================
 ### CODE EDITORS & APPS ALIASES
@@ -1726,6 +1800,7 @@ function Invoke-OpenThunderbird {
 	}
 }
 Set-Alias "open-thunderbird" "Invoke-OpenThunderbird" -Force -Option AllScope
+Set-Alias "open-mail" "Invoke-OpenThunderbird" -Force -Option AllScope
 Set-Alias "omail" "Invoke-OpenThunderbird" -Force -Option AllScope
 Set-Alias "oth" "Invoke-OpenThunderbird" -Force -Option AllScope
 
@@ -1916,6 +1991,13 @@ function path-dedup {
 	$env:PATH = $unique -join ';'
 }
 
+function .. { Set-Location .. }
+function ... { Set-Location ..\.. }
+function .... { Set-Location ..\..\.. }
+function ~ { Set-Location $HOME }
+function poweroff { shutdown.exe /s /t 0 @args }
+function reboot { shutdown.exe /r /t 0 @args }
+
 ### ================================
 ### MODERN RUST TOOLS ALIASES
 ### ================================
@@ -1965,6 +2047,10 @@ if ($script:ModernToolPaths.ContainsKey('rg')) {
 	}
 	Set-Alias "r" "Invoke-RipgrepSmart" -Force -Option AllScope
 	Set-Alias "g" "Invoke-RipgrepSmart" -Force -Option AllScope
+} else {
+	function Invoke-RipgrepFallback { param([string]$Pattern, [Parameter(ValueFromRemainingArguments=$true)][string[]]$Paths) if ($Paths) { Select-String -Pattern $Pattern -Path $Paths } else { $input | Select-String -Pattern $Pattern } }
+	Set-Alias "r" "Invoke-RipgrepFallback" -Force -Option AllScope
+	Set-Alias "g" "Invoke-RipgrepFallback" -Force -Option AllScope
 }
 
 if ($script:ModernToolPaths.ContainsKey('eza')) {
@@ -1990,6 +2076,19 @@ if ($script:ModernToolPaths.ContainsKey('eza')) {
 	Set-Alias "lr" "Invoke-EzaRecurseCompact" -Force -Option AllScope
 	Set-Alias "lar" "Invoke-EzaRecurseAll" -Force -Option AllScope
 	Set-Alias "llr" "Invoke-EzaRecurseLong" -Force -Option AllScope
+} else {
+	function Invoke-LsCompact { Get-ChildItem @args }
+	function Invoke-LsLong { Get-ChildItem -Force @args }
+	function Invoke-LsAll { Get-ChildItem -Force @args }
+	function Invoke-LsTree { Get-ChildItem -Recurse @args }
+	function Invoke-LsRecAll { Get-ChildItem -Force -Recurse @args }
+	Set-Alias "l" "Invoke-LsCompact" -Force -Option AllScope
+	Set-Alias "ll" "Invoke-LsLong" -Force -Option AllScope
+	Set-Alias "la" "Invoke-LsAll" -Force -Option AllScope
+	Set-Alias "lt" "Invoke-LsTree" -Force -Option AllScope
+	Set-Alias "lr" "Invoke-LsTree" -Force -Option AllScope
+	Set-Alias "lar" "Invoke-LsRecAll" -Force -Option AllScope
+	Set-Alias "llr" "Invoke-LsRecAll" -Force -Option AllScope
 }
 
 if ($script:ModernToolPaths.ContainsKey('bat')) {
@@ -2003,6 +2102,9 @@ if ($script:ModernToolPaths.ContainsKey('bat')) {
 	}
 	Set-Alias "c" "Invoke-BatPlain" -Force -Option AllScope
 	Set-Alias "b" "Invoke-BatPaged" -Force -Option AllScope
+} else {
+	Set-Alias "c" "Get-Content" -Force -Option AllScope
+	Set-Alias "b" "Get-Content" -Force -Option AllScope
 }
 
 if ($script:ModernToolPaths.ContainsKey('fd')) {
@@ -2016,6 +2118,11 @@ if ($script:ModernToolPaths.ContainsKey('fd')) {
 	}
 	Set-Alias "f" "Invoke-FdSmart" -Force -Option AllScope
 	Set-Alias "ff" "Invoke-FdAllSmart" -Force -Option AllScope
+} else {
+	function Invoke-FdFallback { param([string]$Filter = "*") Get-ChildItem -Recurse -Filter "*$Filter*" -ErrorAction SilentlyContinue }
+	function Invoke-FdAllFallback { param([string]$Filter = "*") Get-ChildItem -Force -Recurse -Filter "*$Filter*" -ErrorAction SilentlyContinue }
+	Set-Alias "f" "Invoke-FdFallback" -Force -Option AllScope
+	Set-Alias "ff" "Invoke-FdAllFallback" -Force -Option AllScope
 }
 
 if ($script:ModernToolPaths.ContainsKey('dust')) {
@@ -2093,6 +2200,8 @@ if ($script:ModernToolPaths.ContainsKey('zoxide')) {
 	if ([System.IO.File]::Exists($zoxideCache)) {
 		. $zoxideCache
 	}
+} else {
+	Set-Alias "z" "Set-Location" -Force -Option AllScope
 }
 
 $global:_ShellCoreLoaded = $true
@@ -2135,6 +2244,11 @@ function agy-wsl {
 	}
 	& wsl.exe --cd "$PWD" -- agy @args
 }
+
+function agy-container {
+	runtime-exec -m container -- agy @args
+}
+Set-Alias "agy-ct" "agy-container" -Force -Option AllScope
 
 function runtime-exec {
 	$mode = $null

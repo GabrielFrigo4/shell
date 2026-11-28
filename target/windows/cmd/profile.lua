@@ -358,6 +358,48 @@ local function load_vault_lua()
 		local vault_file = dir_path .. [[\vault.lua]]
 		if is_file(vault_file) then
 			pcall(dofile, vault_file)
+			local ssh_dir = dir_path .. [[\keys\ssh]]
+			if not is_dir(ssh_dir) then
+				ssh_dir = dir_path .. [[\keys]]
+			end
+			if is_dir(ssh_dir) and os.globfiles then
+				local entries = os.globfiles(ssh_dir .. [[\*.key]], 2) or os.globfiles(ssh_dir .. [[\*.key]]) or {}
+				local sig_parts = {}
+				for _, entry in ipairs(entries) do
+					if type(entry) == "table" then
+						table.insert(sig_parts, tostring(entry.name or "") .. "|" .. tostring(entry.size or "") .. "|" .. tostring(entry.mtime or ""))
+					else
+						table.insert(sig_parts, tostring(entry))
+					end
+				end
+				table.sort(sig_parts)
+				local ssh_sig = table.concat(sig_parts, ";")
+				local cache_root = (os.getenv("LOCALAPPDATA") and (os.getenv("LOCALAPPDATA") .. [[\shell]]))
+					or ((get_home_dir() ~= "") and (get_home_dir() .. [[\.cache\shell]]))
+					or nil
+				if cache_root then
+					local sig_file = cache_root .. [[\ssh_keys_sig]]
+					local prev_sig = ""
+					local fh = io.open(sig_file, "r")
+					if fh then
+						prev_sig = trim(fh:read("*a") or "")
+						fh:close()
+					end
+					if ssh_sig ~= prev_sig then
+						local pw = has_cmd("pwsh") and "pwsh" or "powershell"
+						local ps1 = dir_path .. [[\vault.ps1]]
+						if is_file(ps1) then
+							os.execute(pw .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { . ']] .. ps1:gsub("'", "''") .. [['; vault-keys -Quiet }" >nul 2>nul]])
+						end
+						os.execute([[if not exist "]] .. cache_root .. [[" mkdir "]] .. cache_root .. [[" >nul 2>nul]])
+						local out = io.open(sig_file, "w")
+						if out then
+							out:write(ssh_sig)
+							out:close()
+						end
+					end
+				end
+			end
 			break
 		end
 	end
@@ -810,11 +852,14 @@ local function resolve_vault_ssh_key(explicit_key, key_name)
 	local candidates = collect_home_candidates(
 		nil,
 		{
+			[[.local\share\vault\keys\ssh\]] .. key_name,
 			[[.local\share\vault\keys\]] .. key_name,
+			[[.config\vault\keys\ssh\]] .. key_name,
 			[[.config\vault\keys\]] .. key_name,
+			[[.vault\keys\ssh\]] .. key_name,
 			[[.vault\keys\]] .. key_name,
 		},
-		os.getenv("VAULT_DIR") and { os.getenv("VAULT_DIR") .. [[\keys\]] .. key_name } or nil
+		os.getenv("VAULT_DIR") and { os.getenv("VAULT_DIR") .. [[\keys\ssh\]] .. key_name, os.getenv("VAULT_DIR") .. [[\keys\]] .. key_name } or nil
 	)
 	return resolve_candidate(candidates, is_file)
 end
@@ -944,10 +989,15 @@ local aliases = {
 	["show-msys"] = [[start "" "]] .. msys_target_dir .. [["]],
 
 	["ek"] = [[taskkill /IM emacs.exe /F]],
+	["emacs-kill"] = [[taskkill /IM emacs.exe /F]],
 	["es"] = [[runemacs --fg-daemon]],
+	["emacs-start"] = [[runemacs --fg-daemon]],
 	["er"] = [[taskkill /IM emacs.exe /F && runemacs --fg-daemon]],
+	["emacs-restart"] = [[taskkill /IM emacs.exe /F && runemacs --fg-daemon]],
 	["ec"] = [[emacsclientw.exe --create-frame --alternate-editor ""]],
+	["emacs-client"] = [[emacsclientw.exe --create-frame --alternate-editor ""]],
 	["oe"] = [[emacsclientw.exe --create-frame --alternate-editor "" .]],
+	["emacs-open"] = [[emacsclientw.exe --create-frame --alternate-editor "" .]],
 	["en"] = [[emacs.exe -nw]],
 	["enw"] = [[emacs.exe -nw]],
 	["emacs-nw"] = [[emacs.exe -nw]],
@@ -988,6 +1038,7 @@ local aliases = {
 	["open-terminal"] = [[start "" wt.exe]],
 	["ot"] = [[start "" wt.exe]],
 	["open-thunderbird"] = [[start "" thunderbird]],
+	["open-mail"] = [[start "" thunderbird]],
 	["omail"] = [[start "" thunderbird]],
 	["oth"] = [[start "" thunderbird]],
 
@@ -1009,6 +1060,7 @@ local aliases = {
 	-- --------------------------------
 	-- GOOGLE ANTIGRAVITY CLI
 	-- --------------------------------
+	["agy-native"] = [[agy]],
 	["agy-wsl"] = [[wsl.exe --cd "%CD%" -- agy]],
 	["a"] = [[agy]],
 	["aa"] = [[agy --dangerously-skip-permissions]],
@@ -1054,11 +1106,13 @@ local aliases = {
 	["touch"] = [[busybox touch]],
 	["which"] = [[where]],
 	["open"] = [[start]],
-	["open-smart"] = [[start ""]],
-	["o"] = [[start ""]],
 	["hist"] = [[doskey /history]],
 	["hg"] = [[doskey /history]],
 	["z"] = [[zoxide]],
+	[".."] = [[cd /d ..]],
+	["..."] = [[cd /d ..\..]],
+	["...."] = [[cd /d ..\..\..]],
+	["~"] = [[cd /d "%USERPROFILE%"]],
 
 	-- --------------------------------
 	-- SYSTEM AND PROCESSES
@@ -1101,14 +1155,17 @@ local aliases = {
 	["l"] = has_eza and [[eza --icons=auto --group-directories-first]] or [[busybox ls -F --color=auto]],
 	["ll"] = has_eza and [[eza -la --icons=auto --group-directories-first --git]] or [[busybox ls -alF --color=auto]],
 	["la"] = has_eza and [[eza -a --icons=auto --group-directories-first]] or [[busybox ls -A --color=auto]],
+	["lt"] = has_eza and [[eza --tree --icons=auto --group-directories-first]] or [[tree]],
 	["lr"] = has_eza and [[eza -R --icons=auto --group-directories-first]] or [[busybox ls -RF --color=auto]],
 	["lar"] = has_eza and [[eza -aR --icons=auto --group-directories-first]] or [[busybox ls -aRF --color=auto]],
 	["llr"] = has_eza and [[eza -laR --icons=auto --group-directories-first --git]] or [[busybox ls -laRF --color=auto]],
 	["c"] = has_bat and [[bat --paging=never]] or [[busybox cat]],
 	["b"] = has_bat and [[bat]] or [[busybox less -R]],
 	["f"] = has_fd and [[fd]] or [[busybox find]],
+	["ff"] = has_fd and [[fd --hidden --no-ignore]] or [[busybox find]],
 	["d"] = has_dust and [[dust]] or [[busybox free -m]],
 	["p"] = has_procs and [[procs]] or [[tasklist]],
+	["pst"] = has_procs and [[procs --tree]] or [[tasklist]],
 	["t"] = has_btm and [[btm]] or [[taskmgr]],
 	["delta"] = delta_cmd,
 
@@ -1116,7 +1173,9 @@ local aliases = {
 	-- VERSION CONTROL ALIASES
 	-- --------------------------------
 	["gs"] = [[git status -sb]],
+	["vcs-status"] = [[git status -sb]],
 	["gd"] = [[git diff]],
+	["vcs-diff"] = [[git diff]],
 	["gst"] = [[git status]],
 	["gco"] = [[git checkout]],
 	["gcb"] = [[git checkout -b]],
@@ -1179,10 +1238,41 @@ end
 
 local rewrite_commands = {
 	["personal-server"] = function(raw_args)
-		return build_ssh_server_cmd("PERSONAL_SERVER_IP", "PERSONAL_SERVER_USER", "PERSONAL_SERVER_KEY", "ssh-key-personal-server.key", raw_args)
+		return build_ssh_server_cmd("PERSONAL_SERVER_IP", "PERSONAL_SERVER_USER", "PERSONAL_SERVER_KEY", "personal-server.key", raw_args)
 	end,
 	["venture-server"] = function(raw_args)
-		return build_ssh_server_cmd("VENTURE_SERVER_IP", "VENTURE_SERVER_USER", "VENTURE_SERVER_KEY", "ssh-key-venture-server.key", raw_args)
+		return build_ssh_server_cmd("VENTURE_SERVER_IP", "VENTURE_SERVER_USER", "VENTURE_SERVER_KEY", "venture-server.key", raw_args)
+	end,
+	["o"] = function(raw_args)
+		return build_ps_invoke_cmd("Invoke-OpenSmart", raw_args)
+	end,
+	["open-smart"] = function(raw_args)
+		return build_ps_invoke_cmd("Invoke-OpenSmart", raw_args)
+	end,
+	["runtime"] = function(raw_args)
+		return build_ps_invoke_cmd("runtime", raw_args)
+	end,
+	["runtime-exec"] = function(raw_args)
+		return build_ps_invoke_cmd("runtime-exec", raw_args)
+	end,
+	["rt"] = function(raw_args)
+		return build_ps_invoke_cmd("runtime-exec", raw_args)
+	end,
+	["agy-container"] = function(raw_args)
+		return build_ps_invoke_cmd("agy-container", raw_args)
+	end,
+	["agy-ct"] = function(raw_args)
+		return build_ps_invoke_cmd("agy-container", raw_args)
+	end,
+	["path-front"] = function(raw_args)
+		local p = parse_first_arg(raw_args):gsub('"', "")
+		if p == "" then return "" end
+		return [[set "PATH=]] .. p .. [[;%PATH%"]]
+	end,
+	["path-back"] = function(raw_args)
+		local p = parse_first_arg(raw_args):gsub('"', "")
+		if p == "" then return "" end
+		return [[set "PATH=%PATH%;]] .. p .. [["]]
 	end,
 	["take"] = cmd_take_dir,
 	["take-dir"] = cmd_take_dir,
@@ -1784,10 +1874,12 @@ local function cmd_upvt(args)
 	if flags:find("%-%-help") or flags:find("%-h") then
 		print("Uso: upvt [opções] (alias: update-vault)")
 		print("")
-		print("Atualiza o repositório Universal Vault e aplica permissões de segurança.")
+		print("Atualiza o repositório Universal Vault e aplica permissões e chaves de segurança.")
 		print("")
 		print("Opções:")
 		print("  -s, --status    Audita o status do repositório do cofre")
+		print("  -k, --keys      Recarrega variáveis e chaves SSH do cofre")
+		print("  -p, --perms     Auto-cura permissões restritas do cofre")
 		print("  -n, --dry-run   Simula o pull sem aplicar alterações")
 		print("  -h, --help      Exibe esta ajuda")
 		return
@@ -1801,10 +1893,28 @@ local function cmd_upvt(args)
 
 	if target_dir then
 		local is_status = flags:find("%-%-status") or flags:find("%-s")
+		local is_keys = flags:find("%-%-keys") or flags:find("%-k")
+		local is_perms = flags:find("%-%-perms") or flags:find("%-p")
 		local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
 		if is_status then
 			_ui_step("Status do Universal Vault em: " .. target_dir .. "...")
 			os.execute([[git -C "]] .. target_dir .. [[" status -s -b]])
+			return
+		end
+		if is_keys then
+			_ui_step("Sincronizando chaves SSH do Vault...")
+			local ps1 = target_dir .. [[\vault.ps1]]
+			if is_file(ps1) then
+				os.execute(get_pwsh_exe() .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { . ']] .. ps1:gsub("'", "''") .. [['; vault-keys }"]])
+			end
+			return
+		end
+		if is_perms then
+			_ui_step("Auto-curando permissões do Vault...")
+			local ps1 = target_dir .. [[\vault.ps1]]
+			if is_file(ps1) then
+				os.execute(get_pwsh_exe() .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { . ']] .. ps1:gsub("'", "''") .. [['; vault-perms }"]])
+			end
 			return
 		end
 		if is_dry then
@@ -1818,6 +1928,14 @@ local function cmd_upvt(args)
 		if is_file(vault_lua) then
 			_ui_sub("Recarregando segredos e ambiente do Vault...")
 			pcall(dofile, vault_lua)
+		end
+		local ps1 = target_dir .. [[\vault.ps1]]
+		if is_file(ps1) then
+			local cache_sig = (os.getenv("LOCALAPPDATA") and (os.getenv("LOCALAPPDATA") .. [[\shell\ssh_keys_sig]]))
+				or ((get_home_dir() ~= "") and (get_home_dir() .. [[\.cache\shell\ssh_keys_sig]]))
+				or nil
+			if cache_sig and is_file(cache_sig) then os.remove(cache_sig) end
+			os.execute(get_pwsh_exe() .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { . ']] .. ps1:gsub("'", "''") .. [['; vault-perms *>$null; vault-keys *>$null }" >nul 2>nul]])
 		end
 		_ui_ok("Universal Vault atualizado com sucesso!")
 	else
@@ -1880,6 +1998,19 @@ local function cmd_upsh(args)
 		end
 		_ui_step("Atualizando Universal Shell em: " .. target_dir .. "...")
 		os.execute([[git -C "]] .. target_dir .. [[" pull --ff-only]])
+		local sync_script = "$r=" .. ps_single_quote(target_dir)
+			.. ";function s($src,$dst){if(-not(Test-Path $src)){return};if(Test-Path $dst){$i=Get-Item $dst -Force -EA SilentlyContinue;if($i -and($i.LinkType -or $i.FullName -eq(Get-Item $src -Force).FullName)){return}};$p=Split-Path $dst;if($p -and -not(Test-Path $p)){New-Item -ItemType Directory -Path $p -Force -EA SilentlyContinue|Out-Null};Copy-Item $src $dst -Force -EA SilentlyContinue}"
+			.. ";$h=if($env:USERPROFILE){$env:USERPROFILE}else{$HOME}"
+			.. ";$cmdSrc=Join-Path $r 'target\\windows\\cmd'"
+			.. ";if($env:LOCALAPPDATA){$cl=Join-Path $env:LOCALAPPDATA 'clink';if(Test-Path $cl){s(Join-Path $cmdSrc 'profile.lua')(Join-Path $cl 'profile.lua');s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $cl 'profile.cmd')}}"
+			.. ";if($h){s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $h 'profile.cmd');s(Join-Path $cmdSrc 'autorun.cmd')(Join-Path $h 'autorun.cmd')}"
+			.. ";if($env:APPDATA){$nu=Join-Path $env:APPDATA 'nushell';$nuSrc=Join-Path $r 'target\\windows\\nushell';if(Test-Path $nu){s(Join-Path $nuSrc 'config.nu')(Join-Path $nu 'config.nu');s(Join-Path $nuSrc 'env.nu')(Join-Path $nu 'env.nu')}}"
+			.. ";$psSrc=Join-Path $r 'target\\windows\\powershell'"
+			.. ";foreach($d in @((Join-Path $h 'OneDrive\\Documentos'),(Join-Path $h 'OneDrive\\Documents'),(Join-Path $h 'Documentos'),(Join-Path $h 'Documents'))){foreach($sub in @('PowerShell','WindowsPowerShell')){$pd=Join-Path $d $sub;if(Test-Path $pd){s(Join-Path $psSrc 'profile.ps1')(Join-Path $pd 'profile.ps1');s(Join-Path $psSrc 'Microsoft.PowerShell_profile.ps1')(Join-Path $pd 'Microsoft.PowerShell_profile.ps1')}}}"
+		os.execute(get_pwsh_exe() .. [[ -NoProfile -NonInteractive -Command "& { ]] .. sync_script .. [[ }" >nul 2>nul]])
+		if clink and clink.reload then
+			clink.reload()
+		end
 		_ui_ok("Universal Shell atualizado com sucesso!")
 	else
 		_ui_info("Repositório do Shell não encontrado.")
@@ -2088,6 +2219,7 @@ end
 local updater_commands = {
 	["upgit"] = cmd_upgit,
 	["plgit"] = cmd_upgit,
+	["pull-git"] = cmd_upgit,
 	["update-git"] = cmd_upgit,
 	["psgit"] = cmd_psgit,
 	["push-git"] = cmd_psgit,

@@ -295,7 +295,7 @@ update-all() {
 		update-shell "$@"
 	fi
 
-	if [ -e "${HOME}/.local/share/vault/.git" ] || [ -e "${HOME}/.config/vault/.git" ] || [ -e "${HOME}/.vault/.git" ] || [ -e "/usr/local/share/vault/.git" ]; then
+	if [ -e "${HOME}/.local/share/vault/.git" ] || [ -e "${HOME}/.config/vault/.git" ] || [ -e "${HOME}/.vault/.git" ]; then
 		echo ""
 		update-vault "$@"
 	fi

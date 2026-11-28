@@ -15,6 +15,14 @@ _git_pull_exec() {
 	fi
 }
 
+_git_add_safe_directory() {
+	local _safe_dir="${1:-}"
+	[ -n "${_safe_dir}" ] || return 0
+	if ! command git config --global --get-all safe.directory 2> "/dev/null" | grep -Fxq -- "${_safe_dir}"; then
+		command git config --global --add safe.directory "${_safe_dir}" 2> "/dev/null" || true
+	fi
+}
+
 _git_pull_heal_perms() {
 	local _dir="${1}" _is_windows="${2}" _cur_uid="${3}" _ran_as_root="${4}" _real_u="${5}" _real_g="${6}"
 	local _git_dir="${7:-}" _is_vault="${8:-0}" _chmod_spec="${9:-u+rwX,go+rX}"
@@ -49,7 +57,7 @@ _git_pull_heal_perms() {
 			fi
 		fi
 	fi
-	command git config --global --add safe.directory "${_dir}" 2> "/dev/null" || true
+	_git_add_safe_directory "${_dir}"
 }
 
 _git_pull_resilient() {
@@ -116,7 +124,7 @@ _git_pull_resilient() {
 				_as_root chown -R "${_real_u}:${_real_g}" "${_git_dir}" 2> "/dev/null" || true
 				_as_root chmod -R "${_chmod_spec}" "${_git_dir}" 2> "/dev/null" || true
 			fi
-			command git config --global --add safe.directory "${_dir}" 2> "/dev/null" || true
+			_git_add_safe_directory "${_dir}"
 		fi
 	fi
 

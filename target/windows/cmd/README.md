@@ -49,7 +49,8 @@ sh install.sh -s cmd
 | `uped`                                                    | Atualiza a Suíte de Editores (`~/.emacs.d`, `helix`, `nvim`, `vimfiles`)       |
 | `uprc` / `upprofile`                                      | Atualiza o Universal Profile e sincroniza dotfiles via `profile.sh` (MSYS2)    |
 | `sync-profile`                                            | Sincroniza dotfiles via `profile.sh` (`--status`, `--pull`, `--dry-run`)       |
-| `upvt`                                                    | Atualiza o repositório privado Universal Vault                                 |
+| `upvt`                                                    | Atualiza o repositório privado Universal Vault (`-k`, `-p`)                    |
+| `vault-keys` / `vault-ssh-config`                         | Sincroniza chaves SSH sem duplicatas e gera `~/.ssh/config.d/vault.conf`       |
 | `vault-perms`                                             | Ajusta e endurece permissões de segurança do Vault (`icacls` / `chmod`)        |
 | `upsh`                                                    | Atualiza o repositório Universal Shell                                         |
 | `upagy` / `update-agy`                                    | Atualiza o binário do Antigravity CLI (`agy update`)                           |
