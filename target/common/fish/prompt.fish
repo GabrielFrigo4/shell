@@ -422,7 +422,7 @@ function fish_prompt
     end
 
     set -l sep (set_color -o brblack)
-    set -l l1 "$sep"(set_color -o $os_color)"$os_icon "(set_color -o brmagenta)"$os_name"$kernel_rel"$sub_rel" "(set_color -o brblue)" "(set_color -o brmagenta)"fish"$sep""
+    set -l l1 "$sep"(set_color -o $os_color)"$os_icon "(set_color -o brmagenta)"$os_name"$kernel_rel$sub_rel" "(set_color -o brblue)" "(set_color -o brmagenta)"fish"$sep""
     set -l l2 "$sep┌──"(set_color -o brblue)" "(set_color -o brgreen)"$time"$sep"─"(set_color -o brblue)" "(set_color -o brgreen)"$c_date"$sep"─"(set_color -o bryellow)" "(set_color -o brcyan)"$pwd_segment"$sep"─ "(set_color -o $user_icon_color)" "(set_color -o $user_color)"$user"$sep"$git_info"
     set -l l3 "$sep└─"(set_color -o $terminal_color)""(set_color normal)" "
 
