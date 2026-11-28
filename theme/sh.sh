@@ -222,7 +222,7 @@ _update_prompt() {
 	if [ -t 1 ]; then
 		if [ "${_mode}" = "tty" ]; then
 			[ "${TERM:-}" = "linux" ] && [ "${_os_type}" = "linux" ] && echo -n $'\e%G\e[?16;238;0c'
-		else
+		elif [ "${TERM:-}" != "dumb" ]; then
 			echo -n $'\e[1 q'
 		fi
 	fi

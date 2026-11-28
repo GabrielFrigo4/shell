@@ -255,6 +255,9 @@ _generate_rc_pure() {
 		    *i*) ;;
 		    *) return ;;
 		esac
+		case "${TERM:-}" in
+		    dumb) return ;;
+		esac
 	EOF
 
 	if [ "${_target}" = "sh" ]; then

@@ -620,7 +620,7 @@ _emacs_run_nw() {
 		esac
 		_argc=$((_argc - 1))
 	done
-	_emacs_with_tty_env emacs -nw "$@"
+	_emacs_with_tty_env emacs --no-site-file -nw "$@"
 }
 
 emacs-kill() {
@@ -792,7 +792,7 @@ emacs() {
 			;;
 		-*)
 			_has_bin "emacs" || { _ui_err "emacs not found."; return 127; }
-			command emacs "$@"
+			command emacs --no-site-file "$@"
 			_status=$?
 			;;
 		*)
@@ -820,7 +820,7 @@ emacs-open() {
 				_status=$?
 			fi
 		else
-			(_emacs_with_gui_env nohup emacs "$@" < "/dev/null" > "/dev/null" 2>&1 &)
+			(_emacs_with_gui_env nohup emacs --no-site-file "$@" < "/dev/null" > "/dev/null" 2>&1 &)
 			_status=$?
 		fi
 	else
@@ -867,11 +867,11 @@ emacs-eshell() {
 					--eval "(progn (cd \"${_dir}/\") (aweshell/new))" < "/dev/null" > "/dev/null" 2>&1 &)
 				_status=$?
 			else
-				(_emacs_with_gui_env nohup emacs --eval "(progn (cd \"${_dir}/\") (aweshell/new))" < "/dev/null" > "/dev/null" 2>&1 &)
+				(_emacs_with_gui_env nohup emacs --no-site-file --eval "(progn (cd \"${_dir}/\") (aweshell/new))" < "/dev/null" > "/dev/null" 2>&1 &)
 				_status=$?
 			fi
 		else
-			(_emacs_with_gui_env nohup emacs --eval "(progn (cd \"${_dir}/\") (aweshell/new))" < "/dev/null" > "/dev/null" 2>&1 &)
+			(_emacs_with_gui_env nohup emacs --no-site-file --eval "(progn (cd \"${_dir}/\") (aweshell/new))" < "/dev/null" > "/dev/null" 2>&1 &)
 			_status=$?
 		fi
 	else

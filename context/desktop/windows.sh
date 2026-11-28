@@ -232,10 +232,10 @@ _emacs_client() {
 _emacs_nw() {
 	local _status=0
 	if command -v emacs > "/dev/null" 2>&1; then
-		command emacs -nw "$@"
+		command emacs --no-site-file -nw "$@"
 		_status=$?
 	elif command -v emacs.exe > "/dev/null" 2>&1; then
-		command emacs.exe -nw "$@"
+		command emacs.exe --no-site-file -nw "$@"
 		_status=$?
 	else
 		_ui_err "emacs not found."
@@ -289,7 +289,7 @@ _emacs_eshell() {
 		command emacsclientw --create-frame --alternate-editor "" --eval "(progn (cd \"${_dir}/\") (aweshell/new))"
 		_status=$?
 	else
-		command runemacs --eval "(progn (cd \"${_dir}/\") (aweshell/new))"
+		command runemacs --no-site-file --eval "(progn (cd \"${_dir}/\") (aweshell/new))"
 		_status=$?
 	fi
 	_restore_tty_cursor

@@ -28,12 +28,12 @@ rem VARS
 rem ================================
 set "HOME=%USERPROFILE%"
 set "SYSTEM32=%SystemRoot%\System32"
-set "ONEDRIVE=%HOME%\OneDrive"
-set "DESKTOP=%ONEDRIVE%\Área de Trabalho"
-set "DOCUMENTS=%ONEDRIVE%\Documentos"
-set "IMAGES=%ONEDRIVE%\Imagens"
+if not defined ONEDRIVE set "ONEDRIVE=%HOME%\OneDrive"
+call :__resolve_known_folder DESKTOP "Desktop" "%HOME%\Desktop"
+call :__resolve_known_folder DOCUMENTS "Personal" "%HOME%\Documents"
+call :__resolve_known_folder IMAGES "My Pictures" "%HOME%\Pictures"
 set "WORKSPACE=%HOME%\Workspace"
-set "DOWNLOADS=%HOME%\Downloads"
+call :__resolve_known_folder DOWNLOADS "{374DE290-123F-4565-9164-39C4925E467B}" "%HOME%\Downloads"
 if exist "%LOCALAPPDATA%\clink" (
 	set "CLINK_PATH=%LOCALAPPDATA%\clink"
 ) else if defined CLINK_DIR (
@@ -175,21 +175,21 @@ doskey venture-server=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%P
 
 doskey ek=taskkill /IM emacs.exe /F
 doskey emacs-kill=taskkill /IM emacs.exe /F
-doskey es=runemacs --fg-daemon
-doskey emacs-start=runemacs --fg-daemon
-doskey er=taskkill /IM emacs.exe /F ^&^& runemacs --fg-daemon
-doskey emacs-restart=taskkill /IM emacs.exe /F ^&^& runemacs --fg-daemon
+doskey es=runemacs --no-site-file --fg-daemon --init-directory "%HOME%\.emacs.d"
+doskey emacs-start=runemacs --no-site-file --fg-daemon --init-directory "%HOME%\.emacs.d"
+doskey er=taskkill /IM emacs.exe /F ^&^& runemacs --no-site-file --fg-daemon --init-directory "%HOME%\.emacs.d"
+doskey emacs-restart=taskkill /IM emacs.exe /F ^&^& runemacs --no-site-file --fg-daemon --init-directory "%HOME%\.emacs.d"
 doskey ec=emacsclientw.exe --create-frame --alternate-editor "" $*
 doskey emacs-client=emacsclientw.exe --create-frame --alternate-editor "" $*
 doskey oe=emacsclientw.exe --create-frame --alternate-editor "" .
 doskey emacs-open=emacsclientw.exe --create-frame --alternate-editor "" .
 doskey open-emacs=emacsclientw.exe --create-frame --alternate-editor "" .
-doskey en=emacs.exe -nw $*
-doskey enw=emacs.exe -nw $*
-doskey emacs-nw=emacs.exe -nw $*
-doskey oen=emacs.exe -nw .
-doskey oenw=emacs.exe -nw .
-doskey open-emacs-nw=emacs.exe -nw .
+doskey en=emacs.exe --no-site-file -nw $*
+doskey enw=emacs.exe --no-site-file -nw $*
+doskey emacs-nw=emacs.exe --no-site-file -nw $*
+doskey oen=emacs.exe --no-site-file -nw .
+doskey oenw=emacs.exe --no-site-file -nw .
+doskey open-emacs-nw=emacs.exe --no-site-file -nw .
 doskey emacs-eshell=emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"
 doskey open-eshell=emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"
 doskey oes=emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"
@@ -301,3 +301,16 @@ doskey agy-return-auto=agy -c --dangerously-skip-permissions $*
 doskey agy-return-danger=agy -c --dangerously-skip-permissions $*
 
 set "_SHELL_CMD_PROFILE_ACTIVE="
+exit /b 0
+
+:__resolve_known_folder
+set "%~1=%~3"
+set "_kf_line="
+for /f "delims=" %%L in ('reg query "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" /v "%~2" 2^>nul ^| findstr /I "REG_"') do set "_kf_line=%%L"
+if not defined _kf_line exit /b 0
+set "_kf_val=%_kf_line:*REG_EXPAND_SZ=%"
+if "%_kf_val%"=="%_kf_line%" set "_kf_val=%_kf_line:*REG_SZ=%"
+for /f "tokens=*" %%V in ("%_kf_val%") do call set "%~1=%%V"
+set "_kf_line="
+set "_kf_val="
+exit /b 0

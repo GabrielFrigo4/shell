@@ -964,7 +964,7 @@ local pwsh_exe_cmd = get_pwsh_exe()
 local web_browser_cmd = get_web_browser_cmd()
 local default_editor_cmd = has_cmd("nvim") and [[nvim]]
 	or (has_cmd("vim") and [[vim]]
-	or (has_cmd("hx") and [[hx]] or [[emacs.exe -nw]]))
+	or (has_cmd("hx") and [[hx]] or [[emacs.exe --no-site-file -nw]]))
 local has_rg = has_cmd("rg")
 local has_eza = has_cmd("eza")
 local has_bat = has_cmd("bat")
@@ -990,21 +990,21 @@ local aliases = {
 
 	["ek"] = [[taskkill /IM emacs.exe /F]],
 	["emacs-kill"] = [[taskkill /IM emacs.exe /F]],
-	["es"] = [[runemacs --fg-daemon]],
-	["emacs-start"] = [[runemacs --fg-daemon]],
-	["er"] = [[taskkill /IM emacs.exe /F && runemacs --fg-daemon]],
-	["emacs-restart"] = [[taskkill /IM emacs.exe /F && runemacs --fg-daemon]],
+	["es"] = [[runemacs --no-site-file --fg-daemon]],
+	["emacs-start"] = [[runemacs --no-site-file --fg-daemon]],
+	["er"] = [[taskkill /IM emacs.exe /F && runemacs --no-site-file --fg-daemon]],
+	["emacs-restart"] = [[taskkill /IM emacs.exe /F && runemacs --no-site-file --fg-daemon]],
 	["ec"] = [[emacsclientw.exe --create-frame --alternate-editor ""]],
 	["emacs-client"] = [[emacsclientw.exe --create-frame --alternate-editor ""]],
 	["oe"] = [[emacsclientw.exe --create-frame --alternate-editor "" .]],
 	["emacs-open"] = [[emacsclientw.exe --create-frame --alternate-editor "" .]],
-	["en"] = [[emacs.exe -nw]],
-	["enw"] = [[emacs.exe -nw]],
-	["emacs-nw"] = [[emacs.exe -nw]],
-	["oen"] = [[emacs.exe -nw .]],
-	["oenw"] = [[emacs.exe -nw .]],
+	["en"] = [[emacs.exe --no-site-file -nw]],
+	["enw"] = [[emacs.exe --no-site-file -nw]],
+	["emacs-nw"] = [[emacs.exe --no-site-file -nw]],
+	["oen"] = [[emacs.exe --no-site-file -nw .]],
+	["oenw"] = [[emacs.exe --no-site-file -nw .]],
 	["open-emacs"] = [[emacsclientw.exe --create-frame --alternate-editor "" .]],
-	["open-emacs-nw"] = [[emacs.exe -nw .]],
+	["open-emacs-nw"] = [[emacs.exe --no-site-file -nw .]],
 	["emacs-eshell"] = [[emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"]],
 	["open-eshell"] = [[emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"]],
 	["oes"] = [[emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"]],

@@ -617,7 +617,10 @@ if [ -t 1 ]; then
 			command -v stty > "/dev/null" 2>&1 && stty iutf8 2> "/dev/null" || true
 		fi
 	else
-		printf '%s[1 q' "${_shell_esc}"
+		case "${TERM:-}" in
+			""|dumb) ;;
+			*) printf '%s[1 q' "${_shell_esc}" ;;
+		esac
 	fi
 fi
 unset _shell_esc

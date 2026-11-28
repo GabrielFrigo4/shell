@@ -143,14 +143,30 @@ if ($_active_vault | is-not-empty) {
 ### SHELL VARIABLES
 ### ================================
 
+def _resolve_known_folder [reg_name: string, fallback: string] {
+	let out = (do { ^reg.exe query 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' /v $reg_name } | complete);
+	if $out.exit_code == 0 {
+		let matched = ($out.stdout | lines | where { |l| $l =~ 'REG_' } | first | default "");
+		if ($matched | is-not-empty) {
+			let raw = ($matched | split row -r 'REG_\w+\s+' | last | str trim);
+			let expanded = ($raw
+				| str replace -a '%USERPROFILE%' ($env.USERPROFILE? | default $Home)
+				| str replace -a '%OneDrive%' ($env.OneDrive? | default $"($Home)\\OneDrive")
+				| str replace -a '%OneDriveConsumer%' ($env.OneDriveConsumer? | default $"($Home)\\OneDrive"));
+			if ($expanded | is-not-empty) { return $expanded }
+		}
+	}
+	$fallback
+}
+
 let Home = ($env.USERPROFILE? | default ($env.HOME? | default "~"));
 let System32 = "C:\\Windows\\System32";
-let OneDrive = $"($Home)\\onedrive";
-let Desktop = $"($OneDrive)\\Área de Trabalho";
-let Documents = $"($OneDrive)\\Documentos";
-let Images = $"($OneDrive)\\Imagens";
+let OneDrive = ($env.OneDrive? | default $"($Home)\\OneDrive");
+let Desktop = (_resolve_known_folder "Desktop" $"($Home)\\Desktop");
+let Documents = (_resolve_known_folder "Personal" $"($Home)\\Documents");
+let Images = (_resolve_known_folder "My Pictures" $"($Home)\\Pictures");
 let Workspace = $"($Home)\\Workspace";
-let Downloads = $"($Home)\\Downloads";
+let Downloads = (_resolve_known_folder "{374DE290-123F-4565-9164-39C4925E467B}" $"($Home)\\Downloads");
 let VIRTUAL_STORE = $"($env.LOCALAPPDATA? | default $"($Home)\\AppData\\Local")\\VirtualStore";
 let FASM_STORE = $"($VIRTUAL_STORE)\\Program Files\\FASM";
 let FASM2_STORE = $"($VIRTUAL_STORE)\\Program Files\\FASM2";
@@ -273,7 +289,7 @@ def --wrapped venture-server [...rest] {
 }
 
 alias ek = taskkill /IM emacs.exe /F;
-alias es = runemacs --fg-daemon;
+alias es = runemacs --no-site-file --fg-daemon;
 alias ec = emacsclientw --create-frame --alternate-editor "";
 alias oe = emacsclientw --create-frame --alternate-editor "" .;
 alias emacs-kill = ek;
@@ -311,9 +327,9 @@ def --env --wrapped zi [...rest] {
 }
 def --wrapped emacs-nw [...rest] {
 	if (which emacs | is-not-empty) {
-		^emacs -nw ...$rest
+		^emacs --no-site-file -nw ...$rest
 	} else if (which emacs.exe | is-not-empty) {
-		^emacs.exe -nw ...$rest
+		^emacs.exe --no-site-file -nw ...$rest
 	} else {
 		_ui_err "emacs not found."
 	}
@@ -336,7 +352,7 @@ def emacs-eshell [dir?: string] {
 	if (which emacsclientw | is-not-empty) {
 		^emacsclientw --create-frame --alternate-editor "" --eval $eval_expr
 	} else if (which runemacs | is-not-empty) {
-		^runemacs --eval $eval_expr
+		^runemacs --no-site-file --eval $eval_expr
 	} else {
 		_ui_err "emacs not found."
 	}

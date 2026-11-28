@@ -8,6 +8,7 @@ _base_dir="${SHELL_REPO_DIR:-/usr/local/share/shell}"
 unset _base_dir
 
 _update_prompt() {
+	[ "${TERM:-}" = "dumb" ] && { PS1='$ '; return 0; }
 	_setup_colors
 
 	local _user="${USER:-${USERNAME:-${LOGNAME:-$(command id -un 2> "/dev/null" || echo "user")}}}"

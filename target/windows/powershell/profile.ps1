@@ -133,12 +133,35 @@ if ($shellDir -and -not $env:SHELL_REPO_DIR) {
 	$env:SHELL_REPO_DIR = [System.IO.Path]::GetFullPath($shellDir)
 }
 
-$OneDrive  = "${Home}\onedrive"
-$Desktop   = "${OneDrive}\Área de Trabalho"
-$Documents = "${OneDrive}\Documentos"
-$Images    = "${OneDrive}\Imagens"
+function _Resolve-KnownFolder {
+	param(
+		[string]$RegValueName,
+		[string]$SpecialFolderName,
+		[string]$Fallback
+	)
+	if ($SpecialFolderName) {
+		try {
+			$sf = [Enum]::Parse([Environment+SpecialFolder], $SpecialFolderName)
+			$resolved = [Environment]::GetFolderPath($sf)
+			if ($resolved) { return $resolved }
+		} catch {}
+	}
+	if ($RegValueName) {
+		try {
+			$usf = Get-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue
+			$raw = $usf.$RegValueName
+			if ($raw) { return [Environment]::ExpandEnvironmentVariables($raw) }
+		} catch {}
+	}
+	return $Fallback
+}
+
+$OneDrive  = if ($env:OneDrive) { $env:OneDrive } else { "${Home}\OneDrive" }
+$Desktop   = _Resolve-KnownFolder -RegValueName 'Desktop' -SpecialFolderName 'Desktop' -Fallback "${Home}\Desktop"
+$Documents = _Resolve-KnownFolder -RegValueName 'Personal' -SpecialFolderName 'MyDocuments' -Fallback "${Home}\Documents"
+$Images    = _Resolve-KnownFolder -RegValueName 'My Pictures' -SpecialFolderName 'MyPictures' -Fallback "${Home}\Pictures"
 $Workspace = "${Home}\Workspace"
-$Downloads = "${Home}\Downloads"
+$Downloads = _Resolve-KnownFolder -RegValueName '{374DE290-123F-4565-9164-39C4925E467B}' -SpecialFolderName '' -Fallback "${Home}\Downloads"
 
 $VIRTUAL_STORE = "$($env:LOCALAPPDATA)\VirtualStore"
 $FASM_STORE    = "${VIRTUAL_STORE}\Program Files\FASM"
@@ -1558,7 +1581,9 @@ Parâmetros:
 		return
 	}
 	$hasAgy = [bool](Get-Command agy -CommandType Application -ErrorAction SilentlyContinue)
-	$hasSetup = [bool](@($env:SETUP_DIR, (Join-Path $HOME ".local\share\setup"), (Join-Path $HOME ".config\setup"), (Join-Path $HOME ".setup")) | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
+	$setupCandidates = @($env:SETUP_DIR, (Join-Path $HOME ".local\share\setup"), (Join-Path $HOME ".config\setup"), (Join-Path $HOME ".setup"))
+	if ($MsysHome) { $setupCandidates += (Join-Path $MsysHome ".local\share\setup") }
+	$hasSetup = [bool]($setupCandidates | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
 	if ($Status) {
 		_ui_banner "Status Global do Ecossistema"
 		if ($hasSetup) { Update-Setup -Status }
@@ -1631,7 +1656,6 @@ Set-Alias "upscp" "Update-Scoop" -Force -Option AllScope
 Set-Alias "upcho" "Update-Choco" -Force -Option AllScope
 Set-Alias "upsys" "Update-System" -Force -Option AllScope
 Set-Alias "upagy" "Update-Agy" -Force -Option AllScope
-Set-Alias "update-agy" "Update-Agy" -Force -Option AllScope
 Set-Alias "upsh" "Update-Shell" -Force -Option AllScope
 Set-Alias "upmod" "Update-Module" -Force -Option AllScope
 Set-Alias "upwin" "Update-Windows" -Force -Option AllScope
@@ -1639,7 +1663,6 @@ Set-Alias "upgit" "Update-Git" -Force -Option AllScope
 Set-Alias "plgit" "Update-Git" -Force -Option AllScope
 Set-Alias "pull-git" "Update-Git" -Force -Option AllScope
 Set-Alias "psgit" "Push-Git" -Force -Option AllScope
-Set-Alias "push-git" "Push-Git" -Force -Option AllScope
 Set-Alias "uped" "Update-Editors" -Force -Option AllScope
 Set-Alias "update-extensions" "Sync-Extensions" -Force -Option AllScope
 Set-Alias "upext" "Sync-Extensions" -Force -Option AllScope
@@ -1649,37 +1672,22 @@ Set-Alias "sync-profile" "Update-Profile" -Force -Option AllScope
 Set-Alias "upvt" "Update-Vault" -Force -Option AllScope
 Set-Alias "upstp" "Update-Setup" -Force -Option AllScope
 Set-Alias "upsetup" "Update-Setup" -Force -Option AllScope
-Set-Alias "update-setup" "Update-Setup" -Force -Option AllScope
 Set-Alias "setup" "Invoke-Setup" -Force -Option AllScope
-Set-Alias "update-shell" "Update-Shell" -Force -Option AllScope
-Set-Alias "update-vault" "Update-Vault" -Force -Option AllScope
-Set-Alias "update-profile" "Update-Profile" -Force -Option AllScope
-Set-Alias "update-editors" "Update-Editors" -Force -Option AllScope
-Set-Alias "update-system" "Update-System" -Force -Option AllScope
-Set-Alias "update-windows" "Update-Windows" -Force -Option AllScope
-Set-Alias "update-git" "Update-Git" -Force -Option AllScope
-Set-Alias "update-all" "Update-All" -Force -Option AllScope
 Set-Alias "u" "Update-All" -Force -Option AllScope
 Set-Alias "upall" "Update-All" -Force -Option AllScope
 Set-Alias "update-emacs-modes" "Update-EmacsModes" -Force -Option AllScope
 Set-Alias "upmodes" "Update-EmacsModes" -Force -Option AllScope
-Set-Alias "reinstall-shell" "Reinstall-Shell" -Force -Option AllScope
 Set-Alias "resh" "Reinstall-Shell" -Force -Option AllScope
-Set-Alias "bench-shell" "Bench-Shell" -Force -Option AllScope
 Set-Alias "bsh" "Bench-Shell" -Force -Option AllScope
 Set-Alias "shell-bench" "Bench-Shell" -Force -Option AllScope
-Set-Alias "clean-cache" "Clean-Cache" -Force -Option AllScope
 Set-Alias "ccache" "Clean-Cache" -Force -Option AllScope
 Set-Alias "cleancache" "Clean-Cache" -Force -Option AllScope
-Set-Alias "update-wifi" "Update-Wifi" -Force -Option AllScope
 Set-Alias "upwf" "Update-Wifi" -Force -Option AllScope
-Set-Alias "update-network" "Update-Network" -Force -Option AllScope
 Set-Alias "upnet" "Update-Network" -Force -Option AllScope
 Set-Alias "cleansys" "Clean-System" -Force -Option AllScope
 Set-Alias "clearsys" "Clean-System" -Force -Option AllScope
 Set-Alias "sysclean" "Clean-System" -Force -Option AllScope
 Set-Alias "syscls" "Clean-System" -Force -Option AllScope
-Set-Alias "clean-system" "Clean-System" -Force -Option AllScope
 Set-Alias "clear-system" "Clean-System" -Force -Option AllScope
 
 Remove-Item -Path @("alias:gl", "alias:gp", "alias:gcm") -Force -ErrorAction Ignore
@@ -1792,12 +1800,49 @@ function _restore_tty_cursor {
 	[Console]::Write("$([char]27)[1 q$([char]27)]112`a$([char]27)]112$([char]27)\")
 }
 
+function _Get-EmacsServerFile {
+	if ($env:EMACS_SERVER_FILE) { return $env:EMACS_SERVER_FILE }
+	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+	$authFile = Join-Path $baseHome ".emacs.d\var\server\auth\server"
+	if (Test-Path -LiteralPath $authFile) { return $authFile }
+	return (Join-Path $baseHome ".emacs.d\server\server")
+}
+
+function _Ensure-EmacsDaemon {
+	$srvFile = _Get-EmacsServerFile
+	if (Get-Command emacsclientw -ErrorAction SilentlyContinue) {
+		if (Test-Path -LiteralPath $srvFile) {
+			& emacsclientw --server-file $srvFile --eval "t" *> $null
+			if ($LASTEXITCODE -eq 0) { return $srvFile }
+		}
+		& emacsclientw --eval "t" *> $null
+		if ($LASTEXITCODE -eq 0) { return $null }
+	}
+	if (-not (Get-Command runemacs -ErrorAction SilentlyContinue)) {
+		return $null
+	}
+	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+	$initDir = Join-Path $baseHome ".emacs.d"
+	Start-Process -FilePath "runemacs" -ArgumentList @("--no-site-file", "--fg-daemon", "--init-directory", $initDir) -WindowStyle Hidden
+	for ($i = 0; $i -lt 40; $i++) {
+		Start-Sleep -Milliseconds 150
+		$checkFile = _Get-EmacsServerFile
+		if ((Test-Path -LiteralPath $checkFile) -and (Get-Command emacsclientw -ErrorAction SilentlyContinue)) {
+			& emacsclientw --server-file $checkFile --eval "t" *> $null
+			if ($LASTEXITCODE -eq 0) { return $checkFile }
+		}
+	}
+	return $null
+}
+
 function ek {
-	taskkill /IM emacs.exe /F
+	taskkill /IM emacs.exe /F 2> $null
 	_restore_tty_cursor
 }
 function es {
-	runemacs --fg-daemon
+	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+	$initDir = Join-Path $baseHome ".emacs.d"
+	Start-Process -FilePath "runemacs" -ArgumentList @("--no-site-file", "--fg-daemon", "--init-directory", $initDir) -WindowStyle Hidden
 	_restore_tty_cursor
 }
 function er {
@@ -1806,14 +1851,23 @@ function er {
 	_restore_tty_cursor
 }
 function ec {
-	emacsclientw --create-frame --alternate-editor "" $args
+	$srvFile = _Ensure-EmacsDaemon
+	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+	$initDir = Join-Path $baseHome ".emacs.d"
+	$cliArgs = @("--create-frame", "--alternate-editor", "")
+	if ($srvFile) { $cliArgs += @("--server-file", $srvFile) }
+	if ($args) { $cliArgs += $args }
+	& emacsclientw @cliArgs
+	if ($LASTEXITCODE -ne 0 -and (Get-Command runemacs -ErrorAction SilentlyContinue)) {
+		Start-Process -FilePath "runemacs" -ArgumentList (@("--no-site-file", "--init-directory", $initDir) + $args)
+	}
 	_restore_tty_cursor
 }
 function emacs-nw {
 	if (Get-Command emacs -ErrorAction SilentlyContinue) {
-		emacs -nw @args
+		emacs --no-site-file -nw @args
 	} elseif (Get-Command emacs.exe -ErrorAction SilentlyContinue) {
-		emacs.exe -nw @args
+		emacs.exe --no-site-file -nw @args
 	} else {
 		_ui_err "emacs not found."
 	}
@@ -1835,9 +1889,13 @@ function Invoke-EmacsEshell {
 	$dir = if ($args) { $args[0] } else { "." }
 	if (Test-Path $dir) { $dir = (Resolve-Path $dir).Path.Replace('\', '/') }
 	if (Get-Command emacsclientw -ErrorAction SilentlyContinue) {
-		emacsclientw --create-frame --alternate-editor "" --eval "(progn (cd `"$dir/`") (aweshell/new))"
+		$srvFile = _Ensure-EmacsDaemon
+		$cliArgs = @("--create-frame", "--no-wait", "--alternate-editor", "")
+		if ($srvFile) { $cliArgs += @("--server-file", $srvFile) }
+		$cliArgs += @("--eval", "(progn (cd `"$dir/`") (aweshell/new))")
+		& emacsclientw @cliArgs
 	} elseif (Get-Command runemacs -ErrorAction SilentlyContinue) {
-		runemacs --eval "(progn (cd `"$dir/`") (aweshell/new))"
+		runemacs --no-site-file --eval "(progn (cd `"$dir/`") (aweshell/new))"
 	} else {
 		_ui_err "emacs not found."
 	}
@@ -1850,8 +1908,11 @@ Set-Alias "esh" "Invoke-EmacsEshell" -Force -Option AllScope
 
 function oe {
 	$app = "emacsclientw"
-	$target = if ($args) { $args } else { "." }
-	$argList = @("--create-frame", "--alternate-editor", '""', $target)
+	$target = if ($args) { $args } else { @(".") }
+	$srvFile = _Ensure-EmacsDaemon
+	$argList = @("--create-frame", "--no-wait", "--alternate-editor", '""')
+	if ($srvFile) { $argList += @("--server-file", $srvFile) }
+	$argList += $target
 	Start-Process -FilePath $app -ArgumentList $argList -WindowStyle Hidden
 	_restore_tty_cursor
 }

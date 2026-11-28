@@ -109,7 +109,7 @@ _ksh_prompt() {
 	if [ -t 2 ]; then
 		if [ "${_mode}" = "tty" ]; then
 			[ "${TERM:-}" = "linux" ] && [ "${_os_type}" = "linux" ] && printf '\x1b%s\x1b[?16;238;0c' '%G' >&2
-		else
+		elif [ "${TERM:-}" != "dumb" ]; then
 			printf '\x1b[1 q' >&2
 		fi
 	fi

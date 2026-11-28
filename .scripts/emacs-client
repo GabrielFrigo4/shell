@@ -335,7 +335,7 @@ _ec_start_daemon() {
 		-u XCURSOR_THEME \
 		-u XCURSOR_SIZE \
 		TERM="xterm-256color" \
-		emacs --daemon="${_ec_daemon_sock}" > "/dev/null" 2>&1 || {
+		emacs --no-site-file --daemon="${_ec_daemon_sock}" > "/dev/null" 2>&1 || {
 			unset _ec_daemon_sock
 			return 1
 		}
@@ -377,7 +377,7 @@ _ec_exec_nw() {
 		_ec_argc=$((_ec_argc - 1))
 	done
 	unset _ec_argc _ec_arg
-	_ec_exec_tty_env "${_ec_nw_bin}" -nw "$@"
+	_ec_exec_tty_env "${_ec_nw_bin}" --no-site-file -nw "$@"
 }
 
 ### ================================
@@ -438,7 +438,7 @@ if ! command -v emacsclient > "/dev/null" 2>&1; then
 		_ec_exec_nw "$@"
 	fi
 	if command -v emacs > "/dev/null" 2>&1; then
-		_ec_exec_gui_env emacs "$@"
+		_ec_exec_gui_env emacs --no-site-file "$@"
 	fi
 	printf '%s\n' "emacsclient: command not found" >&2
 	exit 127
