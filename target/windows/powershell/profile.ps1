@@ -137,7 +137,7 @@ $OneDrive  = "${Home}\onedrive"
 $Desktop   = "${OneDrive}\Área de Trabalho"
 $Documents = "${OneDrive}\Documentos"
 $Images    = "${OneDrive}\Imagens"
-$Workspace = "${OneDrive}\Workspace"
+$Workspace = "${Home}\Workspace"
 $Downloads = "${Home}\Downloads"
 
 $VIRTUAL_STORE = "$($env:LOCALAPPDATA)\VirtualStore"

@@ -32,7 +32,7 @@ set "ONEDRIVE=%HOME%\OneDrive"
 set "DESKTOP=%ONEDRIVE%\Área de Trabalho"
 set "DOCUMENTS=%ONEDRIVE%\Documentos"
 set "IMAGES=%ONEDRIVE%\Imagens"
-set "WORKSPACE=%ONEDRIVE%\Workspace"
+set "WORKSPACE=%HOME%\Workspace"
 set "DOWNLOADS=%HOME%\Downloads"
 if exist "%LOCALAPPDATA%\clink" (
 	set "CLINK_PATH=%LOCALAPPDATA%\clink"
