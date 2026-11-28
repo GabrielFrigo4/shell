@@ -1686,12 +1686,22 @@ def vault-ssh-config [--quiet (-q)] {
 		mut h_alias = ""
 		mut h_name = ""
 		mut h_user = "git"
-		if $name == "github.key" { $h_alias = "github.com"; $h_name = "github.com" }
-		else if $name == "gitlab.key" { $h_alias = "gitlab.com"; $h_name = "gitlab.com" }
-		else if $name == "codeberg.key" { $h_alias = "codeberg.org"; $h_name = "codeberg.org" }
-		else if $name == "bitbucket.key" { $h_alias = "bitbucket.org"; $h_name = "bitbucket.org" }
-		else if $name == "srht.key" { $h_alias = "git.sr.ht"; $h_name = "git.sr.ht" }
-		else if $name == "personal-server.key" and ($env.PERSONAL_SERVER_IP? | is-not-empty) {
+		if $name == "github.key" {
+			$h_alias = "github.com"
+			$h_name = "github.com"
+		} else if $name == "gitlab.key" {
+			$h_alias = "gitlab.com"
+			$h_name = "gitlab.com"
+		} else if $name == "codeberg.key" {
+			$h_alias = "codeberg.org"
+			$h_name = "codeberg.org"
+		} else if $name == "bitbucket.key" {
+			$h_alias = "bitbucket.org"
+			$h_name = "bitbucket.org"
+		} else if $name == "srht.key" {
+			$h_alias = "git.sr.ht"
+			$h_name = "git.sr.ht"
+		} else if $name == "personal-server.key" and ($env.PERSONAL_SERVER_IP? | is-not-empty) {
 			$h_alias = "personal-server"
 			$h_name = $env.PERSONAL_SERVER_IP
 			$h_user = ($env.PERSONAL_SERVER_USER? | default "ubuntu")
