@@ -37,9 +37,11 @@ function update-setup -d "Atualiza o clone local do Universal Setup via git pull
     set -l target ""
     set -l candidates "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
     for cand in $candidates
-        if test -n "$cand"; and begin; test -e "$cand/.git"; or test -f "$cand/setup.sh"; end
-            set target "$cand"
-            break
+        if test -n "$cand"
+            if test -e "$cand/.git"; or test -f "$cand/setup.sh"
+                set target "$cand"
+                break
+            end
         end
     end
 
@@ -212,7 +214,11 @@ function update-vault -d "Sincroniza o repositório Universal Vault e recarrega"
     _ui_step "Atualizando Universal Vault em: $target..."
     git -C "$target" pull --ff-only
     set -l _cache_dir "$HOME/.cache/shell"
-    set -q XDG_RUNTIME_DIR; and test -n "$XDG_RUNTIME_DIR"; and set _cache_dir "$XDG_RUNTIME_DIR/.universal_shell_cache_"(id -un 2> "/dev/null" || echo "user")
+    if set -q XDG_RUNTIME_DIR; and test -n "$XDG_RUNTIME_DIR"
+        set -l _uid (id -un 2> "/dev/null")
+        test -z "$_uid"; and set _uid "user"
+        set _cache_dir "$XDG_RUNTIME_DIR/.universal_shell_cache_$_uid"
+    end
     rm -f "$_cache_dir/ssh_keys_sig" 2> "/dev/null"
     type -q vault-perms; and vault-perms > "/dev/null" 2>&1
     type -q vault-keys; and vault-keys --quiet > "/dev/null" 2>&1
@@ -334,10 +340,11 @@ function _ensure_windows_vim_junction --argument-names vimfiles_dir win_home is_
                 set win_dst (string replace -a '/' '\\' -- "$dst")
                 set win_src (string replace -a '/' '\\' -- "$vimfiles_dir")
             end
-            if begin
-                    set -lx MSYS2_ARG_CONV_EXCL "*"
-                    command cmd.exe /c mklink /J "$win_dst" "$win_src" >/dev/null 2>&1
-                end
+            begin
+                set -lx MSYS2_ARG_CONV_EXCL "*"
+                command cmd.exe /c mklink /J "$win_dst" "$win_src" >/dev/null 2>&1
+            end
+            if test $status -eq 0
                 _ui_ok "Junction Vim criada: $dst -> $vimfiles_dir"
             else
                 _ui_warn "Falha ao criar junction Vim em $dst."
@@ -532,7 +539,7 @@ function update-git -d "Varre e atualiza recursivamente repositórios Git"
     end
 
     _ui_step "Buscando repositórios Git/Got em: $root_dir"
-    for vcs_dir in (find "$root_dir" -maxdepth 3 \( -type d -name ".git" -print -prune \) -o \( -type d -name ".got" -print -prune \) 2>/dev/null)
+    for vcs_dir in (find "$root_dir" -maxdepth 3 '(' -type d -name ".git" -print -prune ')' -o '(' -type d -name ".got" -print -prune ')' 2>/dev/null)
         set -l repo (dirname "$vcs_dir")
         if test (basename "$vcs_dir") = ".got"
             _ui_sub "Atualizando worktree Got $repo..."
@@ -1113,7 +1120,10 @@ end
 alias rt="runtime-exec"
 
 function runtime -d "Controla e inspeciona SHELL_RUNTIME na sessão Fish"
-    set -l sub (if test (count $argv) -gt 0; echo "$argv[1]"; else; echo "status"; end)
+    set -l sub "status"
+    if test (count $argv) -gt 0
+        set sub "$argv[1]"
+    end
     switch $sub
         case -h --help help status exec
             set -l script '
@@ -1163,7 +1173,10 @@ alias agy-ct="agy-container"
 
 function agy -d "Despachante universal do Antigravity CLI"
     set -l host_os (command uname -s 2>/dev/null)
-    set -l cur_rt (if set -q SHELL_RUNTIME; echo "$SHELL_RUNTIME"; else; echo "auto"; end)
+    set -l cur_rt "auto"
+    if set -q SHELL_RUNTIME
+        set cur_rt "$SHELL_RUNTIME"
+    end
     if test "$host_os" != "FreeBSD"; and contains -- "$cur_rt" auto native ""
         command agy $argv
         return $status

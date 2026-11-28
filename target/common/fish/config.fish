@@ -72,7 +72,11 @@ if test -n "$_vault_root"
     test -d "$_ssh_dir"; or set _ssh_dir "$_vault_root/keys"
     if test -d "$_ssh_dir"
         set -l _cache_dir "$HOME/.cache/shell"
-        set -q XDG_RUNTIME_DIR; and test -n "$XDG_RUNTIME_DIR"; and set _cache_dir "$XDG_RUNTIME_DIR/.universal_shell_cache_"(id -un 2> "/dev/null" || echo "user")
+        if set -q XDG_RUNTIME_DIR; and test -n "$XDG_RUNTIME_DIR"
+            set -l _uid (id -un 2> "/dev/null")
+            test -z "$_uid"; and set _uid "user"
+            set _cache_dir "$XDG_RUNTIME_DIR/.universal_shell_cache_$_uid"
+        end
         set -l _sig_file "$_cache_dir/ssh_keys_sig"
         set -l _sock ""
         set -q SSH_AUTH_SOCK; and set _sock "$SSH_AUTH_SOCK"
