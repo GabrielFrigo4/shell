@@ -23,6 +23,7 @@ let MsysHome = if ($_msys_target | is-not-empty) and ($_msys_target | path exist
 } else {
 	""
 }
+$env._MSYS_HOME = $MsysHome
 
 def get-msys-shell [] {
 	let roots = [
@@ -144,15 +145,16 @@ if ($_active_vault | is-not-empty) {
 ### ================================
 
 def _resolve_known_folder [reg_name: string, fallback: string] {
+	let home = ($env.USERPROFILE? | default ($env.HOME? | default "~"));
 	let out = (do { ^reg.exe query 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' /v $reg_name } | complete);
 	if $out.exit_code == 0 {
-		let matched = ($out.stdout | lines | where { |l| $l =~ 'REG_' } | first | default "");
+		let matched = ($out.stdout | lines | where { |l| $l =~ 'REG_' } | get -o 0 | default "");
 		if ($matched | is-not-empty) {
 			let raw = ($matched | split row -r 'REG_\w+\s+' | last | str trim);
 			let expanded = ($raw
-				| str replace -a '%USERPROFILE%' ($env.USERPROFILE? | default $Home)
-				| str replace -a '%OneDrive%' ($env.OneDrive? | default $"($Home)\\OneDrive")
-				| str replace -a '%OneDriveConsumer%' ($env.OneDriveConsumer? | default $"($Home)\\OneDrive"));
+				| str replace -a '%USERPROFILE%' ($env.USERPROFILE? | default $home)
+				| str replace -a '%OneDrive%' ($env.OneDrive? | default $"($home)\\OneDrive")
+				| str replace -a '%OneDriveConsumer%' ($env.OneDriveConsumer? | default $"($home)\\OneDrive"));
 			if ($expanded | is-not-empty) { return $expanded }
 		}
 	}
@@ -198,6 +200,7 @@ def unix-man [section: string, command: string] {
 ### ================================
 
 def resolve-vault-ssh-key [explicit_key: string, key_name: string] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	if ($explicit_key | is-not-empty) and ($explicit_key | path exists) {
 		return $explicit_key
 	}
@@ -211,12 +214,12 @@ def resolve-vault-ssh-key [explicit_key: string, key_name: string] {
 		([$user_home, ".config", "vault", "keys", $key_name] | path join),
 		([$user_home, ".vault", "keys", "ssh", $key_name] | path join),
 		([$user_home, ".vault", "keys", $key_name] | path join),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "vault", "keys", "ssh", $key_name] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "vault", "keys", $key_name] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault", "keys", "ssh", $key_name] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault", "keys", $key_name] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault", "keys", "ssh", $key_name] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault", "keys", $key_name] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "vault", "keys", "ssh", $key_name] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "vault", "keys", $key_name] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "vault", "keys", "ssh", $key_name] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "vault", "keys", $key_name] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".vault", "keys", "ssh", $key_name] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".vault", "keys", $key_name] | path join } else { "" })
 	]
 	$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0
 }
@@ -305,7 +308,7 @@ def poweroff [] { ^shutdown.exe /s /t 0 }
 def reboot [] { ^shutdown.exe /r /t 0 }
 def --env --wrapped z [...rest] {
 	if ($rest | is-empty) {
-		cd $Home
+		cd ($env.USERPROFILE? | default ($env.HOME? | default "~"))
 	} else if (which zoxide | is-not-empty) {
 		let target = (do { ^zoxide query --exclude $env.PWD ...$rest } | complete)
 		if $target.exit_code == 0 and ($target.stdout | str trim | is-not-empty) {
@@ -816,7 +819,7 @@ def --wrapped t [...rest] {
 ### ================================
 
 def _runtime_normalize [mode?: string] {
-	let m = ($mode | default ($env.SHELL_RUNTIME? | default "auto") | str downcase)
+	let m = ($mode | default ($env.SHELL_RUNTIME? | default "auto") | str lowercase)
 	if ($m in ["auto", "native"]) {
 		"native"
 	} else if ($m == "compat") {
@@ -884,7 +887,7 @@ def --wrapped runtime-exec [...rest] {
 	} else if ($res in ["podman", "docker"]) {
 		let ct = ($env.RUNTIME_CONTAINER_NAME? | default "dev")
 		let img = ($env.RUNTIME_CONTAINER_IMAGE? | default "debian:stable")
-		let st = (do -i { ^$res container inspect -f '{{.State.Running}}' $ct } | complete | get stdout | str trim)
+		let st = (try { do { ^$res container inspect -f '{{.State.Running}}' $ct } | complete | get stdout | str trim } catch { "" })
 		if $st == "true" {
 			^$res exec -it $ct $bin ...$cmd_rest
 		} else {
@@ -908,7 +911,7 @@ def --wrapped agy-container [...rest] {
 alias agy-ct = agy-container;
 
 def --env --wrapped runtime [...rest] {
-	let action = if ($rest | is-empty) { "status" } else { $rest | first | str downcase }
+	let action = if ($rest | is-empty) { "status" } else { $rest | first | str lowercase }
 	if ($action in ["-h", "--help", "help"]) {
 		print "Uso: runtime [auto|native|compat|container|vm|status|exec <cmd>...]"
 		return
@@ -928,7 +931,7 @@ def --env --wrapped runtime [...rest] {
 	if ($norm | is-empty) {
 		error make { msg: $"Modo de runtime inválido '($action)'. Use 'auto', 'native', 'compat', 'container' ou 'vm'." }
 	}
-	$env.SHELL_RUNTIME = ($action | str downcase)
+	$env.SHELL_RUNTIME = ($action | str lowercase)
 }
 
 def --wrapped agy [...rest] {
@@ -1080,26 +1083,27 @@ def clean-system [...args: string] {
 	_ui_step "Executando limpeza de pacotes e caches do sistema..."
 	if (which scoop | is-not-empty) {
 		_ui_sub "Limpando cache do Scoop..."
-		do -i { scoop cache rm * }
-		do -i { scoop cleanup * }
+		try { scoop cache rm * }
+		try { scoop cleanup * }
 	}
 	if (which choco | is-not-empty) {
 		_ui_sub "Limpando cache do Chocolatey..."
-		do -i { ^powershell -NoProfile -Command "Start-Process choco -ArgumentList 'cache remove' -Verb RunAs -Wait" }
+		try { ^powershell -NoProfile -Command "Start-Process choco -ArgumentList 'cache remove' -Verb RunAs -Wait" }
 	}
 	_ui_ok "Limpeza do sistema concluída!"
 }
 
 def _is_prod_repo [repo: string] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	if ($repo | is-empty) or not ($repo | path exists) { return false }
-	let norm = (try { ($repo | path expand | str replace -a '\' '/' | str trim -r -c '/' | str downcase) } catch { ($repo | str replace -a '\' '/' | str trim -r -c '/' | str downcase) })
+	let norm = (try { ($repo | path expand | str replace -a '\' '/' | str trim -r -c '/' | str lowercase) } catch { ($repo | str replace -a '\' '/' | str trim -r -c '/' | str lowercase) })
 	if $norm in ["c:/program files/shell", "/usr/local/share/shell", "/usr/local/share/profile", "/usr/local/share/setup"] {
 		return true
 	}
 	mut bases = []
-	for b in [($env.HOME? | default ""), ($env.USERPROFILE? | default ""), $MsysHome] {
+	for b in [($env.HOME? | default ""), ($env.USERPROFILE? | default ""), $msys_home] {
 		if ($b | is-not-empty) and ($b | path exists) {
-			let nb = (try { ($b | path expand | str replace -a '\' '/' | str trim -r -c '/' | str downcase) } catch { "" })
+			let nb = (try { ($b | path expand | str replace -a '\' '/' | str trim -r -c '/' | str lowercase) } catch { "" })
 			if ($nb | is-not-empty) and not ($nb in $bases) {
 				$bases = ($bases | append $nb)
 			}
@@ -1291,6 +1295,7 @@ def sync-extensions [
 	target_arg?: string # Editor alvo (auto, code, codium, antigravity)
 	...args: string
 ] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	_ui_step "Sincronizando extensões de IDE declarativas..."
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 	let candidates = [
@@ -1300,9 +1305,9 @@ def sync-extensions [
 		(if ($user_home | is-not-empty) { [$user_home, ".profile"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, "OneDrive", "Documentos", "Profile"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, "Documents", "Profile"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "profile"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "profile"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".profile"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "profile"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "profile"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".profile"] | path join } else { "" })
 	]
 	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 
@@ -1333,6 +1338,7 @@ def sync-extensions [
 }
 
 def ensure-vim-junction [vimfiles_dir: string, is_status: bool, is_dry: bool] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	if not ($vimfiles_dir | path exists) {
 		return
 	}
@@ -1341,7 +1347,7 @@ def ensure-vim-junction [vimfiles_dir: string, is_status: bool, is_dry: bool] {
 	let raw_dests = [
 		(if ($env.HOME? | is-not-empty) { [$env.HOME, ".vim"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".vim"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) and ($MsysHome | path exists) { [$MsysHome, ".vim"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) and ($msys_home | path exists) { [$msys_home, ".vim"] | path join } else { "" })
 	]
 
 	mut seen = []
@@ -1425,6 +1431,7 @@ def uped [
 	--extensions (-e)    # Sincroniza também as extensões declarativas de IDE
 	...args: string
 ] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let is_status = $status
 	let is_dry = $dry_run
 	let is_ext = $extensions
@@ -1438,7 +1445,7 @@ def uped [
 		(if ($user_home | is-not-empty) { [$user_home, ".emacs.d"] | path join } else { "" }),
 		(if ($env.APPDATA? | is-not-empty) { [$env.APPDATA, ".emacs.d"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "emacs"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".emacs.d"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".emacs.d"] | path join } else { "" })
 	]
 	let emacs_dir = ($emacs_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 	if ($emacs_dir | is-not-empty) {
@@ -1452,7 +1459,7 @@ def uped [
 		} else {
 			_ui_sub $"Atualizando Emacs em ($emacs_dir)..."
 			if ([$emacs_dir, "usr", "local"] | path join | path exists) {
-				do -i { ^git -C $emacs_dir clean -fd "usr/local" }
+				try { ^git -C $emacs_dir clean -fd "usr/local" }
 			}
 			_git_pull_resilient $emacs_dir --clean-prod | ignore
 			if ([$emacs_dir, ".gitmodules"] | path join | path exists) {
@@ -1467,7 +1474,7 @@ def uped [
 		(if ($env.APPDATA? | is-not-empty) { [$env.APPDATA, "helix"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, "AppData", "Roaming", "helix"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "helix"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "helix"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "helix"] | path join } else { "" })
 	]
 	let helix_dir = ($helix_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 	if ($helix_dir | is-not-empty) {
@@ -1489,7 +1496,7 @@ def uped [
 		(if ($env.LOCALAPPDATA? | is-not-empty) { [$env.LOCALAPPDATA, "nvim"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, "AppData", "Local", "nvim"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "nvim"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "nvim"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "nvim"] | path join } else { "" })
 	]
 	let nvim_dir = ($nvim_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 	if ($nvim_dir | is-not-empty) {
@@ -1512,7 +1519,7 @@ def uped [
 		(if ($user_home | is-not-empty) { [$user_home, "vimfiles"] | path join } else { "" }),
 		(if ($env.HOME? | is-not-empty) { [$env.HOME, ".vim"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".vim"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".vim"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".vim"] | path join } else { "" })
 	]
 	let vim_dir = ($vim_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 	if ($vim_dir | is-not-empty) {
@@ -1565,6 +1572,7 @@ def uprc [
 	--pull               # Reconcilia alterações do sistema de volta ao Git
 	...args: string
 ] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let is_query = $status
 	let is_dry = $dry_run
 	let is_backup = $backup
@@ -1579,9 +1587,9 @@ def uprc [
 		(if ($user_home | is-not-empty) { [$user_home, ".profile"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, "OneDrive", "Documentos", "Profile"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, "Documents", "Profile"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "profile"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "profile"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".profile"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "profile"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "profile"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".profile"] | path join } else { "" })
 	]
 	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 
@@ -1622,15 +1630,16 @@ def uprc [
 }
 
 def _resolve_vault_root [] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default "~"))
 	let candidates = [
 		($env.VAULT_DIR? | default ""),
 		([$user_home, ".local", "share", "vault"] | path join),
 		([$user_home, ".config", "vault"] | path join),
 		([$user_home, ".vault"] | path join),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "vault"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "vault"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "vault"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".vault"] | path join } else { "" })
 	]
 	$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0
 }
@@ -1741,7 +1750,7 @@ def vault-keys [--quiet (-q), --no-config] {
 		if not $quiet { _ui_warn "ssh-add não encontrado no PATH." }
 		return
 	}
-	let loaded = (do -i { ^ssh-add -l } | complete | get stdout | default "")
+	let loaded = (try { do { ^ssh-add -l } | complete | get stdout | default "" } catch { "" })
 	let ssh_dir = (_get_vault_ssh_dir $target)
 	mut added = 0
 	mut skipped = 0
@@ -1757,16 +1766,16 @@ def vault-keys [--quiet (-q), --no-config] {
 			let pub1 = $"($k).pub"
 			let pub2 = ($k | str replace -r '\.key$' '.pub')
 			let probe = if ($pub1 | path exists) { $pub1 } else if ($pub2 | path exists) { $pub2 } else { $k }
-			let fp_out = (do -i { ^ssh-keygen -lf $probe } | complete | get stdout | str trim)
+			let fp_out = (try { do { ^ssh-keygen -lf $probe } | complete | get stdout | str trim } catch { "" })
 			let fp = if ($fp_out | is-not-empty) { ($fp_out | split row -r '\s+' | get -o 1 | default "") } else { "" }
 			if ($fp | is-not-empty) and ($loaded | str contains $fp) {
 				$skipped += 1
 				continue
 			}
 			let res = if $quiet {
-				with-env { SSH_ASKPASS_REQUIRE: "never" } { do -i { ^ssh-add $k } | complete }
+				with-env { SSH_ASKPASS_REQUIRE: "never" } { try { do { ^ssh-add $k } | complete } catch { { exit_code: 1 } } }
 			} else {
-				do -i { ^ssh-add $k } | complete
+				try { do { ^ssh-add $k } | complete } catch { { exit_code: 1 } }
 			}
 			if $res.exit_code == 0 { $added += 1 }
 		}
@@ -1834,6 +1843,7 @@ if ($_active_vault | is-not-empty) {
 }
 
 def vault-perms [path?: string] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let user = ($env.USERNAME? | default ($env.USER? | default "user"))
 	let home = ($env.USERPROFILE? | default ($env.HOME? | default "~"))
 	let target = if ($path | is-not-empty) { $path } else {
@@ -1842,9 +1852,9 @@ def vault-perms [path?: string] {
 			$"($home)/.local/share/vault",
 			$"($home)/.config/vault",
 			$"($home)/.vault",
-			(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "vault"] | path join } else { "" }),
-			(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault"] | path join } else { "" }),
-			(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault"] | path join } else { "" })
+			(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "vault"] | path join } else { "" }),
+			(if ($msys_home | is-not-empty) { [$msys_home, ".config", "vault"] | path join } else { "" }),
+			(if ($msys_home | is-not-empty) { [$msys_home, ".vault"] | path join } else { "" })
 		]
 		$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0
 	}
@@ -1869,6 +1879,7 @@ def upvt [
 	--dry-run (-n)     # Simula o pull sem aplicar alterações
 	...args: string
 ] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let is_status = $status
 	let is_keys = $keys
 	let is_perms = $perms
@@ -1880,9 +1891,9 @@ def upvt [
 		(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "vault"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "vault"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".vault"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "vault"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "vault"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "vault"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".vault"] | path join } else { "" })
 	]
 	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 
@@ -1943,9 +1954,9 @@ def upvt [
 		}
 
 		let token = if ($gh_bin | is-not-empty) {
-			(do -i { ^$gh_bin auth token } | complete | get stdout | str trim)
+			(try { do { ^$gh_bin auth token } | complete | get stdout | str trim } catch { "" })
 		} else {
-			(do -i { ^gh auth token } | complete | get stdout | str trim)
+			(try { do { ^gh auth token } | complete | get stdout | str trim } catch { "" })
 		}
 
 		if ($token | is-not-empty) {
@@ -1985,6 +1996,7 @@ def upsh [
 	--dry-run (-n)     # Simula a sincronização sem efetuar pull
 	...args: string
 ] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let is_status = $status
 	let is_dry = $dry_run
 
@@ -1995,9 +2007,9 @@ def upsh [
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "shell"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".shell"] | path join } else { "" }),
 		"C:\\Program Files\\Shell",
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "shell"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "shell"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".shell"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "shell"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "shell"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".shell"] | path join } else { "" })
 	]
 	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 
@@ -2030,7 +2042,7 @@ def upsh [
 							false
 						}
 						if not $is_same {
-							do -i { cp -f $src $dst }
+							try { cp -f $src $dst }
 							$nu_synced = true
 						}
 					}
@@ -2062,7 +2074,7 @@ def upsh [
 							false
 						}
 						if not $is_same {
-							do -i { cp -f $src $dst }
+							try { cp -f $src $dst }
 							$pwsh_synced = true
 						}
 					}
@@ -2081,7 +2093,7 @@ def upsh [
 							} else {
 								false
 							}
-							if not $is_same { do -i { cp -f $src $dst } }
+							if not $is_same { try { cp -f $src $dst } }
 						}
 					}
 				}
@@ -2103,7 +2115,7 @@ def upsh [
 							false
 						}
 						if not $is_same {
-							do -i { cp -f $src $dst }
+							try { cp -f $src $dst }
 							$clink_synced = true
 						}
 					}
@@ -2123,7 +2135,7 @@ def upsh [
 					} else {
 						false
 					}
-					if not $is_same { do -i { cp -f $src $dst } }
+					if not $is_same { try { cp -f $src $dst } }
 				}
 			}
 		}
@@ -2145,7 +2157,7 @@ def upagy [
 	}
 	let agy_bin = $agy_cmd.path
 	if ($status) {
-		let ver = (do -i { ^$agy_bin --version } | complete | get stdout | str trim)
+		let ver = (try { do { ^$agy_bin --version } | complete | get stdout | str trim } catch { "" })
 		_ui_ok $"Antigravity CLI \(agy\): (if ($ver | is-empty) { 'versão desconhecida' } else { $ver }) \(($agy_bin)\)"
 		return
 	}
@@ -2171,13 +2183,14 @@ def upstp [
 	--install          # Clona o Setup em ~/.local/share/setup caso ausente
 	...args: string
 ] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 	let candidates = [
 		($env.SETUP_DIR? | default ""),
 		(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "setup"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "setup"] | path join } else { "" })
 	]
 	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 	let git_bin = (get-git-cmd)
@@ -2223,13 +2236,14 @@ def upstp [
 }
 
 def setup [...args: string] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 	let candidates = [
 		($env.SETUP_DIR? | default ""),
 		(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" }),
-		(if ($MsysHome | is-not-empty) { [$MsysHome, ".local", "share", "setup"] | path join } else { "" })
+		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "setup"] | path join } else { "" })
 	]
 	let found = ($candidates | where { |p| ($p | is-not-empty) and ([$p, "setup.sh"] | path join | path exists) } | get -o 0)
 	if ($found | is-empty) {
@@ -2330,8 +2344,6 @@ def update-emacs-modes [] {
 	^git -C $emacs_dir submodule update --init --recursive --remote --merge
 	_ui_ok "Submódulos Elisp atualizados com sucesso!"
 }
-alias open-mail = open-thunderbird;
-alias update-emacs-modes = update-emacs-modes;
 alias upmodes = update-emacs-modes;
 
 def reinstall-shell [] {
