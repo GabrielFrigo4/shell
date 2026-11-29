@@ -480,7 +480,7 @@ end
 
 local function get_win_version_parts()
 	if not (os and os.getfileversion) then
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	end
 	local binaries = {
 		get_system32_path("kernel32.dll"),
@@ -494,18 +494,19 @@ local function get_win_version_parts()
 				or version_info.productversion
 				or version_info.fileversion
 			if type(raw_ver) == "string" then
+				local sig = raw_ver:gsub("[|\r\n]", "")
 				local maj, min, bld = raw_ver:match("(%d+)%.(%d+)%.(%d+)")
 				if maj and min and bld then
-					return tonumber(maj), tonumber(min), tonumber(bld)
+					return tonumber(maj), tonumber(min), tonumber(bld), sig
 				end
 				maj, min = raw_ver:match("(%d+)%.(%d+)")
 				if maj and min then
-					return tonumber(maj), tonumber(min), nil
+					return tonumber(maj), tonumber(min), nil, sig
 				end
 			end
 		end
 	end
-	return nil, nil, nil
+	return nil, nil, nil, nil
 end
 
 local function get_win_cache_path()
@@ -516,7 +517,7 @@ local function get_win_cache_path()
 	return cache_root .. [[\clink_winver.cache]]
 end
 
-local function read_cached_win_metadata(expected_build)
+local function read_cached_win_metadata(expected_sig)
 	local cache_path = get_win_cache_path()
 	if not cache_path then return nil end
 	local handle = io.open(cache_path, "r")
@@ -524,16 +525,16 @@ local function read_cached_win_metadata(expected_build)
 	local line = handle:read("*l")
 	handle:close()
 	if not line then return nil end
-	local maj, min, bld, dv, prod = line:match("^v2:(%d*)%.(%d*)%.(%d*)|([^|]*)|(.*)$")
+	local cached_sig, maj, min, bld, dv, prod = line:match("^v3:([^|]*)|(%d*)%.(%d*)%.(%d*)|([^|]*)|(.*)$")
 	if not maj then return nil end
-	local cached_build = tonumber(bld)
-	if expected_build and cached_build and cached_build ~= expected_build then
+	if expected_sig and cached_sig ~= "" and cached_sig ~= expected_sig then
 		return nil
 	end
 	return {
+		sig = cached_sig ~= "" and cached_sig or nil,
 		major = tonumber(maj),
 		minor = tonumber(min),
-		build = cached_build,
+		build = tonumber(bld),
 		dv = dv ~= "" and dv or nil,
 		product = prod ~= "" and prod or nil,
 	}
@@ -545,7 +546,8 @@ local function write_cached_win_metadata(meta)
 	local handle = io.open(cache_path, "w")
 	if handle then
 		local payload = string.format(
-			"v2:%s.%s.%s|%s|%s\n",
+			"v3:%s|%s.%s.%s|%s|%s\n",
+			(meta.sig or ""):gsub("[|\r\n]", ""),
 			meta.major and tostring(meta.major) or "",
 			meta.minor and tostring(meta.minor) or "",
 			meta.build and tostring(meta.build) or "",
@@ -557,12 +559,12 @@ local function write_cached_win_metadata(meta)
 	end
 end
 
-local win_major_num, win_minor_num, win_build_num = get_win_version_parts()
-local win_cached_meta = read_cached_win_metadata(win_build_num)
+local win_major_num, win_minor_num, win_build_num, win_bin_sig = get_win_version_parts()
+local win_cached_meta = read_cached_win_metadata(win_bin_sig)
 if win_cached_meta then
-	win_major_num = win_major_num or win_cached_meta.major
-	win_minor_num = win_minor_num or win_cached_meta.minor
-	win_build_num = win_build_num or win_cached_meta.build
+	win_major_num = win_cached_meta.major or win_major_num
+	win_minor_num = win_cached_meta.minor or win_minor_num
+	win_build_num = win_cached_meta.build or win_build_num
 end
 local win_display_version = win_cached_meta and win_cached_meta.dv or nil
 local win_product_name = win_cached_meta and win_cached_meta.product or nil
@@ -641,13 +643,16 @@ local function refresh_win_metadata()
 	end
 
 	local meta = {
-		major = win_major_num or reg_maj,
-		minor = win_minor_num or reg_min or 0,
-		build = win_build_num or reg_bld,
+		sig = win_bin_sig,
+		major = reg_maj or win_major_num,
+		minor = reg_min or win_minor_num or 0,
+		build = reg_bld or win_build_num,
 		dv = display_ver,
 		product = product_name,
 	}
-	write_cached_win_metadata(meta)
+	if reg_maj or reg_bld or display_ver or product_name then
+		write_cached_win_metadata(meta)
+	end
 	return meta
 end
 
@@ -770,11 +775,11 @@ function prompt_filter:filter(prompt)
 		local fetched_meta = clink.promptcoroutine(refresh_win_metadata)
 		if fetched_meta ~= nil then
 			win_metadata_fetched = true
-			win_major_num = win_major_num or fetched_meta.major
-			win_minor_num = win_minor_num or fetched_meta.minor
-			win_build_num = win_build_num or fetched_meta.build
-			win_display_version = fetched_meta.dv
-			win_product_name = fetched_meta.product
+			win_major_num = fetched_meta.major or win_major_num
+			win_minor_num = fetched_meta.minor or win_minor_num
+			win_build_num = fetched_meta.build or win_build_num
+			win_display_version = fetched_meta.dv or win_display_version
+			win_product_name = fetched_meta.product or win_product_name
 			win_nt_ver = format_win_nt(win_major_num, win_minor_num, win_build_num)
 			win_info = get_win_info()
 			win_icon = get_win_icon(win_major_num, win_build_num)
