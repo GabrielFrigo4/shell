@@ -1355,3 +1355,100 @@ alias agyca="agy -c --dangerously-skip-permissions"
 alias agycd="agy -c --dangerously-skip-permissions"
 alias agyra="agy -c --dangerously-skip-permissions"
 alias agyrd="agy -c --dangerously-skip-permissions"
+
+### ================================
+### CLEAN ARCHIVE BUILDER
+### ================================
+function _mkar_dispatch
+    set -l repo ""
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
+        if test -n "$cand" -a -f "$cand/library/functions/archive.sh"
+            set repo "$cand"
+            break
+        end
+    end
+    if test -z "$repo"
+        _ui_err "Módulo library/functions/archive.sh não encontrado."
+        return 1
+    end
+
+    set -l runner ""
+    for candidate_shell in zsh bash sh
+        if type -q $candidate_shell
+            set runner $candidate_shell
+            break
+        end
+    end
+    if test -z "$runner"
+        _ui_err "Nenhum shell POSIX (zsh/bash/sh) disponível para executar make-archive."
+        return 1
+    end
+
+    command $runner -c '
+        _repo="$1"
+        shift
+        [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
+        . "${_repo}/library/functions/archive.sh"
+        make-archive "$@"
+    ' _ "$repo" $argv
+end
+
+function make-archive -d "Empacota working tree limpo ignorando .git e lixo de build"
+    _mkar_dispatch $argv
+end
+
+function mkar -d "Empacota working tree limpo com menu interativo de formato"
+    _mkar_dispatch $argv
+end
+
+function mkzip -d "Cria arquivo .zip limpo do diretório alvo"
+    _mkar_dispatch -f zip $argv
+end
+
+function mktar -d "Cria arquivo .tar limpo do diretório alvo"
+    _mkar_dispatch -f tar $argv
+end
+
+function mktgz -d "Cria arquivo .tar.gz limpo do diretório alvo"
+    _mkar_dispatch -f tgz $argv
+end
+
+function mktxz -d "Cria arquivo .tar.xz limpo do diretório alvo"
+    _mkar_dispatch -f txz $argv
+end
+
+function mktbz2 -d "Cria arquivo .tar.bz2 limpo do diretório alvo"
+    _mkar_dispatch -f tbz2 $argv
+end
+
+function mktzst -d "Cria arquivo .tar.zst limpo do diretório alvo"
+    _mkar_dispatch -f tzst $argv
+end
+
+function mktlz4 -d "Cria arquivo .tar.lz4 limpo do diretório alvo"
+    _mkar_dispatch -f tlz4 $argv
+end
+
+function mktbr -d "Cria arquivo .tar.br limpo do diretório alvo"
+    _mkar_dispatch -f tbr $argv
+end
+
+function mktlz -d "Cria arquivo .tar.lz limpo do diretório alvo"
+    _mkar_dispatch -f tlz $argv
+end
+
+function mktlzma -d "Cria arquivo .tar.lzma limpo do diretório alvo"
+    _mkar_dispatch -f tlzma $argv
+end
+
+function mktlzo -d "Cria arquivo .tar.lzo limpo do diretório alvo"
+    _mkar_dispatch -f tlzo $argv
+end
+
+function mktZ -d "Cria arquivo .tar.Z limpo do diretório alvo"
+    _mkar_dispatch -f tZ $argv
+end
+
+function mktz -d "Cria arquivo .tar.Z limpo do diretório alvo"
+    _mkar_dispatch -f tZ $argv
+end

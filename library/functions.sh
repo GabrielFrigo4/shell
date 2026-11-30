@@ -20,7 +20,7 @@ if [ -z "${_functions_lib_base}" ] || [ ! -d "${_functions_lib_base}/library/fun
 	fi
 fi
 
-for _functions_part in git.sh utils.sh; do
+for _functions_part in git.sh utils.sh archive.sh; do
 	[ -f "${_functions_lib_base}/library/functions/${_functions_part}" ] && . "${_functions_lib_base}/library/functions/${_functions_part}"
 done
 unset _functions_lib_base _functions_part

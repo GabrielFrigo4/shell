@@ -565,6 +565,11 @@ alias clear="if [ -t 1 ]; then printf '%s[2J%s[3J%s[H' '${_shell_esc}' '${_shell
 ### --------------------------------
 alias hist="hist-search" hg="hist-search"
 alias extract="extract-archive" x="extract-archive"
+alias mkar="make-archive" mkzip="make-archive -f zip" mktar="make-archive -f tar"
+alias mktgz="make-archive -f tgz" mktxz="make-archive -f txz" mktbz2="make-archive -f tbz2"
+alias mktzst="make-archive -f tzst" mktlz4="make-archive -f tlz4" mktbr="make-archive -f tbr"
+alias mktlz="make-archive -f tlz" mktlzma="make-archive -f tlzma" mktlzo="make-archive -f tlzo"
+alias mktZ="make-archive -f tZ" mktz="make-archive -f tZ"
 alias bsh="bench-shell" shell-bench="bench-shell"
 
 ### --------------------------------

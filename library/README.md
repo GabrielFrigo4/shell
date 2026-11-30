@@ -9,6 +9,7 @@ Esta pasta fornece o runtime modular compartilhado (`0644`, carregado via `sourc
 - **`functions.sh`** ➔ `library/functions/`
     - **`functions/git.sh`**: Sincronização resiliente multi-repositório (`update-git` / `upgit`, `push-git` / `psgit`, `_git_pull_resilient` com resolução de `.git` gitlink em submódulos e proteção `0700`/`0600` no `Vault`) e integração híbrida Git/Game of Trees (`vcs-status`, `vcs-diff`, `got-init`).
     - **`functions/utils.sh`**: Utilitários POSIX de sessão (`clean-cache`, `take-dir`, `cd-git-root`, `hist-search`, `extract-archive`).
+    - **`functions/archive.sh`**: Empacotador limpo de _working tree_ (`make-archive` / `mkar`, `mkzip`, `mktar`, `mktgz`, `mktxz`, `mktbz2`, `mktzst`, `mktlz4`, `mktbr`, `mktlz`, `mktlzma`, `mktlzo`, `mktZ`/`mktz`) com modo híbrido Git/fallback, `-o`/`-x`/`-i`/`-a`/`-n` e cascata de compressores.
 - **`system.sh`** ➔ `library/system/`
     - **`system/packages.sh`**: Abstração multi-SO de gerenciadores de pacotes (`update-system`, `update-agy`/`upagy`, `update-pacman`/`apt`/`dnf`/`tdnf`/`zypper`/`xbps`/`apk`/`pkg`/`pkg-add`/`pkgin`/`ips`/`brew`/`mas`/`aur`/`flatpak`/`snap`/`emerge`/`nix`/`eopkg`/`slackpkg`/`guix`/`opkg`).
     - **`system/network.sh`**: Conectividade, credenciais Wi-Fi (`update-wifi`, `update-network`), atualização da árvore FreeBSD Ports (`update-ports`) e VM Bhyve Linux (`update-linux` / `uplx` / `updeb`).

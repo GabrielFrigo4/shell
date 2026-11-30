@@ -924,6 +924,52 @@ local function build_ps_invoke_cmd(ps_func, raw_args)
 	return pwsh_exe .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { ]] .. loader .. [[; ]] .. invocation .. [[ }"]]
 end
 
+local function split_cmd_args(raw_args)
+	local tokens = {}
+	local text = trim(raw_args or "")
+	if text == "" then return tokens end
+	local idx = 1
+	local length = #text
+	while idx <= length do
+		while idx <= length and text:sub(idx, idx):match("%s") do
+			idx = idx + 1
+		end
+		if idx > length then break end
+		local buffer = {}
+		local in_quote = false
+		while idx <= length do
+			local ch = text:sub(idx, idx)
+			if ch == '"' then
+				in_quote = not in_quote
+				idx = idx + 1
+			elseif not in_quote and ch:match("%s") then
+				break
+			else
+				buffer[#buffer + 1] = ch
+				idx = idx + 1
+			end
+		end
+		tokens[#tokens + 1] = table.concat(buffer)
+	end
+	return tokens
+end
+
+local function build_ps_invoke_args_cmd(ps_func, prefix_args, raw_args)
+	local pwsh_exe = get_pwsh_exe()
+	local loader = get_pwsh_profile_loader()
+	local parts = { ps_func }
+	if prefix_args then
+		for _, arg in ipairs(prefix_args) do
+			parts[#parts + 1] = ps_single_quote(arg)
+		end
+	end
+	for _, arg in ipairs(split_cmd_args(raw_args)) do
+		parts[#parts + 1] = ps_single_quote(arg)
+	end
+	local invocation = table.concat(parts, " ")
+	return pwsh_exe .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { ]] .. loader .. [[; ]] .. invocation .. [[ }"]]
+end
+
 -- ================================
 -- EMISSAO E UI SEMANTICA
 -- ================================
@@ -1286,6 +1332,21 @@ local rewrite_commands = {
 	["cd-git-root"] = cmd_cd_git_root,
 	["extract"] = cmd_extract_archive,
 	["x"] = cmd_extract_archive,
+	["make-archive"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", nil, raw_args) end,
+	["mkar"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", nil, raw_args) end,
+	["mkzip"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "zip" }, raw_args) end,
+	["mktar"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tar" }, raw_args) end,
+	["mktgz"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tgz" }, raw_args) end,
+	["mktxz"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "txz" }, raw_args) end,
+	["mktbz2"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tbz2" }, raw_args) end,
+	["mktzst"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tzst" }, raw_args) end,
+	["mktlz4"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tlz4" }, raw_args) end,
+	["mktbr"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tbr" }, raw_args) end,
+	["mktlz"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tlz" }, raw_args) end,
+	["mktlzma"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tlzma" }, raw_args) end,
+	["mktlzo"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tlzo" }, raw_args) end,
+	["mktZ"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tZ" }, raw_args) end,
+	["mktz"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", { "-f", "tZ" }, raw_args) end,
 }
 
 for alias_name, _ in pairs(aliases) do

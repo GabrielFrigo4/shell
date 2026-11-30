@@ -63,6 +63,10 @@ test:
 	fi
 	echo "🔍 Validando variáveis e funções canônicas..."
 	grep -q 'PYTHONPYCACHEPREFIX=' core/environment.sh || { echo "❌ PYTHONPYCACHEPREFIX ausente em core/environment.sh" >&2; exit 1; }
+	for _a in mkar mkzip mktar mktgz mktxz mktbz2 mktzst mktlz4 mktbr mktlz mktlzma mktlzo mktZ mktz; do \
+		grep -qE "(^alias $${_a}=|^alias .*[[:space:]]$${_a}=|^$${_a}\(\))" core/environment.sh || { echo "❌ Comando/Alias $${_a} ausente em core/environment.sh" >&2; exit 1; }; \
+	done
+	grep -q '^make-archive()' library/functions/archive.sh || { echo "❌ Função make-archive ausente em library/functions/archive.sh" >&2; exit 1; }
 	for _a in l la ll lr lar llr; do \
 		grep -qE "(alias $${_a}=|^$${_a}\(\))" core/environment.sh || { echo "❌ Comando/Alias $${_a} ausente em core/environment.sh" >&2; exit 1; }; \
 	done

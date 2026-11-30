@@ -637,6 +637,70 @@ def extract [file: string] {
 }
 alias x = extract;
 
+def --wrapped _mkar-dispatch [preset_format: string, ...rest] {
+	let all_args = (if ($preset_format | is-not-empty) { ["-f", $preset_format] | append $rest } else { $rest })
+	if $nu.os-info.name == "windows" {
+		let pwsh_exe = (if (which pwsh | is-not-empty) { "pwsh" } else if (which powershell | is-not-empty) { "powershell" } else { "" })
+		if ($pwsh_exe | is-empty) {
+			_ui_err "PowerShell não encontrado para executar make-archive no Windows."
+			return
+		}
+		let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
+		let candidates = [
+			(if ($env.SHELL_REPO_DIR? | is-not-empty) { [$env.SHELL_REPO_DIR, "target", "windows", "powershell", "profile.ps1"] | path join } else { "" }),
+			(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "shell", "target", "windows", "powershell", "profile.ps1"] | path join } else { "" }),
+			(if ($user_home | is-not-empty) { [$user_home, ".config", "shell", "target", "windows", "powershell", "profile.ps1"] | path join } else { "" }),
+			(if ($user_home | is-not-empty) { [$user_home, ".shell", "target", "windows", "powershell", "profile.ps1"] | path join } else { "" }),
+			'C:\Program Files\Shell\target\windows\powershell\profile.ps1'
+		]
+		let ps1_path = ($candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0 | default "")
+		let loader = (if ($ps1_path | is-not-empty) {
+			let escaped_ps1 = ($ps1_path | str replace -a "'" "''")
+			$". '($escaped_ps1)'"
+		} else {
+			'if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }'
+		})
+		let quoted_args = ($all_args | each { |item|
+			let escaped = (($item | into string) | str replace -a "'" "''")
+			$"'($escaped)'"
+		} | str join " ")
+		let invocation = (if ($quoted_args | is-not-empty) { $"Invoke-MakeArchive ($quoted_args)" } else { "Invoke-MakeArchive" })
+		^$pwsh_exe -NoProfile -ExecutionPolicy Bypass -Command $"& { ($loader); ($invocation) }"
+	} else {
+		let user_home = ($env.HOME? | default "")
+		let candidates = [
+			($env.SHELL_REPO_DIR? | default ""),
+			"/usr/local/share/shell",
+			(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "shell"] | path join } else { "" }),
+			(if ($user_home | is-not-empty) { [$user_home, ".config", "shell"] | path join } else { "" }),
+			(if ($user_home | is-not-empty) { [$user_home, ".shell"] | path join } else { "" })
+		]
+		let repo = ($candidates | where { |p| ($p | is-not-empty) and ([$p, "library", "functions", "archive.sh"] | path join | path exists) } | get -o 0 | default "")
+		if ($repo | is-empty) {
+			_ui_err "Módulo library/functions/archive.sh não encontrado."
+			return
+		}
+		let runner = (if (which zsh | is-not-empty) { "zsh" } else if (which bash | is-not-empty) { "bash" } else { "sh" })
+		^$runner -c '_repo="$1"; shift; [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true; . "${_repo}/library/functions/archive.sh"; make-archive "$@"' _ $repo ...$all_args
+	}
+}
+
+def --wrapped make-archive [...rest] { _mkar-dispatch "" ...$rest }
+def --wrapped mkar [...rest] { _mkar-dispatch "" ...$rest }
+def --wrapped mkzip [...rest] { _mkar-dispatch "zip" ...$rest }
+def --wrapped mktar [...rest] { _mkar-dispatch "tar" ...$rest }
+def --wrapped mktgz [...rest] { _mkar-dispatch "tgz" ...$rest }
+def --wrapped mktxz [...rest] { _mkar-dispatch "txz" ...$rest }
+def --wrapped mktbz2 [...rest] { _mkar-dispatch "tbz2" ...$rest }
+def --wrapped mktzst [...rest] { _mkar-dispatch "tzst" ...$rest }
+def --wrapped mktlz4 [...rest] { _mkar-dispatch "tlz4" ...$rest }
+def --wrapped mktbr [...rest] { _mkar-dispatch "tbr" ...$rest }
+def --wrapped mktlz [...rest] { _mkar-dispatch "tlz" ...$rest }
+def --wrapped mktlzma [...rest] { _mkar-dispatch "tlzma" ...$rest }
+def --wrapped mktlzo [...rest] { _mkar-dispatch "tlzo" ...$rest }
+def --wrapped mktZ [...rest] { _mkar-dispatch "tZ" ...$rest }
+def --wrapped mktz [...rest] { _mkar-dispatch "tZ" ...$rest }
+
 def --env path-front [dir: string] {
 	if ($dir | path exists) {
 		$env.PATH = ($env.PATH | prepend $dir | uniq)
