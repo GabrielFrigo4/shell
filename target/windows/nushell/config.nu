@@ -612,38 +612,13 @@ def hist [term?: string] {
 }
 alias hg = hist;
 
-def extract [file: string] {
-	if (not ($file | path exists)) {
-		_ui_err $"Arquivo '($file)' não encontrado."
-		return
-	}
-	if ($file | str ends-with ".zip") {
-		^tar -xf $file
-	} else if ($file | str ends-with ".tar.gz") or ($file | str ends-with ".tgz") {
-		^tar -xzvf $file
-	} else if ($file | str ends-with ".tar.bz2") or ($file | str ends-with ".tbz2") {
-		^tar -xjvf $file
-	} else if ($file | str ends-with ".tar.xz") or ($file | str ends-with ".txz") {
-		^tar -xJvf $file
-	} else if ($file | str ends-with ".tar") {
-		^tar -xvf $file
-	} else if ($file | str ends-with ".7z") {
-		if (which 7z | is-not-empty) { ^7z x $file } else { ^tar -xvf $file }
-	} else if ($file | str ends-with ".rar") {
-		if (which unrar | is-not-empty) { ^unrar x $file } else { _ui_err "unrar não encontrado." }
-	} else {
-		_ui_err $"Formato não suportado para extração: '($file)'"
-	}
-}
-alias x = extract;
-
-def --wrapped _mkar-dispatch [preset_format: string, ...rest] {
+def --wrapped _archive-dispatch [ps_func: string, sh_func: string, preset_format: string, ...rest] {
 	let all_args = (if ($preset_format | is-not-empty) { ["-f", $preset_format] | append $rest } else { $rest })
 	if $nu.os-info.name == "windows" {
 		let pwsh_exe = (if (which pwsh | is-not-empty) { "pwsh" } else if (which powershell | is-not-empty) { "powershell" } else { "" })
 		if ($pwsh_exe | is-empty) {
-			_ui_err "PowerShell não encontrado para executar make-archive no Windows."
-			return
+			_ui_err $"PowerShell não encontrado para executar ($sh_func) no Windows."
+			error make { msg: $"PowerShell não encontrado para executar ($sh_func) no Windows." }
 		}
 		let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 		let candidates = [
@@ -664,8 +639,9 @@ def --wrapped _mkar-dispatch [preset_format: string, ...rest] {
 			let escaped = (($item | into string) | str replace -a "'" "''")
 			$"'($escaped)'"
 		} | str join " ")
-		let invocation = (if ($quoted_args | is-not-empty) { $"Invoke-MakeArchive ($quoted_args)" } else { "Invoke-MakeArchive" })
-		^$pwsh_exe -NoProfile -ExecutionPolicy Bypass -Command $"& { ($loader); ($invocation) }"
+		let invocation = (if ($quoted_args | is-not-empty) { $"($ps_func) ($quoted_args)" } else { $ps_func })
+		let ps_exit_guard = 'if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 }'
+		^$pwsh_exe -NoProfile -ExecutionPolicy Bypass -Command $"& { ($loader); ($invocation); ($ps_exit_guard) }"
 	} else {
 		let user_home = ($env.HOME? | default "")
 		let candidates = [
@@ -678,13 +654,20 @@ def --wrapped _mkar-dispatch [preset_format: string, ...rest] {
 		let repo = ($candidates | where { |p| ($p | is-not-empty) and ([$p, "library", "functions", "archive.sh"] | path join | path exists) } | get -o 0 | default "")
 		if ($repo | is-empty) {
 			_ui_err "Módulo library/functions/archive.sh não encontrado."
-			return
+			error make { msg: "Módulo library/functions/archive.sh não encontrado." }
 		}
 		let runner = (if (which zsh | is-not-empty) { "zsh" } else if (which bash | is-not-empty) { "bash" } else { "sh" })
-		^$runner -c '_repo="$1"; shift; [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true; . "${_repo}/library/functions/archive.sh"; make-archive "$@"' _ $repo ...$all_args
+		^$runner -c '_repo="$1"; _fn="$2"; shift 2; [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true; . "${_repo}/library/functions/archive.sh"; "${_fn}" "$@"' _ $repo $sh_func ...$all_args
 	}
 }
 
+def --wrapped _mkar-dispatch [preset_format: string, ...rest] {
+	_archive-dispatch "Invoke-MakeArchive" "make-archive" $preset_format ...$rest
+}
+
+def --wrapped extract-archive [...rest] { _archive-dispatch "Invoke-ExtractArchive" "extract-archive" "" ...$rest }
+def --wrapped extract [...rest] { _archive-dispatch "Invoke-ExtractArchive" "extract-archive" "" ...$rest }
+def --wrapped x [...rest] { _archive-dispatch "Invoke-ExtractArchive" "extract-archive" "" ...$rest }
 def --wrapped make-archive [...rest] { _mkar-dispatch "" ...$rest }
 def --wrapped mkar [...rest] { _mkar-dispatch "" ...$rest }
 def --wrapped mkzip [...rest] { _mkar-dispatch "zip" ...$rest }

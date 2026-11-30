@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------
-# Library: Clean Working-Tree Archive Builder
+# Library: Clean Working-Tree Archive Builder & Extractor
 # ----------------------------------------------------------------
 
 ### ================================
@@ -971,4 +971,574 @@ make-archive() {
 		[ "${_quiet}" -eq 0 ] && _ui_ok "Arquivo criado com sucesso: ${_output_abs}"
 		exit 0
 	)
+}
+### ================================
+### UNIVERSAL ARCHIVE EXTRACTOR
+### ================================
+_extract_print_help() {
+	cat <<- 'EOF'
+		Uso: extract-archive [opções] <arquivo> [arquivo...]
+		     extract [opções] <arquivo> [arquivo...]
+		     x [opções] <arquivo> [arquivo...]
+
+		Descompacta arquivos .zip, .tar, .tar.gz/.tgz, .tar.xz/.txz, .tar.bz2/.tbz2,
+		.tar.zst/.tzst, .tar.lz4/.tlz4, .tar.br/.tbr, .tar.lz/.tlz, .tar.lzma,
+		.tar.lzo/.tlzo, .tar.Z, streams (.gz, .bz2, .xz, .zst, .lz4, .br, .lz,
+		.lzma, .lzo, .Z), .7z, .rar e .deb/.ar com cascata automática de fallbacks.
+
+		Opções:
+		  -C, --directory <dir>  Diretório de destino (padrão: diretório atual)
+		  -q, --quiet            Reduz saída informativa no sucesso
+		  -h, --help             Exibe esta ajuda
+	EOF
+}
+
+_extract_is_bsdtar() {
+	command -v tar > "/dev/null" 2>&1 || return 1
+	command tar --version 2> "/dev/null" | command grep -qiE 'bsdtar|libarchive'
+}
+
+_extract_try_stream_to_tar() {
+	local _bin="$1" _flag="$2" _src="$3" _dest="$4"
+	command -v "${_bin}" > "/dev/null" 2>&1 || return 1
+	command -v tar > "/dev/null" 2>&1 || return 1
+	command "${_bin}" ${_flag} "${_src}" 2> "/dev/null" | command tar -xf - -C "${_dest}" 2> "/dev/null"
+}
+
+_extract_try_sevenzip() {
+	local _src="$1" _dest="$2" _sevenzip=""
+	_sevenzip="$(_mkar_find_sevenzip)" || return 1
+	command "${_sevenzip}" x -y "-o${_dest}" "${_src}" > "/dev/null" 2>&1
+}
+
+_extract_try_stream_single() {
+	local _bin="$1" _flag="$2" _src="$3" _out_file="$4"
+	command -v "${_bin}" > "/dev/null" 2>&1 || return 1
+	command "${_bin}" ${_flag} "${_src}" > "${_out_file}" 2> "/dev/null" && [ -f "${_out_file}" ]
+}
+
+_extract_python_archive() {
+	local _kind="$1" _src="$2" _dest="$3" _out_name="${4:-}"
+	command -v python3 > "/dev/null" 2>&1 || return 1
+	PYTHONDONTWRITEBYTECODE=1 command python3 -c '
+import bz2, ctypes, ctypes.util, gzip, io, lzma, os, re, shutil, stat, sys, tarfile, zipfile
+from pathlib import Path, PurePosixPath
+
+kind, src_path, dest_dir, out_name = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+
+def is_unsafe_member(member_name):
+    norm = member_name.replace("\\", "/")
+    if norm.startswith("/") or re.match(r"^[A-Za-z]:", norm):
+        return True
+    return ".." in PurePosixPath(norm).parts
+
+def is_unsafe_symlink(member_name, target):
+    if not target:
+        return True
+    norm_t = target.replace("\\", "/")
+    if norm_t.startswith("/") or re.match(r"^[A-Za-z]:", norm_t):
+        return True
+    parent_parts = PurePosixPath(member_name.replace("\\", "/")).parent.parts
+    if ".." in parent_parts:
+        return True
+    depth = sum(1 for p in parent_parts if p not in ("", "."))
+    for seg in PurePosixPath(norm_t).parts:
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            depth -= 1
+            if depth < 0:
+                return True
+        else:
+            depth += 1
+    return False
+
+def decompress_zstd(raw):
+    if not raw:
+        raise RuntimeError("empty zstd")
+    try:
+        from compression import zstd as std_zstd
+        return std_zstd.decompress(raw)
+    except Exception:
+        pass
+    try:
+        import zstandard
+        return zstandard.ZstdDecompressor().stream_reader(io.BytesIO(raw)).read()
+    except Exception:
+        pass
+    class _ZIn(ctypes.Structure):
+        _fields_ = [("src", ctypes.c_void_p), ("size", ctypes.c_size_t), ("pos", ctypes.c_size_t)]
+    class _ZOut(ctypes.Structure):
+        _fields_ = [("dst", ctypes.c_void_p), ("size", ctypes.c_size_t), ("pos", ctypes.c_size_t)]
+    lib_name = ctypes.util.find_library("zstd") or "libzstd.so.1"
+    lib = ctypes.CDLL(lib_name)
+    lib.ZSTD_createDStream.restype = ctypes.c_void_p
+    lib.ZSTD_initDStream.argtypes = [ctypes.c_void_p]
+    lib.ZSTD_initDStream.restype = ctypes.c_size_t
+    lib.ZSTD_decompressStream.argtypes = [ctypes.c_void_p, ctypes.POINTER(_ZOut), ctypes.POINTER(_ZIn)]
+    lib.ZSTD_decompressStream.restype = ctypes.c_size_t
+    lib.ZSTD_isError.argtypes = [ctypes.c_size_t]
+    lib.ZSTD_isError.restype = ctypes.c_uint
+    lib.ZSTD_freeDStream.argtypes = [ctypes.c_void_p]
+    stream = lib.ZSTD_createDStream()
+    if not stream:
+        raise RuntimeError("zstd init failed")
+    try:
+        if lib.ZSTD_isError(lib.ZSTD_initDStream(stream)):
+            raise RuntimeError("zstd init error")
+        src_buf = ctypes.create_string_buffer(raw, len(raw))
+        in_buf = _ZIn(ctypes.addressof(src_buf), len(raw), 0)
+        chunk = ctypes.create_string_buffer(65536)
+        parts = []
+        while True:
+            prev = in_buf.pos
+            out_buf = _ZOut(ctypes.addressof(chunk), len(chunk), 0)
+            rc = lib.ZSTD_decompressStream(stream, ctypes.byref(out_buf), ctypes.byref(in_buf))
+            if lib.ZSTD_isError(rc):
+                raise RuntimeError("zstd stream error")
+            if out_buf.pos:
+                parts.append(chunk.raw[:out_buf.pos])
+            if in_buf.pos == in_buf.size and rc == 0:
+                break
+            if in_buf.pos == prev and out_buf.pos == 0:
+                raise RuntimeError("zstd stalled")
+        return b"".join(parts)
+    finally:
+        lib.ZSTD_freeDStream(stream)
+
+def decompress_lz4(raw):
+    if not raw:
+        raise RuntimeError("empty lz4")
+    try:
+        import lz4.frame
+        return lz4.frame.decompress(raw)
+    except Exception:
+        pass
+    lib_name = ctypes.util.find_library("lz4") or "liblz4.so.1"
+    lib = ctypes.CDLL(lib_name)
+    lib.LZ4F_createDecompressionContext.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint]
+    lib.LZ4F_createDecompressionContext.restype = ctypes.c_size_t
+    lib.LZ4F_freeDecompressionContext.argtypes = [ctypes.c_void_p]
+    lib.LZ4F_freeDecompressionContext.restype = ctypes.c_size_t
+    lib.LZ4F_decompress.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p]
+    lib.LZ4F_decompress.restype = ctypes.c_size_t
+    lib.LZ4F_isError.argtypes = [ctypes.c_size_t]
+    lib.LZ4F_isError.restype = ctypes.c_uint
+    ctx = ctypes.c_void_p()
+    if lib.LZ4F_isError(lib.LZ4F_createDecompressionContext(ctypes.byref(ctx), 100)):
+        raise RuntimeError("lz4 ctx failed")
+    try:
+        src_buf = ctypes.create_string_buffer(raw, len(raw))
+        chunk = ctypes.create_string_buffer(65536)
+        offset = 0
+        parts = []
+        while True:
+            rem = ctypes.c_size_t(len(raw) - offset)
+            cap = ctypes.c_size_t(len(chunk))
+            rc = lib.LZ4F_decompress(ctx, chunk, ctypes.byref(cap), ctypes.byref(src_buf, offset), ctypes.byref(rem), None)
+            if lib.LZ4F_isError(rc):
+                raise RuntimeError("lz4 decompress error")
+            if cap.value:
+                parts.append(chunk.raw[:cap.value])
+            offset += rem.value
+            if offset == len(raw) and rc == 0:
+                break
+            if rem.value == 0 and cap.value == 0:
+                raise RuntimeError("lz4 stalled")
+        return b"".join(parts)
+    finally:
+        lib.LZ4F_freeDecompressionContext(ctx)
+
+def decompress_payload(stream_kind, path_str):
+    if stream_kind == "gz":
+        with gzip.open(path_str, "rb") as fp:
+            return fp.read()
+    if stream_kind == "bz2":
+        with bz2.open(path_str, "rb") as fp:
+            return fp.read()
+    if stream_kind == "xz":
+        with lzma.open(path_str, "rb", format=lzma.FORMAT_XZ) as fp:
+            return fp.read()
+    if stream_kind == "lzma":
+        with lzma.open(path_str, "rb", format=lzma.FORMAT_AUTO) as fp:
+            return fp.read()
+    raw = Path(path_str).read_bytes()
+    if stream_kind == "br":
+        for mod_name in ("brotli", "brotlicffi"):
+            try:
+                return __import__(mod_name).decompress(raw)
+            except Exception:
+                pass
+        raise RuntimeError("brotli unavailable")
+    if stream_kind == "zst":
+        return decompress_zstd(raw)
+    if stream_kind == "lz4":
+        return decompress_lz4(raw)
+    raise RuntimeError("unsupported stream")
+
+def extract_tar_stream(tar_obj, dest_root):
+    dest_abs = Path(dest_root).resolve()
+    members = tar_obj.getmembers()
+    for member in members:
+        if is_unsafe_member(member.name):
+            raise RuntimeError(f"unsafe path: {member.name}")
+        if member.issym() and is_unsafe_symlink(member.name, member.linkname):
+            raise RuntimeError(f"unsafe symlink: {member.name}")
+        if member.islnk() and (not member.linkname or is_unsafe_member(member.linkname)):
+            raise RuntimeError(f"unsafe hardlink: {member.name}")
+    for member in members:
+        target = dest_abs / PurePosixPath(member.name.replace("\\", "/"))
+        if member.isdir():
+            target.mkdir(parents=True, exist_ok=True)
+        elif member.issym():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists() or target.is_symlink():
+                target.unlink()
+            os.symlink(member.linkname, target)
+        elif member.islnk():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            link_src = dest_abs / PurePosixPath(member.linkname.replace("\\", "/"))
+            if target.exists() or target.is_symlink():
+                target.unlink()
+            os.link(link_src, target)
+        elif member.isfile():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            extracted = tar_obj.extractfile(member)
+            if extracted is not None:
+                with open(target, "wb") as out_fp:
+                    shutil.copyfileobj(extracted, out_fp)
+                if member.mode:
+                    try:
+                        os.chmod(target, member.mode & 0o777)
+                    except OSError:
+                        pass
+
+dest_root = Path(dest_dir).resolve()
+dest_root.mkdir(parents=True, exist_ok=True)
+
+if kind == "zip":
+    with zipfile.ZipFile(src_path, "r") as zf:
+        for info in zf.infolist():
+            if is_unsafe_member(info.filename):
+                raise RuntimeError(f"unsafe zip path: {info.filename}")
+            unix_mode = (info.external_attr >> 16) & 0xFFFF
+            target = dest_root / PurePosixPath(info.filename.replace("\\", "/"))
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif stat.S_ISLNK(unix_mode):
+                link_target = zf.read(info.filename).decode("utf-8", errors="replace")
+                if is_unsafe_symlink(info.filename, link_target):
+                    raise RuntimeError(f"unsafe zip symlink: {info.filename}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.exists() or target.is_symlink():
+                    target.unlink()
+                os.symlink(link_target, target)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info, "r") as src_fp, open(target, "wb") as dst_fp:
+                    shutil.copyfileobj(src_fp, dst_fp)
+                perm = unix_mode & 0o777
+                if perm:
+                    try:
+                        os.chmod(target, perm)
+                    except OSError:
+                        pass
+    sys.exit(0)
+
+if kind == "tar":
+    with tarfile.open(src_path, "r:") as tf:
+        extract_tar_stream(tf, dest_root)
+    sys.exit(0)
+
+if kind.startswith("tar:"):
+    payload = decompress_payload(kind.split(":", 1)[1], src_path)
+    with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as tf:
+        extract_tar_stream(tf, dest_root)
+    sys.exit(0)
+
+if kind.startswith("stream:"):
+    payload = decompress_payload(kind.split(":", 1)[1], src_path)
+    out_path = dest_root / out_name
+    out_path.write_bytes(payload)
+    sys.exit(0)
+
+sys.exit(1)
+' "${_kind}" "${_src}" "${_dest}" "${_out_name}" 2> "/dev/null"
+}
+
+_extract_single_file() {
+	local _src="$1" _dest="$2" _quiet="$3"
+	local _base="" _stem="" _ok=0 _sevenzip=""
+	if [ ! -f "${_src}" ]; then
+		_ui_err "Arquivo '${_src}' não encontrado."
+		return 1
+	fi
+
+	_base="$(command basename -- "${_src}")"
+
+	case "${_src}" in
+		*.zip|*.ZIP)
+			if _extract_is_bsdtar && command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			elif command -v unzip > "/dev/null" 2>&1 && command unzip -oq "${_src}" -d "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			elif _extract_try_sevenzip "${_src}" "${_dest}"; then
+				_ok=1
+			elif _extract_python_archive "zip" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.tar.gz|*.tgz|*.TAR.GZ|*.TGZ)
+			if command -v tar > "/dev/null" 2>&1 && command tar -xzf "${_src}" -C "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			elif _extract_try_stream_to_tar "pigz" "-dc" "${_src}" "${_dest}" || _extract_try_stream_to_tar "gzip" "-dc" "${_src}" "${_dest}"; then
+				_ok=1
+			elif _extract_python_archive "tar:gz" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.tar.bz2|*.tbz2|*.TAR.BZ2|*.TBZ2)
+			if command -v tar > "/dev/null" 2>&1 && command tar -xjf "${_src}" -C "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			elif _extract_try_stream_to_tar "pbzip2" "-dc" "${_src}" "${_dest}" || _extract_try_stream_to_tar "lbzip2" "-dc" "${_src}" "${_dest}" || _extract_try_stream_to_tar "bzip2" "-dc" "${_src}" "${_dest}"; then
+				_ok=1
+			elif _extract_python_archive "tar:bz2" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.tar.xz|*.txz|*.TAR.XZ|*.TXZ)
+			if command -v tar > "/dev/null" 2>&1 && command tar -xJf "${_src}" -C "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			elif _extract_try_stream_to_tar "xz" "-dc" "${_src}" "${_dest}"; then
+				_ok=1
+			elif _extract_python_archive "tar:xz" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.tar.zst|*.tzst|*.TAR.ZST|*.TZST)
+			if _extract_try_stream_to_tar "zstd" "-dc" "${_src}" "${_dest}" || _extract_try_stream_to_tar "unzstd" "-c" "${_src}" "${_dest}"; then
+				_ok=1
+			elif command -v tar > "/dev/null" 2>&1 && (command tar --zstd -xf "${_src}" -C "${_dest}" 2> "/dev/null" || command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"); then
+				_ok=1
+			elif _extract_python_archive "tar:zst" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.tar.lz4|*.tlz4|*.TAR.LZ4|*.TLZ4)
+			if _extract_try_stream_to_tar "lz4" "-dc" "${_src}" "${_dest}" || _extract_try_stream_to_tar "unlz4" "-c" "${_src}" "${_dest}"; then
+				_ok=1
+			elif command -v tar > "/dev/null" 2>&1 && (command tar --use-compress-program=lz4 -xf "${_src}" -C "${_dest}" 2> "/dev/null" || command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"); then
+				_ok=1
+			elif _extract_python_archive "tar:lz4" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.tar.br|*.tbr|*.TAR.BR|*.TBR)
+			if _extract_try_stream_to_tar "brotli" "-dc" "${_src}" "${_dest}"; then
+				_ok=1
+			elif _extract_python_archive "tar:br" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.tar.lz|*.tlz|*.TAR.LZ|*.TLZ)
+			if _extract_try_stream_to_tar "plzip" "-dc" "${_src}" "${_dest}" || _extract_try_stream_to_tar "lzip" "-dc" "${_src}" "${_dest}"; then
+				_ok=1
+			elif command -v tar > "/dev/null" 2>&1 && (command tar --lzip -xf "${_src}" -C "${_dest}" 2> "/dev/null" || command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"); then
+				_ok=1
+			fi
+			;;
+		*.tar.lzma|*.TAR.LZMA)
+			if _extract_try_stream_to_tar "lzma" "-dc" "${_src}" "${_dest}" || _extract_try_stream_to_tar "xz" "--format=lzma -dc" "${_src}" "${_dest}"; then
+				_ok=1
+			elif command -v tar > "/dev/null" 2>&1 && (command tar --lzma -xf "${_src}" -C "${_dest}" 2> "/dev/null" || command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"); then
+				_ok=1
+			elif _extract_python_archive "tar:lzma" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.tar.lzo|*.tlzo|*.TAR.LZO|*.TLZO)
+			if _extract_try_stream_to_tar "lzop" "-dc" "${_src}" "${_dest}"; then
+				_ok=1
+			elif command -v tar > "/dev/null" 2>&1 && (command tar --lzop -xf "${_src}" -C "${_dest}" 2> "/dev/null" || command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"); then
+				_ok=1
+			fi
+			;;
+		*.tar.Z)
+			if _extract_try_stream_to_tar "uncompress" "-c" "${_src}" "${_dest}" || _extract_try_stream_to_tar "gzip" "-dc" "${_src}" "${_dest}"; then
+				_ok=1
+			elif command -v tar > "/dev/null" 2>&1 && (command tar -xZf "${_src}" -C "${_dest}" 2> "/dev/null" || command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"); then
+				_ok=1
+			fi
+			;;
+		*.tar|*.TAR)
+			if command -v tar > "/dev/null" 2>&1 && command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			elif _extract_try_sevenzip "${_src}" "${_dest}"; then
+				_ok=1
+			elif _extract_python_archive "tar" "${_src}" "${_dest}"; then
+				_ok=1
+			fi
+			;;
+		*.gz|*.GZ)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "pigz" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_try_stream_single "gzip" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_python_archive "stream:gz" "${_src}" "${_dest}" "${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.bz2|*.BZ2)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "pbzip2" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_try_stream_single "bzip2" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_python_archive "stream:bz2" "${_src}" "${_dest}" "${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.xz|*.XZ)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "xz" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_python_archive "stream:xz" "${_src}" "${_dest}" "${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.zst|*.ZST)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "zstd" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_try_stream_single "unzstd" "-c" "${_src}" "${_dest}/${_stem}" || _extract_python_archive "stream:zst" "${_src}" "${_dest}" "${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.lz4|*.LZ4)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "lz4" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_try_stream_single "unlz4" "-c" "${_src}" "${_dest}/${_stem}" || _extract_python_archive "stream:lz4" "${_src}" "${_dest}" "${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.br|*.BR)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "brotli" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_python_archive "stream:br" "${_src}" "${_dest}" "${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.lz|*.LZ)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "plzip" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_try_stream_single "lzip" "-dc" "${_src}" "${_dest}/${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.lzma|*.LZMA)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "lzma" "-dc" "${_src}" "${_dest}/${_stem}" || _extract_try_stream_single "xz" "--format=lzma -dc" "${_src}" "${_dest}/${_stem}" || _extract_python_archive "stream:lzma" "${_src}" "${_dest}" "${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.lzo|*.LZO)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "lzop" "-dc" "${_src}" "${_dest}/${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.Z)
+			_stem="${_base%.*}"
+			if _extract_try_stream_single "uncompress" "-c" "${_src}" "${_dest}/${_stem}" || _extract_try_stream_single "gzip" "-dc" "${_src}" "${_dest}/${_stem}"; then
+				_ok=1
+			fi
+			;;
+		*.7z|*.7Z)
+			if _extract_try_sevenzip "${_src}" "${_dest}"; then
+				_ok=1
+			elif _extract_is_bsdtar && command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			fi
+			;;
+		*.rar|*.RAR)
+			if command -v unrar > "/dev/null" 2>&1 && command unrar x -o+ "${_src}" "${_dest}/" > "/dev/null" 2>&1; then
+				_ok=1
+			elif _extract_try_sevenzip "${_src}" "${_dest}"; then
+				_ok=1
+			elif _extract_is_bsdtar && command tar -xf "${_src}" -C "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			fi
+			;;
+		*.deb|*.DEB)
+			if command -v dpkg-deb > "/dev/null" 2>&1 && command dpkg-deb -x "${_src}" "${_dest}" 2> "/dev/null"; then
+				_ok=1
+			elif command -v ar > "/dev/null" 2>&1 && (cd -- "${_dest}" && command ar x "${_src}" 2> "/dev/null"); then
+				_ok=1
+			fi
+			;;
+		*.ar|*.a)
+			if command -v ar > "/dev/null" 2>&1; then
+				local _src_abs=""
+				_src_abs="$(cd -- "$(command dirname -- "${_src}")" && pwd -P)/${_base}"
+				(cd -- "${_dest}" && command ar x "${_src_abs}" 2> "/dev/null") && _ok=1
+			fi
+			;;
+		*)
+			_ui_err "Formato não suportado para extração: '${_src}'"
+			return 1
+			;;
+	esac
+
+	if [ "${_ok}" -ne 1 ]; then
+		_ui_err "Falha ao extrair '${_src}' (ferramenta compatível indisponível ou arquivo corrompido)."
+		return 1
+	fi
+
+	[ "${_quiet}" -eq 0 ] && _ui_ok "Extraído com sucesso: ${_src} -> ${_dest}"
+	return 0
+}
+
+extract-archive() {
+	local _dest="." _quiet=0 _end_of_opts=0 _rc=0 _arg="" _target=""
+	local _files_seen=0
+
+	while [ "$#" -gt 0 ]; do
+		if [ "${_end_of_opts}" -eq 1 ]; then
+			break
+		fi
+		case "$1" in
+			-h|--help)
+				_extract_print_help
+				return 0
+				;;
+			-C|--directory)
+				[ "$#" -ge 2 ] || { _ui_err "A opção '$1' requer um diretório de destino."; return 1; }
+				_dest="$2"
+				shift 2
+				;;
+			--directory=*)
+				_dest="${1#*=}"
+				shift
+				;;
+			-q|--quiet)
+				_quiet=1
+				shift
+				;;
+			--)
+				_end_of_opts=1
+				shift
+				;;
+			-*)
+				_ui_err "Opção desconhecida: '$1' (use -h para ajuda)"
+				return 1
+				;;
+			*)
+				break
+				;;
+		esac
+	done
+
+	if [ "$#" -eq 0 ]; then
+		_ui_err "Uso: extract [-C <dir>] <arquivo> [arquivo...]"
+		return 1
+	fi
+
+	command mkdir -p -- "${_dest}" || {
+		_ui_err "Falha ao criar diretório de destino: '${_dest}'"
+		return 1
+	}
+
+	for _arg in "$@"; do
+		_files_seen=1
+		_extract_single_file "${_arg}" "${_dest}" "${_quiet}" || _rc=1
+	done
+
+	[ "${_files_seen}" -eq 1 ] || return 1
+	return "${_rc}"
 }

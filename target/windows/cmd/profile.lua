@@ -878,7 +878,7 @@ local function get_pwsh_exe()
 end
 
 local function ps_single_quote(value)
-	return "'" .. tostring(value):gsub("'", "''") .. "'"
+	return "'" .. tostring(value):gsub('"', '\\"'):gsub("'", "''") .. "'"
 end
 
 local function get_pwsh_profile_loader()
@@ -921,7 +921,7 @@ local function build_ps_invoke_cmd(ps_func, raw_args)
 	if target_arg ~= "" then
 		invocation = invocation .. " " .. ps_single_quote(target_arg)
 	end
-	return pwsh_exe .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { ]] .. loader .. [[; ]] .. invocation .. [[ }"]]
+	return pwsh_exe .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { ]] .. loader .. [[; ]] .. invocation .. [[; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 } }"]]
 end
 
 local function split_cmd_args(raw_args)
@@ -967,7 +967,7 @@ local function build_ps_invoke_args_cmd(ps_func, prefix_args, raw_args)
 		parts[#parts + 1] = ps_single_quote(arg)
 	end
 	local invocation = table.concat(parts, " ")
-	return pwsh_exe .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { ]] .. loader .. [[; ]] .. invocation .. [[ }"]]
+	return pwsh_exe .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { ]] .. loader .. [[; ]] .. invocation .. [[; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 } }"]]
 end
 
 -- ================================
@@ -1279,12 +1279,7 @@ local function cmd_cd_git_root()
 end
 
 local function cmd_extract_archive(raw_args)
-	local target_file = parse_first_arg(raw_args)
-	if target_file == "" then
-		_ui_err("Uso: extract <arquivo>")
-		return ""
-	end
-	return build_ps_invoke_cmd("Invoke-ExtractArchive", raw_args)
+	return build_ps_invoke_args_cmd("Invoke-ExtractArchive", nil, raw_args)
 end
 
 local rewrite_commands = {
@@ -1330,6 +1325,7 @@ local rewrite_commands = {
 	["mkcd"] = cmd_take_dir,
 	["cdb"] = cmd_cd_git_root,
 	["cd-git-root"] = cmd_cd_git_root,
+	["extract-archive"] = cmd_extract_archive,
 	["extract"] = cmd_extract_archive,
 	["x"] = cmd_extract_archive,
 	["make-archive"] = function(raw_args) return build_ps_invoke_args_cmd("Invoke-MakeArchive", nil, raw_args) end,

@@ -1359,7 +1359,9 @@ alias agyrd="agy -c --dangerously-skip-permissions"
 ### ================================
 ### CLEAN ARCHIVE BUILDER
 ### ================================
-function _mkar_dispatch
+function _archive_posix_dispatch
+    set -l entry_func $argv[1]
+    set -l forward_args $argv[2..-1]
     set -l repo ""
     for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
         if test -n "$cand" -a -f "$cand/library/functions/archive.sh"
@@ -1380,17 +1382,34 @@ function _mkar_dispatch
         end
     end
     if test -z "$runner"
-        _ui_err "Nenhum shell POSIX (zsh/bash/sh) disponível para executar make-archive."
+        _ui_err "Nenhum shell POSIX (zsh/bash/sh) disponível para executar $entry_func."
         return 1
     end
 
     command $runner -c '
         _repo="$1"
-        shift
+        _fn="$2"
+        shift 2
         [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
         . "${_repo}/library/functions/archive.sh"
-        make-archive "$@"
-    ' _ "$repo" $argv
+        "${_fn}" "$@"
+    ' _ "$repo" "$entry_func" $forward_args
+end
+
+function _mkar_dispatch
+    _archive_posix_dispatch make-archive $argv
+end
+
+function extract-archive -d "Descompacta arquivos comprimidos com cascata automática de fallbacks"
+    _archive_posix_dispatch extract-archive $argv
+end
+
+function extract -d "Descompacta arquivos comprimidos com cascata automática de fallbacks"
+    _archive_posix_dispatch extract-archive $argv
+end
+
+function x -d "Descompacta arquivos comprimidos com cascata automática de fallbacks"
+    _archive_posix_dispatch extract-archive $argv
 end
 
 function make-archive -d "Empacota working tree limpo ignorando .git e lixo de build"

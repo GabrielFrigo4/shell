@@ -67,6 +67,7 @@ test:
 		grep -qE "(^alias $${_a}=|^alias .*[[:space:]]$${_a}=|^$${_a}\(\))" core/environment.sh || { echo "❌ Comando/Alias $${_a} ausente em core/environment.sh" >&2; exit 1; }; \
 	done
 	grep -q '^make-archive()' library/functions/archive.sh || { echo "❌ Função make-archive ausente em library/functions/archive.sh" >&2; exit 1; }
+	grep -q '^extract-archive()' library/functions/archive.sh || { echo "❌ Função extract-archive ausente em library/functions/archive.sh" >&2; exit 1; }
 	for _a in l la ll lr lar llr; do \
 		grep -qE "(alias $${_a}=|^$${_a}\(\))" core/environment.sh || { echo "❌ Comando/Alias $${_a} ausente em core/environment.sh" >&2; exit 1; }; \
 	done
@@ -93,6 +94,71 @@ test:
 				_out=$$(r test Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1; \
 				_out=$$(f Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1'; \
 		fi; \
+	fi
+	echo "📦 Validando E2E round-trip (make-archive <-> extract-archive)..."
+	_e2e_sh=""; \
+	if command -v zsh > "/dev/null" 2>&1; then \
+		_e2e_sh="zsh"; \
+	elif command -v bash > "/dev/null" 2>&1; then \
+		_e2e_sh="bash"; \
+	elif sh -c 'f-f() { :; }' 2> "/dev/null"; then \
+		_e2e_sh="sh"; \
+	fi; \
+	if [ -n "$${_e2e_sh}" ]; then \
+		"$${_e2e_sh}" -c 'set -eu; \
+			export SHELL_REPO_DIR="$$(pwd -P)"; \
+			. ./core/ui.sh 2> "/dev/null" || true; \
+			. ./library/functions/archive.sh; \
+			_tmp="$$(mktemp -d)"; \
+			trap "rm -rf -- \"$${_tmp}\"" EXIT INT TERM; \
+			_plain="$${_tmp}/plain_proj"; \
+			mkdir -p "$${_plain}/src" "$${_plain}/node_modules/pkg" "$${_plain}/__pycache__" "$${_plain}/pasta com espaço"; \
+			printf "ok\n" > "$${_plain}/src/main.sh"; \
+			printf "ação\n" > "$${_plain}/pasta com espaço/ação_resumo.txt"; \
+			printf "pdf\n" > "$${_plain}/guia.pdf"; \
+			printf "junk\n" > "$${_plain}/node_modules/pkg/index.js"; \
+			printf "junk\n" > "$${_plain}/__pycache__/mod.pyc"; \
+			make-archive -f zip -q -o "$${_plain}/self.zip" "$${_plain}"; \
+			[ -s "$${_plain}/self.zip" ]; \
+			_out_plain="$${_tmp}/out_plain"; \
+			extract-archive -q -C "$${_out_plain}" "$${_plain}/self.zip"; \
+			[ -f "$${_out_plain}/plain_proj/src/main.sh" ]; \
+			[ -f "$${_out_plain}/plain_proj/pasta com espaço/ação_resumo.txt" ]; \
+			[ -f "$${_out_plain}/plain_proj/guia.pdf" ]; \
+			[ ! -e "$${_out_plain}/plain_proj/node_modules" ]; \
+			[ ! -e "$${_out_plain}/plain_proj/__pycache__" ]; \
+			[ ! -e "$${_out_plain}/plain_proj/self.zip" ]; \
+			for _fmt in tar tgz; do \
+				_ext="$$(_mkar_format_extension "$${_fmt}")"; \
+				make-archive -f "$${_fmt}" -q -o "$${_tmp}/pkg$${_ext}" "$${_plain}"; \
+				_out_fmt="$${_tmp}/out_$${_fmt}"; \
+				extract-archive -q -C "$${_out_fmt}" "$${_tmp}/pkg$${_ext}"; \
+				[ -f "$${_out_fmt}/plain_proj/pasta com espaço/ação_resumo.txt" ]; \
+			done; \
+			if command -v git > "/dev/null" 2>&1; then \
+				_git_proj="$${_tmp}/git_proj"; \
+				mkdir -p "$${_git_proj}/docs"; \
+				git -C "$${_git_proj}" init -q; \
+				printf "*.log\nsecret.env\n" > "$${_git_proj}/.gitignore"; \
+				printf "code\n" > "$${_git_proj}/app.sh"; \
+				printf "ignored\n" > "$${_git_proj}/debug.log"; \
+				printf "secret\n" > "$${_git_proj}/secret.env"; \
+				printf "note\n" > "$${_git_proj}/docs/skip.txt"; \
+				ln -s app.sh "$${_git_proj}/link.sh"; \
+				_dry="$$(make-archive -f zip -n -q "$${_git_proj}")"; \
+				printf "%s\n" "$${_dry}" | grep -q "git_proj/app.sh"; \
+				make-archive -f zip -q -i "secret.env" -x "docs/skip.txt" -o "$${_tmp}/git_out.zip" "$${_git_proj}"; \
+				_out_git="$${_tmp}/out_git"; \
+				extract-archive -q -C "$${_out_git}" "$${_tmp}/git_out.zip"; \
+				[ -f "$${_out_git}/git_proj/app.sh" ]; \
+				[ -f "$${_out_git}/git_proj/secret.env" ]; \
+				[ -L "$${_out_git}/git_proj/link.sh" ]; \
+				[ ! -e "$${_out_git}/git_proj/debug.log" ]; \
+				[ ! -e "$${_out_git}/git_proj/docs/skip.txt" ]; \
+				[ ! -e "$${_out_git}/git_proj/.git" ]; \
+			fi; \
+			if make-archive -f invalid_fmt -q "$${_plain}" > "/dev/null" 2>&1; then exit 1; fi; \
+			if extract-archive -q "$${_tmp}/nao_existe.zip" > "/dev/null" 2>&1; then exit 1; fi'; \
 	fi
 	echo "✅ Sintaxe e invariantes do Shell validadas com sucesso!"
 

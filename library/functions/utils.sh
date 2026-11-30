@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------
-# Library: Navigation, Cache, History & Archive Utilities
+# Library: Navigation, Cache & History Utilities
 # ----------------------------------------------------------------
 
 ### --------------------------------
@@ -14,7 +14,7 @@ alias cleancache="clean-cache"
 alias ccache="clean-cache"
 
 ### --------------------------------
-### NAVIGATION HISTORY & ARCHIVES
+### NAVIGATION & HISTORY
 ### --------------------------------
 take-dir() {
 	if [ "$#" -eq 0 ]; then
@@ -43,30 +43,4 @@ hist-search() {
 		elif [ -n "${ZSH_VERSION:-}" ]; then command history 1 | command grep -i "$@"
 		else command fc -l 1 2> "/dev/null" | command grep -i "$@"; fi
 	fi
-}
-
-extract-archive() {
-	if [ "$#" -eq 0 ]; then
-		echo "Uso: extract <arquivo>" >&2
-		return 1
-	fi
-	if [ ! -f "$1" ]; then
-		_ui_err "Arquivo '$1' não encontrado."
-		return 1
-	fi
-	case "$1" in
-		*.tar.bz2|*.tbz2) command tar -xjvf "$1" ;;
-		*.tar.gz|*.tgz)   command tar -xzvf "$1" ;;
-		*.tar.xz|*.txz)   command tar -xJvf "$1" ;;
-		*.tar.zst)        command tar --zstd -xvf "$1" 2> "/dev/null" || command tar -xvf "$1" ;;
-		*.tar)            command tar -xvf "$1" ;;
-		*.gz)             command gunzip "$1" ;;
-		*.bz2)            command bunzip2 "$1" ;;
-		*.xz)             command unxz "$1" ;;
-		*.zip)            command unzip "$1" ;;
-		*.7z)             command 7z x "$1" ;;
-		*.rar)            command unrar x "$1" ;;
-		*.Z)              command uncompress "$1" ;;
-		*)                _ui_err "Formato não suportado para extração: '$1'"; return 1 ;;
-	esac
 }
