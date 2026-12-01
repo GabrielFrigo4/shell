@@ -80,10 +80,13 @@ jobs:
 
     freebsd:
         name: 😈 FreeBSD (15.x) Matrix
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
+
+            - name: Refresh APT Package Index
+              run: sudo apt-get update
 
             - name: Test in FreeBSD Shell (zsh, bash, sh)
               uses: vmactions/freebsd-vm@v1
@@ -116,10 +119,15 @@ jobs:
                       ### --------------------------------
                       zsh -n target/freebsd/zsh/prompt.sh
                       zsh -n theme/zsh.sh
+                      zsh -n target/freebsd/bhyve.sh
+                      zsh -n target/freebsd/compat.sh
                       bash -n target/freebsd/bash/prompt.sh
                       bash -n theme/bash.sh
-                      find core library -name "*.sh" -exec sh -n {} +
+                      bash -n target/freebsd/bhyve.sh
+                      bash -n target/freebsd/compat.sh
+                      find core library -name "*.sh" -exec sh -c 'for _f in "$@"; do zsh -n "${_f}" && bash -n "${_f}" || exit 1; done' sh {} +
                       sh -n target/freebsd/environment.sh
+                      sh -n target/freebsd/sh/behavior.sh
                       sh -n target/freebsd/sh/terminal.sh
                       sh -n target/freebsd/sh/prompt.sh
                       sh -n theme/sh.sh
@@ -349,10 +357,13 @@ jobs:
 
     openbsd:
         name: 🐡 OpenBSD (7.x) Matrix
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
+
+            - name: Refresh APT Package Index
+              run: sudo apt-get update
 
             - name: Test in OpenBSD Shell (zsh, bash, ksh)
               uses: vmactions/openbsd-vm@v1
@@ -385,6 +396,9 @@ jobs:
                       zsh -n target/openbsd/zsh/prompt.sh
                       zsh -n theme/zsh.sh
                       bash -n target/openbsd/bash/prompt.sh
+                      bash -n theme/bash.sh
+                      ksh -n target/openbsd/ksh/behavior.sh
+                      ksh -n target/openbsd/ksh/terminal.sh
                       ksh -n target/openbsd/ksh/prompt.sh
                       ksh -n theme/ksh.sh
                       ksh -n target/common/ksh/ksh.sh
@@ -415,10 +429,13 @@ jobs:
 
     netbsd:
         name: 🚩 NetBSD (11.x) Matrix
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
+
+            - name: Refresh APT Package Index
+              run: sudo apt-get update
 
             - name: Test in NetBSD Shell (zsh, bash)
               uses: vmactions/netbsd-vm@v1
@@ -469,6 +486,7 @@ jobs:
                       zsh -n target/netbsd/zsh/prompt.sh
                       zsh -n theme/zsh.sh
                       bash -n target/netbsd/bash/prompt.sh
+                      bash -n theme/bash.sh
                       sh -n target/netbsd/environment.sh
 
                       ### --------------------------------
@@ -508,7 +526,8 @@ jobs:
                   zsh -n target/illumos/zsh/prompt.sh
                   zsh -n theme/zsh.sh
                   bash -n target/illumos/bash/prompt.sh
-                  bash -n target/illumos/environment.sh
+                  bash -n theme/bash.sh
+                  sh -n target/illumos/environment.sh
 
                   ### --------------------------------
                   ### ILLUMOS MOCK BOOT ZSH

@@ -23,7 +23,7 @@ if command -v python3 > "/dev/null" 2>&1; then
 elif command -v python > "/dev/null" 2>&1 && python -c "import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)" > "/dev/null" 2>&1; then
 	_python_bin="python"
 else
-	for _candidate in python3.13 python3.12 python3.11 python3.10 python3.9; do
+	for _candidate in python3.15 python3.14 python3.13 python3.12 python3.11 python3.10 python3.9; do
 		if command -v "${_candidate}" > "/dev/null" 2>&1; then
 			_python_bin="${_candidate}"
 			break

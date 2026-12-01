@@ -68,9 +68,11 @@ make ci
 git diff --check
 git ls-files --stage
 ./.githooks/pre-commit
-find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec zsh -n {} +
-find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec bash -n {} +
-sh -n shell.sh init.sh install.sh benchmark.sh .scripts/emacs-client .githooks/pre-commit .githooks/commit-msg
+find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$@"; do zsh -n "${_f}" || exit 1; done' sh {} +
+find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$@"; do bash -n "${_f}" || exit 1; done' sh {} +
+for _sh_file in shell.sh init.sh install.sh benchmark.sh .scripts/emacs-client .githooks/pre-commit .githooks/commit-msg; do
+	sh -n "${_sh_file}" || exit 1
+done
 for _fish_file in target/common/fish/*.fish; do
 	[ -f "${_fish_file}" ] && fish -n "${_fish_file}"
 done

@@ -41,20 +41,20 @@ help:
 test:
 	echo "🧪 Validando sintaxe dos scripts do Shell..."
 	if command -v zsh > "/dev/null" 2>&1; then \
-		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec zsh -n {} +; \
-		zsh -n .scripts/emacs-client; \
+		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do zsh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		zsh -n .scripts/emacs-client || exit 1; \
 	fi
 	if command -v bash > "/dev/null" 2>&1; then \
-		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec bash -n {} +; \
-		bash -n .scripts/emacs-client; \
+		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do bash -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		bash -n .scripts/emacs-client || exit 1; \
 	elif sh -c 'f-f() { :; }' 2> "/dev/null"; then \
-		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -n {} +; \
-		sh -n .scripts/emacs-client; \
+		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do sh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		sh -n .scripts/emacs-client || exit 1; \
 	fi
 	if command -v ksh > "/dev/null" 2>&1; then \
-		find core library target/openbsd/ksh target/common/ksh theme/ksh.sh -name "*.sh" -exec ksh -n {} +; \
+		find core library target/openbsd/ksh target/common/ksh theme/ksh.sh -name "*.sh" -exec sh -c 'for _f in "$$@"; do ksh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 	elif command -v oksh > "/dev/null" 2>&1; then \
-		find core library target/openbsd/ksh target/common/ksh theme/ksh.sh -name "*.sh" -exec oksh -n {} +; \
+		find core library target/openbsd/ksh target/common/ksh theme/ksh.sh -name "*.sh" -exec sh -c 'for _f in "$$@"; do oksh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 	fi
 	if command -v fish > "/dev/null" 2>&1; then \
 		for _fish_file in target/common/fish/*.fish; do \

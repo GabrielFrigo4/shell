@@ -136,21 +136,21 @@ _shell_test() {
 		make -C "${_SHELL_ROOT}" test
 	else
 		if command -v zsh > "/dev/null" 2>&1; then
-			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec zsh -n {} +
+			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$@"; do zsh -n "${_f}" || exit 1; done' sh {} + || return 1
 		fi
 		if command -v bash > "/dev/null" 2>&1; then
-			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec bash -n {} +
+			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$@"; do bash -n "${_f}" || exit 1; done' sh {} + || return 1
 		elif sh -c 'f-f() { :; }' 2> "/dev/null"; then
-			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -n {} +
+			find "${_SHELL_ROOT}" -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$@"; do sh -n "${_f}" || exit 1; done' sh {} + || return 1
 		fi
 		if command -v ksh > "/dev/null" 2>&1; then
-			find "${_SHELL_ROOT}/core" "${_SHELL_ROOT}/library" "${_SHELL_ROOT}/target/openbsd/ksh" "${_SHELL_ROOT}/target/common/ksh" "${_SHELL_ROOT}/theme/ksh.sh" -name "*.sh" -exec ksh -n {} +
+			find "${_SHELL_ROOT}/core" "${_SHELL_ROOT}/library" "${_SHELL_ROOT}/target/openbsd/ksh" "${_SHELL_ROOT}/target/common/ksh" "${_SHELL_ROOT}/theme/ksh.sh" -name "*.sh" -exec sh -c 'for _f in "$@"; do ksh -n "${_f}" || exit 1; done' sh {} + || return 1
 		elif command -v oksh > "/dev/null" 2>&1; then
-			find "${_SHELL_ROOT}/core" "${_SHELL_ROOT}/library" "${_SHELL_ROOT}/target/openbsd/ksh" "${_SHELL_ROOT}/target/common/ksh" "${_SHELL_ROOT}/theme/ksh.sh" -name "*.sh" -exec oksh -n {} +
+			find "${_SHELL_ROOT}/core" "${_SHELL_ROOT}/library" "${_SHELL_ROOT}/target/openbsd/ksh" "${_SHELL_ROOT}/target/common/ksh" "${_SHELL_ROOT}/theme/ksh.sh" -name "*.sh" -exec sh -c 'for _f in "$@"; do oksh -n "${_f}" || exit 1; done' sh {} + || return 1
 		fi
 		if command -v fish > "/dev/null" 2>&1; then
 			for _fish_file in "${_SHELL_ROOT}/target/common/fish/"*.fish; do
-				[ -f "${_fish_file}" ] && fish -n "${_fish_file}"
+				[ -f "${_fish_file}" ] && { fish -n "${_fish_file}" || { unset _fish_file; return 1; }; }
 			done
 			unset _fish_file
 		fi
