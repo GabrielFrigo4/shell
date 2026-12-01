@@ -52,6 +52,16 @@ Em conformidade com a filosofia UNIX:
 
 ---
 
+## 🔒 Invariante de Runtime Somente-Leitura (Read-Only Shell Bootstrap)
+
+Em conformidade com a **Regra da Autonomia Reentrante** e o **Princípio do Menor Espanto**, a inicialização de sessões interativas (`shell.sh`, `init.sh`, `core/*`, `library/*`, `context/*`, `theme/*`) opera em regime **somente-leitura** sobre arquivos persistentes:
+
+- **Boot Sem Efeitos Colaterais:** Nenhum módulo carregado no startup do shell pode criar, reescrever ou aplicar `sed` in-place em `~/.profile`, `~/.xprofile`, `~/.zshenv`, `~/.config/environment.d/*`, `~/.local/bin/*`, `gsettings` ou `git config --global`.
+- **Segregação de Escrita (`install.sh` vs Runtime):** Toda mutação persistente em dotfiles, symlinks de binários e configurações globais pertence exclusivamente ao `install.sh` ou a subcomandos explícitos acionados manualmente pelo usuário (`start-session` / `start_session`, `update-*`).
+- **Exceção Estrita:** Apenas artefatos efêmeros de cache de detecção em `${XDG_RUNTIME_DIR}` ou `${XDG_CACHE_HOME}` podem ser gravados durante o boot para manter a latência abaixo de `64ms`.
+
+---
+
 ## 🛡️ Portabilidade POSIX vs. Shells Modernos
 
 - **Camadas Base (`library/`, `core/`):** Escritas em estrita conformidade com o padrão **POSIX sh**. Devem rodar no `sh` nativo do FreeBSD sem nenhuma dependência de extensões do GNU Bash.

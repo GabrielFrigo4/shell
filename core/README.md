@@ -36,4 +36,8 @@
 - **`deploy.sh`**:
     - Primitivas declarativas de instalação e vinculação (`_deploy_win_paths`, `_deploy_item`, `_install_extended_shell`) utilizadas pelo `install.sh` para `fish`, `pwsh`, `nu` e `cmd`.
 
+### 🔒 Invariante de Runtime Somente-Leitura
+
+- Módulos carregados no boot interativo (`detect.sh`, `perms.sh`, `environment.sh`, `userland.sh`, `runtime.sh`, `vault.sh`) e dispatchers de `library/`/`context/` não devem mutar dotfiles persistentes (`~/.profile`, `~/.xprofile`, `~/.zshenv`, `~/.config/environment.d/*`), symlinks ou `git config --global` em tempo de inicialização; mutações persistentes são restritas ao `install.sh` e a comandos explícitos de usuário (caches efêmeros em `${XDG_RUNTIME_DIR}` / `${XDG_CACHE_HOME}` são a única exceção).
+
 Consulte mais detalhes em **[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)**.

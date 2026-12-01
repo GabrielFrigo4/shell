@@ -262,6 +262,16 @@ flowchart TD
 
 ---
 
+## 🔒 Invariante de Runtime Somente-Leitura (Read-Only Shell Bootstrap)
+
+O carregamento interativo do shell (`shell.sh`, `init.sh`, `core/*`, `library/*`, `context/*`, `theme/*`) **DEVE ser estritamente somente-leitura** em relação a arquivos persistentes do usuário, dotfiles e configuração global de ferramentas:
+
+- **Proibido em Boot/Prompt:** Abrir um shell ou atualizar o prompt **nunca** deve criar, reescrever ou aplicar `sed` em `~/.profile`, `~/.xprofile`, `~/.zshenv`, `~/.config/environment.d/*`, symlinks em `~/.local/bin/*`, chaves `gsettings` ou `git config --global`.
+- **Escritores Autorizados:** Apenas o instalador (`install.sh`) e comandos explícitos invocados pelo usuário (`start-session` / `start_session`, `update-*`) têm autorização para mutar dotfiles, symlinks ou configurações persistentes.
+- **Única Exceção Efêmera:** Caches voláteis de sessão/detecção sob `${XDG_RUNTIME_DIR}` ou `${XDG_CACHE_HOME}` (que podem ser descartados sem afetar o repositório nem dotfiles).
+
+---
+
 ## 🚀 Setup do Projeto & Ganchos Git
 
 Para configurar o ambiente de desenvolvimento local, ativar os quality gates automáticos e validar a integridade do repositório (`make hooks`, `make test`, `make bench`, `make format` / `make prettier`, `make ci`):

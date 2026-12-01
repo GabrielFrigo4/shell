@@ -35,6 +35,7 @@ Todo trabalho de engenharia e desenvolvimento neste repositório obedece rigoros
 
 ## 🎯 Invariantes Operacionais
 
+- **Runtime Somente-Leitura:** A inicialização interativa do shell (`shell.sh`, `init.sh`, `core/*`, `library/*`, `context/*`, `theme/*`) é estritamente somente-leitura para dotfiles, symlinks, `gsettings` e `git config --global` (mutações persistentes pertencem apenas ao `install.sh` e comandos explícitos do usuário; caches efêmeros em `${XDG_RUNTIME_DIR}`/`${XDG_CACHE_HOME}` são a única exceção).
 - **Makefile Silencioso:** Todo repositório possui `Makefile` POSIX `.SILENT:` com help colorido interativo (`make help`).
 - **Githooks Autônomos:** Pre-commit e commit-msg em POSIX `sh` sem dependências globais externas.
 - **Permissões Canônicas:** `chmod 0755` para `.githooks/*` e scripts/entrypoints executáveis iniciados com shebang `#!`; `chmod 0644` para bibliotecas `sourced`, arquivos de configuração, código-fonte e documentação.
