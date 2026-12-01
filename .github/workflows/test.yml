@@ -251,17 +251,19 @@ jobs:
                       if ($LASTEXITCODE -eq 0) { Write-Error "Expected failure on invalid format"; exit 1 }
                       extract -q (Join-Path $tmpRoot "missing.zip") 2>$null
                       if ($LASTEXITCODE -eq 0) { Write-Error "Expected failure on missing archive"; exit 1 }
+                      $global:LASTEXITCODE = 0
                   } finally {
                       Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
                   }
+                  exit 0
 
             - name: Test in CMD (Profile Bootstrap & Exit Propagation)
               shell: cmd
               run: |
                   set "SHELL_REPO_DIR=%CD%"
-                  pwsh -NoProfile -ExecutionPolicy Bypass -Command "& { . '%SHELL_REPO_DIR%	arget\windows\powershell\profile.ps1'; Invoke-MakeArchive -h > $null; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 } }"
+                  pwsh -NoProfile -ExecutionPolicy Bypass -Command "& { . '%SHELL_REPO_DIR%\target\windows\powershell\profile.ps1'; Invoke-MakeArchive -h > $null; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 } }"
                   if errorlevel 1 exit /b 1
-                  pwsh -NoProfile -ExecutionPolicy Bypass -Command "& { . '%SHELL_REPO_DIR%	arget\windows\powershell\profile.ps1'; Invoke-MakeArchive -f formato_invalido -q . 2>$null; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 } }"
+                  pwsh -NoProfile -ExecutionPolicy Bypass -Command "& { . '%SHELL_REPO_DIR%\target\windows\powershell\profile.ps1'; Invoke-MakeArchive -f formato_invalido -q . 2>$null; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 } }"
                   if not errorlevel 1 exit /b 1
                   exit /b 0
 
@@ -290,9 +292,11 @@ jobs:
                       $ErrorActionPreference = "Continue"
                       nu --commands "source target/windows/nushell/config.nu; mkzip -f formato_invalido -q '$projNu'" 2>$null
                       if ($LASTEXITCODE -eq 0) { Write-Error "Expected non-zero exit code in Nushell"; exit 1 }
+                      $global:LASTEXITCODE = 0
                   } finally {
                       Remove-Item -LiteralPath $tmpNu -Recurse -Force -ErrorAction SilentlyContinue
                   }
+                  exit 0
 
     macos:
         name: 🍎 macOS (Darwin) Matrix
@@ -303,7 +307,7 @@ jobs:
 
             - name: Install Shell Interpreters
               run: |
-                  brew install bash 2> "/dev/null" || true
+                  HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install bash 2> "/dev/null" || true
 
             - name: Test in macOS Shell (Zsh & Bash)
               run: |
