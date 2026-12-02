@@ -399,3 +399,329 @@ update-ports() {
 
 alias upp="update-ports"
 alias upport="update-ports"
+
+### --------------------------------
+### INTERFACE SWITCHING
+### --------------------------------
+_net_resolve_iface() {
+	local _raw_name="$1"
+	local _iface_index="${2:-}"
+	case "${_raw_name}" in
+		auto)
+			if command ifconfig re0 2> "/dev/null" | grep -q "status: active"; then
+				printf '%s\n' "re0"
+				return 0
+			fi
+			if command ifconfig wlan0 > "/dev/null" 2>&1; then
+				printf '%s\n' "wlan0"
+				return 0
+			fi
+			if command ifconfig wifibox0 > "/dev/null" 2>&1 || { [ -x "/usr/local/etc/rc.d/wifibox" ] && [ "$(command sysrc -qn wifibox_enable 2> "/dev/null" || true)" = "YES" ]; }; then
+				printf '%s\n' "wifibox0"
+				return 0
+			fi
+			if command ifconfig ue0 > "/dev/null" 2>&1; then
+				printf '%s\n' "ue0"
+				return 0
+			fi
+			printf '%s\n' "re0"
+			return 0
+			;;
+		wifi)
+			if command ifconfig wlan0 > "/dev/null" 2>&1; then
+				printf '%s\n' "wlan0"
+				return 0
+			fi
+			if command ifconfig wifibox0 > "/dev/null" 2>&1; then
+				printf '%s\n' "wifibox0"
+				return 0
+			fi
+			if [ -x "/usr/local/etc/rc.d/wifibox" ] && [ "$(command sysrc -qn wifibox_enable 2> "/dev/null" || true)" = "YES" ]; then
+				printf '%s\n' "wifibox0"
+				return 0
+			fi
+			printf '%s\n' "wlan0"
+			return 0
+			;;
+		ue|re|wlan|wifibox|em|igb|ix|vtnet)
+			printf '%s%s\n' "${_raw_name}" "${_iface_index:-0}"
+			return 0
+			;;
+		*)
+			if [ -n "${_iface_index}" ]; then
+				printf '%s%s\n' "${_raw_name%%[0-9]*}" "${_iface_index}"
+			else
+				printf '%s\n' "${_raw_name}"
+			fi
+			return 0
+			;;
+	esac
+}
+
+_net_strip_iface() {
+	local _iface="$1"
+	local _keep_up="${2:-0}"
+	local _ipv4_addr=""
+	command ifconfig "${_iface}" > "/dev/null" 2>&1 || return 0
+	_as_root service dhclient stop "${_iface}" > "/dev/null" 2>&1 || true
+	case "${_iface}" in
+		wlan*) _as_root service wpa_supplicant onestop "${_iface}" > "/dev/null" 2>&1 || true ;;
+	esac
+	_as_root resolvconf -f -d "${_iface}" > "/dev/null" 2>&1 || true
+	_as_root resolvconf -f -d "${_iface}:slaac" > "/dev/null" 2>&1 || true
+	for _ipv4_addr in $(command ifconfig "${_iface}" 2> "/dev/null" | awk '/^[[:space:]]*inet /{print $2}'); do
+		_as_root ifconfig "${_iface}" inet "${_ipv4_addr}" delete > "/dev/null" 2>&1 || true
+	done
+	_as_root ifconfig "${_iface}" inet6 -accept_rtadv ifdisabled > "/dev/null" 2>&1 || true
+	if [ "${_keep_up}" -eq 1 ]; then
+		_as_root ifconfig "${_iface}" up > "/dev/null" 2>&1 || true
+	else
+		_as_root ifconfig "${_iface}" down > "/dev/null" 2>&1 || true
+	fi
+}
+
+_net_show_status() {
+	local _iface=""
+	local _route_summary=""
+	local _resolv_ifaces=""
+	local _resolv_dns=""
+	_ui_step "Estado atual das interfaces e rotas..."
+	_route_summary="$(command route -n get 1.1.1.1 2> "/dev/null" | awk '/(gateway|interface):/{gsub(/:/, "", $1); printf "%s=%s ", $1, $2}' || true)"
+	_ui_info "Rota 1.1.1.1 (IPv4): ${_route_summary:-ausente}"
+	_route_summary="$(command netstat -rn -6 2> "/dev/null" | awk '$1=="default"{printf "%s (%s) ", $2, $4}' || true)"
+	_ui_info "Rota default (IPv6): ${_route_summary:-ausente}"
+	for _iface in $(command ifconfig -l 2> "/dev/null"); do
+		case "${_iface}" in
+			re[0-9]*|ue[0-9]*|wifibox[0-9]*|wlan[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*|vtnet[0-9]*)
+				local _state=""
+				local _ipv4_list=""
+				_state="$(command ifconfig "${_iface}" 2> "/dev/null" | awk '/status:/{sub(/^.*status:[[:space:]]*/, ""); print; exit}' || true)"
+				_ipv4_list="$(command ifconfig "${_iface}" 2> "/dev/null" | awk '/^[[:space:]]*inet /{printf "%s ", $2}' || true)"
+				_ui_sub "${_iface}: [${_state:-sem-status}] IPv4=${_ipv4_list:-nenhum}"
+				;;
+		esac
+	done
+	_resolv_ifaces="$(command resolvconf -i 2> "/dev/null" || true)"
+	_resolv_dns="$(awk '/^nameserver/{printf "%s ", $2}' "/etc/resolv.conf" 2> "/dev/null" || true)"
+	_ui_info "DNS ativo (/etc/resolv.conf): ${_resolv_dns:-nenhum} (resolvconf: ${_resolv_ifaces:-vazio})"
+	if [ -f "/var/run/net-switch.pin" ]; then
+		local _pinned_iface=""
+		_pinned_iface="$(sed -n '1p' "/var/run/net-switch.pin" 2> "/dev/null" || true)"
+		_ui_info "Modo: manual (fixado em ${_pinned_iface:-desconhecida}; use-auto para cascata automática)"
+	else
+		_ui_info "Modo: automático (re > wlan > wifibox > ue)"
+	fi
+	if command -v wifibox > "/dev/null" 2>&1 && [ -x "/usr/local/etc/rc.d/wifibox" ]; then
+		if _as_root service wifibox status > "/dev/null" 2>&1; then
+			_ui_info "Wifibox: em execução"
+		else
+			_ui_info "Wifibox: parado"
+		fi
+	fi
+}
+
+net-switch() {
+	local _arg=""
+	local _force=0
+	local _raw_iface=""
+	local _iface_index=""
+	local _target_iface=""
+	local _other_iface=""
+	local _keep_up=0
+	local _wait_count=0
+	local _route_summary=""
+	local _resolv_dns=""
+
+	for _arg in "$@"; do
+		case "${_arg}" in
+			--help|-h)
+				cat <<- 'EOF'
+				Uso: net-switch [opções] <interface|auto|status> [índice]
+				Aliases: net-use, nsw, netsw, nuse, use-{auto,ue,re,wlan,wifibox,wifi}, sw-{auto,ue,re,wlan,wifibox,wifi}
+
+				Alterna a interface ativa de saída no FreeBSD, resolvendo prefixos sem número
+				para índice 0 por padrão (ue -> ue0, re -> re0, wlan -> wlan0, wifibox -> wifibox0).
+				Em modo manual (ue/wlan/wifibox), fixa o seletor em /var/run/net-switch.pin até rodar auto/re ou desplugar USB.
+
+				Argumentos:
+				  status            Exibe rotas default IPv4/IPv6, interfaces e DNS ativo
+				  auto              Restaura cascata automática de prioridade (re > wlan > wifibox > ue)
+				  <interface> [N]   Prefixo ou nome completo da interface (padrão: índice 0)
+
+				Opções:
+				  -f, --force       Ignora validação de 'no carrier' em interfaces cabeadas
+				  -h, --help        Exibe esta ajuda
+				EOF
+				return 0
+				;;
+			--force|-f)
+				_force=1
+				;;
+			-*)
+				_ui_err "Opção desconhecida: ${_arg}"
+				return 1
+				;;
+			*)
+				if [ -z "${_raw_iface}" ]; then
+					_raw_iface="${_arg}"
+				elif [ -z "${_iface_index}" ]; then
+					_iface_index="${_arg}"
+				else
+					_ui_err "Argumento excedente: ${_arg}"
+					return 1
+				fi
+				;;
+		esac
+	done
+
+	if [ "$(_detect_os)" != "freebsd" ]; then
+		_ui_warn "net-switch é exclusivo para estações FreeBSD."
+		return 1
+	fi
+
+	if [ -z "${_raw_iface}" ] || [ "${_raw_iface}" = "status" ]; then
+		_net_show_status
+		return 0
+	fi
+
+	if [ "${_raw_iface}" = "auto" ]; then
+		_as_root rm -f "/var/run/net-switch.pin" > "/dev/null" 2>&1 || true
+	fi
+
+	_target_iface="$(_net_resolve_iface "${_raw_iface}" "${_iface_index}")"
+
+	if [ "${_target_iface}" = "wifibox0" ] && ! command ifconfig wifibox0 > "/dev/null" 2>&1; then
+		if [ -x "/usr/local/etc/rc.d/wifibox" ]; then
+			_ui_sub "Iniciando serviço Wifibox para criar '${_target_iface}'..."
+			_as_root service wifibox onestart > "/dev/null" 2>&1 || true
+			_wait_count=0
+			while [ "${_wait_count}" -lt 5 ]; do
+				command ifconfig wifibox0 > "/dev/null" 2>&1 && break
+				sleep 1
+				_wait_count=$(( _wait_count + 1 ))
+			done
+		fi
+	fi
+
+	if ! command ifconfig "${_target_iface}" > "/dev/null" 2>&1; then
+		_ui_err "Interface '${_target_iface}' não encontrada (conectividade atual preservada)."
+		return 1
+	fi
+
+	if [ "${_force}" -eq 0 ]; then
+		case "${_target_iface}" in
+			re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*)
+				if command ifconfig "${_target_iface}" 2> "/dev/null" | grep -q "status: no carrier"; then
+					_ui_err "Interface '${_target_iface}' sem cabo conectado (status: no carrier). Use --force para forçar."
+					return 1
+				fi
+				;;
+		esac
+	fi
+
+	_ui_step "Alternando saída de internet para '${_target_iface}'..."
+
+	_as_root service rtsold onestop > "/dev/null" 2>&1 || _as_root pkill -x rtsold > "/dev/null" 2>&1 || true
+
+	for _other_iface in $(command ifconfig -l 2> "/dev/null"); do
+		[ "${_other_iface}" = "${_target_iface}" ] && continue
+		case "${_other_iface}" in
+			re[0-9]*|ue[0-9]*)
+				_keep_up=1
+				;;
+			wifibox[0-9]*|wlan[0-9]*)
+				_keep_up=0
+				;;
+			*)
+				continue
+				;;
+		esac
+		_ui_sub "Isolando interface concorrente '${_other_iface}'..."
+		_net_strip_iface "${_other_iface}" "${_keep_up}"
+	done
+
+	_as_root route -4 delete default > "/dev/null" 2>&1 || true
+	_as_root route -6 delete default > "/dev/null" 2>&1 || true
+	_as_root resolvconf -f -d "${_target_iface}" > "/dev/null" 2>&1 || true
+	_as_root resolvconf -f -d "${_target_iface}:slaac" > "/dev/null" 2>&1 || true
+
+	case "${_target_iface}" in
+		wifibox*)
+			_as_root service wifibox status > "/dev/null" 2>&1 || _as_root service wifibox onestart > "/dev/null" 2>&1 || true
+			_as_root ifconfig "${_target_iface}" inet6 -ifdisabled accept_rtadv up > "/dev/null" 2>&1 || true
+			_as_root service dhclient forcerestart "${_target_iface}" > "/dev/null" 2>&1 || true
+			;;
+		wlan*)
+			_as_root ifconfig "${_target_iface}" inet6 -ifdisabled accept_rtadv up > "/dev/null" 2>&1 || true
+			if ! pgrep -f "wpa_supplicant.*${_target_iface}" > "/dev/null" 2>&1; then
+				_as_root service wpa_supplicant onestart "${_target_iface}" > "/dev/null" 2>&1 || true
+			elif command wpa_cli -i "${_target_iface}" status 2> "/dev/null" | grep -q "wpa_state=INTERFACE_DISABLED"; then
+				_as_root wpa_cli -i "${_target_iface}" reconnect > "/dev/null" 2>&1 || true
+			fi
+			_wait_count=0
+			while [ "${_wait_count}" -lt 10 ]; do
+				command ifconfig "${_target_iface}" 2> "/dev/null" | grep -q "status: associated" && break
+				sleep 1
+				_wait_count=$(( _wait_count + 1 ))
+			done
+			_as_root service dhclient forcerestart "${_target_iface}" > "/dev/null" 2>&1 || true
+			;;
+		*)
+			_as_root ifconfig "${_target_iface}" inet6 -ifdisabled accept_rtadv up > "/dev/null" 2>&1 || true
+			_as_root service dhclient forcerestart "${_target_iface}" > "/dev/null" 2>&1 || true
+			;;
+	esac
+
+	_wait_count=0
+	while [ "${_wait_count}" -lt 10 ]; do
+		if command ifconfig "${_target_iface}" 2> "/dev/null" | grep -q "inet " &&
+			command route -n get 1.1.1.1 2> "/dev/null" | grep -q "interface: ${_target_iface}$"; then
+			break
+		fi
+		sleep 1
+		_wait_count=$(( _wait_count + 1 ))
+	done
+
+	_as_root /usr/sbin/rtsold -i -F -m -p "/var/run/rtsold.pid" "${_target_iface}" > "/dev/null" 2>&1 || true
+
+	if [ "${_raw_iface}" != "auto" ]; then
+		case "${_target_iface}" in
+			re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*)
+				_as_root rm -f "/var/run/net-switch.pin" > "/dev/null" 2>&1 || true
+				;;
+			*)
+				printf '%s\n' "${_target_iface}" | _as_root tee "/var/run/net-switch.pin" > "/dev/null" 2>&1 || true
+				;;
+		esac
+	fi
+
+	_route_summary="$(command route -n get 1.1.1.1 2> "/dev/null" | awk '/(gateway|interface):/{gsub(/:/, "", $1); printf "%s=%s ", $1, $2}' || true)"
+	_resolv_dns="$(awk '/^nameserver/{printf "%s ", $2}' "/etc/resolv.conf" 2> "/dev/null" || true)"
+	_ui_info "Rota ativa: ${_route_summary:-pendente}"
+	_ui_info "DNS ativo: ${_resolv_dns:-pendente}"
+
+	if command ifconfig "${_target_iface}" 2> "/dev/null" | grep -q "inet " &&
+		command route -n get 1.1.1.1 2> "/dev/null" | grep -q "interface: ${_target_iface}$"; then
+		_ui_ok "Interface '${_target_iface}' ativada com sucesso!"
+		return 0
+	fi
+	_ui_warn "Interface '${_target_iface}' ainda não recebeu rota/IPv4 completo via DHCP."
+	return 1
+}
+
+alias net-use="net-switch"
+alias nsw="net-switch"
+alias netsw="net-switch"
+alias nuse="net-switch"
+alias use-ue="net-switch ue"
+alias sw-ue="net-switch ue"
+alias use-re="net-switch re"
+alias sw-re="net-switch re"
+alias use-wlan="net-switch wlan"
+alias sw-wlan="net-switch wlan"
+alias use-wifibox="net-switch wifibox"
+alias sw-wifibox="net-switch wifibox"
+alias use-wifi="net-switch wifi"
+alias sw-wifi="net-switch wifi"
+alias use-auto="net-switch auto"
+alias sw-auto="net-switch auto"

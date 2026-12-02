@@ -1471,3 +1471,66 @@ end
 function mktz -d "Cria arquivo .tar.Z limpo do diretório alvo"
     _mkar_dispatch -f tZ $argv
 end
+
+### ================================
+### NETWORK INTERFACE SWITCHER
+### ================================
+function _network_posix_dispatch
+    set -l entry_func $argv[1]
+    set -l forward_args $argv[2..-1]
+    set -l repo ""
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
+        if test -n "$cand" -a -f "$cand/library/system/network.sh"
+            set repo "$cand"
+            break
+        end
+    end
+    if test -z "$repo"
+        _ui_err "Módulo library/system/network.sh não encontrado."
+        return 1
+    end
+
+    set -l runner ""
+    for candidate_shell in zsh bash sh
+        if type -q $candidate_shell
+            set runner $candidate_shell
+            break
+        end
+    end
+    if test -z "$runner"
+        _ui_err "Nenhum shell POSIX (zsh/bash/sh) disponível para executar $entry_func."
+        return 1
+    end
+
+    command $runner -c '
+        _repo="$1"
+        _fn="$2"
+        shift 2
+        [ -f "${_repo}/core/detect.sh" ] && . "${_repo}/core/detect.sh" 2> "/dev/null" || true
+        [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
+        [ -f "${_repo}/core/elevate.sh" ] && . "${_repo}/core/elevate.sh" 2> "/dev/null" || true
+        . "${_repo}/library/system/network.sh"
+        "${_fn}" "$@"
+    ' _ "$repo" "$entry_func" $forward_args
+end
+
+function net-switch -d "Alterna a interface de rede ativa no FreeBSD (ue, re, wlan, wifibox)"
+    _network_posix_dispatch net-switch $argv
+end
+
+alias net-use="net-switch"
+alias nsw="net-switch"
+alias netsw="net-switch"
+alias nuse="net-switch"
+alias use-ue="net-switch ue"
+alias sw-ue="net-switch ue"
+alias use-re="net-switch re"
+alias sw-re="net-switch re"
+alias use-wlan="net-switch wlan"
+alias sw-wlan="net-switch wlan"
+alias use-wifibox="net-switch wifibox"
+alias sw-wifibox="net-switch wifibox"
+alias use-wifi="net-switch wifi"
+alias sw-wifi="net-switch wifi"
+alias use-auto="net-switch auto"
+alias sw-auto="net-switch auto"

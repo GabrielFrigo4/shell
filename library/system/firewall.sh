@@ -23,14 +23,20 @@ _pf_check_host() {
 _pf_detect_ifaces() {
 	_pf_wired=""
 	_pf_wifi=""
+	_pf_wifibox=""
 	if [ -r "/etc/pf.conf" ]; then
 		_pf_wired="$(awk -F'"' '/^[[:space:]]*wired_if[[:space:]]*=/{print $2; exit}' "/etc/pf.conf" 2> "/dev/null" || true)"
 		_pf_wifi="$(awk -F'"' '/^[[:space:]]*wifi_if[[:space:]]*=/{print $2; exit}' "/etc/pf.conf" 2> "/dev/null" || true)"
+		_pf_wifibox="$(awk -F'"' '/^[[:space:]]*wifibox_if[[:space:]]*=/{print $2; exit}' "/etc/pf.conf" 2> "/dev/null" || true)"
 	fi
 	[ -n "${_pf_wired}" ] || _pf_wired="re0"
 	[ -n "${_pf_wifi}" ] || _pf_wifi="wlan0"
-	printf '{ %s, %s }' "${_pf_wired}" "${_pf_wifi}"
-	unset _pf_wired _pf_wifi
+	if [ -n "${_pf_wifibox}" ]; then
+		printf '{ %s, %s, %s }' "${_pf_wired}" "${_pf_wifi}" "${_pf_wifibox}"
+	else
+		printf '{ %s, %s }' "${_pf_wired}" "${_pf_wifi}"
+	fi
+	unset _pf_wired _pf_wifi _pf_wifibox
 }
 
 _pf_active_dev_anchors() {
