@@ -221,6 +221,48 @@ update-network() {
 ### --------------------------------
 ### UPDATE LINUX HOST BHYVE
 ### --------------------------------
+_net_detect_freebsd_linux_zvol() {
+	local _vm_name _vm_dir _vm_root _candidate
+	command -v zfs > "/dev/null" 2>&1 || return 1
+
+	_vm_name="${FREEBSD_LINUX_VM:-debian}"
+	_vm_dir=""
+	_vm_root=""
+	_candidate=""
+	if command -v sysrc > "/dev/null" 2>&1; then
+		_vm_dir="$(sysrc -qn vm_dir 2> "/dev/null" || true)"
+	fi
+
+	case "${_vm_dir}" in
+		zfs:*)
+			_vm_root="${_vm_dir#zfs:}"
+			;;
+		/*)
+			_vm_root="$(zfs list -H -o name "${_vm_dir}" 2> "/dev/null" | head -n 1 || true)"
+			;;
+	esac
+
+	if [ -n "${_vm_root}" ]; then
+		_candidate="$(zfs list -H -o name -t volume "${_vm_root}/${_vm_name}/disk0" 2> "/dev/null" | head -n 1 || true)"
+		if [ -z "${_candidate}" ]; then
+			_candidate="$(zfs list -H -o name -t volume -r "${_vm_root}/${_vm_name}" 2> "/dev/null" | head -n 1 || true)"
+		fi
+		if [ -z "${_candidate}" ]; then
+			_candidate="$(zfs list -H -o name -t filesystem "${_vm_root}/${_vm_name}" 2> "/dev/null" | head -n 1 || true)"
+		fi
+	fi
+
+	if [ -z "${_candidate}" ]; then
+		_candidate="$(zfs list -H -o name -t volume 2> "/dev/null" | awk -v vm="/${_vm_name}/" 'index($0, vm) { print; exit }' || true)"
+	fi
+	if [ -z "${_candidate}" ]; then
+		_candidate="$(zfs list -H -o name -t filesystem 2> "/dev/null" | awk -v sfx="/vm/${_vm_name}" 'length($0) >= length(sfx) && substr($0, length($0) - length(sfx) + 1) == sfx { print; exit }' || true)"
+	fi
+
+	[ -n "${_candidate}" ] || return 1
+	printf '%s\n' "${_candidate}"
+}
+
 update-linux() {
 	local _arg _lx_ip _lx_user _lx_zvol _wait_count _probe _ret
 	for _arg in "$@"; do
@@ -247,6 +289,9 @@ update-linux() {
 	_lx_ip="${LINUX_HOST_IP:-}"
 	_lx_user="${LINUX_HOST_USER:-${USER:-linux}}"
 	_lx_zvol="${FREEBSD_LINUX_ZVOL:-}"
+	if [ -z "${_lx_zvol}" ]; then
+		_lx_zvol="$(_net_detect_freebsd_linux_zvol 2> "/dev/null" || true)"
+	fi
 
 	if [ -z "${_lx_ip}" ]; then
 		_ui_err "LINUX_HOST_IP não configurado. Defina LINUX_HOST_IP antes de executar update-linux."
@@ -280,13 +325,17 @@ update-linux() {
 	fi
 
 	if command -v zfs > "/dev/null" 2>&1; then
-		if [ -n "${_lx_zvol}" ]; then
+		if [ -n "${_lx_zvol}" ] && zfs list -H -o name "${_lx_zvol}" > "/dev/null" 2>&1; then
 			_ui_sub "Criando snapshot de proteção ZFS (pre-update) em ${_lx_zvol}..."
 			_as_root zfs destroy "${_lx_zvol}@pre-update-old" 2> "/dev/null" || true
 			_as_root zfs rename "${_lx_zvol}@pre-update" "${_lx_zvol}@pre-update-old" 2> "/dev/null" || true
-			_as_root zfs snapshot "${_lx_zvol}@pre-update" 2> "/dev/null" || true
+			if ! _as_root zfs snapshot "${_lx_zvol}@pre-update" 2> "/dev/null"; then
+				_ui_warn "Não foi possível criar snapshot ZFS em ${_lx_zvol}; prosseguindo sem snapshot."
+			fi
+		elif [ -n "${_lx_zvol}" ]; then
+			_ui_warn "Dataset/zvol ZFS '${_lx_zvol}' não encontrado; snapshot ZFS ignorado."
 		else
-			_ui_info "FREEBSD_LINUX_ZVOL não definido; snapshot ZFS ignorado."
+			_ui_info "Nenhum dataset/zvol ZFS detectado para a VM Linux-host; snapshot ZFS ignorado."
 		fi
 	fi
 
