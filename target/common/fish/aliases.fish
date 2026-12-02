@@ -1514,7 +1514,7 @@ function _network_posix_dispatch
     ' _ "$repo" "$entry_func" $forward_args
 end
 
-function net-switch -d "Alterna a interface de rede ativa no FreeBSD (ue, re, wlan, wifibox)"
+function net-switch -d "Alterna a interface de rede ativa (eth, usb, wifi, ue, re, wlan, wifibox, auto, status)"
     _network_posix_dispatch net-switch $argv
 end
 
@@ -1524,8 +1524,12 @@ alias netsw="net-switch"
 alias nuse="net-switch"
 alias use-ue="net-switch ue"
 alias sw-ue="net-switch ue"
+alias use-usb="net-switch usb"
+alias sw-usb="net-switch usb"
 alias use-re="net-switch re"
 alias sw-re="net-switch re"
+alias use-eth="net-switch eth"
+alias sw-eth="net-switch eth"
 alias use-wlan="net-switch wlan"
 alias sw-wlan="net-switch wlan"
 alias use-wifibox="net-switch wifibox"

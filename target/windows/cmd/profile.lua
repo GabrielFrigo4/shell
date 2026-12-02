@@ -2240,6 +2240,12 @@ local function cmd_update_network()
 	_ui_ok("Rede verificada com sucesso!")
 end
 
+local function cmd_net_switch(args)
+	local arg_str = trim(args or "")
+	local boot = [[if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; ]]
+	os.execute(get_pwsh_exe() .. [[ -NoProfile -ExecutionPolicy Bypass -Command "]] .. boot .. [[Switch-Network ]] .. arg_str .. [["]])
+end
+
 local function cmd_clean_system(args)
 	local flags = args and trim(args) or ""
 	if flags:find("%-%-help") or flags:find("%-h") then
@@ -2413,6 +2419,25 @@ local updater_commands = {
 	["upwf"] = cmd_update_wifi,
 	["update-network"] = cmd_update_network,
 	["upnet"] = cmd_update_network,
+	["net-switch"] = function(args) cmd_net_switch(args) end,
+	["net-use"] = function(args) cmd_net_switch(args) end,
+	["nsw"] = function(args) cmd_net_switch(args) end,
+	["netsw"] = function(args) cmd_net_switch(args) end,
+	["nuse"] = function(args) cmd_net_switch(args) end,
+	["use-ue"] = function(args) cmd_net_switch("ue " .. (args or "")) end,
+	["sw-ue"] = function(args) cmd_net_switch("ue " .. (args or "")) end,
+	["use-usb"] = function(args) cmd_net_switch("usb " .. (args or "")) end,
+	["sw-usb"] = function(args) cmd_net_switch("usb " .. (args or "")) end,
+	["use-re"] = function(args) cmd_net_switch("re " .. (args or "")) end,
+	["sw-re"] = function(args) cmd_net_switch("re " .. (args or "")) end,
+	["use-eth"] = function(args) cmd_net_switch("eth " .. (args or "")) end,
+	["sw-eth"] = function(args) cmd_net_switch("eth " .. (args or "")) end,
+	["use-wlan"] = function(args) cmd_net_switch("wlan " .. (args or "")) end,
+	["sw-wlan"] = function(args) cmd_net_switch("wlan " .. (args or "")) end,
+	["use-wifi"] = function(args) cmd_net_switch("wifi " .. (args or "")) end,
+	["sw-wifi"] = function(args) cmd_net_switch("wifi " .. (args or "")) end,
+	["use-auto"] = function() cmd_net_switch("auto") end,
+	["sw-auto"] = function() cmd_net_switch("auto") end,
 	["clean-system"] = cmd_clean_system,
 	["clear-system"] = cmd_clean_system,
 	["cleansys"] = cmd_clean_system,

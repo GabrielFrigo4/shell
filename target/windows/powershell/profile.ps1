@@ -1379,6 +1379,104 @@ function Update-Network {
 	_ui_ok "Rede verificada com sucesso!"
 }
 
+function Switch-Network {
+	param(
+		[Parameter(Position = 0)]
+		[string]$Target = "status",
+		[Parameter(Position = 1)]
+		[string]$Index = "",
+		[switch]$Force
+	)
+	if ($Target -eq "-h" -or $Target -eq "--help") {
+		Write-Host "Uso: net-switch [opções] <interface|auto|status> [índice]"
+		Write-Host "Aliases: net-use, nsw, netsw, nuse, use-{auto,eth,usb,wifi,ue,re,wlan}, sw-{auto,eth,usb,wifi,ue,re,wlan}"
+		Write-Host ""
+		Write-Host "  status   Exibe rota default IPv4, adaptadores ativos e servidores DNS"
+		Write-Host "  auto     Restaura AutomaticMetric nativo do Windows em todos os adaptadores"
+		Write-Host "  usb|ue   Prioriza tethering USB / celular (InterfaceMetric 5)"
+		Write-Host "  eth|re   Prioriza Ethernet cabeada (InterfaceMetric 5)"
+		Write-Host "  wifi|wlan Prioriza adaptador Wi-Fi (InterfaceMetric 5)"
+		return
+	}
+	if ($Target -eq "-f" -or $Target -eq "--force") {
+		$Target = if ($Index) { $Index } else { "status" }
+	}
+	$upAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" })
+	if ([string]::IsNullOrWhiteSpace($Target) -or $Target -eq "status") {
+		_ui_step "Estado atual das interfaces e rotas (Windows)..."
+		Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue |
+			Select-Object InterfaceAlias, NextHop, RouteMetric |
+			Format-Table -AutoSize
+		$upAdapters |
+			Select-Object Name, InterfaceDescription, ifIndex, LinkSpeed |
+			Format-Table -AutoSize
+		Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+			Where-Object { $_.ServerAddresses } |
+			Select-Object InterfaceAlias, ServerAddresses |
+			Format-Table -AutoSize
+		return
+	}
+	try {
+		if ($Target -eq "auto") {
+			_ui_step "Restaurando métrica automática nas interfaces ativas..."
+			foreach ($adapter in $upAdapters) {
+				Set-NetIPInterface -InterfaceIndex $adapter.ifIndex -AutomaticMetric Enabled -ErrorAction Stop
+			}
+			Clear-DnsClientCache
+			_ui_ok "Métricas automáticas restauradas com sucesso!"
+			return
+		}
+		$chosen = $null
+		switch ($Target.ToLowerInvariant()) {
+			{ $_ -in @("usb", "ue") } {
+				$chosen = $upAdapters | Where-Object {
+					($_.InterfaceDescription -match "USB|RNDIS|Apple|Android|Remote NDIS|CDC") -or
+					($_.Name -match "USB|Celular|Tether")
+				} | Select-Object -First 1
+			}
+			{ $_ -in @("eth", "re") } {
+				$chosen = $upAdapters | Where-Object {
+					($_.InterfaceDescription -notmatch "Wi-Fi|Wireless|802\.11|USB|RNDIS|Virtual|Bluetooth|Loopback") -and
+					($_.Name -match "Ethernet|LAN|Eth")
+				} | Select-Object -First 1
+			}
+			{ $_ -in @("wifi", "wlan", "wifibox") } {
+				$chosen = $upAdapters | Where-Object {
+					($_.InterfaceDescription -match "Wi-Fi|Wireless|802\.11|WLAN") -or
+					($_.Name -match "Wi-Fi|WLAN")
+				} | Select-Object -First 1
+			}
+			default {
+				$pattern = if ($Index) { "*$Target*$Index*" } else { "*$Target*" }
+				$chosen = $upAdapters | Where-Object {
+					($_.Name -like $pattern) -or ($_.InterfaceDescription -like $pattern)
+				} | Select-Object -First 1
+			}
+		}
+		if (-not $chosen) {
+			_ui_err "Interface correspondente a '$Target' não encontrada entre adaptadores ativos."
+			return
+		}
+		_ui_step "Priorizando adaptador '$($chosen.Name)' (InterfaceMetric 5)..."
+		foreach ($adapter in $upAdapters) {
+			$metric = if ($adapter.ifIndex -eq $chosen.ifIndex) { 5 } else { 500 }
+			Set-NetIPInterface -InterfaceIndex $adapter.ifIndex -AutomaticMetric Disabled -InterfaceMetric $metric -ErrorAction Stop
+		}
+		Clear-DnsClientCache
+		_ui_ok "Adaptador '$($chosen.Name)' definido como saída prioritária!"
+	} catch [System.UnauthorizedAccessException], [Microsoft.Management.Infrastructure.CimException] {
+		_ui_warn "Requer privilégios de Administrador para alterar métricas de rede (execute via 'admin')."
+	} catch {
+		_ui_err "Falha ao alternar adaptador de rede: $($_.Exception.Message)"
+	}
+}
+
+function Use-NetworkUsb { Switch-Network "usb" @args }
+function Use-NetworkEth { Switch-Network "eth" @args }
+function Use-NetworkWifi { Switch-Network "wifi" @args }
+function Use-NetworkWlan { Switch-Network "wlan" @args }
+function Use-NetworkAuto { Switch-Network "auto" @args }
+
 function Update-System {
 	_ui_step "Atualizando gerenciadores de pacotes do sistema..."
 	$found = $false
@@ -1684,6 +1782,25 @@ Set-Alias "ccache" "Clean-Cache" -Force -Option AllScope
 Set-Alias "cleancache" "Clean-Cache" -Force -Option AllScope
 Set-Alias "upwf" "Update-Wifi" -Force -Option AllScope
 Set-Alias "upnet" "Update-Network" -Force -Option AllScope
+Set-Alias "net-switch" "Switch-Network" -Force -Option AllScope
+Set-Alias "net-use" "Switch-Network" -Force -Option AllScope
+Set-Alias "nsw" "Switch-Network" -Force -Option AllScope
+Set-Alias "netsw" "Switch-Network" -Force -Option AllScope
+Set-Alias "nuse" "Switch-Network" -Force -Option AllScope
+Set-Alias "use-usb" "Use-NetworkUsb" -Force -Option AllScope
+Set-Alias "sw-usb" "Use-NetworkUsb" -Force -Option AllScope
+Set-Alias "use-ue" "Use-NetworkUsb" -Force -Option AllScope
+Set-Alias "sw-ue" "Use-NetworkUsb" -Force -Option AllScope
+Set-Alias "use-eth" "Use-NetworkEth" -Force -Option AllScope
+Set-Alias "sw-eth" "Use-NetworkEth" -Force -Option AllScope
+Set-Alias "use-re" "Use-NetworkEth" -Force -Option AllScope
+Set-Alias "sw-re" "Use-NetworkEth" -Force -Option AllScope
+Set-Alias "use-wifi" "Use-NetworkWifi" -Force -Option AllScope
+Set-Alias "sw-wifi" "Use-NetworkWifi" -Force -Option AllScope
+Set-Alias "use-wlan" "Use-NetworkWlan" -Force -Option AllScope
+Set-Alias "sw-wlan" "Use-NetworkWlan" -Force -Option AllScope
+Set-Alias "use-auto" "Use-NetworkAuto" -Force -Option AllScope
+Set-Alias "sw-auto" "Use-NetworkAuto" -Force -Option AllScope
 Set-Alias "cleansys" "Clean-System" -Force -Option AllScope
 Set-Alias "clearsys" "Clean-System" -Force -Option AllScope
 Set-Alias "sysclean" "Clean-System" -Force -Option AllScope

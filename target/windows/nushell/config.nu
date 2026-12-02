@@ -2449,4 +2449,29 @@ def update-network [] {
 	_ui_ok "Rede verificada com sucesso!"
 }
 alias upnet = update-network;
+
+def --wrapped net-switch [...args: string] {
+	let joined = ($args | str join " ")
+	let boot = "if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Switch-Network -ErrorAction SilentlyContinue) -and $env:SHELL_REPO_DIR -and (Test-Path -LiteralPath (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1'))) { . (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1') }"
+	^pwsh -NoProfile -ExecutionPolicy Bypass -Command $"($boot); Switch-Network ($joined)"
+}
+alias net-use = net-switch;
+alias nsw = net-switch;
+alias netsw = net-switch;
+alias nuse = net-switch;
+alias use-ue = net-switch ue;
+alias sw-ue = net-switch ue;
+alias use-usb = net-switch usb;
+alias sw-usb = net-switch usb;
+alias use-re = net-switch re;
+alias sw-re = net-switch re;
+alias use-eth = net-switch eth;
+alias sw-eth = net-switch eth;
+alias use-wlan = net-switch wlan;
+alias sw-wlan = net-switch wlan;
+alias use-wifi = net-switch wifi;
+alias sw-wifi = net-switch wifi;
+alias use-auto = net-switch auto;
+alias sw-auto = net-switch auto;
+
 def er [] { ek; es };
