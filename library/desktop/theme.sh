@@ -133,7 +133,7 @@ _propagate_session_theme_env() {
 ### ================================
 _desktop_apply_theme_context() {
 	local _gui_raw_de _gui_is_full_de _gui_uid _gui_proc _gtk_theme _qt_style _qt_platform
-	local _theme_env_dir _theme_stamp _default_cursor_paths _cursor_theme _cursor_size
+	local _theme_stamp _default_cursor_paths _cursor_theme _cursor_size
 	local _user_id _cursor_candidate _icon_dir
 	if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
 		_gui_raw_de="${_DETECTED_DESKTOP_ENV:-${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-${DESKTOP_SESSION:-}}}}"
@@ -191,16 +191,6 @@ _desktop_apply_theme_context() {
 		export ELECTRON_OZONE_PLATFORM_HINT="auto"
 		export _JAVA_AWT_WM_NONREPARENTING=1
 		export SAL_USE_VCLPLUGIN="gtk3"
-
-		_theme_env_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/environment.d"
-		_theme_stamp="${_SHELL_CACHE_DIR:-}/session_theme_propagated_${_DETECTED_DESKTOP_ENV:-default}"
-		if { [ -z "${_SHELL_CACHE_DIR:-}" ] || [ ! -f "${_theme_stamp}" ] || [ ! -f "${_theme_env_dir}/10-theme.conf" ]; } && command -v _propagate_session_theme_env > "/dev/null" 2>&1; then
-			_propagate_session_theme_env
-			if [ -n "${_SHELL_CACHE_DIR:-}" ]; then
-				[ -d "${_SHELL_CACHE_DIR}" ] || command mkdir -p "${_SHELL_CACHE_DIR}" 2> "/dev/null" || true
-				: >| "${_theme_stamp}" 2> "/dev/null" || true
-			fi
-		fi
 
 		_default_cursor_paths="${HOME}/.local/share/icons:${HOME}/.icons:/usr/local/share/icons:/usr/share/icons"
 		case ":${XCURSOR_PATH:-}:" in

@@ -21,7 +21,19 @@ _trim_string() {
 
 _calc_c_len() {
 	local _string="$1"
-	local _raw_length="${#_string}"
+	local _saved_lc_all=""
+	local _had_lc_all=0
+	if [ -n "${LC_ALL+x}" ]; then
+		_had_lc_all=1
+		_saved_lc_all="${LC_ALL}"
+	fi
+	export LC_ALL=C
+	local _byte_length="${#_string}"
+	if [ "${_had_lc_all}" -eq 1 ]; then
+		export LC_ALL="${_saved_lc_all}"
+	else
+		unset LC_ALL
+	fi
 
 	local _remaining_string="${_string}" _open_delimiter_count=0
 	while true; do
@@ -49,27 +61,7 @@ _calc_c_len() {
 		esac
 	done
 
-	local _utf8_extra=0
-	local _glyph
-	for _glyph in "" "" "" "" "" "" "" "" "" "󰊢" "" "" "🐡" "" "" "" "" "" "" "󰖨" "" "" "󰣆"; do
-		local _scan="${_string}"
-		local _weight=2
-		case "${_glyph}" in
-			"󰊢"|"🐡"|"󰖨"|""|""|"󰣆") _weight=3 ;;
-			*) _weight=2 ;;
-		esac
-		while true; do
-			case "${_scan}" in
-				*"${_glyph}"*)
-					_utf8_extra=$(( _utf8_extra + _weight ))
-					_scan="${_scan#*"${_glyph}"}"
-					;;
-				*) break ;;
-			esac
-		done
-	done
-
-	_c_bytes=$(( _raw_length + _utf8_extra - _open_delimiter_count - _close_delimiter_count - _escape_count ))
+	_c_bytes=$(( _byte_length - _open_delimiter_count - _close_delimiter_count - _escape_count ))
 }
 
 _update_prompt() {
@@ -268,6 +260,24 @@ _create_trigger() {
 }
 
 _create_trigger cd git got
+if command -v __zoxide_z > "/dev/null" 2>&1; then
+	unalias z 2> "/dev/null" || true
+	z() {
+		local _exit_code=0
+		__zoxide_z "$@" || _exit_code=$?
+		_update_prompt
+		return ${_exit_code}
+	}
+fi
+if command -v __zoxide_zi > "/dev/null" 2>&1; then
+	unalias zi 2> "/dev/null" || true
+	zi() {
+		local _exit_code=0
+		__zoxide_zi "$@" || _exit_code=$?
+		_update_prompt
+		return ${_exit_code}
+	}
+fi
 unalias : 2> "/dev/null" || true
 
 case "$-" in

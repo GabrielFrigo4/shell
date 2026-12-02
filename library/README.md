@@ -32,7 +32,7 @@ O dispatcher **`desktop.sh`** só é carregado pelo bootstrap (`shell.sh`, `inst
 
 - **Carregamento Direto (`library/desktop/`):**
     - **`desktop/detect.sh`**: Sondagem gráfica desacoplada de Desktop Environments (11 DEs), esquema Dark/Light (XDG Portal / D-Bus / GSettings / KDE), temas GTK/Qt, cursores e pipelines Wayland/X11.
-    - **`desktop/theme.sh`**: Propagação leve de tema de sessão (`_propagate_session_theme_env`) e aplicação contextual (`_desktop_apply_theme_context`) sem disparar o parse de `desktop/session.sh` no boot.
+    - **`desktop/theme.sh`**: Aplicação somente-leitura de tema em sessão (`_desktop_apply_theme_context`), além do propagador `_propagate_session_theme_env` reservado a `install.sh` e comandos explícitos de sessão (`session.sh`).
     - **`desktop/emacs.sh`**: Gerenciamento completo de socket/daemon Emacs (`EMACS_SOCKET_NAME`, `_emacs_*`, `emacs-*` e aliases `ek..esh`).
     - **`desktop/apps.sh`**: Restauração defensiva de cursor (`_restore_tty_cursor`), wrappers de editores TUI/GUI (`nvim`, `hx`, `micro`, `open-kate`..`open-zed`), aplicativos desktop e abridor inteligente (`open-smart` / `open` / `o`).
 - **Carregamento _Lazy_ (`library/desktop/`):**

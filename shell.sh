@@ -72,7 +72,6 @@ _shell_bootstrap() {
 	for _module in detect.sh ui.sh elevate.sh perms.sh path.sh; do
 		[ -f "${_SHELL_ROOT}/core/${_module}" ] && . "${_SHELL_ROOT}/core/${_module}"
 	done
-	command -v _self_heal_perms > "/dev/null" 2>&1 && _self_heal_perms "${_SHELL_ROOT}"
 	_ctx="${SHELL_CONTEXT:-desktop}"
 	for _module in "${_SHELL_ROOT}/library/"*.sh; do
 		case "${_module##*/}" in

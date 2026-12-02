@@ -16,7 +16,7 @@
 - **`elevate.sh`**:
     - Escalonamento defensivo de privilégios `_as_root` com precedência `root > doas > sudo`.
 - **`perms.sh`**:
-    - Auto-cura de permissões e governança Git (`_self_heal_perms` rápida no boot e `_install_repo_perms` completa no instalador), com suporte nativo a diretórios `.git` e arquivos gitlink de submódulos, preservando `0755` em entrypoints e `0644` nas bibliotecas.
+    - Governança de permissões e repositório Git (`_install_repo_perms` e `_self_heal_perms`) invocada durante `install.sh` e comandos de atualização, com suporte nativo a diretórios `.git` e arquivos gitlink de submódulos, preservando `0755` em entrypoints e `0644` nas bibliotecas sem mutar o ambiente no boot.
 - **`path.sh`**:
     - Manipulação determinística de `$PATH` (`path-front`, `path-back`, `path-dedup`) e lookup de binários sem forks (`_resolve_bin`, `_has_bin`).
 
