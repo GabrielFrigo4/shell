@@ -115,7 +115,7 @@ O instalador é **multi-shell automático**: ao ser executado, ele detecta os sh
 | Localização Canônica         | Escopo / Privilégios           |  Status & Recomendação   | Casos de Uso & Contexto                                                                               |
 | :--------------------------- | :----------------------------- | :----------------------: | :---------------------------------------------------------------------------------------------------- |
 | **`/usr/local/share/shell`** | Global / FHS (`root` / `sudo`) | 🟢 **Padrão de Sistema** | Estações de trabalho e servidores administrados onde `root` e admin compartilham o mesmo runtime.     |
-| **`~/.local/share/shell`**   | XDG Data (Rootless)            |    ⭐ **Recomendado**    | Ambientes rootless, Linux, FreeBSD, macOS e MSYS2 com isolamento completo de usuário.                 |
+| **`~/.local/share/shell`**   | XDG Data (Rootless)            |    ⭐ **Recomendado**    | Ambientes rootless, Linux, BSDs, macOS e MSYS2 com isolamento completo de usuário.                    |
 | **`~/.config/shell`**        | XDG Config (Rootless)          |  🔵 **Alternativa XDG**  | Usuários que preferem manter todas as configurações de ferramentas centralizadas sob `~/.config`.     |
 | **`~/.shell`**               | Home Direta (Clássico UNIX)    |  ⚪ **Fallback Legado**  | Servidores antigos, ambientes restritos sem suporte XDG ou preferência por dotdir na raiz da `$HOME`. |
 
