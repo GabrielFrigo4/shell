@@ -74,11 +74,6 @@ clean-system() {
 				_as_root apt autoremove --yes
 				_ui_sub "Limpando cache de pacotes baixados pelo apt..."
 				_as_root apt clean > "/dev/null" 2>&1 || true
-			elif command -v apt-get > "/dev/null" 2>&1; then
-				_ui_sub "Removendo pacotes órfãos via apt-get autoremove..."
-				_as_root apt-get autoremove --yes
-				_ui_sub "Limpando cache de pacotes baixados pelo apt-get..."
-				_as_root apt-get clean > "/dev/null" 2>&1 || true
 			fi
 			;;
 		fedora)
