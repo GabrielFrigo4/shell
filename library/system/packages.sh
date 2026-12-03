@@ -212,7 +212,7 @@ update-agy() {
 
 	if [ "${_mode}" = "status" ]; then
 		if [ "${_os}" = "freebsd" ]; then
-			_agy_ver="$(env "GODEBUG=${COMPAT_GODEBUG:-netdns=go}" "${_agy_bin}" --version 2> "/dev/null" | head -n 1 || true)"
+			_agy_ver="$(env "GODEBUG=${COMPAT_GODEBUG:-netdns=go,asyncpreemptoff=1}" "${_agy_bin}" --version 2> "/dev/null" | head -n 1 || true)"
 		else
 			_agy_ver="$("${_agy_bin}" --version 2> "/dev/null" | head -n 1 || true)"
 		fi
@@ -231,9 +231,9 @@ update-agy() {
 	_ui_step "Atualizando Antigravity CLI (${_agy_bin})..."
 	if [ "${_os}" = "freebsd" ]; then
 		if [ "${_need_root}" -eq 1 ]; then
-			_as_root env "GODEBUG=${COMPAT_GODEBUG:-netdns=go}" "${_agy_bin}" update || _ret=$?
+			_as_root env "GODEBUG=${COMPAT_GODEBUG:-netdns=go,asyncpreemptoff=1}" "${_agy_bin}" update || _ret=$?
 		else
-			env "GODEBUG=${COMPAT_GODEBUG:-netdns=go}" "${_agy_bin}" update || _ret=$?
+			env "GODEBUG=${COMPAT_GODEBUG:-netdns=go,asyncpreemptoff=1}" "${_agy_bin}" update || _ret=$?
 		fi
 	else
 		if [ "${_need_root}" -eq 1 ]; then

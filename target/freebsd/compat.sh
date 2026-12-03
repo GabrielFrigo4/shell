@@ -156,11 +156,11 @@ linux-compat() {
 		return 127
 	fi
 
-	local _compat_godebug="${COMPAT_GODEBUG:-netdns=go}"
-	local _compat_gomaxprocs="${COMPAT_GOMAXPROCS:-3}"
+	local _compat_godebug="${COMPAT_GODEBUG:-netdns=go,asyncpreemptoff=1}"
+	local _compat_gomaxprocs="${COMPAT_GOMAXPROCS:-2}"
 	local _compat_gogc="${COMPAT_GOGC:-100}"
 	local _compat_gomemlimit="${COMPAT_GOMEMLIMIT:-2GiB}"
-	local _compat_nice="${COMPAT_NICE:-4}"
+	local _compat_nice="${COMPAT_NICE:-0}"
 	local _compat_mem_limit="${COMPAT_MEM_LIMIT:-8g}"
 	local _cpu_list=""
 	_cpu_list="$(_compat_select_cpus "${_bin##*/}")"

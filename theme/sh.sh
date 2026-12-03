@@ -99,18 +99,20 @@ _update_prompt() {
 	local _pwd_len="${#_pwd}"
 	local _branch_len="${#_branch}"
 
-	local _prompt_limit="${PROMPT_BUFFER_LIMIT:-192}"
-	local _style="${PROMPT_STYLE:-pill}"
-	case "${_style}" in
-		micro) ;;
-		*) _style="pill" ;;
-	esac
-	[ "${_prompt_limit}" -lt 192 ] && _style="micro"
-
 	local _mode="pty"
 	if command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; then
 		_mode="tty"
 	fi
+
+	local _prompt_limit="${PROMPT_BUFFER_LIMIT:-192}"
+	local _style="${PROMPT_STYLE:-multi}"
+	[ "${_mode}" = "tty" ] && _style="${PROMPT_STYLE:-pill}"
+	case "${_style}" in
+		micro|pill) ;;
+		multi) [ "${_mode}" = "tty" ] && _style="pill" ;;
+		*) _style="pill" ;;
+	esac
+	[ "${_prompt_limit}" -lt 192 ] && _style="micro"
 
 	local _base_dir="${SHELL_REPO_DIR:-/usr/local/share/shell}"
 	if [ "${_mode}_${_style}" != "${_LOADED_PROMPT_STYLE_SH:-}" ]; then

@@ -81,7 +81,9 @@ _bhyve_ssh_prepare() {
 	_bhyve_ensure_linux "${_bhyve_vm}" "${_bhyve_ip}" "${_bhyve_user}" || return 1
 
 	_bhyve_target_dir=""
-	if [ -n "${BHYVE_LINUX_WORKDIR:-}" ]; then
+	if [ "${_bhyve_skip_pwd:-0}" -eq 1 ]; then
+		_bhyve_target_dir=""
+	elif [ -n "${BHYVE_LINUX_WORKDIR:-}" ]; then
 		_bhyve_base="${BHYVE_LINUX_WORKDIR%/}"
 		[ -z "${_bhyve_base}" ] && _bhyve_base="/"
 		case "${PWD}" in
@@ -133,7 +135,9 @@ _bhyve_ssh_prepare() {
 
 	_bhyve_path_prefix="${_bhyve_tty_env}${_bhyve_tty_term}export PATH=\"\${HOME}/.local/bin:\${HOME}/.gemini/antigravity-cli/bin:\${HOME}/.cargo/bin:\${PATH}\";"
 	_bhyve_cd_cmd=""
-	if [ -n "${_bhyve_target_dir}" ]; then
+	if [ "${_bhyve_skip_pwd:-0}" -eq 1 ]; then
+		_bhyve_cd_cmd="cd ~ 2> \"/dev/null\" || true; "
+	elif [ -n "${_bhyve_target_dir}" ]; then
 		_bhyve_quote_args "${_bhyve_target_dir}"
 		_bhyve_cd_cmd="cd -- ${_bhyve_quoted_args} 2> \"/dev/null\" || true; "
 	fi
@@ -142,11 +146,12 @@ _bhyve_ssh_prepare() {
 _bhyve_cleanup_vars() {
 	unset -v _bhyve_ip _bhyve_user _bhyve_vm _bhyve_target_dir _bhyve_tty \
 		_bhyve_tty_env _bhyve_ssh_opts _bhyve_tty_term _bhyve_path_prefix \
-		_bhyve_cd_cmd _bhyve_quoted_args
+		_bhyve_cd_cmd _bhyve_quoted_args _bhyve_skip_pwd
 }
 
 linux-host() {
 	[ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS SH_WORD_SPLIT 2> "/dev/null" || true
+	_bhyve_skip_pwd=0
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			--start|-s|start|up)
@@ -154,13 +159,22 @@ linux-host() {
 				local _start_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}"
 				local _start_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-${USER:-debian}}}"
 				local _start_vm="${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}"
-				_bhyve_ensure_linux "${_start_vm}" "${_start_ip}" "${_start_user}" || return 1
+				_bhyve_ensure_linux "${_start_vm}" "${_start_ip}" "${_start_user}" || { _bhyve_cleanup_vars; return 1; }
 				if [ "$#" -eq 0 ]; then
 					if command -v _ui_ok > "/dev/null" 2>&1; then
 						_ui_ok "VM ${_start_vm} iniciada e pronta para conexões!"
 					fi
+					_bhyve_cleanup_vars
 					return 0
 				fi
+				;;
+		esac
+	fi
+	if [ "$#" -gt 0 ]; then
+		case "$1" in
+			-|--login)
+				_bhyve_skip_pwd=1
+				[ "$#" -ge 1 ] && shift 1
 				;;
 		esac
 	fi

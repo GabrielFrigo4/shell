@@ -85,8 +85,17 @@ _hyp_ssh_connect() {
 		_ssh_opts="${_ssh_opts} -o SendEnv=LC_RAW_TTY -o SetEnv=LC_RAW_TTY=1"
 	fi
 
+	local _skip_pwd=0
+	if [ "$#" -gt 0 ]; then
+		case "$1" in
+			-|--login) _skip_pwd=1; [ "$#" -ge 1 ] && shift 1 ;;
+		esac
+	fi
+
 	local _cd_prefix=""
-	if [ "${_hyp_bhyve_sync_pwd:-0}" = "1" ]; then
+	if [ "${_skip_pwd}" -eq 1 ]; then
+		_cd_prefix="cd ~ 2> \"/dev/null\" || true; "
+	elif [ "${_hyp_bhyve_sync_pwd:-0}" = "1" ]; then
 		_cd_prefix="$(_hyp_bhyve_cd_prefix)"
 	fi
 

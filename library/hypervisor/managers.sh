@@ -113,6 +113,7 @@ linux() {
 				  --restart, -r, restart     Reinicia o Container ou a VM
 				  --status, -l, status       Exibe o status e listagem dos containers/VMs
 				  --console, console         Abre o console direto do container ou da VM
+				  -, --login                 Abre shell/comando direto no \$HOME da VM (estilo su -)
 				  ssh [...]                  Conecta via SSH ou executa comandos remotos
 				  [cmd...]                   Sem argumentos abre shell interativo; com argumentos executa
 				EOF

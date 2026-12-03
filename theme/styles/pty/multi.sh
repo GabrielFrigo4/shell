@@ -2,7 +2,60 @@
 ### PTY MULTI PROMPT THEME
 ### ================================
 
+_theme_raw_sgr() {
+	local _s="$1"
+	_s="${_s#\\\[}"
+	_s="${_s%\\\]}"
+	printf '%s' "${_s}"
+}
+
+_theme_layout() {
+	_trim_string "${_os_name}" 5 "~"
+	_os_name="${_trimmed}"
+
+	local _e="${_THEME_ESCAPE}"
+	local _newline="
+"
+	local _os_raw="$(_theme_raw_sgr "${_os_color}")"
+	local _git_frame=""
+	if [ -n "${_branch}" ]; then
+		local _indicator=""
+		[ -n "${_is_dirty}" ] && _indicator="${_e}[93m*"
+		_git_frame="─${_e}[91m󰊢 ${_e}[95m${_indicator}${_e}[90m"
+	fi
+
+	local _root_frame=""
+	if [ "${EUID:-${_THEME_UID:-1000}}" -eq 0 ]; then
+		_root_frame="─${_e}[91m ${_e}[95mroot${_e}[90m"
+	fi
+
+	local _line1="${_e}[90m┌─${_os_raw}${_os_icon}${_e}[95m${_os_name} ${_e}[94m ${_e}[95m${_shell_name}${_e}[90m─${_e}[93m ${_e}[96m${_e}[90m${_root_frame}${_git_frame}"
+	_fixed_string="\[${_line1}${_newline}${_e}[90m\]└─${_terminal_color}${_theme_color_reset} "
+}
+
 _theme_render() {
+	if [ "${_shell_name:-}" = "sh" ]; then
+		local _e="${_THEME_ESCAPE}"
+		local _newline="
+"
+		local _os_raw="$(_theme_raw_sgr "${_os_color}")"
+		local _git_info=""
+		if [ -n "${_branch}" ]; then
+			local _indicator=""
+			[ -n "${_is_dirty}" ] && _indicator="${_e}[93m*"
+			_git_info="─${_e}[91m󰊢 ${_e}[95m${_branch}${_indicator}${_e}[90m"
+		fi
+
+		local _root_info=""
+		if [ "${EUID:-${_THEME_UID:-1000}}" -eq 0 ]; then
+			_root_info="─${_e}[91m ${_e}[95mroot${_e}[90m"
+		fi
+
+		local _line1="${_e}[90m┌─${_os_raw}${_os_icon}${_e}[95m${_os_name} ${_e}[94m ${_e}[95m${_shell_name}${_e}[90m─${_e}[93m ${_e}[96m${_pwd}${_e}[90m${_root_info}${_git_info}"
+		PS1="\[${_line1}${_newline}${_e}[90m\]└─${_terminal_color}${_theme_color_reset} "
+		return 0
+	fi
+
 	local _delimiter="${_theme_color_delimiter}"
 	local _git_info=""
 	if [ -n "${_branch}" ]; then
