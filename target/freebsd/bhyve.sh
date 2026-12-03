@@ -146,6 +146,7 @@ _bhyve_cleanup_vars() {
 }
 
 linux-host() {
+	[ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS SH_WORD_SPLIT 2> "/dev/null" || true
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			--start|-s|start|up)
@@ -183,6 +184,7 @@ linux-host() {
 }
 
 agy-bhyve() {
+	[ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS SH_WORD_SPLIT 2> "/dev/null" || true
 	if ! _bhyve_ssh_prepare; then
 		_bhyve_cleanup_vars
 		return 1

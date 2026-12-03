@@ -61,6 +61,7 @@ _hyp_bhyve_cd_prefix() {
 }
 
 _hyp_ssh_connect() {
+	[ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS SH_WORD_SPLIT 2> "/dev/null" || true
 	local _user="$1"
 	local _host="$2"
 	[ "$#" -ge 2 ] && shift 2
