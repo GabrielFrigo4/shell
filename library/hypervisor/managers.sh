@@ -175,6 +175,8 @@ linux() {
 				;;
 		esac
 	else
+		local _hyp_bhyve_sync_pwd=0
+		[ "${_host_os}" = "freebsd" ] && _hyp_bhyve_sync_pwd=1
 		_vm_name="${LINUX_VM_NAME:-debian}"
 		_action="${1:-}"
 
@@ -227,14 +229,18 @@ linux() {
 				;;
 			ssh)
 				[ "$#" -ge 1 ] && shift 1
-				_lx_ip="${LINUX_HOST_IP:-}"
-				_lx_user="${LINUX_HOST_USER:-${USER:-debian}}"
-				if [ -z "${_lx_ip}" ]; then
-					_ui_err "LINUX_HOST_IP não configurado. Defina LINUX_HOST_IP para conectar via SSH."
-					return 1
+				if command -v linux-host > "/dev/null" 2>&1; then
+					linux-host "$@"
+				else
+					_lx_ip="${LINUX_HOST_IP:-}"
+					_lx_user="${LINUX_HOST_USER:-${USER:-debian}}"
+					if [ -z "${_lx_ip}" ]; then
+						_ui_err "LINUX_HOST_IP não configurado. Defina LINUX_HOST_IP para conectar via SSH."
+						return 1
+					fi
+					_hyp_bhyve_ensure_up "Linux" "${_vm_name}" "${_lx_ip}" "${_lx_user}"
+					_hyp_ssh_connect "${_lx_user}" "${_lx_ip}" "$@"
 				fi
-				_hyp_bhyve_ensure_up "Linux" "${_vm_name}" "${_lx_ip}" "${_lx_user}"
-				_hyp_ssh_connect "${_lx_user}" "${_lx_ip}" "$@"
 				;;
 			*)
 				if command -v linux-host > "/dev/null" 2>&1; then

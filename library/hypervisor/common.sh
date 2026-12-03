@@ -44,6 +44,22 @@ _hyp_resolve_kvm_ip() {
 	fi
 }
 
+_hyp_bhyve_cd_prefix() {
+	[ -n "${HOME:-}" ] || return 0
+	local _hyp_home="${HOME%/}"
+	case "${PWD}" in
+		"${_hyp_home}"|"${_hyp_home}/"*) ;;
+		*) return 0 ;;
+	esac
+	local _escaped_pwd="${PWD}"
+	case "${_escaped_pwd}" in
+		*"'"*)
+			_escaped_pwd="$(printf '%s' "${_escaped_pwd}" | sed "s/'/'\\\\''/g")"
+			;;
+	esac
+	printf "cd -- '%s' 2> \"/dev/null\" || true; " "${_escaped_pwd}"
+}
+
 _hyp_ssh_connect() {
 	local _user="$1"
 	local _host="$2"
@@ -68,12 +84,17 @@ _hyp_ssh_connect() {
 		_ssh_opts="${_ssh_opts} -o SendEnv=LC_RAW_TTY -o SetEnv=LC_RAW_TTY=1"
 	fi
 
+	local _cd_prefix=""
+	if [ "${_hyp_bhyve_sync_pwd:-0}" = "1" ]; then
+		_cd_prefix="$(_hyp_bhyve_cd_prefix)"
+	fi
+
 	if [ "$#" -gt 0 ]; then
 		# shellcheck disable=SC2086
-		ssh ${_ssh_opts} ${_tty} "${_user}@${_host}" "${_tty_env}$*"
+		ssh ${_ssh_opts} ${_tty} "${_user}@${_host}" "${_tty_env}${_cd_prefix}$*"
 	else
 		# shellcheck disable=SC2086
-		ssh ${_ssh_opts} -t "${_user}@${_host}" "${_tty_env}exec \${SHELL:-sh} -l"
+		ssh ${_ssh_opts} -t "${_user}@${_host}" "${_tty_env}${_cd_prefix}exec \${SHELL:-sh} -l"
 	fi
 }
 
@@ -139,6 +160,8 @@ _hyp_bhyve_dispatch() {
 	local _vm_user="$3"
 	local _vm_ip="$4"
 	local _action="${5:-}"
+	local _hyp_bhyve_sync_pwd=0
+	[ "$(_hyp_get_os)" = "freebsd" ] && _hyp_bhyve_sync_pwd=1
 	[ "$#" -ge 5 ] && shift 5
 
 	case "${_action}" in

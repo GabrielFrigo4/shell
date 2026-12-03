@@ -39,6 +39,27 @@ if not test -d "$PYTHONPYCACHEPREFIX"
     and chmod 0700 "$PYTHONPYCACHEPREFIX" 2>/dev/null
 end
 
+if not set -q JAVA_HOME; or test -z "$JAVA_HOME"
+    for _java_home in \
+        "/usr/local/openjdk25" \
+        "/usr/lib/jvm/java-25-openjdk-amd64" \
+        "/usr/lib/jvm/java-25-openjdk-arm64" \
+        "/usr/lib/jvm/java-25-openjdk" \
+        "/usr/lib/jvm/openjdk25" \
+        "/usr/local/jdk-25" \
+        "/usr/pkg/java/openjdk25" \
+        "/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home" \
+        "/usr/local/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home"
+        if test -d "$_java_home"
+            set -gx JAVA_HOME "$_java_home"
+            break
+        end
+    end
+end
+if set -q JAVA_HOME; and test -d "$JAVA_HOME/bin"; and not contains "$JAVA_HOME/bin" $PATH
+    set -gx PATH "$JAVA_HOME/bin" $PATH
+end
+
 ### --------------------------------
 ### MODULAR SUBSYSTEMS
 ### --------------------------------

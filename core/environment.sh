@@ -89,6 +89,34 @@ esac
 export PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"
 
 ### --------------------------------
+### JAVA RUNTIME ENVIRONMENT
+### --------------------------------
+if [ -z "${JAVA_HOME:-}" ]; then
+	for _java_home in \
+		"/usr/local/openjdk25" \
+		"/usr/lib/jvm/java-25-openjdk-amd64" \
+		"/usr/lib/jvm/java-25-openjdk-arm64" \
+		"/usr/lib/jvm/java-25-openjdk" \
+		"/usr/lib/jvm/openjdk25" \
+		"/usr/local/jdk-25" \
+		"/usr/pkg/java/openjdk25" \
+		"/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home" \
+		"/usr/local/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home"; do
+		if [ -d "${_java_home}" ]; then
+			export JAVA_HOME="${_java_home}"
+			break
+		fi
+	done
+	unset _java_home
+fi
+if [ -n "${JAVA_HOME:-}" ] && [ -d "${JAVA_HOME}/bin" ]; then
+	case ":${PATH}:" in
+		*":${JAVA_HOME}/bin:"*) ;;
+		*) export PATH="${JAVA_HOME}/bin:${PATH}" ;;
+	esac
+fi
+
+### --------------------------------
 ### AUTO-CORRECT SHELL
 ### --------------------------------
 _current_sh="${_DETECTED_SHELL:-}"

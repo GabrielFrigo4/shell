@@ -82,10 +82,19 @@ _bhyve_ssh_prepare() {
 
 	_bhyve_target_dir=""
 	if [ -n "${BHYVE_LINUX_WORKDIR:-}" ]; then
+		_bhyve_base="${BHYVE_LINUX_WORKDIR%/}"
+		[ -z "${_bhyve_base}" ] && _bhyve_base="/"
 		case "${PWD}" in
-			"${BHYVE_LINUX_WORKDIR}"|"${BHYVE_LINUX_WORKDIR}/"*) _bhyve_target_dir="${PWD}" ;;
+			"${_bhyve_base}"|"${_bhyve_base}/"*) _bhyve_target_dir="${PWD}" ;;
 			*) _bhyve_target_dir="${BHYVE_LINUX_WORKDIR}" ;;
 		esac
+		unset _bhyve_base
+	elif [ -n "${HOME:-}" ]; then
+		_bhyve_home="${HOME%/}"
+		case "${PWD}" in
+			"${_bhyve_home}"|"${_bhyve_home}/"*) _bhyve_target_dir="${PWD}" ;;
+		esac
+		unset _bhyve_home
 	fi
 
 	_bhyve_tty=""
@@ -126,7 +135,7 @@ _bhyve_ssh_prepare() {
 	_bhyve_cd_cmd=""
 	if [ -n "${_bhyve_target_dir}" ]; then
 		_bhyve_quote_args "${_bhyve_target_dir}"
-		_bhyve_cd_cmd="cd ${_bhyve_quoted_args} 2> \"/dev/null\" || true; "
+		_bhyve_cd_cmd="cd -- ${_bhyve_quoted_args} 2> \"/dev/null\" || true; "
 	fi
 }
 
