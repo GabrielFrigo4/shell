@@ -34,29 +34,31 @@ _vault_load_runtime() {
 
 if [ -f "${VAULT_DIR}/core/env.sh" ]; then
 	. "${VAULT_DIR}/core/env.sh"
-	vault_keys()        { _vault_load_runtime && vault_keys "$@"; }
-	vault_ssh_config()  { _vault_load_runtime && vault_ssh_config "$@"; }
-	vault_status()      { _vault_load_runtime && vault_status "$@"; }
-	vault_lock()        { _vault_load_runtime && vault_lock "$@"; }
-	vault_unlock()      { _vault_load_runtime && vault_unlock "$@"; }
-	vault_perms()       { _vault_load_runtime && vault_perms "$@"; }
-	vault_audit()       { _vault_load_runtime && vault_audit "$@"; }
-	vault_age_keygen()  { _vault_load_runtime && vault_age_keygen "$@"; }
-	vault_age_encrypt() { _vault_load_runtime && vault_age_encrypt "$@"; }
-	vault_age_decrypt() { _vault_load_runtime && vault_age_decrypt "$@"; }
-	vault_backup()      { _vault_load_runtime && vault_backup "$@"; }
+	if [ -z "${_VAULT_RUNTIME_LOADED:-}" ]; then
+		vault_keys()        { _vault_load_runtime && vault_keys "$@"; }
+		vault_ssh_config()  { _vault_load_runtime && vault_ssh_config "$@"; }
+		vault_status()      { _vault_load_runtime && vault_status "$@"; }
+		vault_lock()        { _vault_load_runtime && vault_lock "$@"; }
+		vault_unlock()      { _vault_load_runtime && vault_unlock "$@"; }
+		vault_perms()       { _vault_load_runtime && vault_perms "$@"; }
+		vault_audit()       { _vault_load_runtime && vault_audit "$@"; }
+		vault_age_keygen()  { _vault_load_runtime && vault_age_keygen "$@"; }
+		vault_age_encrypt() { _vault_load_runtime && vault_age_encrypt "$@"; }
+		vault_age_decrypt() { _vault_load_runtime && vault_age_decrypt "$@"; }
+		vault_backup()      { _vault_load_runtime && vault_backup "$@"; }
 
-	alias vault-keys=vault_keys 2> "/dev/null" || true
-	alias vault-ssh-config=vault_ssh_config 2> "/dev/null" || true
-	alias vault-status=vault_status 2> "/dev/null" || true
-	alias vault-lock=vault_lock 2> "/dev/null" || true
-	alias vault-unlock=vault_unlock 2> "/dev/null" || true
-	alias vault-perms=vault_perms 2> "/dev/null" || true
-	alias vault-audit=vault_audit 2> "/dev/null" || true
-	alias vault-age-keygen=vault_age_keygen 2> "/dev/null" || true
-	alias vault-age-encrypt=vault_age_encrypt 2> "/dev/null" || true
-	alias vault-age-decrypt=vault_age_decrypt 2> "/dev/null" || true
-	alias vault-backup=vault_backup 2> "/dev/null" || true
+		alias vault-keys=vault_keys 2> "/dev/null" || true
+		alias vault-ssh-config=vault_ssh_config 2> "/dev/null" || true
+		alias vault-status=vault_status 2> "/dev/null" || true
+		alias vault-lock=vault_lock 2> "/dev/null" || true
+		alias vault-unlock=vault_unlock 2> "/dev/null" || true
+		alias vault-perms=vault_perms 2> "/dev/null" || true
+		alias vault-audit=vault_audit 2> "/dev/null" || true
+		alias vault-age-keygen=vault_age_keygen 2> "/dev/null" || true
+		alias vault-age-encrypt=vault_age_encrypt 2> "/dev/null" || true
+		alias vault-age-decrypt=vault_age_decrypt 2> "/dev/null" || true
+		alias vault-backup=vault_backup 2> "/dev/null" || true
+	fi
 elif [ -f "${VAULT_DIR}/vault.sh" ]; then
 	. "${VAULT_DIR}/vault.sh"
 	_VAULT_RUNTIME_LOADED=1
@@ -173,6 +175,7 @@ update-vault() {
 	else
 		_rc_name="$(_detect_shell 2> "/dev/null" || echo "sh")"
 	fi
+	unset _VAULT_RUNTIME_LOADED
 	[ -f "${HOME}/.${_rc_name}rc" ] && . "${HOME}/.${_rc_name}rc" 2> "/dev/null" || true
 	unset _target _v_mode _arg _rc_name
 }
