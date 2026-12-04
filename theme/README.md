@@ -20,7 +20,7 @@ A renderização é desacoplada através de helpers compartilhados (`common/`), 
 | `styles/tty/single-mini.sh` | Layout TTY Single-Mini (1 linha ASCII compacto sem `user@host`: `(shell):[pasta] (branch*) $`)        |
 | `zsh.sh`                    | Entrypoint Zsh com proteção anti-injeção `_theme_ps1_*` + escape `%` (preserva glifos PUA)            |
 | `bash.sh`                   | Entrypoint Bash com proteção anti-injeção `_theme_ps1_*` + `promptvars`                               |
-| `ksh.sh`                    | Entrypoint Ksh (`pdksh`/`oksh`) com escapes hex `\x1b` (`_THEME_ESCAPE`) e delimitador `\x01\r`       |
+| `ksh.sh`                    | Entrypoint Ksh (`pdksh`/`oksh`) com escapes hex `\x1b` (`_THEME_ESCAPE`) e delimitadores `\[...\]`    |
 | `sh.sh`                     | Entrypoint e motor de buffer do FreeBSD `sh` (`_create_trigger cd git got` preservando `$_exit_code`) |
 
 ---
@@ -29,17 +29,17 @@ A renderização é desacoplada através de helpers compartilhados (`common/`), 
 
 O Universal Shell oferece **4 estilos no PTY** (`multi`, `multi-mini`, `single`, `single-mini`) e **2 estilos ASCII espelhados no TTY** (`single`, `single-mini`):
 
-### 1. PTY — `single` (1 Linha Normal — Cápsula Completa)
+### 1. PTY — `single` (1 Linha Normal — Cápsula Dupla)
 
-- **Visual:** ` 15.1  sh  operator  shell 󰊢 main*  `
-- **Descrição:** Cápsula gráfica única de 1 linha exibindo OS, shell, usuário (comum ou `root`), pasta e branch Git/Got, calibrada sem divisórias redundantes para preservar folga no buffer C do FreeBSD `sh`.
-- **Suporte:** Zsh, Bash, Ksh e **padrão no PTY do FreeBSD `sh`**.
+- **Visual:** ` 15.1  sh─ operator  shell 󰊢 main*  `
+- **Descrição:** Cápsula dupla de 1 linha ligada por traço (separando ambiente/shell de usuário/pasta/branch, em harmonia com `multi-mini`), calibrada para manter folga no buffer C do FreeBSD `sh`.
+- **Suporte:** Zsh, Bash, Ksh e FreeBSD `sh` (opt-in no PTY quando `PROMPT_BUFFER_LIMIT >= 192`; padrão no TTY bruto).
 
 ### 2. PTY — `single-mini` (1 Linha Mini — Cápsula Compacta)
 
 - **Visual:** ` 15.1  shell 󰊢 main*  `
 - **Descrição:** Versão reduzida da pílula de 1 linha que remove shell e nome de usuário para maximizar o espaço útil da pasta e branch; privilégios de `root` são sinalizados exclusivamente pelo chevron `` em vermelho.
-- **Suporte:** Zsh, Bash, Ksh e FreeBSD `sh` (auto-fallback em FreeBSD ≤ 13 ou `PROMPT_BUFFER_LIMIT < 192`).
+- **Suporte:** Zsh, Bash, Ksh e **padrão no PTY do FreeBSD `sh`** (também único estilo PTY quando FreeBSD ≤ 13 ou `PROMPT_BUFFER_LIMIT < 192`).
 
 ### 3. PTY — `multi` (Multilinha Normal — 3 Linhas Informativo)
 
@@ -56,7 +56,7 @@ O Universal Shell oferece **4 estilos no PTY** (`multi`, `multi-mini`, `single`,
     └─
     ```
 - **Descrição:** Prompt completo de 3 linhas com relógio, calendário, kernel, pasta, usuário e controle de versão.
-- **Suporte:** Padrão no PTY de Zsh e Bash (e Fish via `target/common/fish/prompt.fish`); também disponível em Ksh (degrada automaticamente para `single` no FreeBSD `sh` por limitação estrutural da `libedit`).
+- **Suporte:** Padrão no PTY de Zsh, Bash e Ksh (e Fish via `target/common/fish/prompt.fish`); degrada automaticamente para `single-mini` no PTY do FreeBSD `sh` por limitação estrutural da `libedit`.
 
 ### 4. PTY — `multi-mini` (Multilinha Mini — 2 Linhas em Árvore)
 
@@ -66,7 +66,7 @@ O Universal Shell oferece **4 estilos no PTY** (`multi`, `multi-mini`, `single`,
     └─
     ```
 - **Descrição:** Prompt multilinha compacto de 2 linhas em árvore, mantendo as cápsulas fechadas de OS, shell, diretório e branch (exibindo ` root` apenas sob privilégios elevados).
-- **Suporte:** Zsh, Bash e Ksh (degrada automaticamente para `single` no FreeBSD `sh` por limitação estrutural da `libedit`).
+- **Suporte:** Zsh, Bash e Ksh (degrada automaticamente para `single-mini` no PTY do FreeBSD `sh` por limitação estrutural da `libedit`).
 
 ### 5. TTY — `single` (ASCII Estruturado de 1 Linha)
 
@@ -95,8 +95,8 @@ export PROMPT_OS_COLOR="blue"
 
 1. **Fallback TTY & Cursor:** Se o terminal for um console puro (`_is_raw_tty`), os estilos `multi` e `multi-mini` comutam automaticamente para `single` (ASCII estruturado) e o prompt assegura cursor estático em bloco sólido (`\e%G\e[?16;238;0c` no Linux VT ou `\e[1 q` em PTYs via `$'\e'` / `printf '\x1b[1 q'`), prevenindo pisque e distorções cromáticas.
 2. **Proteção contra Injeção em `PS1`:** Zsh protege campos dinâmicos via `_theme_ps1_*` + escape `%` (`[[ -o promptsubst ]]`), preservando glifos PUA sem `\ue62a`; Bash valida `shopt -q promptvars` e referencia variáveis `_theme_ps1_*` sem reavaliação de nomes de diretórios/branches arbitrários.
-3. **OpenBSD `pdksh`/`oksh` & Triggers POSIX `sh`:** `ksh.sh` usa escapes hexadecimais `_THEME_ESCAPE` (`printf '\x1b'`, zero notação octal) e delimitador `\x01\r`; `sh.sh` usa `_create_trigger cd git got` preservando `$_exit_code` e evitando disparo duplo do hook `zoxide`.
-4. **Salvaguarda do FreeBSD `sh` (`libedit` estritamente 1 linha):** Como a `libedit` do FreeBSD assume `PS1` de linha única e reemite `\n` a partir da coluna 0 ao apagar o último caractere ou navegar no histórico, `theme/sh.sh` opera estritamente em 1 linha (`single` como padrão, degradando `multi`/`multi-mini` para `single`, e `single-mini` automaticamente quando `PROMPT_BUFFER_LIMIT < 192`).
+3. **OpenBSD `pdksh`/`oksh` & Triggers POSIX `sh`:** `ksh.sh` usa escapes hexadecimais `_THEME_ESCAPE` (`printf '\x1b'`, zero notação octal) e delimitadores `\[...\]` suportados nativamente por `dopprompt()` (compatíveis com redesenho multilinha após `prompt_skip`), com `multi` como padrão no PTY; `sh.sh` usa `_create_trigger cd git got` preservando `$_exit_code` e evitando disparo duplo do hook `zoxide`.
+4. **Salvaguarda do FreeBSD `sh` (`libedit` estritamente 1 linha):** Como a `libedit` do FreeBSD assume `PS1` de linha única em `re_putc()` e duplica linhas superiores a `\n` em redesenhos completos (`re_refresh` / `CC_REDISPLAY`), `theme/sh.sh` opera estritamente em 1 linha (`single-mini` como padrão no PTY e degradação de `multi`/`multi-mini`, `single` opt-in quando `PROMPT_BUFFER_LIMIT >= 192`, e `single` mantido no TTY bruto com fallback para `single-mini` se `PROMPT_BUFFER_LIMIT < 192`).
 5. **Desempenho Zero-I/O:** Leitura direta de `.git/HEAD` e `.got/head-ref` (fallback `got info`) e renderização 100% em memória garantem latência < 32ms (classificação ULTRA).
 
 Consulte a documentação completa em **[docs/THEMES.md](../docs/THEMES.md)**.

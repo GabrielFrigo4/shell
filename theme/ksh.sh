@@ -41,7 +41,8 @@ _ksh_prompt() {
 		_mode="tty"
 	fi
 
-	local _style="${PROMPT_STYLE:-single}"
+	local _style="${PROMPT_STYLE:-multi}"
+	[ "${_mode}" = "tty" ] && _style="${PROMPT_STYLE:-single}"
 	case "${_style}" in
 		single|single-mini) ;;
 		multi|multi-mini) [ "${_mode}" = "tty" ] && _style="single" ;;
@@ -115,14 +116,7 @@ _ksh_prompt() {
 	fi
 
 	if [ -n "${PS1:-}" ]; then
-		case "${KSH_VERSION:-}" in
-			*"PD KSH"*|*OKSH*|*MIRBSD*)
-				printf '%s\r%s' "${_THEME_KSH_DELIM}" "${PS1}"
-				;;
-			*)
-				printf '%s' "${PS1}"
-				;;
-		esac
+		printf '%s' "${PS1}"
 	fi
 }
 

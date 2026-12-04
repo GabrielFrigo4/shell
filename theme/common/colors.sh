@@ -7,14 +7,6 @@ if [ "${#_THEME_ESCAPE}" -ne 1 ]; then
 	_THEME_ESCAPE="$(printf '\x1b')"
 fi
 
-_THEME_KSH_DELIM=""
-if [ -n "${KSH_VERSION:-}" ]; then
-	_THEME_KSH_DELIM=$'\x01'
-	if [ "${#_THEME_KSH_DELIM}" -ne 1 ]; then
-		_THEME_KSH_DELIM="$(printf '\x01')"
-	fi
-fi
-
 _setup_colors() {
 	if [ -z "${_THEME_ESCAPE:-}" ] || [ "${#_THEME_ESCAPE}" -ne 1 ]; then
 		_THEME_ESCAPE=$'\e'
@@ -29,15 +21,6 @@ _setup_colors() {
 	if [ -n "${ZSH_VERSION:-}" ]; then
 		_theme_color_open="%{"
 		_theme_color_close="%}"
-	elif [ -n "${KSH_VERSION:-}" ]; then
-		if [ -z "${_THEME_KSH_DELIM:-}" ] || [ "${#_THEME_KSH_DELIM}" -ne 1 ]; then
-			_THEME_KSH_DELIM=$'\x01'
-			if [ "${#_THEME_KSH_DELIM}" -ne 1 ]; then
-				_THEME_KSH_DELIM="$(printf '\x01')"
-			fi
-		fi
-		_theme_color_open="${_THEME_KSH_DELIM}"
-		_theme_color_close="${_THEME_KSH_DELIM}"
 	fi
 
 	_theme_color_reset="${_theme_color_open}${_escape}[m${_theme_color_close}"

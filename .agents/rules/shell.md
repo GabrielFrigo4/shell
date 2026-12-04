@@ -22,7 +22,7 @@ Toda alteração de código, adição de alias, refatoração ou otimização no
     - O formato `$'\e...'` (`echo -n $'\e...'`) é o padrão primário adotado em Bash, Zsh e FreeBSD `sh`.
     - Para OpenBSD `ksh` (`pdksh`) e `Makefile` (onde `$'\e'` não é garantido), adote `printf '\x1b...'` como fallback POSIX portátil em notação hexadecimal (`_esc=$'\e'; [ "${#_esc}" -ne 1 ] && _esc="$(printf '\x1b')"`).
     - **Regra de Banimento de Octais:** É estritamente vedado o uso de escapes octais em código, scripts, Makefiles ou documentações; utilize exclusivamente `$'\e'` ou notação hexadecimal `\x1b`.
-- **Delimitadores de Largura Zero em Prompts:** No FreeBSD `sh` (`libedit`) e no Bash (`readline`), códigos ANSI dentro de `PS1` DEVEM estar entre `\[` e `\]` (ex: `_color_red="\[\e[1;91m\]"`). No Zsh, utilize `%{...%}`. No OpenBSD `ksh` (`pdksh`), delimite bytes invisíveis com `\x01` (`printf '\x01'`). Sem esses delimitadores, o editor de linha conta bytes ANSI como colunas visíveis, quebrando o cálculo de linhas e o cursor.
+- **Delimitadores de Largura Zero em Prompts:** No FreeBSD `sh` (`libedit`), Bash (`readline`) e OpenBSD `ksh` (`pdksh` via `dopprompt`), códigos ANSI dentro de `PS1` DEVEM estar entre `\[` e `\]` (ex: `_color_red="\[\e[1;91m\]"`), funcionando inclusive após `\n` em redesenhos multilinha no `ksh`. No Zsh, utilize `%{...%}`. Sem esses delimitadores, o editor de linha conta bytes ANSI como colunas visíveis, quebrando o cálculo de linhas e o cursor.
 - Recursos específicos do Zsh, Bash e Fish permanecem estritamente isolados em `zsh/`, `bash/` e `target/common/fish/`.
 
 ## 2. Programação Defensiva Obrigatória
