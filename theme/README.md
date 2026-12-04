@@ -8,39 +8,40 @@ Esta pasta gerencia a arquitetura modular de renderização de prompt e estilos 
 
 A renderização é desacoplada através de helpers compartilhados (`common/`), temas universais (`styles/pty/` e `styles/tty/`) e entrypoints nativos por interpretador:
 
-| Caminho               | Papel                                                                                                 |
-| :-------------------- | :---------------------------------------------------------------------------------------------------- |
-| `common/colors.sh`    | Paleta ANSI e `PROMPT_OS_COLOR` (`red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`)        |
-| `common/git.sh`       | Leitura zero-fork de `.git/HEAD` e `.got/head-ref` (com fallback `got info`)                          |
-| `styles/pty/pill.sh`  | Layout PTY Pill (1 linha com cápsula `...`)                                                         |
-| `styles/pty/micro.sh` | Layout PTY Micro (1 linha minimalista sem cápsula)                                                    |
-| `styles/pty/multi.sh` | Layout PTY Multi (3 linhas informativo)                                                               |
-| `styles/tty/pill.sh`  | Layout TTY Pill (1 linha ASCII estruturado)                                                           |
-| `styles/tty/micro.sh` | Layout TTY Micro (1 linha ASCII minimalista)                                                          |
-| `zsh.sh`              | Entrypoint Zsh com proteção anti-injeção `_theme_ps1_*` + escape `%` (preserva glifos PUA)            |
-| `bash.sh`             | Entrypoint Bash com proteção anti-injeção `_theme_ps1_*` + `promptvars`                               |
-| `ksh.sh`              | Entrypoint Ksh (`pdksh`/`oksh`) com escapes hex `\x1b` (`_THEME_ESCAPE`) e delimitador `\x01\r`       |
-| `sh.sh`               | Entrypoint e motor de buffer do FreeBSD `sh` (`_create_trigger cd git got` preservando `$_exit_code`) |
+| Caminho                     | Papel                                                                                                 |
+| :-------------------------- | :---------------------------------------------------------------------------------------------------- |
+| `common/colors.sh`          | Paleta ANSI e `PROMPT_OS_COLOR` (`red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`)        |
+| `common/git.sh`             | Leitura zero-fork de `.git/HEAD` e `.got/head-ref` (com fallback `got info`)                          |
+| `styles/pty/single.sh`      | Layout PTY Single (1 linha em cápsula completa com OS, shell, usuário, pasta e branch)                |
+| `styles/pty/single-mini.sh` | Layout PTY Single-Mini (1 linha em cápsula compacta sem shell e sem usuário; root só pela cor)        |
+| `styles/pty/multi.sh`       | Layout PTY Multi (3 linhas completo: relógio, data, kernel, usuário, pasta e branch)                  |
+| `styles/pty/multi-mini.sh`  | Layout PTY Multi-Mini (2 linhas compacto em árvore para `zsh`, `bash` e `ksh`)                        |
+| `styles/tty/single.sh`      | Layout TTY Single (1 linha ASCII estruturado: `user@host (shell):[pasta] (branch*) $`)                |
+| `styles/tty/single-mini.sh` | Layout TTY Single-Mini (1 linha ASCII compacto sem `user@host`: `(shell):[pasta] (branch*) $`)        |
+| `zsh.sh`                    | Entrypoint Zsh com proteção anti-injeção `_theme_ps1_*` + escape `%` (preserva glifos PUA)            |
+| `bash.sh`                   | Entrypoint Bash com proteção anti-injeção `_theme_ps1_*` + `promptvars`                               |
+| `ksh.sh`                    | Entrypoint Ksh (`pdksh`/`oksh`) com escapes hex `\x1b` (`_THEME_ESCAPE`) e delimitador `\x01\r`       |
+| `sh.sh`                     | Entrypoint e motor de buffer do FreeBSD `sh` (`_create_trigger cd git got` preservando `$_exit_code`) |
 
 ---
 
-## 🎨 Os 5 Temas Canônicos
+## 🎨 Matriz de Temas (2×2 no PTY + 2 no TTY)
 
-O Universal Shell oferece **5 variações visuais** distribuídas entre os modos PTY e TTY:
+O Universal Shell oferece **4 estilos no PTY** (`multi`, `multi-mini`, `single`, `single-mini`) e **2 estilos ASCII espelhados no TTY** (`single`, `single-mini`):
 
-### 1. PTY — `pill` (Pílula Gráfica de 1 Linha)
+### 1. PTY — `single` (1 Linha Normal — Cápsula Completa)
 
-- **Visual:** ` 15.1  zsh  shell  operator 󰊢 main*  `
-- **Descrição:** Layout compacto de 1 linha com cápsula inicial de sistema operacional e shell, diretório atual, usuário e branch Git/Got com indicador amarelo de dirty status.
-- **Suporte:** Zsh, Bash, Ksh e FreeBSD `sh` (padrão em FreeBSD 14+).
+- **Visual:** ` 15.1  sh   operator   shell  󰊢 main*  `
+- **Descrição:** Cápsula gráfica única de 1 linha exibindo OS, shell, usuário (comum ou `root`), pasta e branch Git/Got, calibrada sem divisórias redundantes para preservar folga no buffer C do FreeBSD `sh`.
+- **Suporte:** Zsh, Bash, Ksh e **padrão no PTY do FreeBSD `sh`**.
 
-### 2. PTY — `micro` (Minimalista Gráfico de 1 Linha)
+### 2. PTY — `single-mini` (1 Linha Mini — Cápsula Compacta)
 
-- **Visual:** ` 15.1  shell  operator 󰊢 main*  `
-- **Descrição:** Layout _streamlined_ ultra-leve de 1 linha com glifos diretos sem delimitadores de cápsula e sem identificador de shell redundante, maximizando o espaço horizontal útil.
-- **Suporte:** Zsh, Bash, Ksh e FreeBSD `sh` (padrão em FreeBSD ≤ 13 ou buffer < 192 bytes).
+- **Visual:** ` 15.1   shell  󰊢 main*  `
+- **Descrição:** Versão reduzida da pílula de 1 linha que remove shell e nome de usuário para maximizar o espaço útil da pasta e branch; privilégios de `root` são sinalizados exclusivamente pelo chevron `` em vermelho.
+- **Suporte:** Zsh, Bash, Ksh e FreeBSD `sh` (auto-fallback em FreeBSD ≤ 13 ou `PROMPT_BUFFER_LIMIT < 192`).
 
-### 3. PTY — `multi` (Multilinha Informativo de 3 Linhas)
+### 3. PTY — `multi` (Multilinha Normal — 3 Linhas Informativo)
 
 - **Visual (Linux):**
     ```text
@@ -54,38 +55,48 @@ O Universal Shell oferece **5 variações visuais** distribuídas entre os modos
     ┌── 22:30:15─ 17/09/26─ shell─  operator 󰊢 main*
     └─
     ```
-- **Descrição:** Prompt de 3 linhas com linhas guia de árvore, relógio, calendário, pasta, usuário e controle de versão, deixando a linha inferior limpa para comandos longos. Em sessões `root` no PTY, o ícone ` ` e o chevron `` ficam em vermelho enquanto o nome `root` assume magenta.
-- **Suporte:** Zsh, Bash e Ksh (e paridade em Fish via `target/common/fish/prompt.fish`). _Nota: intencionalmente indisponível no FreeBSD `sh` devido ao limite físico de 192B e bug de cursor multilinha da `libedit`._
+- **Descrição:** Prompt completo de 3 linhas com relógio, calendário, kernel, pasta, usuário e controle de versão.
+- **Suporte:** Padrão no PTY de Zsh e Bash (e Fish via `target/common/fish/prompt.fish`); também disponível em Ksh (degrada automaticamente para `single` no FreeBSD `sh` por limitação estrutural da `libedit`).
 
-### 4. TTY — `pill` (ASCII Estruturado de 1 Linha)
+### 4. PTY — `multi-mini` (Multilinha Mini — 2 Linhas em Árvore)
 
-- **Visual:** `operator@freebsd (zsh):[shell] (main*) $ `
-- **Descrição:** Prompt ASCII limpo e 100% negrito para consoles VGA, VT100 ou sessões seriais, destacando usuário (`root@host` e `#` em vermelho sob privilégios elevados), host, shell e branch entre delimitadores sem caracteres especiais.
+- **Visual:**
+    ```text
+    ┌─ 15.1  zsh─ shell─󰊢 main*
+    └─
+    ```
+- **Descrição:** Prompt multilinha compacto de 2 linhas em árvore, mantendo as cápsulas fechadas de OS, shell, diretório e branch (exibindo ` root` apenas sob privilégios elevados).
+- **Suporte:** Zsh, Bash e Ksh (degrada automaticamente para `single` no FreeBSD `sh` por limitação estrutural da `libedit`).
+
+### 5. TTY — `single` (ASCII Estruturado de 1 Linha)
+
+- **Visual:** `operator@freebsd (sh):[shell] (main*) $ `
+- **Descrição:** Prompt ASCII limpo em cores brilhantes para consoles VGA, VT100 ou sessões seriais, destacando usuário (`root@host` e `#` em vermelho sob privilégios elevados), host, shell e branch sem caracteres especiais.
 - **Suporte:** Zsh, Bash, Ksh e FreeBSD `sh` (padrão em consoles puros).
 
-### 5. TTY — `micro` (ASCII Minimalista de 1 Linha)
+### 6. TTY — `single-mini` (ASCII Compacto de 1 Linha)
 
-- **Visual:** `operator@freebsd:shell (main*) $ `
-- **Descrição:** Prompt ASCII de máxima densidade, eliminando o nome do shell e os colchetes para reduzir o consumo de colunas no terminal de emergência.
+- **Visual:** `(sh):[shell] (main*) $ `
+- **Descrição:** Espelho minimalista do `single` no console bruto: remove `user@host` preservando o identificador do shell, pasta e branch, e sinaliza `root` apenas pelo `#` em vermelho.
 - **Suporte:** Zsh, Bash, Ksh e FreeBSD `sh`.
 
 ---
 
 ## ⚡ Configuração Dinâmica & Segurança
 
-Para alternar entre os temas, exporte `PROMPT_STYLE` (`pill`, `micro`, `multi`) ou `PROMPT_OS_COLOR` (`red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`):
+Para alternar entre os temas, exporte `PROMPT_STYLE` (`multi`, `multi-mini`, `single`, `single-mini`) ou `PROMPT_OS_COLOR` (`red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`):
 
 ```sh
-export PROMPT_STYLE="pill"
+export PROMPT_STYLE="multi-mini"
 export PROMPT_OS_COLOR="blue"
 ```
 
 ### Regras de Auto-Fallback & Invariantes:
 
-1. **Fallback TTY & Cursor:** Se o terminal for um console puro (`_is_raw_tty`), o estilo `multi` comuta automaticamente para `pill` (ASCII estruturado) e o prompt assegura cursor estático em bloco sólido (`\e%G\e[?16;238;0c` no Linux VT ou `\e[1 q` em PTYs via `$'\e'` / `printf '\x1b[1 q'`), prevenindo pisque e distorções cromáticas.
+1. **Fallback TTY & Cursor:** Se o terminal for um console puro (`_is_raw_tty`), os estilos `multi` e `multi-mini` comutam automaticamente para `single` (ASCII estruturado) e o prompt assegura cursor estático em bloco sólido (`\e%G\e[?16;238;0c` no Linux VT ou `\e[1 q` em PTYs via `$'\e'` / `printf '\x1b[1 q'`), prevenindo pisque e distorções cromáticas.
 2. **Proteção contra Injeção em `PS1`:** Zsh protege campos dinâmicos via `_theme_ps1_*` + escape `%` (`[[ -o promptsubst ]]`), preservando glifos PUA sem `\ue62a`; Bash valida `shopt -q promptvars` e referencia variáveis `_theme_ps1_*` sem reavaliação de nomes de diretórios/branches arbitrários.
 3. **OpenBSD `pdksh`/`oksh` & Triggers POSIX `sh`:** `ksh.sh` usa escapes hexadecimais `_THEME_ESCAPE` (`printf '\x1b'`, zero notação octal) e delimitador `\x01\r`; `sh.sh` usa `_create_trigger cd git got` preservando `$_exit_code` e evitando disparo duplo do hook `zoxide`.
-4. **Salvaguarda do FreeBSD `sh`:** No `sh`, o estilo `multi` comuta automaticamente para `pill` para proteger o buffer estático de 192 bytes. Se `PROMPT_BUFFER_LIMIT < 192`, comuta automaticamente para `micro`.
+4. **Salvaguarda do FreeBSD `sh` (`libedit` estritamente 1 linha):** Como a `libedit` do FreeBSD assume `PS1` de linha única e reemite `\n` a partir da coluna 0 ao apagar o último caractere ou navegar no histórico, `theme/sh.sh` opera estritamente em 1 linha (`single` como padrão, degradando `multi`/`multi-mini` para `single`, e `single-mini` automaticamente quando `PROMPT_BUFFER_LIMIT < 192`).
 5. **Desempenho Zero-I/O:** Leitura direta de `.git/HEAD` e `.got/head-ref` (fallback `got info`) e renderização 100% em memória garantem latência < 32ms (classificação ULTRA).
 
 Consulte a documentação completa em **[docs/THEMES.md](../docs/THEMES.md)**.

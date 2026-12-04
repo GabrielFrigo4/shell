@@ -45,11 +45,11 @@ _update_prompt() {
 	fi
 
 	local _style="${PROMPT_STYLE:-multi}"
-	[ "${_mode}" = "tty" ] && _style="${PROMPT_STYLE:-pill}"
+	[ "${_mode}" = "tty" ] && _style="${PROMPT_STYLE:-single}"
 	case "${_style}" in
-		micro|pill) ;;
-		multi) [ "${_mode}" = "tty" ] && _style="pill" ;;
-		*) _style="pill" ;;
+		single|single-mini) ;;
+		multi|multi-mini) [ "${_mode}" = "tty" ] && _style="single" ;;
+		*) _style="single" ;;
 	esac
 
 	local _os_color

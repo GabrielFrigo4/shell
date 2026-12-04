@@ -105,14 +105,13 @@ _update_prompt() {
 	fi
 
 	local _prompt_limit="${PROMPT_BUFFER_LIMIT:-192}"
-	local _style="${PROMPT_STYLE:-multi}"
-	[ "${_mode}" = "tty" ] && _style="${PROMPT_STYLE:-pill}"
+	local _style="${PROMPT_STYLE:-single}"
 	case "${_style}" in
-		micro|pill) ;;
-		multi) [ "${_mode}" = "tty" ] && _style="pill" ;;
-		*) _style="pill" ;;
+		single|single-mini) ;;
+		multi|multi-mini) _style="single" ;;
+		*) _style="single" ;;
 	esac
-	[ "${_prompt_limit}" -lt 192 ] && _style="micro"
+	[ "${_prompt_limit}" -lt 192 ] && _style="single-mini"
 
 	local _base_dir="${SHELL_REPO_DIR:-/usr/local/share/shell}"
 	if [ "${_mode}_${_style}" != "${_LOADED_PROMPT_STYLE_SH:-}" ]; then

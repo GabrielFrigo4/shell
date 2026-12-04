@@ -58,6 +58,8 @@ if [ -t 0 ] && [ -t 1 ]; then
 			bind "\e[1;2D" ed-prev-word 2> "/dev/null" || true
 			bind "\e[c" em-next-word 2> "/dev/null" || true
 			bind "\e[d" ed-prev-word 2> "/dev/null" || true
+			bind "\eOc" em-next-word 2> "/dev/null" || true
+			bind "\eOd" ed-prev-word 2> "/dev/null" || true
 
 			bind "^U" em-kill-line 2> "/dev/null" || true
 			bind "^K" ed-kill-line 2> "/dev/null" || true

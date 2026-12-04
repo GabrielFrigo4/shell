@@ -39,18 +39,3 @@ if [ -z "${SHELL_INIT:-}" ]; then
 		unset SHELL_TARGET
 	fi
 fi
-
-if [ -t 0 ] && [ -t 1 ]; then
-	case "$-" in
-		*i*)
-			if command -v bind > "/dev/null" 2>&1 && (bind -e) > "/dev/null" 2>&1; then
-				bind "\e[1;5C" em-next-word 2> "/dev/null" || true
-				bind "\e[1;5D" ed-prev-word 2> "/dev/null" || true
-				bind "\e[5C" em-next-word 2> "/dev/null" || true
-				bind "\e[5D" ed-prev-word 2> "/dev/null" || true
-				bind "\eOc" em-next-word 2> "/dev/null" || true
-				bind "\eOd" ed-prev-word 2> "/dev/null" || true
-			fi
-			;;
-	esac
-fi

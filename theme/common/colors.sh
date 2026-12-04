@@ -40,7 +40,7 @@ _setup_colors() {
 		_theme_color_close="${_THEME_KSH_DELIM}"
 	fi
 
-	_theme_color_reset="${_theme_color_open}${_escape}[0m${_theme_color_close}"
+	_theme_color_reset="${_theme_color_open}${_escape}[m${_theme_color_close}"
 	_theme_color_bold="${_theme_color_open}${_escape}[1m${_theme_color_close}"
 	_theme_color_delimiter="${_theme_color_open}${_escape}[90m${_theme_color_close}"
 
