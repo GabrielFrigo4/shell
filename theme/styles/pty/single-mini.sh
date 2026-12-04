@@ -3,9 +3,6 @@
 ### ================================
 
 _theme_layout() {
-	_trim_string "${_os_name}" 5 "~"
-	_os_name="${_trimmed}"
-
 	local _git_frame_string=""
 	local _indicator=""
 	if [ -n "${_branch}" ]; then
@@ -13,10 +10,7 @@ _theme_layout() {
 		_git_frame_string=" ${_theme_color_red}󰊢 ${_theme_color_magenta}${_indicator}"
 	fi
 
-	local _sub_info=""
-	[ -n "${_subsystem:-}" ] && _sub_info=" ${_theme_color_blue} ${_theme_color_magenta}${_subsystem}"
-
-	_fixed_string="${_theme_color_delimiter}${_os_color}${_os_icon}${_theme_color_magenta}${_os_name}${_sub_info} ${_theme_color_yellow} ${_theme_color_cyan}${_git_frame_string}${_theme_color_delimiter} ${_terminal_color}${_theme_color_reset} "
+	_fixed_string="${_theme_color_blue} ${_theme_color_magenta}${_shell_name} ${_theme_color_yellow} ${_theme_color_cyan}${_git_frame_string} ${_terminal_color}${_theme_color_reset} "
 }
 
 _theme_render() {
@@ -27,10 +21,7 @@ _theme_render() {
 		_git_info=" ${_theme_color_red}󰊢 ${_theme_color_magenta}${_branch}${_indicator}"
 	fi
 
-	local _sub_info=""
-	[ -n "${_subsystem:-}" ] && _sub_info=" ${_theme_color_blue} ${_theme_color_magenta}${_subsystem}"
-
-	PS1="${_theme_color_delimiter}${_os_color}${_os_icon}${_theme_color_magenta}${_os_name}${_sub_info} ${_theme_color_yellow} ${_theme_color_cyan}${_pwd}${_git_info}${_theme_color_delimiter} ${_terminal_color}${_theme_color_reset} "
+	PS1="${_theme_color_blue} ${_theme_color_magenta}${_shell_name} ${_theme_color_yellow} ${_theme_color_cyan}${_pwd}${_git_info} ${_terminal_color}${_theme_color_reset} "
 	[ -n "${ZSH_VERSION:-}" ] && export PROMPT="${PS1}"
 	return 0
 }

@@ -18,7 +18,7 @@ user@hostname:~/projects/myapp (main*) $
     - Usuário comum: Exibido em verde brilhante (`_theme_color_green`).
     - Usuário `root`:
         - No console puro TTY: `root@host` (`_user_color`) e `#` (`_prompt_symbol_color`) destacados em vermelho.
-        - Nos temas PTY (`single`, `single-mini`, `multi`, `multi-mini`): ícone ` ` (`_user_icon_color`) e chevron `` (`_terminal_color`) destacados em vermelho de alerta quando exibido usuário (`single`, `multi` e `multi-mini`), enquanto o nome `root` assume magenta (`_theme_color_magenta`); no `single-mini` (sem usuário), apenas `` muda para vermelho.
+        - Nos temas PTY (`single`, `single-mini`): apenas o chevron `` (`_terminal_color`) muda para vermelho de alerta (ambos ocultam o nome de usuário normal para manter a linha enxuta); em `multi` e `multi-mini`, o ícone ` ` (`_user_icon_color`) e o chevron `` ficam vermelhos enquanto `root` assume magenta (`_theme_color_magenta`).
 2. **Diretório Atual (`PWD`):**
     - Diretórios abreviados com base no `$HOME` (`~`).
     - Cores de contraste para rápida localização do caminho.
@@ -54,8 +54,8 @@ A variável `PROMPT_OS_COLOR` aceita exatamente **7 cores ANSI** (`red`, `green`
 - No PTY:
     - **`multi` (padrão):** Prompt informativo de 3 linhas com relógio, calendário, pasta, usuário e branch Git/Got.
     - **`multi-mini`:** Prompt compacto de 2 linhas em árvore (`┌─OS shell─pasta─branch*` + `└─`).
-    - **`single`:** Prompt de 1 linha em cápsula dupla ligada por traço (`OS shell─user pasta branch* `).
-    - **`single-mini`:** Prompt de 1 linha em cápsula compacta sem shell/usuário (`OS pasta branch* `), destacando `root` pela cor vermelha de ``.
+    - **`single`:** Prompt de 1 linha com cápsula de ambiente à esquerda e corpo aberto perto do cursor (`OS [kernel]  shell  pasta 󰊢 branch* `), omitindo usuário comum e destacando `root` pela cor vermelha de ``.
+    - **`single-mini`:** Prompt de 1 linha em tipografia pura sem cápsulas (` shell  pasta 󰊢 branch* `), destacando `root` pela cor vermelha de ``.
 - No TTY: Comutação automática para `single` (`user@host (shell):[pasta] (branch*) $`) ou `single-mini` (`(shell):[pasta] (branch*) $`) em ASCII puro.
 - Renderização de cores através de `%F{color}...%f` e escapes isolados em `%{...%}`, vinculados ao ciclo `add-zsh-hook precmd _update_prompt`.
 
@@ -80,12 +80,12 @@ A variável `PROMPT_OS_COLOR` aceita exatamente **7 cores ANSI** (`red`, `green`
 
 - **Linha de Base FreeBSD 14+/15+ (`sh`):** Suporta expansão de parâmetros no `$PS1`/`$PS2` (`$VAR`, `${VAR}`, `$?`, `$$`) e sequências ANSI canônicas.
 - **Teto Físico de Memória (`PROMPTLEN = 192`):** O parser em C do FreeBSD (`bin/sh/parser.c`) aloca um buffer estático de 192 bytes sem alocação dinâmica no heap (`malloc`). Qualquer prompt acima de 191 bytes é truncado pelo sistema.
-- **Peculiaridades da `libedit` (Estritamente 1 Linha):** Em `contrib/libedit/prompt.c`, `prompt_print()` envia caracteres fora de `\001...\001` via `re_putc()` (que não incrementa `cur->v` em `\n`), fazendo a `libedit` tratar o `PS1` como linha única (`p_pos.v == 0`) e duplicar linhas superiores em qualquer redesenho completo (`re_refresh` / `CC_REDISPLAY`, como `Backspace` até o início ou navegação de histórico). Por isso, `theme/sh.sh` restringe o FreeBSD `sh` a layouts de 1 linha (`single-mini` / `single`), degradando `multi`/`multi-mini` para `single-mini` no PTY e `single` no TTY.
+- **Peculiaridades da `libedit` (Estritamente 1 Linha):** Em `contrib/libedit/prompt.c`, `prompt_print()` envia caracteres fora de `\001...\001` via `re_putc()` (que não incrementa `cur->v` em `\n`), fazendo a `libedit` tratar o `PS1` como linha única (`p_pos.v == 0`) e duplicar linhas superiores em qualquer redesenho completo (`re_refresh` / `CC_REDISPLAY`, como `Backspace` até o início ou navegação de histórico). Por isso, `theme/sh.sh` restringe o FreeBSD `sh` a layouts de 1 linha (`single` / `single-mini`), degradando `multi`/`multi-mini` para `single` quando `$PROMPT_BUFFER_LIMIT >= 192` e para `single-mini` quando `< 192`.
 - **Decisão Arquitetural Upstream:** Os mantenedores do FreeBSD rejeitam intencionalmente parsers reentrantes e hooks arbitrários (`PROMPT_COMMAND`) para preservar a segurança contra injeção de comandos e manter a estabilidade no _single-user mode_.
-- **Estilos Gráficos no PTY (`! _is_raw_tty`):** Suporta os 2 layouts de linha única via `$PROMPT_STYLE` (degradando `multi` e `multi-mini` para `single-mini`):
-    - **Single-Mini (`single-mini` — padrão universal no PTY e obrigatório quando `$PROMPT_BUFFER_LIMIT < 192`):** Cápsula compacta sem shell e sem usuário (` 15.1  pasta 󰊢 branch* `), sinalizando `root` pela cor vermelha de `` e oferecendo folga máxima tanto no buffer de 128 bytes (FreeBSD <= 13) quanto no de 192 bytes (FreeBSD 14+/15+).
-    - **Single (`single` — opt-in no PTY do FreeBSD 14+/15+ quando `$PROMPT_BUFFER_LIMIT >= 192`):** Cápsula dupla em 1 linha (` 15.1  sh─ operator  pasta 󰊢 branch* `), mantendo o usuário visível tanto normal quanto `root` com folga confortável no buffer de 192 bytes.
-- **Motor de Orçamento Dinâmico de Buffer (Proteção 360°):** Em vez de limites fixos, calcula em tempo real via aritmética nativa POSIX (`export LC_ALL=C` em `_calc_c_len` com restauração imediata do locale anterior, obtendo o comprimento exato em bytes UTF-8 sem fork nem tabela fixa de glifos) o espaço exato disponível no buffer `ps[PROMPTLEN]`. Aplica travas defensivas de entrada no usuário (`${#_user} <= 10` em `single` PTY / `<= 14` em `single` TTY), hostname (`<= 12`) e versão do SO (`<= 5`), deduzindo seus custos exatos e alocando a sobra inteligentemente entre pasta e branch. **Decisão intencional:** manter paridade visual completa (`single`/`single-mini` com Nerd Fonts + branch Git/Got) também em `/bin/sh` no FreeBSD PTY, sem rebaixamento para ASCII fora do console bruto.
+- **Estilos Gráficos no PTY (`! _is_raw_tty`):** Suporta os 2 layouts de linha única via `$PROMPT_STYLE` (degradando `multi` e `multi-mini` para `single` quando `$PROMPT_BUFFER_LIMIT >= 192` ou `single-mini` quando `< 192`):
+    - **Single (`single` — padrão universal no PTY em FreeBSD 14+/15+ quando `$PROMPT_BUFFER_LIMIT >= 192`):** Cápsula de ambiente à esquerda (` 15.1  sh`) + corpo aberto (` pasta 󰊢 branch* `), com +56 bytes livres mesmo em `main*` no buffer de 192 bytes e sinalização de `root` pela cor vermelha de ``.
+    - **Single-Mini (`single-mini` — ultra-compacto opt-in ou obrigatório quando `$PROMPT_BUFFER_LIMIT < 192`):** Tipografia pura sem cápsulas e sem SO (` sh  pasta 󰊢 branch* `), oferecendo +35 bytes livres mesmo no buffer antigo de 128 bytes (FreeBSD <= 13).
+- **Motor de Orçamento Dinâmico de Buffer (Proteção 360°):** Em vez de limites fixos, calcula em tempo real via aritmética nativa POSIX (`export LC_ALL=C` em `_calc_c_len` com restauração imediata do locale anterior, obtendo o comprimento exato em bytes UTF-8 sem fork nem tabela fixa de glifos) o espaço exato disponível no buffer `ps[PROMPTLEN]`. Aplica travas defensivas de entrada no usuário (`${#_user} <= 14` em `single` TTY), hostname (`<= 12`), kernel (`<= 8`) e versão do SO (`<= 5`), deduzindo seus custos exatos e alocando a sobra inteligentemente entre pasta e branch. **Decisão intencional:** manter paridade visual completa (`single`/`single-mini` com Nerd Fonts + branch Git/Got) também em `/bin/sh` no FreeBSD PTY, sem rebaixamento para ASCII fora do console bruto.
 - **Fallback TTY ASCII (`_is_raw_tty`):** No console puro `vt`/`syscons`, comuta para `single` (`operator@freebsd (sh):[pasta] (main*) $`) ou `single-mini` (`(sh):[pasta] (main*) $`) em cores ANSI brilhantes (`theme/common/colors.sh`), utilizando reset curto ECMA-48 `\e[m` e operando dentro de 128/192 bytes com zero forks no PTY.
 - **Triggers de Precisão (`cd`, `z`, `zi`, `git`, `got`):** Atualização do status Git/Got e integração com `zoxide` através de wrappers (`cd`, `z`, `zi`, `git`, `got`) que preservam estritamente o exit code (`$_exit_code`) do comando executado e evitam disparo duplo do hook de `zoxide` (`__zoxide_hook` / `_zoxide_sh_oldpwd`).
 
@@ -114,23 +114,23 @@ Medição auditada no buffer estático `char ps[PROMPTLEN]` do FreeBSD `sh` (`bi
 
 | Layout            |       Teto Físico (`PROMPTLEN`)        | Cenário de Uso                   | Ocupação Real em C (`ps[]`) | Espaço Livre (Headroom) | Estado do Motor  |
 | :---------------- | :------------------------------------: | :------------------------------- | :-------------------------: | :---------------------: | :--------------- |
-| **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | 🏠 Sem Git (`~`)                 |        **142 bytes**        |      **+50 bytes**      | 🟢 Sem podas     |
-| **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | 📁 Sem Git (`shell`)             |        **146 bytes**        |      **+46 bytes**      | 🟢 Sem podas     |
+| **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | 🏠 Sem Git (`~`)                 |        **100 bytes**        |      **+92 bytes**      | 🟢 Sem podas     |
+| **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | 📁 Sem Git (`shell`)             |        **104 bytes**        |      **+88 bytes**      | 🟢 Sem podas     |
 | **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | 📁 Sem Git (pasta longa)         |        **190 bytes**        |      **+2 bytes**       | 🟢 Podada suave  |
-| **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | 🌿 Git Limpo (`main`)            |        **170 bytes**        |      **+22 bytes**      | 🟢 Sem podas     |
-| **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | ⚡ Git Modificado (`main*`)      |        **178 bytes**        |      **+14 bytes**      | 🟢 Sem podas     |
+| **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | 🌿 Git Limpo (`main`)            |        **128 bytes**        |      **+64 bytes**      | 🟢 Sem podas     |
+| **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | ⚡ Git Modificado (`main*`)      |        **136 bytes**        |      **+56 bytes**      | 🟢 Sem podas     |
 | **`single`**      |     **192 bytes** _(FreeBSD 14+)_      | 🚀 Branch Longa (`feature/...*`) |        **190 bytes**        |      **+2 bytes**       | 🟢 Podada suave  |
 |                   |                                        |                                  |                             |                         |                  |
-| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 🏠 Sem Git (`~`)                 |        **79 bytes**         |      **+49 bytes**      | 🟢 Sem podas     |
-| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 📁 Sem Git (`shell`)             |        **83 bytes**         |      **+45 bytes**      | 🟢 Sem podas     |
-| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 📁 Sem Git (pasta longa)         |        **107 bytes**        |      **+21 bytes**      | 🟢 Podada suave  |
-| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 🌿 Git Limpo (`main`)            |        **107 bytes**        |      **+21 bytes**      | 🟢 Sem podas     |
-| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | ⚡ Git Modificado (`main*`)      |        **115 bytes**        |      **+13 bytes**      | 🟢 Sem podas     |
+| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 🏠 Sem Git (`~`)                 |        **57 bytes**         |      **+71 bytes**      | 🟢 Sem podas     |
+| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 📁 Sem Git (`shell`)             |        **61 bytes**         |      **+67 bytes**      | 🟢 Sem podas     |
+| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 📁 Sem Git (pasta longa)         |        **126 bytes**        |      **+2 bytes**       | 🟢 Podada suave  |
+| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 🌿 Git Limpo (`main`)            |        **85 bytes**         |      **+43 bytes**      | 🟢 Sem podas     |
+| **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | ⚡ Git Modificado (`main*`)      |        **93 bytes**         |      **+35 bytes**      | 🟢 Sem podas     |
 | **`single-mini`** |    **128 bytes** _(FreeBSD <= 13)_     | 🚀 Branch Longa (`feature/...*`) |        **126 bytes**        |      **+2 bytes**       | 🟢 Podada suave  |
 |                   |                                        |                                  |                             |                         |                  |
-| **`single-mini`** | **192 bytes** _(FreeBSD 14+ opcional)_ | 🏠 Sem Git (`~`)                 |        **79 bytes**         |     **+113 bytes**      | 🚀 Folga massiva |
-| **`single-mini`** | **192 bytes** _(FreeBSD 14+ opcional)_ | 🌿 Git Limpo (`main`)            |        **107 bytes**        |      **+85 bytes**      | 🚀 Folga massiva |
-| **`single-mini`** | **192 bytes** _(FreeBSD 14+ opcional)_ | ⚡ Git Modificado (`main*`)      |        **115 bytes**        |      **+77 bytes**      | 🚀 Folga massiva |
+| **`single-mini`** | **192 bytes** _(FreeBSD 14+ opcional)_ | 🏠 Sem Git (`~`)                 |        **57 bytes**         |     **+135 bytes**      | 🚀 Folga massiva |
+| **`single-mini`** | **192 bytes** _(FreeBSD 14+ opcional)_ | 🌿 Git Limpo (`main`)            |        **85 bytes**         |     **+107 bytes**      | 🚀 Folga massiva |
+| **`single-mini`** | **192 bytes** _(FreeBSD 14+ opcional)_ | ⚡ Git Modificado (`main*`)      |        **93 bytes**         |      **+99 bytes**      | 🚀 Folga massiva |
 
 ##### 2. Modo TTY (Console Puro ASCII)
 

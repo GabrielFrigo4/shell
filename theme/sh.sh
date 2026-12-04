@@ -105,13 +105,11 @@ _update_prompt() {
 	fi
 
 	local _prompt_limit="${PROMPT_BUFFER_LIMIT:-192}"
-	local _default_style="single-mini"
-	[ "${_mode}" = "tty" ] && _default_style="single"
-	local _style="${PROMPT_STYLE:-${_default_style}}"
+	local _style="${PROMPT_STYLE:-single}"
 	case "${_style}" in
 		single|single-mini) ;;
-		multi|multi-mini) _style="${_default_style}" ;;
-		*) _style="${_default_style}" ;;
+		multi|multi-mini) _style="single" ;;
+		*) _style="single" ;;
 	esac
 	[ "${_prompt_limit}" -lt 192 ] && _style="single-mini"
 

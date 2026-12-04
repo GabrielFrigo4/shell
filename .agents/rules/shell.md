@@ -114,7 +114,7 @@ Toda alteração de código, adição de alias, refatoração ou otimização no
 - **Invocação pelo Shell Ativo (Active Shell Invocation):** Ao invocar sub-rotinas e instaladores (`install.sh`, `benchmark.sh`) dentro de funções do shell, utilize sempre o executável do shell ativo seguindo a cascata de preferência: `command -v "$(_detect_shell)" || command -v zsh || command -v bash || command -v sh`, NUNCA `sh` cego. No topo de scripts utilitários em Linux, mantenha guard de auto-elevação para `zsh`/`bash` se iniciado sob `sh` (`dash`).
 - **Decisões Arquiteturais Intencionais (Não Desfazer):**
     - **Login Shell Base + Auto-`exec` PTY:** Manter `/bin/sh` (FreeBSD) e `/bin/ksh` (OpenBSD) no `/etc/passwd` com promoção automática para `zsh`/`bash` em `target/{freebsd/sh,openbsd/ksh}/terminal.sh` é intencional para estabilidade de boot, SSH e terminais sem perfil próprio (ex: GNOME Console).
-    - **Paridade Visual do FreeBSD `/bin/sh` (`theme/sh.sh`):** Manter o tema gráfico `pill` (Nerd Fonts + Git/Got branch) em PTY no `/bin/sh` usando `LC_ALL=C` para contagem exata de bytes sem forks e triggers em `cd`, `z`, `zi`, `git` e `got` — nunca degradar para ASCII fora do console bruto TTY.
+    - **Paridade Visual do FreeBSD `/bin/sh` (`theme/sh.sh`):** Manter os temas gráficos `single`/`single-mini` (Nerd Fonts + Git/Got branch) em PTY no `/bin/sh` usando `LC_ALL=C` para contagem exata de bytes sem forks e triggers em `cd`, `z`, `zi`, `git` e `got` — nunca degradar para ASCII fora do console bruto TTY.
 
 ## 8. Ordem Canônica de Prevalência e Enumeração de Shells
 
