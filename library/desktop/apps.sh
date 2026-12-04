@@ -275,9 +275,9 @@ unalias open o > "/dev/null" 2>&1 || true
 open-smart() {
 	if [ "$#" -eq 0 ]; then
 		if command -v _ui_warn > "/dev/null" 2>&1; then
-			_ui_warn "Usage: o <file|dir|url>"
+			_ui_warn "Uso: o <arquivo|diretório|url>"
 		else
-			echo "Usage: o <file|dir|url>" >&2
+			echo "Uso: o <arquivo|diretório|url>" >&2
 		fi
 		return 1
 	fi

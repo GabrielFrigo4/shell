@@ -497,7 +497,7 @@ function Update-Git {
 	)
 	if ($Help) {
 		Write-Host @"
-Uso: Update-Git [[-Path] <caminho>] [-Status] [-DryRun] [-Help] (alias: upgit, plgit)
+Uso: Update-Git [[-Path] <caminho>] [-Status] [-DryRun] [-Help] (alias: upgit, plgit, pull-git)
 
 Localiza e atualiza repositórios Git recursivamente com proteção contra divergências.
 
@@ -928,7 +928,7 @@ function Sync-Extensions {
 	)
 	if ($Help) {
 		Write-Host @"
-Uso: Sync-Extensions [[-Target] <editor>] [-Status] [-DryRun] [-Export] [-Help] (alias: upext)
+Uso: Sync-Extensions [[-Target] <editor>] [-Status] [-DryRun] [-Export] [-Help] (alias: upext, update-extensions)
 
 Sincroniza extensões declarativas de IDE (VS Code, VSCodium, Antigravity).
 
@@ -1045,7 +1045,7 @@ function Update-Profile {
 	)
 	if ($Help) {
 		Write-Host @"
-Uso: Update-Profile [-Status] [-DryRun] [-Backup] [-Extensions] [-Pull] [-Help] (alias: uprc)
+Uso: Update-Profile [-Status] [-DryRun] [-Backup] [-Extensions] [-Pull] [-Help] (alias: uprc, upprofile, sync-profile)
 
 Atualiza o repositório Universal Profile e sincroniza dotfiles via profile.sh.
 
@@ -1385,27 +1385,37 @@ function Switch-Network {
 		[string]$Target = "status",
 		[Parameter(Position = 1)]
 		[string]$Index = "",
-		[switch]$Force
+		[alias("f")][switch]$Force
 	)
-	if ($Target -eq "-h" -or $Target -eq "--help") {
-		Write-Host "Uso: net-switch [opções] <interface|auto|status> [índice]"
-		Write-Host "Aliases: net-use, nsw, netsw, nuse, use-{auto,eth,usb,wifi,ue,re,wlan}, sw-{auto,eth,usb,wifi,ue,re,wlan}"
+	if ($Target -in @("-h", "--help") -or $Index -in @("-h", "--help")) {
+		Write-Host "Uso: net-switch [opções] <alvo|auto|status> [índice]"
+		Write-Host "Aliases: net-use, nsw, netsw, nuse, use-{auto,eth,wifi,usb}, sw-{auto,eth,wifi,usb}"
 		Write-Host ""
-		Write-Host "  status   Exibe rota default IPv4, adaptadores ativos e servidores DNS"
-		Write-Host "  auto     Restaura AutomaticMetric nativo do Windows em todos os adaptadores"
-		Write-Host "  usb|ue   Prioriza tethering USB / celular (InterfaceMetric 5)"
-		Write-Host "  eth|re   Prioriza Ethernet cabeada (InterfaceMetric 5)"
-		Write-Host "  wifi|wlan Prioriza adaptador Wi-Fi (InterfaceMetric 5)"
+		Write-Host "Alvos Universais (auto-detecção por categoria):"
+		Write-Host "  status           Exibe rotas default IPv4/IPv6, adaptadores ativos e DNS"
+		Write-Host "  auto             Restaura AutomaticMetric nativo do Windows em todos os adaptadores"
+		Write-Host "  eth [N]          Prioriza Ethernet cabeada (InterfaceMetric 5)"
+		Write-Host "  wifi [N]         Prioriza adaptador Wi-Fi disponível (InterfaceMetric 5)"
+		Write-Host "  usb [N]          Prioriza tethering USB / celular (InterfaceMetric 5)"
+		Write-Host ""
+		Write-Host "Alvos Específicos:"
+		Write-Host "  wlan [N]         Força adaptador Wi-Fi nativo"
+		Write-Host "  <interface> [N]  Nome ou descrição parcial do adaptador (com índice 0-based opcional)"
+		Write-Host ""
+		Write-Host "Opções:"
+		Write-Host "  -f, --force      Reservado para compatibilidade multi-SO"
+		Write-Host "  -h, --help       Exibe esta ajuda"
 		return
 	}
 	if ($Target -eq "-f" -or $Target -eq "--force") {
 		$Target = if ($Index) { $Index } else { "status" }
+		$Index = ""
 	}
 	$upAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" })
 	if ([string]::IsNullOrWhiteSpace($Target) -or $Target -eq "status") {
 		_ui_step "Estado atual das interfaces e rotas (Windows)..."
-		Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue |
-			Select-Object InterfaceAlias, NextHop, RouteMetric |
+		Get-NetRoute -DestinationPrefix "0.0.0.0/0", "::/0" -ErrorAction SilentlyContinue |
+			Select-Object AddressFamily, InterfaceAlias, NextHop, RouteMetric |
 			Format-Table -AutoSize
 		$upAdapters |
 			Select-Object Name, InterfaceDescription, ifIndex, LinkSpeed |
@@ -1415,6 +1425,14 @@ function Switch-Network {
 			Select-Object InterfaceAlias, ServerAddresses |
 			Format-Table -AutoSize
 		return
+	}
+	if ($Target.ToLowerInvariant() -eq "wifibox") {
+		_ui_err "'wifibox' é exclusivo do FreeBSD; use 'wifi' neste sistema."
+		return
+	}
+	$idx = 0
+	if (-not [string]::IsNullOrWhiteSpace($Index) -and $Index -match '^\d+$') {
+		$idx = [int]$Index
 	}
 	try {
 		if ($Target -eq "auto") {
@@ -1426,33 +1444,34 @@ function Switch-Network {
 			_ui_ok "Métricas automáticas restauradas com sucesso!"
 			return
 		}
-		$chosen = $null
+		$candidates = @()
 		switch ($Target.ToLowerInvariant()) {
-			{ $_ -in @("usb", "ue") } {
-				$chosen = $upAdapters | Where-Object {
+			"usb" {
+				$candidates = @($upAdapters | Where-Object {
 					($_.InterfaceDescription -match "USB|RNDIS|Apple|Android|Remote NDIS|CDC") -or
 					($_.Name -match "USB|Celular|Tether")
-				} | Select-Object -First 1
+				})
 			}
-			{ $_ -in @("eth", "re") } {
-				$chosen = $upAdapters | Where-Object {
-					($_.InterfaceDescription -notmatch "Wi-Fi|Wireless|802\.11|USB|RNDIS|Virtual|Bluetooth|Loopback") -and
-					($_.Name -match "Ethernet|LAN|Eth")
-				} | Select-Object -First 1
+			"eth" {
+				$candidates = @($upAdapters | Where-Object {
+					($_.InterfaceDescription -notmatch "Wi-Fi|Wireless|802\.11|USB|RNDIS|Virtual|Bluetooth|Loopback|Hyper-V|TAP|VPN|WAN Miniport") -and
+					($_.Name -notmatch "Wi-Fi|WLAN|Bluetooth|Loopback|vEthernet")
+				})
 			}
-			{ $_ -in @("wifi", "wlan", "wifibox") } {
-				$chosen = $upAdapters | Where-Object {
+			{ $_ -in @("wifi", "wlan") } {
+				$candidates = @($upAdapters | Where-Object {
 					($_.InterfaceDescription -match "Wi-Fi|Wireless|802\.11|WLAN") -or
 					($_.Name -match "Wi-Fi|WLAN")
-				} | Select-Object -First 1
+				})
 			}
 			default {
-				$pattern = if ($Index) { "*$Target*$Index*" } else { "*$Target*" }
-				$chosen = $upAdapters | Where-Object {
+				$pattern = if ($Index -and $Index -notmatch '^\d+$') { "*$Target*$Index*" } else { "*$Target*" }
+				$candidates = @($upAdapters | Where-Object {
 					($_.Name -like $pattern) -or ($_.InterfaceDescription -like $pattern)
-				} | Select-Object -First 1
+				})
 			}
 		}
+		$chosen = if ($idx -lt $candidates.Count) { $candidates[$idx] } else { $null }
 		if (-not $chosen) {
 			_ui_err "Interface correspondente a '$Target' não encontrada entre adaptadores ativos."
 			return
@@ -1474,7 +1493,6 @@ function Switch-Network {
 function Use-NetworkUsb { Switch-Network "usb" @args }
 function Use-NetworkEth { Switch-Network "eth" @args }
 function Use-NetworkWifi { Switch-Network "wifi" @args }
-function Use-NetworkWlan { Switch-Network "wlan" @args }
 function Use-NetworkAuto { Switch-Network "auto" @args }
 
 function Update-System {
@@ -1569,7 +1587,7 @@ function Update-Setup {
 	)
 	if ($Help) {
 		Write-Host @"
-Uso: Update-Setup [-Status] [-Doctor] [-DryRun] [-Install] [-Help] (aliases: upstp, upsetup)
+Uso: Update-Setup [-Status] [-Doctor] [-DryRun] [-Install] [-Help] (alias: upstp, upsetup)
 
 Atualiza o clone local do Universal Setup via git pull sem executar receitas.
 "@
@@ -1667,7 +1685,7 @@ function Update-All {
 	)
 	if ($Help) {
 		Write-Host @"
-Uso: Update-All [-Status] [-DryRun] [-Help] (alias: upall)
+Uso: Update-All [-Status] [-DryRun] [-Help] (alias: upall, u)
 
 Atualização geral e coordenada do ecossistema e gerenciadores de pacotes do sistema.
 
@@ -1789,16 +1807,10 @@ Set-Alias "netsw" "Switch-Network" -Force -Option AllScope
 Set-Alias "nuse" "Switch-Network" -Force -Option AllScope
 Set-Alias "use-usb" "Use-NetworkUsb" -Force -Option AllScope
 Set-Alias "sw-usb" "Use-NetworkUsb" -Force -Option AllScope
-Set-Alias "use-ue" "Use-NetworkUsb" -Force -Option AllScope
-Set-Alias "sw-ue" "Use-NetworkUsb" -Force -Option AllScope
 Set-Alias "use-eth" "Use-NetworkEth" -Force -Option AllScope
 Set-Alias "sw-eth" "Use-NetworkEth" -Force -Option AllScope
-Set-Alias "use-re" "Use-NetworkEth" -Force -Option AllScope
-Set-Alias "sw-re" "Use-NetworkEth" -Force -Option AllScope
 Set-Alias "use-wifi" "Use-NetworkWifi" -Force -Option AllScope
 Set-Alias "sw-wifi" "Use-NetworkWifi" -Force -Option AllScope
-Set-Alias "use-wlan" "Use-NetworkWlan" -Force -Option AllScope
-Set-Alias "sw-wlan" "Use-NetworkWlan" -Force -Option AllScope
 Set-Alias "use-auto" "Use-NetworkAuto" -Force -Option AllScope
 Set-Alias "sw-auto" "Use-NetworkAuto" -Force -Option AllScope
 Set-Alias "cleansys" "Clean-System" -Force -Option AllScope

@@ -2252,6 +2252,9 @@ local function cmd_clean_system(args)
 		print("Uso: clean-system [opções] (alias: cleansys, sysclean, syscls, clear-system, clearsys)")
 		print("")
 		print("Limpeza de pacotes órfãos e caches no Windows.")
+		print("")
+		print("Opções:")
+		print("  -h, --help      Exibe esta ajuda")
 		return
 	end
 	_ui_step("Executando limpeza de pacotes e caches do sistema...")
@@ -2315,7 +2318,7 @@ end
 local function cmd_upall(args)
 	local flags = args and trim(args) or ""
 	if flags:find("%-%-help") or flags:find("%-h") then
-		print("Uso: upall [opções] (alias: update-all)")
+		print("Uso: upall [opções] (alias: update-all, u)")
 		print("")
 		print("Atualização geral e coordenada do ecossistema e gerenciadores de pacotes do sistema.")
 		print("")
@@ -2424,16 +2427,10 @@ local updater_commands = {
 	["nsw"] = function(args) cmd_net_switch(args) end,
 	["netsw"] = function(args) cmd_net_switch(args) end,
 	["nuse"] = function(args) cmd_net_switch(args) end,
-	["use-ue"] = function(args) cmd_net_switch("ue " .. (args or "")) end,
-	["sw-ue"] = function(args) cmd_net_switch("ue " .. (args or "")) end,
 	["use-usb"] = function(args) cmd_net_switch("usb " .. (args or "")) end,
 	["sw-usb"] = function(args) cmd_net_switch("usb " .. (args or "")) end,
-	["use-re"] = function(args) cmd_net_switch("re " .. (args or "")) end,
-	["sw-re"] = function(args) cmd_net_switch("re " .. (args or "")) end,
 	["use-eth"] = function(args) cmd_net_switch("eth " .. (args or "")) end,
 	["sw-eth"] = function(args) cmd_net_switch("eth " .. (args or "")) end,
-	["use-wlan"] = function(args) cmd_net_switch("wlan " .. (args or "")) end,
-	["sw-wlan"] = function(args) cmd_net_switch("wlan " .. (args or "")) end,
 	["use-wifi"] = function(args) cmd_net_switch("wifi " .. (args or "")) end,
 	["sw-wifi"] = function(args) cmd_net_switch("wifi " .. (args or "")) end,
 	["use-auto"] = function() cmd_net_switch("auto") end,

@@ -206,7 +206,7 @@ update-all() {
 		case "${_arg}" in
 			--help|-h)
 				cat <<- 'EOF'
-				Uso: update-all [opções] (alias: upall)
+				Uso: update-all [opções] (alias: upall, u)
 
 				Atualização geral e coordenada de todo o ecossistema e pacotes do sistema.
 

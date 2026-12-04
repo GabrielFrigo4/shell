@@ -96,7 +96,7 @@ function update-setup -d "Atualiza o clone local do Universal Setup via git pull
     for arg in $argv
         switch $arg
             case '-h' '--help'
-                echo "Uso: upstp [opções] (aliases: update-setup, upsetup)"
+                echo "Uso: update-setup [opções] (aliases: upstp, upsetup)"
                 echo ""
                 echo "Atualiza o clone local do Universal Setup sem executar receitas."
                 echo ""
@@ -195,7 +195,7 @@ function update-shell -d "Atualiza o repositório Universal Shell via git pull"
     for arg in $argv
         switch $arg
             case '-h' '--help'
-                echo "Uso: upsh [opções] (alias: update-shell)"
+                echo "Uso: update-shell [opções] (alias: upsh)"
                 echo ""
                 echo "Atualiza o repositório Universal Shell via git pull resiliente e recarrega."
                 echo ""
@@ -251,7 +251,7 @@ function update-vault -d "Sincroniza o repositório Universal Vault e recarrega"
     for arg in $argv
         switch $arg
             case '-h' '--help'
-                echo "Uso: upvt [opções] (alias: update-vault)"
+                echo "Uso: update-vault [opções] (alias: upvt)"
                 echo ""
                 echo "Sincroniza segredos do Vault e recarrega chaves SSH."
                 return 0
@@ -451,7 +451,7 @@ function update-editors -d "Atualiza os repositórios da Suíte de Editores"
     for arg in $argv
         switch $arg
             case '-h' '--help'
-                echo "Uso: uped [opções] (alias: update-editors)"
+                echo "Uso: update-editors [opções] (alias: uped)"
                 echo ""
                 echo "Inspeciona e atualiza ~/.emacs.d, ~/.config/nvim, helix e vim."
                 return 0
@@ -566,7 +566,7 @@ function update-profile -d "Atualiza Universal Profile e sincroniza dotfiles"
     for arg in $argv
         switch $arg
             case '-h' '--help'
-                echo "Uso: uprc [opções] (alias: update-profile, sync-profile)"
+                echo "Uso: update-profile [opções] (alias: uprc, upprofile, sync-profile)"
                 echo ""
                 echo "Atualiza o repositório Universal Profile e sincroniza dotfiles."
                 return 0
@@ -621,7 +621,7 @@ function update-git -d "Varre e atualiza recursivamente repositórios Git"
     for arg in $argv
         switch $arg
             case '-h' '--help'
-                echo "Uso: upgit [diretório] [opções] (alias: update-git)"
+                echo "Uso: update-git [diretório] [opções] (alias: upgit)"
                 echo ""
                 echo "Varre e atualiza repositórios Git recursivamente."
                 return 0
@@ -694,7 +694,7 @@ function update-agy -d "Atualiza o Antigravity CLI (agy)"
     for arg in $argv
         switch $arg
             case '-h' '--help'
-                echo "Uso: upagy [opções] (alias: update-agy)"
+                echo "Uso: update-agy [opções] (alias: upagy)"
                 echo ""
                 echo "Atualiza o binário do Antigravity CLI (agy update)."
                 echo ""
@@ -1514,7 +1514,7 @@ function _network_posix_dispatch
     ' _ "$repo" "$entry_func" $forward_args
 end
 
-function net-switch -d "Alterna a interface de rede ativa (eth, usb, wifi, ue, re, wlan, wifibox, auto, status)"
+function net-switch -d "Alterna a interface de saída ativa (universais: eth, wifi, usb, auto, status; explícitos: wlan, wifibox, <iface>)"
     _network_posix_dispatch net-switch $argv
 end
 

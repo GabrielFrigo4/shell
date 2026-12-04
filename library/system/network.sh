@@ -452,15 +452,44 @@ alias upport="update-ports"
 ### --------------------------------
 ### INTERFACE SWITCHING FREEBSD
 ### --------------------------------
+_net_nth_line() {
+	local _idx="${1:-0}"
+	awk -v idx="${_idx:-0}" 'NR == (idx + 1) { print; exit }'
+}
+
+_net_freebsd_wired_ifaces() {
+	local _iface=""
+	for _iface in $(command ifconfig -l 2> "/dev/null"); do
+		case "${_iface}" in
+			re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*|vtnet[0-9]*|bge[0-9]*)
+				printf '%s\n' "${_iface}"
+				;;
+		esac
+	done
+}
+
+_net_freebsd_usb_ifaces() {
+	local _iface=""
+	for _iface in $(command ifconfig -l 2> "/dev/null"); do
+		case "${_iface}" in
+			ue[0-9]*) printf '%s\n' "${_iface}" ;;
+		esac
+	done
+}
+
 _net_resolve_iface_freebsd() {
 	local _raw_name="$1"
 	local _iface_index="${2:-}"
+	local _iface=""
+	local _pick=""
 	case "${_raw_name}" in
 		auto)
-			if command ifconfig re0 2> "/dev/null" | grep -q "status: active"; then
-				printf '%s\n' "re0"
-				return 0
-			fi
+			for _iface in $(_net_freebsd_wired_ifaces); do
+				if command ifconfig "${_iface}" 2> "/dev/null" | grep -q "status: active"; then
+					printf '%s\n' "${_iface}"
+					return 0
+				fi
+			done
 			if command ifconfig wlan0 > "/dev/null" 2>&1; then
 				printf '%s\n' "wlan0"
 				return 0
@@ -469,11 +498,13 @@ _net_resolve_iface_freebsd() {
 				printf '%s\n' "wifibox0"
 				return 0
 			fi
-			if command ifconfig ue0 > "/dev/null" 2>&1; then
-				printf '%s\n' "ue0"
+			_pick="$(_net_freebsd_usb_ifaces | _net_nth_line 0 || true)"
+			if [ -n "${_pick}" ]; then
+				printf '%s\n' "${_pick}"
 				return 0
 			fi
-			printf '%s\n' "re0"
+			_pick="$(_net_freebsd_wired_ifaces | _net_nth_line 0 || true)"
+			printf '%s\n' "${_pick:-re0}"
 			return 0
 			;;
 		wifi)
@@ -493,14 +524,27 @@ _net_resolve_iface_freebsd() {
 			return 0
 			;;
 		eth)
-			printf '%s%s\n' "re" "${_iface_index:-0}"
+			if [ -n "${_iface_index}" ]; then
+				_pick="$(_net_freebsd_wired_ifaces | _net_nth_line "${_iface_index}" || true)"
+				printf '%s\n' "${_pick:-re${_iface_index}}"
+				return 0
+			fi
+			for _iface in $(_net_freebsd_wired_ifaces); do
+				if command ifconfig "${_iface}" 2> "/dev/null" | grep -q "status: active"; then
+					printf '%s\n' "${_iface}"
+					return 0
+				fi
+			done
+			_pick="$(_net_freebsd_wired_ifaces | _net_nth_line 0 || true)"
+			printf '%s\n' "${_pick:-re0}"
 			return 0
 			;;
 		usb)
-			printf '%s%s\n' "ue" "${_iface_index:-0}"
+			_pick="$(_net_freebsd_usb_ifaces | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-ue${_iface_index:-0}}"
 			return 0
 			;;
-		ue|re|wlan|wifibox|em|igb|ix|vtnet)
+		ue|re|wlan|wifibox|em|igb|ix|vtnet|bge)
 			printf '%s%s\n' "${_raw_name}" "${_iface_index:-0}"
 			return 0
 			;;
@@ -549,7 +593,7 @@ _net_show_status_freebsd() {
 	_ui_info "Rota default (IPv6): ${_route_summary:-ausente}"
 	for _iface in $(command ifconfig -l 2> "/dev/null"); do
 		case "${_iface}" in
-			re[0-9]*|ue[0-9]*|wifibox[0-9]*|wlan[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*|vtnet[0-9]*)
+			re[0-9]*|ue[0-9]*|wifibox[0-9]*|wlan[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*|vtnet[0-9]*|bge[0-9]*)
 				local _state=""
 				local _ipv4_list=""
 				_state="$(command ifconfig "${_iface}" 2> "/dev/null" | awk '/status:/{sub(/^.*status:[[:space:]]*/, ""); print; exit}' || true)"
@@ -566,7 +610,7 @@ _net_show_status_freebsd() {
 		_pinned_iface="$(sed -n '1p' "/var/run/net-switch.pin" 2> "/dev/null" || true)"
 		_ui_info "Modo: manual (fixado em ${_pinned_iface:-desconhecida}; use-auto para cascata automática)"
 	else
-		_ui_info "Modo: automático (re > wlan > wifibox > ue)"
+		_ui_info "Modo: automático (eth > wlan > wifibox > usb)"
 	fi
 	if command -v wifibox > "/dev/null" 2>&1 && [ -x "/usr/local/etc/rc.d/wifibox" ]; then
 		if _as_root service wifibox status > "/dev/null" 2>&1; then
@@ -614,7 +658,7 @@ _net_switch_freebsd() {
 
 	if [ "${_force}" -eq 0 ]; then
 		case "${_target_iface}" in
-			re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*)
+			re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*|vtnet[0-9]*|bge[0-9]*)
 				if command ifconfig "${_target_iface}" 2> "/dev/null" | grep -q "status: no carrier"; then
 					_ui_err "Interface '${_target_iface}' sem cabo conectado (status: no carrier). Use --force para forçar."
 					return 1
@@ -630,7 +674,7 @@ _net_switch_freebsd() {
 	for _other_iface in $(command ifconfig -l 2> "/dev/null"); do
 		[ "${_other_iface}" = "${_target_iface}" ] && continue
 		case "${_other_iface}" in
-			re[0-9]*|ue[0-9]*)
+			re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*|vtnet[0-9]*|bge[0-9]*|ue[0-9]*)
 				_keep_up=1
 				;;
 			wifibox[0-9]*|wlan[0-9]*)
@@ -690,7 +734,7 @@ _net_switch_freebsd() {
 
 	if [ "${_raw_iface}" != "auto" ]; then
 		case "${_target_iface}" in
-			re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*)
+			re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*|vtnet[0-9]*|bge[0-9]*)
 				_as_root rm -f "/var/run/net-switch.pin" > "/dev/null" 2>&1 || true
 				;;
 			*)
@@ -731,52 +775,65 @@ _net_linux_is_usb_dev() {
 	return 1
 }
 
+_net_linux_list_category() {
+	local _cat="$1"
+	local _dev_path=""
+	local _dev=""
+	for _dev_path in /sys/class/net/*; do
+		[ -e "${_dev_path}" ] || continue
+		_dev="${_dev_path##*/}"
+		[ "${_dev}" = "lo" ] && continue
+		case "${_cat}" in
+			usb)
+				_net_linux_is_usb_dev "${_dev}" && printf '%s\n' "${_dev}"
+				;;
+			eth)
+				case "${_dev}" in
+					en*|eth*|em*)
+						_net_linux_is_usb_dev "${_dev}" || printf '%s\n' "${_dev}"
+						;;
+				esac
+				;;
+			wifi)
+				case "${_dev}" in
+					wl*) printf '%s\n' "${_dev}" ;;
+				esac
+				;;
+		esac
+	done
+}
+
 _net_resolve_iface_linux() {
 	local _raw_name="$1"
 	local _iface_index="${2:-}"
-	local _dev=""
-	local _dev_path=""
+	local _pick=""
 	case "${_raw_name}" in
-		usb|ue)
-			for _dev_path in /sys/class/net/*; do
-				[ -e "${_dev_path}" ] || continue
-				_dev="${_dev_path##*/}"
-				[ "${_dev}" = "lo" ] && continue
-				if _net_linux_is_usb_dev "${_dev}"; then
-					printf '%s\n' "${_dev}"
-					return 0
-				fi
-			done
-			printf '%s%s\n' "usb" "${_iface_index:-0}"
+		usb)
+			_pick="$(_net_linux_list_category "usb" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-usb${_iface_index:-0}}"
 			return 0
 			;;
-		eth|re)
-			for _dev_path in /sys/class/net/*; do
-				[ -e "${_dev_path}" ] || continue
-				_dev="${_dev_path##*/}"
-				case "${_dev}" in
-					en*|eth*|em*)
-						_net_linux_is_usb_dev "${_dev}" && continue
-						printf '%s\n' "${_dev}"
-						return 0
-						;;
-				esac
-			done
-			printf '%s%s\n' "eth" "${_iface_index:-0}"
+		eth)
+			_pick="$(_net_linux_list_category "eth" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-eth${_iface_index:-0}}"
 			return 0
 			;;
-		wifi|wlan|wifibox)
-			for _dev_path in /sys/class/net/*; do
-				[ -e "${_dev_path}" ] || continue
-				_dev="${_dev_path##*/}"
-				case "${_dev}" in
-					wl*)
-						printf '%s\n' "${_dev}"
-						return 0
-						;;
-				esac
-			done
-			printf '%s%s\n' "wlan" "${_iface_index:-0}"
+		wifi)
+			_pick="$(_net_linux_list_category "wifi" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-wlan${_iface_index:-0}}"
+			return 0
+			;;
+		wlan)
+			if [ -d "/sys/class/net/wlan${_iface_index:-0}" ]; then
+				printf '%s\n' "wlan${_iface_index:-0}"
+				return 0
+			fi
+			_pick="$(_net_linux_list_category "wifi" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-wlan${_iface_index:-0}}"
+			return 0
+			;;
+		re|ue)
+			printf '%s%s\n' "${_raw_name}" "${_iface_index:-0}"
 			return 0
 			;;
 		*)
@@ -835,17 +892,43 @@ _net_switch_linux() {
 	local _dev=""
 	local _carrier=""
 
-	if command -v nmcli > "/dev/null" 2>&1 && [ "${_raw_iface}" = "auto" ]; then
-		_ui_step "Restaurando métricas automáticas via NetworkManager..."
-		command nmcli -t -f UUID,DEVICE connection show --active 2> "/dev/null" | while IFS=':' read -r _uuid _dev; do
-			[ -z "${_uuid}" ] && continue
-			[ "${_dev}" = "lo" ] && continue
-			_net_nmcli_cmd connection modify uuid "${_uuid}" ipv4.route-metric -1 ipv6.route-metric -1 || true
-			_net_nmcli_cmd device reapply "${_dev}" || _net_nmcli_cmd connection up uuid "${_uuid}" || true
+	local _type=""
+
+	if [ "${_raw_iface}" = "auto" ]; then
+		if command -v nmcli > "/dev/null" 2>&1; then
+			_ui_step "Restaurando métricas automáticas via NetworkManager..."
+			command nmcli -t -f UUID,TYPE connection show 2> "/dev/null" | while IFS=':' read -r _uuid _type; do
+				[ -z "${_uuid}" ] && continue
+				case "${_type}" in
+					loopback|bridge|tun) continue ;;
+				esac
+				_net_nmcli_cmd connection modify uuid "${_uuid}" ipv4.route-metric -1 ipv6.route-metric -1 || true
+			done
+			command nmcli -t -f UUID,DEVICE connection show --active 2> "/dev/null" | while IFS=':' read -r _uuid _dev; do
+				[ -z "${_uuid}" ] && continue
+				[ "${_dev}" = "lo" ] && continue
+				_net_nmcli_cmd device reapply "${_dev}" || _net_nmcli_cmd connection up uuid "${_uuid}" || true
+			done
+			_net_show_status_linux
+			_ui_ok "Métricas automáticas restauradas no Linux!"
+			return 0
+		fi
+		_ui_step "Restaurando cascata automática sem NetworkManager (eth > wifi > usb)..."
+		for _dev in $(_net_linux_list_category "eth"); do
+			if [ "$(cat "/sys/class/net/${_dev}/carrier" 2> "/dev/null" || echo 0)" = "1" ]; then
+				_target_iface="${_dev}"
+				break
+			fi
 		done
-		_net_show_status_linux
-		_ui_ok "Métricas automáticas restauradas no Linux!"
-		return 0
+		[ -z "${_target_iface}" ] && _target_iface="$(_net_linux_list_category "wifi" | _net_nth_line 0 || true)"
+		[ -z "${_target_iface}" ] && _target_iface="$(_net_linux_list_category "usb" | _net_nth_line 0 || true)"
+		[ -z "${_target_iface}" ] && _target_iface="$(_net_linux_list_category "eth" | _net_nth_line 0 || true)"
+		if [ -z "${_target_iface}" ]; then
+			_ui_err "Nenhuma interface de rede disponível para seleção automática no Linux."
+			return 1
+		fi
+		_raw_iface="${_target_iface}"
+		_iface_index=""
 	fi
 
 	_target_iface="$(_net_resolve_iface_linux "${_raw_iface}" "${_iface_index}")"
@@ -909,34 +992,63 @@ _net_switch_linux() {
 ### --------------------------------
 ### INTERFACE SWITCHING OPENBSD
 ### --------------------------------
+_net_openbsd_list_category() {
+	local _cat="$1"
+	local _iface=""
+	case "${_cat}" in
+		wifi)
+			if command ifconfig -g wlan > "/dev/null" 2>&1; then
+				for _iface in $(command ifconfig -g wlan 2> "/dev/null"); do
+					[ -n "${_iface}" ] && printf '%s\n' "${_iface}"
+				done
+				return 0
+			fi
+			for _iface in $(command ifconfig 2> "/dev/null" | awk -F: '/^[a-z]+[0-9]+:/{print $1}'); do
+				if command ifconfig "${_iface}" 2> "/dev/null" | grep -q "ieee80211"; then
+					printf '%s\n' "${_iface}"
+				fi
+			done
+			;;
+		eth)
+			for _iface in $(command ifconfig 2> "/dev/null" | awk -F: '/^[a-z]+[0-9]+:/{print $1}'); do
+				case "${_iface}" in
+					re[0-9]*|em[0-9]*|igb[0-9]*|ix[0-9]*|vio[0-9]*|bge[0-9]*|alc[0-9]*|ale[0-9]*|age[0-9]*|msk[0-9]*|nfe[0-9]*|rl[0-9]*|xl[0-9]*|fxp[0-9]*)
+						printf '%s\n' "${_iface}"
+						;;
+				esac
+			done
+			;;
+		usb)
+			for _iface in $(command ifconfig 2> "/dev/null" | awk -F: '/^[a-z]+[0-9]+:/{print $1}'); do
+				case "${_iface}" in
+					urndis[0-9]*|cdce[0-9]*|ure[0-9]*|axe[0-9]*|axen[0-9]*|smsc[0-9]*|mue[0-9]*)
+						printf '%s\n' "${_iface}"
+						;;
+				esac
+			done
+			;;
+	esac
+}
+
 _net_resolve_iface_openbsd() {
 	local _raw_name="$1"
 	local _iface_index="${2:-}"
-	local _iface=""
+	local _pick=""
 	case "${_raw_name}" in
-		usb|ue)
-			for _iface in $(command ifconfig 2> "/dev/null" | awk -F: '/^[a-z]+[0-9]+:/{print $1}'); do
-				case "${_iface}" in
-					urndis[0-9]*|cdce[0-9]*) printf '%s\n' "${_iface}"; return 0 ;;
-				esac
-			done
-			printf '%s%s\n' "urndis" "${_iface_index:-0}"
+		usb)
+			_pick="$(_net_openbsd_list_category "usb" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-urndis${_iface_index:-0}}"
 			;;
-		eth|re)
-			for _iface in $(command ifconfig 2> "/dev/null" | awk -F: '/^[a-z]+[0-9]+:/{print $1}'); do
-				case "${_iface}" in
-					re[0-9]*|em[0-9]*|ix[0-9]*|vio[0-9]*|bge[0-9]*) printf '%s\n' "${_iface}"; return 0 ;;
-				esac
-			done
-			printf '%s%s\n' "em" "${_iface_index:-0}"
+		eth)
+			_pick="$(_net_openbsd_list_category "eth" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-em${_iface_index:-0}}"
 			;;
-		wifi|wlan|wifibox)
-			for _iface in $(command ifconfig 2> "/dev/null" | awk -F: '/^[a-z]+[0-9]+:/{print $1}'); do
-				case "${_iface}" in
-					iwx[0-9]*|iwm[0-9]*|athn[0-9]*|rtwn[0-9]*|bwfm[0-9]*) printf '%s\n' "${_iface}"; return 0 ;;
-				esac
-			done
-			printf '%s%s\n' "iwx" "${_iface_index:-0}"
+		wifi|wlan)
+			_pick="$(_net_openbsd_list_category "wifi" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-iwx${_iface_index:-0}}"
+			;;
+		re|ue)
+			printf '%s%s\n' "${_raw_name}" "${_iface_index:-0}"
 			;;
 		*)
 			if [ -n "${_iface_index}" ]; then
@@ -972,12 +1084,14 @@ _net_switch_openbsd() {
 	local _iface=""
 	if [ "${_raw_iface}" = "auto" ]; then
 		_ui_step "Restaurando prioridades automáticas no OpenBSD..."
-		for _iface in $(command ifconfig 2> "/dev/null" | awk -F: '/^[a-z]+[0-9]+:/{print $1}'); do
-			case "${_iface}" in
-				re[0-9]*|em[0-9]*|ix[0-9]*|vio[0-9]*|bge[0-9]*) _as_root ifconfig "${_iface}" priority 0 > "/dev/null" 2>&1 || true ;;
-				iwx[0-9]*|iwm[0-9]*|athn[0-9]*|rtwn[0-9]*|bwfm[0-9]*) _as_root ifconfig "${_iface}" priority 4 > "/dev/null" 2>&1 || true ;;
-				urndis[0-9]*|cdce[0-9]*) _as_root ifconfig "${_iface}" priority 8 > "/dev/null" 2>&1 || true ;;
-			esac
+		for _iface in $(_net_openbsd_list_category "eth"); do
+			_as_root ifconfig "${_iface}" priority 0 > "/dev/null" 2>&1 || true
+		done
+		for _iface in $(_net_openbsd_list_category "wifi"); do
+			_as_root ifconfig "${_iface}" priority 4 > "/dev/null" 2>&1 || true
+		done
+		for _iface in $(_net_openbsd_list_category "usb"); do
+			_as_root ifconfig "${_iface}" priority 8 > "/dev/null" 2>&1 || true
 		done
 		_net_show_status_openbsd
 		_ui_ok "Prioridades padrão restauradas no OpenBSD!"
@@ -1005,34 +1119,49 @@ _net_switch_openbsd() {
 ### --------------------------------
 ### INTERFACE SWITCHING NETBSD
 ### --------------------------------
+_net_netbsd_list_category() {
+	local _cat="$1"
+	local _iface=""
+	for _iface in $(command ifconfig -l 2> "/dev/null"); do
+		case "${_cat}" in
+			usb)
+				case "${_iface}" in
+					urndis[0-9]*|cdce[0-9]*|axe[0-9]*|axen[0-9]*|ure[0-9]*|mue[0-9]*) printf '%s\n' "${_iface}" ;;
+				esac
+				;;
+			eth)
+				case "${_iface}" in
+					re[0-9]*|wm[0-9]*|vioif[0-9]*|bge[0-9]*|em[0-9]*|ixg[0-9]*|ixl[0-9]*|alc[0-9]*|msk[0-9]*|nfe[0-9]*|rtk[0-9]*|fxp[0-9]*) printf '%s\n' "${_iface}" ;;
+				esac
+				;;
+			wifi)
+				case "${_iface}" in
+					iwn[0-9]*|iwm[0-9]*|iwlwifi[0-9]*|athn[0-9]*|urtwn[0-9]*|rtw[0-9]*|rsu[0-9]*|run[0-9]*|bwfm[0-9]*|wpi[0-9]*) printf '%s\n' "${_iface}" ;;
+				esac
+				;;
+		esac
+	done
+}
+
 _net_resolve_iface_netbsd() {
 	local _raw_name="$1"
 	local _iface_index="${2:-}"
-	local _iface=""
+	local _pick=""
 	case "${_raw_name}" in
-		usb|ue)
-			for _iface in $(command ifconfig -l 2> "/dev/null"); do
-				case "${_iface}" in
-					urndis[0-9]*|cdce[0-9]*|axe[0-9]*|ure[0-9]*) printf '%s\n' "${_iface}"; return 0 ;;
-				esac
-			done
-			printf '%s%s\n' "urndis" "${_iface_index:-0}"
+		usb)
+			_pick="$(_net_netbsd_list_category "usb" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-urndis${_iface_index:-0}}"
 			;;
-		eth|re)
-			for _iface in $(command ifconfig -l 2> "/dev/null"); do
-				case "${_iface}" in
-					re[0-9]*|wm[0-9]*|vioif[0-9]*) printf '%s\n' "${_iface}"; return 0 ;;
-				esac
-			done
-			printf '%s%s\n' "wm" "${_iface_index:-0}"
+		eth)
+			_pick="$(_net_netbsd_list_category "eth" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-wm${_iface_index:-0}}"
 			;;
-		wifi|wlan|wifibox)
-			for _iface in $(command ifconfig -l 2> "/dev/null"); do
-				case "${_iface}" in
-					iwn[0-9]*|iwm[0-9]*|athn[0-9]*|urtwn[0-9]*) printf '%s\n' "${_iface}"; return 0 ;;
-				esac
-			done
-			printf '%s%s\n' "iwm" "${_iface_index:-0}"
+		wifi|wlan)
+			_pick="$(_net_netbsd_list_category "wifi" | _net_nth_line "${_iface_index:-0}" || true)"
+			printf '%s\n' "${_pick:-iwm${_iface_index:-0}}"
+			;;
+		re|ue)
+			printf '%s%s\n' "${_raw_name}" "${_iface_index:-0}"
 			;;
 		*)
 			if [ -n "${_iface_index}" ]; then
@@ -1112,11 +1241,41 @@ _net_show_status_illumos() {
 	_ui_info "DNS ativo (/etc/resolv.conf): ${_dns:-nenhum}"
 }
 
+_net_illumos_list_category() {
+	local _cat="$1"
+	local _link=""
+	local _media=""
+	local _wifi_links=""
+	command -v dladm > "/dev/null" 2>&1 || return 0
+	_wifi_links="$(command dladm show-wifi -p -o link 2> "/dev/null" || true)"
+	case "${_cat}" in
+		wifi)
+			printf '%s\n' "${_wifi_links}" | awk 'NF'
+			;;
+		usb)
+			command dladm show-phys -p -o link,device 2> "/dev/null" | while IFS=':' read -r _link _media; do
+				[ -z "${_link}" ] && continue
+				case "${_link}:${_media}" in
+					*usb*|*cdc*|*rndis*|*usbecm*) printf '%s\n' "${_link}" ;;
+				esac
+			done
+			;;
+		eth)
+			command dladm show-phys -p -o link 2> "/dev/null" | while IFS= read -r _link; do
+				[ -z "${_link}" ] && continue
+				if printf '%s\n' "${_wifi_links}" | grep -Fxq "${_link}"; then
+					continue
+				fi
+				printf '%s\n' "${_link}"
+			done
+			;;
+	esac
+}
+
 _net_switch_illumos() {
 	local _raw_iface="$1"
 	local _iface_index="$2"
 	local _target_iface=""
-	local _link=""
 	if [ "${_raw_iface}" = "auto" ]; then
 		_ui_step "Reabilitando seleção automática de rede (illumos)..."
 		command -v nwamadm > "/dev/null" 2>&1 && _as_root nwamadm enable -p ncp Automatic > "/dev/null" 2>&1 || true
@@ -1125,17 +1284,27 @@ _net_switch_illumos() {
 		return 0
 	fi
 	case "${_raw_iface}" in
-		usb|ue|eth|re|wifi|wlan|wifibox)
-			if command -v dladm > "/dev/null" 2>&1; then
-				for _link in $(command dladm show-link -p -o link 2> "/dev/null"); do
-					_target_iface="${_link}"
-					break
-				done
-			fi
+		wifi|wlan)
+			_target_iface="$(_net_illumos_list_category "wifi" | _net_nth_line "${_iface_index:-0}" || true)"
+			[ -z "${_target_iface}" ] && _target_iface="wlan${_iface_index:-0}"
+			;;
+		usb)
+			_target_iface="$(_net_illumos_list_category "usb" | _net_nth_line "${_iface_index:-0}" || true)"
+			[ -z "${_target_iface}" ] && _target_iface="usbecm${_iface_index:-0}"
+			;;
+		eth)
+			_target_iface="$(_net_illumos_list_category "eth" | _net_nth_line "${_iface_index:-0}" || true)"
 			[ -z "${_target_iface}" ] && _target_iface="net${_iface_index:-0}"
 			;;
+		re|ue)
+			_target_iface="${_raw_iface}${_iface_index:-0}"
+			;;
 		*)
-			_target_iface="${_raw_iface}${_iface_index}"
+			if [ -n "${_iface_index}" ]; then
+				_target_iface="${_raw_iface%%[0-9]*}${_iface_index}"
+			else
+				_target_iface="${_raw_iface}"
+			fi
 			;;
 	esac
 	_ui_step "Alternando saída de internet no illumos para '${_target_iface}'..."
@@ -1158,21 +1327,21 @@ _net_macos_list_services() {
 
 _net_resolve_service_macos() {
 	local _raw_name="$1"
+	local _iface_index="${2:-0}"
 	local _svc=""
 	local _pattern=""
 	case "${_raw_name}" in
-		usb|ue)          _pattern="iPhone USB|Android|USB|RNDIS|CDC|Tether" ;;
-		eth|re)          _pattern="Ethernet|LAN|Thunderbolt|AX88|USB 10" ;;
-		wifi|wlan|wifibox) _pattern="Wi-Fi|AirPort" ;;
-		*)               _pattern="${_raw_name}" ;;
+		usb)       _pattern="iPhone USB|Android|USB|RNDIS|CDC|Tether" ;;
+		eth)       _pattern="Ethernet|LAN|Thunderbolt|AX88|USB 10" ;;
+		wifi|wlan) _pattern="Wi-Fi|AirPort" ;;
+		*)         _pattern="${_raw_name}" ;;
 	esac
 	_net_macos_list_services | while IFS= read -r _svc; do
 		[ -n "${_svc}" ] || continue
 		if printf '%s\n' "${_svc}" | grep -Eiq "${_pattern}"; then
 			printf '%s\n' "${_svc}"
-			return 0
 		fi
-	done | sed -n '1p'
+	done | _net_nth_line "${_iface_index:-0}"
 }
 
 _net_show_status_macos() {
@@ -1188,22 +1357,23 @@ _net_show_status_macos() {
 
 _net_switch_macos() {
 	local _raw_iface="$1"
+	local _iface_index="${2:-0}"
 	local _target_svc=""
 	local _svc=""
 	local _nl=""
 	local _ordered=""
 	if [ "${_raw_iface}" = "auto" ]; then
 		local _eth_svc="" _wifi_svc="" _usb_svc=""
-		_eth_svc="$(_net_resolve_service_macos eth || true)"
-		_wifi_svc="$(_net_resolve_service_macos wifi || true)"
-		_usb_svc="$(_net_resolve_service_macos usb || true)"
+		_eth_svc="$(_net_resolve_service_macos eth 0 || true)"
+		_wifi_svc="$(_net_resolve_service_macos wifi 0 || true)"
+		_usb_svc="$(_net_resolve_service_macos usb 0 || true)"
 		_nl="$(printf '\n')"
 		[ -n "${_eth_svc}" ] && _ordered="${_eth_svc}"
 		[ -n "${_wifi_svc}" ] && [ "${_wifi_svc}" != "${_eth_svc}" ] && _ordered="${_ordered:+${_ordered}${_nl}}${_wifi_svc}"
 		[ -n "${_usb_svc}" ] && [ "${_usb_svc}" != "${_eth_svc}" ] && [ "${_usb_svc}" != "${_wifi_svc}" ] && _ordered="${_ordered:+${_ordered}${_nl}}${_usb_svc}"
 		_ui_step "Reordenando cascata automática no macOS (Ethernet > Wi-Fi > USB)..."
 	else
-		_target_svc="$(_net_resolve_service_macos "${_raw_iface}" || true)"
+		_target_svc="$(_net_resolve_service_macos "${_raw_iface}" "${_iface_index}" || true)"
 		if [ -z "${_target_svc}" ]; then
 			_ui_err "Serviço de rede correspondente a '${_raw_iface}' não encontrado no macOS."
 			return 1
@@ -1254,6 +1424,7 @@ _net_find_pwsh() {
 
 _net_switch_windows() {
 	local _raw_iface="$1"
+	local _iface_index="${2:-0}"
 	local _ps_exe=""
 	local _ps_cmd=""
 	_ps_exe="$(_net_find_pwsh || true)"
@@ -1262,18 +1433,19 @@ _net_switch_windows() {
 		return 1
 	fi
 	if [ "${_raw_iface}" = "status" ]; then
-		_ps_cmd='Get-NetAdapter | Where-Object { $_.Status -eq "Up" } | Select-Object Name,InterfaceDescription,ifIndex,Status | Format-Table -AutoSize; Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue | Select-Object ifIndex,NextHop,RouteMetric | Format-Table -AutoSize'
+		_ps_cmd='Get-NetAdapter | Where-Object { $_.Status -eq "Up" } | Select-Object Name,InterfaceDescription,ifIndex,Status | Format-Table -AutoSize; Get-NetRoute -DestinationPrefix "0.0.0.0/0","::/0" -ErrorAction SilentlyContinue | Select-Object AddressFamily,InterfaceAlias,ifIndex,NextHop,RouteMetric | Format-Table -AutoSize'
 	elif [ "${_raw_iface}" = "auto" ]; then
 		_ps_cmd='Get-NetAdapter | Where-Object { $_.Status -eq "Up" } | ForEach-Object { Set-NetIPInterface -InterfaceIndex $_.ifIndex -AutomaticMetric Enabled -ErrorAction Stop }; Clear-DnsClientCache'
 	else
 		local _filter=""
+		local _idx="${_iface_index:-0}"
 		case "${_raw_iface}" in
-			usb|ue)          _filter='($_.InterfaceDescription -match "USB|RNDIS|Apple|Android|Remote NDIS|CDC") -or ($_.Name -match "USB|Celular|Tether")' ;;
-			eth|re)          _filter='($_.InterfaceDescription -notmatch "Wi-Fi|Wireless|802\.11|USB|RNDIS|Virtual|Bluetooth|Loopback") -and ($_.Name -match "Ethernet|LAN|Eth")' ;;
-			wifi|wlan|wifibox) _filter='($_.InterfaceDescription -match "Wi-Fi|Wireless|802\.11|WLAN") -or ($_.Name -match "Wi-Fi|WLAN")' ;;
-			*)               _filter="(\$_.Name -like '*${_raw_iface}*') -or (\$_.InterfaceDescription -like '*${_raw_iface}*')" ;;
+			usb)       _filter='($_.InterfaceDescription -match "USB|RNDIS|Apple|Android|Remote NDIS|CDC") -or ($_.Name -match "USB|Celular|Tether")' ;;
+			eth)       _filter='($_.InterfaceDescription -notmatch "Wi-Fi|Wireless|802\.11|USB|RNDIS|Virtual|Bluetooth|Loopback|Hyper-V|TAP|VPN|WAN Miniport") -and ($_.Name -notmatch "Wi-Fi|WLAN|Bluetooth|Loopback|vEthernet")' ;;
+			wifi|wlan) _filter='($_.InterfaceDescription -match "Wi-Fi|Wireless|802\.11|WLAN") -or ($_.Name -match "Wi-Fi|WLAN")' ;;
+			*)         _filter="(\$_.Name -like '*${_raw_iface}*') -or (\$_.InterfaceDescription -like '*${_raw_iface}*')" ;;
 		esac
-		_ps_cmd="\$up = Get-NetAdapter | Where-Object { \$_.Status -eq 'Up' }; \$t = \$up | Where-Object { ${_filter} } | Select-Object -First 1; if (-not \$t) { Write-Error 'Interface nao encontrada'; exit 1 }; \$up | ForEach-Object { if (\$_.ifIndex -eq \$t.ifIndex) { Set-NetIPInterface -InterfaceIndex \$_.ifIndex -AutomaticMetric Disabled -InterfaceMetric 5 -ErrorAction Stop } else { Set-NetIPInterface -InterfaceIndex \$_.ifIndex -AutomaticMetric Disabled -InterfaceMetric 500 -ErrorAction Stop } }; Clear-DnsClientCache; Write-Output ('Ativa: ' + \$t.Name)"
+		_ps_cmd="\$up = @(Get-NetAdapter | Where-Object { \$_.Status -eq 'Up' }); \$cands = @(\$up | Where-Object { ${_filter} }); \$t = if (${_idx} -lt \$cands.Count) { \$cands[${_idx}] } else { \$null }; if (-not \$t) { Write-Error 'Interface nao encontrada'; exit 1 }; \$up | ForEach-Object { if (\$_.ifIndex -eq \$t.ifIndex) { Set-NetIPInterface -InterfaceIndex \$_.ifIndex -AutomaticMetric Disabled -InterfaceMetric 5 -ErrorAction Stop } else { Set-NetIPInterface -InterfaceIndex \$_.ifIndex -AutomaticMetric Disabled -InterfaceMetric 500 -ErrorAction Stop } }; Clear-DnsClientCache; Write-Output ('Ativa: ' + \$t.Name)"
 	fi
 	"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -Command "${_ps_cmd}"
 }
@@ -1292,20 +1464,24 @@ net-switch() {
 		case "${_arg}" in
 			--help|-h)
 				cat <<- 'EOF'
-				Uso: net-switch [opções] <interface|auto|status> [índice]
-				Aliases: net-use, nsw, netsw, nuse, use-{auto,eth,usb,wifi,ue,re,wlan,wifibox}, sw-{auto,eth,usb,wifi,ue,re,wlan,wifibox}
+				Uso: net-switch [opções] <alvo|auto|status> [índice]
+				Aliases: net-use, nsw, netsw, nuse, use-{auto,eth,wifi,usb,re,ue,wlan,wifibox}, sw-{auto,eth,wifi,usb,re,ue,wlan,wifibox}
 
 				Alterna a interface de saída de internet ativa no SO atual (FreeBSD, Linux, OpenBSD, NetBSD, illumos, macOS, Windows).
-				Aceita alvos semânticos multiplataforma (eth, usb, wifi, auto, status) ou nomes de interface com índice opcional.
+				Separa alvos universais por categoria (eth, wifi, usb) de alvos explícitos de driver/interface.
 
-				Argumentos:
+				Alvos Universais (auto-detecção por categoria):
 				  status            Exibe rotas default IPv4/IPv6, interfaces e DNS ativo
-				  auto              Restaura prioridade automática nativa do sistema
-				  eth | re          Prioriza rede cabeada (padrão FreeBSD: re0)
-				  usb | ue          Prioriza tethering USB / celular (padrão FreeBSD: ue0)
-				  wifi | wlan       Prioriza Wi-Fi nativo (ou Wifibox no FreeBSD)
-				  wifibox           Prioriza Wifibox (FreeBSD)
-				  <interface> [N]   Nome ou prefixo explícito da interface
+				  auto              Restaura prioridade automática nativa (Ethernet > Wi-Fi > USB)
+				  eth [N]           Prioriza rede cabeada (detecta re/em/igb/en*/Ethernet)
+				  wifi [N]          Prioriza Wi-Fi disponível (no FreeBSD: wlan0 > wifibox0)
+				  usb [N]           Prioriza tethering USB / celular (ue/urndis/usb/RNDIS)
+
+				Alvos Específicos (interface ou driver explícito):
+				  wlan [N]          Força interface Wi-Fi nativa (ex.: FreeBSD wlan0, sem fallback para Wifibox)
+				  wifibox [N]       Força backend Wifibox (exclusivo FreeBSD: wifibox0)
+				  re [N] | ue [N]   Prefixo explícito de interface (ex.: re0, ue0)
+				  <interface> [N]   Nome ou prefixo exato da interface/serviço (ex.: em0, igb0, vtnet0)
 
 				Opções:
 				  -f, --force       Ignora validação de 'no carrier' em interfaces cabeadas
@@ -1351,14 +1527,19 @@ net-switch() {
 		return $?
 	fi
 
+	if [ "${_raw_iface}" = "wifibox" ] && [ "${_os}" != "freebsd" ]; then
+		_ui_err "'wifibox' é exclusivo do FreeBSD; use 'wifi' neste sistema."
+		return 1
+	fi
+
 	case "${_os}" in
 		freebsd) _net_switch_freebsd "${_raw_iface}" "${_iface_index}" "${_force}" ;;
 		linux)   _net_switch_linux "${_raw_iface}" "${_iface_index}" "${_force}" ;;
 		openbsd) _net_switch_openbsd "${_raw_iface}" "${_iface_index}" ;;
 		netbsd)  _net_switch_netbsd "${_raw_iface}" "${_iface_index}" ;;
 		illumos) _net_switch_illumos "${_raw_iface}" "${_iface_index}" ;;
-		macos)   _net_switch_macos "${_raw_iface}" ;;
-		windows) _net_switch_windows "${_raw_iface}" ;;
+		macos)   _net_switch_macos "${_raw_iface}" "${_iface_index}" ;;
+		windows) _net_switch_windows "${_raw_iface}" "${_iface_index}" ;;
 		*)
 			_ui_warn "net-switch não suportado em '${_os}'."
 			return 1

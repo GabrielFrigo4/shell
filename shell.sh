@@ -103,12 +103,12 @@ _shell_help() {
 
 		Uso:
 		  shell.sh [comando] [opcoes]
-		  . shell.sh               # Sourceia e injeta runtime completo no shell atual
+		  . shell.sh               Sourceia e injeta runtime completo no shell atual
 
 		Comandos:
 		  update    Atualiza o repositorio (git pull --ff-only) e recarrega
 		  bench     Mede a latencia de boot e inicializacao dos modulos
-		  test      Valida a sintaxe Zsh, Bash, POSIX sh e ksh em todos os modulos
+		  test      Valida a sintaxe Zsh, Bash, POSIX sh, ksh e Fish em todos os modulos
 		  doctor    Audita presenca de ferramentas CLI modernas (eza, bat, fd, etc)
 		  install   Executa instalador de configuracao nos shells do sistema
 		  help      Exibe esta mensagem de ajuda
