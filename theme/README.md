@@ -31,13 +31,13 @@ O Universal Shell oferece **4 estilos no PTY** (`multi`, `multi-mini`, `single`,
 
 ### 1. PTY — `single` (1 Linha Normal — Cápsula Completa)
 
-- **Visual:** ` 15.1  sh   operator   shell  󰊢 main*  `
+- **Visual:** ` 15.1  sh  operator  shell 󰊢 main*  `
 - **Descrição:** Cápsula gráfica única de 1 linha exibindo OS, shell, usuário (comum ou `root`), pasta e branch Git/Got, calibrada sem divisórias redundantes para preservar folga no buffer C do FreeBSD `sh`.
 - **Suporte:** Zsh, Bash, Ksh e **padrão no PTY do FreeBSD `sh`**.
 
 ### 2. PTY — `single-mini` (1 Linha Mini — Cápsula Compacta)
 
-- **Visual:** ` 15.1   shell  󰊢 main*  `
+- **Visual:** ` 15.1  shell 󰊢 main*  `
 - **Descrição:** Versão reduzida da pílula de 1 linha que remove shell e nome de usuário para maximizar o espaço útil da pasta e branch; privilégios de `root` são sinalizados exclusivamente pelo chevron `` em vermelho.
 - **Suporte:** Zsh, Bash, Ksh e FreeBSD `sh` (auto-fallback em FreeBSD ≤ 13 ou `PROMPT_BUFFER_LIMIT < 192`).
 
