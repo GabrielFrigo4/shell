@@ -821,6 +821,56 @@ function update-agy -d "Atualiza o Antigravity CLI (agy)"
 end
 alias upagy="update-agy"
 
+if string match -rq '^(MINGW|MSYS|CYGWIN|.*_NT)' -- (uname -s 2>/dev/null)
+    function update-wsl -d "Atualiza o WSL (wsl.exe --update)"
+        set -l mode "update"
+        for arg in $argv
+            switch $arg
+                case '-h' '--help'
+                    echo "Uso: update-wsl [opções] (alias: upwsl)"
+                    echo ""
+                    echo "Atualiza o kernel e runtime do Windows Subsystem for Linux (wsl --update)."
+                    echo ""
+                    echo "Opções:"
+                    echo "  -s, --status    Exibe a versão do WSL e as distros instaladas"
+                    echo "  -n, --dry-run   Simula o comando sem executar a atualização"
+                    echo "  -h, --help      Exibe esta ajuda"
+                    return 0
+                case '-s' '--status'
+                    set mode "status"
+                case '-n' '--dry-run'
+                    set mode "dry-run"
+            end
+        end
+
+        set -l wsl_bin (command -s wsl.exe 2>/dev/null)
+        if test -z "$wsl_bin"
+            _ui_err "WSL (wsl.exe) não encontrado no sistema."
+            return 127
+        end
+
+        if test "$mode" = "status"
+            _ui_step "Status do WSL ($wsl_bin)..."
+            "$wsl_bin" --version 2>/dev/null; or true
+            "$wsl_bin" -l -v 2>/dev/null; or true
+            return 0
+        else if test "$mode" = "dry-run"
+            _ui_sub "[DRY-RUN] $wsl_bin --update"
+            return 0
+        end
+
+        _ui_step "Atualizando WSL ($wsl_bin --update)..."
+        "$wsl_bin" --update
+        set -l ret $status
+        if test $ret -ne 0
+            _ui_err "Falha ao atualizar WSL (código $ret)."
+            return $ret
+        end
+        _ui_ok "WSL atualizado com sucesso!"
+    end
+    alias upwsl="update-wsl"
+end
+
 function update-all -d "Orquestra atualização completa do sistema e ecossistema"
     _ui_banner "Atualização Global do Ecossistema e Sistema"
     for cand in "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
@@ -835,6 +885,9 @@ function update-all -d "Orquestra atualização completa do sistema e ecossistem
     update-editors $argv
     if type -q agy; or test -x "/usr/local/bin/agy"; or test -x "$HOME/.gemini/antigravity-cli/bin/agy"; or test -x "$HOME/.local/bin/agy"
         update-agy $argv
+    end
+    if functions -q update-wsl; and type -q wsl.exe
+        update-wsl $argv
     end
     clean-system $argv
     _ui_banner "Atualização Global Concluída com Sucesso"

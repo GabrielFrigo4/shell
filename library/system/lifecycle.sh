@@ -316,6 +316,11 @@ update-all() {
 		update-agy "$@"
 	fi
 
+	if [ "${_DETECTED_OS:-$(_detect_os)}" = "windows" ] && command -v update-wsl > "/dev/null" 2>&1 && command -v wsl.exe > "/dev/null" 2>&1; then
+		echo ""
+		update-wsl "$@"
+	fi
+
 	if [ "${_is_query}" -eq 1 ]; then
 		_ui_banner "Diagnóstico & Auditoria Global Concluídos!"
 	else
