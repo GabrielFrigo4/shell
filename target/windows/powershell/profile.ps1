@@ -1611,6 +1611,50 @@ Parâmetros:
 	}
 }
 
+function Update-Wsl {
+	param(
+		[alias("s")][switch]$Status,
+		[alias("n")][switch]$DryRun,
+		[alias("h")][switch]$Help
+	)
+	if ($Help) {
+		Write-Host @"
+Uso: Update-Wsl [-Status] [-DryRun] [-Help] (alias: upwsl, update-wsl)
+
+Atualiza o kernel e runtime do Windows Subsystem for Linux (wsl --update).
+
+Parâmetros:
+  -Status, -s        Exibe a versão do WSL e as distros instaladas
+  -DryRun, -n        Simula o comando de atualização sem executá-lo
+  -Help, -h          Exibe esta ajuda
+"@
+		return
+	}
+	$wslCmd = Get-Command wsl.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+	if (-not $wslCmd) {
+		_ui_err "WSL (wsl.exe) não encontrado no sistema."
+		return
+	}
+	$wslBin = $wslCmd.Source
+	if ($Status) {
+		_ui_step "Status do WSL ($wslBin)..."
+		& $wslBin --version 2>$null
+		& $wslBin -l -v 2>$null
+		return
+	}
+	if ($DryRun) {
+		_ui_sub "[DRY-RUN] $wslBin --update"
+		return
+	}
+	_ui_step "Atualizando WSL ($wslBin --update)..."
+	& $wslBin --update
+	if ($LASTEXITCODE -eq 0) {
+		_ui_ok "WSL atualizado com sucesso!"
+	} else {
+		_ui_err "Falha ao atualizar WSL (código $LASTEXITCODE)."
+	}
+}
+
 function Update-Setup {
 	param(
 		[alias("s")][switch]$Status,
@@ -1731,6 +1775,7 @@ Parâmetros:
 		return
 	}
 	$hasAgy = [bool](Get-Command agy -CommandType Application -ErrorAction SilentlyContinue)
+	$hasWsl = [bool](Get-Command wsl.exe -CommandType Application -ErrorAction SilentlyContinue)
 	$setupCandidates = @($env:SETUP_DIR, (Join-Path $HOME ".local\share\setup"), (Join-Path $HOME ".config\setup"), (Join-Path $HOME ".setup"))
 	if ($MsysHome) { $setupCandidates += (Join-Path $MsysHome ".local\share\setup") }
 	$hasSetup = [bool]($setupCandidates | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
@@ -1742,6 +1787,7 @@ Parâmetros:
 		Update-Shell -Status
 		Update-Editors -Status
 		if ($hasAgy) { Update-Agy -Status }
+		if ($hasWsl) { Update-Wsl -Status }
 		_ui_banner "Verificação de Status Concluída"
 		return
 	}
@@ -1753,6 +1799,7 @@ Parâmetros:
 		Update-Shell -DryRun
 		Update-Editors -DryRun
 		if ($hasAgy) { Update-Agy -DryRun }
+		if ($hasWsl) { Update-Wsl -DryRun }
 		_ui_banner "Simulação Concluída"
 		return
 	}
@@ -1764,6 +1811,7 @@ Parâmetros:
 	Update-Shell
 	Update-Editors
 	if ($hasAgy) { Update-Agy }
+	if ($hasWsl) { Update-Wsl }
 	Clean-System
 	_ui_banner "Atualização Global Concluída com Sucesso"
 }
@@ -1806,6 +1854,8 @@ Set-Alias "upscp" "Update-Scoop" -Force -Option AllScope
 Set-Alias "upcho" "Update-Choco" -Force -Option AllScope
 Set-Alias "upsys" "Update-System" -Force -Option AllScope
 Set-Alias "upagy" "Update-Agy" -Force -Option AllScope
+Set-Alias "upwsl" "Update-Wsl" -Force -Option AllScope
+Set-Alias "update-wsl" "Update-Wsl" -Force -Option AllScope
 Set-Alias "upsh" "Update-Shell" -Force -Option AllScope
 Set-Alias "upmod" "Update-Module" -Force -Option AllScope
 Set-Alias "upwin" "Update-Windows" -Force -Option AllScope

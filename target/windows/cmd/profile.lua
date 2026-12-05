@@ -2346,6 +2346,46 @@ local function cmd_upagy(args)
 	end
 end
 
+local function cmd_upwsl(args)
+	local flags = args and trim(args) or ""
+	if flags:find("%-%-help") or flags:find("%-h") then
+		print("Uso: upwsl [opções] (alias: update-wsl)")
+		print("")
+		print("Atualiza o kernel e runtime do Windows Subsystem for Linux (wsl --update).")
+		print("")
+		print("Opções:")
+		print("  -s, --status    Exibe a versão do WSL e as distros instaladas")
+		print("  -n, --dry-run   Simula o comando sem executar a atualização")
+		print("  -h, --help      Exibe esta ajuda")
+		return
+	end
+	if not has_cmd("wsl.exe") then
+		_ui_err("WSL (wsl.exe) não encontrado no sistema.")
+		return
+	end
+	local path_pipe = io.popen([[where wsl.exe 2>nul]])
+	local wsl_path = path_pipe and path_pipe:read("*l") or "wsl.exe"
+	if path_pipe then path_pipe:close() end
+	wsl_path = trim(wsl_path)
+	if flags:find("%-%-status") or flags:find("%-s") then
+		_ui_step("Status do WSL (" .. wsl_path .. ")...")
+		os.execute([[wsl.exe --version]])
+		os.execute([[wsl.exe -l -v]])
+		return
+	end
+	if flags:find("%-%-dry%-run") or flags:find("%-n") then
+		_ui_sub("[DRY-RUN] " .. wsl_path .. " --update")
+		return
+	end
+	_ui_step("Atualizando WSL (" .. wsl_path .. " --update)...")
+	local ok = os.execute([[wsl.exe --update]])
+	if ok == 0 or ok == true then
+		_ui_ok("WSL atualizado com sucesso!")
+	else
+		_ui_err("Falha ao atualizar WSL.")
+	end
+end
+
 local function cmd_upstp(args)
 	run_pwsh_fn("Update-Setup", args)
 end
@@ -2370,6 +2410,7 @@ local function cmd_upall(args)
 	local is_status = flags:find("%-%-status") or flags:find("%-s")
 	local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
 	local has_agy = has_cmd("agy")
+	local has_wsl = has_cmd("wsl.exe")
 	local home_dir = get_home_dir()
 	local setup_cand = os.getenv("SETUP_DIR")
 	local has_setup = (setup_cand and is_git_repo(setup_cand))
@@ -2385,6 +2426,7 @@ local function cmd_upall(args)
 		cmd_upsh(args)
 		cmd_uped(args)
 		if has_agy then cmd_upagy(args) end
+		if has_wsl then cmd_upwsl(args) end
 		_ui_banner("Verificação de Status Concluída")
 		return
 	end
@@ -2396,6 +2438,7 @@ local function cmd_upall(args)
 		cmd_upsh(args)
 		cmd_uped(args)
 		if has_agy then cmd_upagy(args) end
+		if has_wsl then cmd_upwsl(args) end
 		_ui_banner("Simulação Concluída")
 		return
 	end
@@ -2407,6 +2450,7 @@ local function cmd_upall(args)
 	cmd_upsh()
 	cmd_uped()
 	if has_agy then cmd_upagy() end
+	if has_wsl then cmd_upwsl() end
 	cmd_clean_system()
 	_ui_banner("Atualização Global Concluída com Sucesso")
 end
@@ -2444,6 +2488,8 @@ local updater_commands = {
 	["update-system"] = cmd_upsys,
 	["upagy"] = cmd_upagy,
 	["update-agy"] = cmd_upagy,
+	["upwsl"] = cmd_upwsl,
+	["update-wsl"] = cmd_upwsl,
 	["upall"] = cmd_upall,
 	["update-all"] = cmd_upall,
 	["u"] = cmd_upall,

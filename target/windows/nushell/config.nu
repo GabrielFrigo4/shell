@@ -2265,6 +2265,38 @@ def upagy [
 	}
 }
 
+def upwsl [
+	--status (-s)
+	--dry-run (-n)
+	...args: string
+] {
+	let wsl_cmd = (which wsl.exe | where type == external | get -o 0)
+	if ($wsl_cmd | is-empty) {
+		_ui_err "WSL (wsl.exe) não encontrado no sistema."
+		return
+	}
+	let wsl_bin = $wsl_cmd.path
+	if ($status) {
+		_ui_step $"Status do WSL \(($wsl_bin)\)..."
+		^$wsl_bin --version
+		^$wsl_bin -l -v
+		return
+	}
+	if ($dry_run) {
+		_ui_sub $"[DRY-RUN] ($wsl_bin) --update"
+		return
+	}
+	_ui_step $"Atualizando WSL \(($wsl_bin) --update\)..."
+	let wsl_res = (do { ^$wsl_bin --update } | complete)
+	if ($wsl_res.stdout | str trim | is-not-empty) { print ($wsl_res.stdout | str trim) }
+	if ($wsl_res.stderr | str trim | is-not-empty) { print -e ($wsl_res.stderr | str trim) }
+	if $wsl_res.exit_code == 0 {
+		_ui_ok "WSL atualizado com sucesso!"
+	} else {
+		_ui_err "Falha ao atualizar WSL."
+	}
+}
+
 def upstp [
 	--status (-s)      # Audita o status do repositório do Setup
 	--doctor (-d)      # Executa diagnóstico setup.sh doctor
@@ -2355,6 +2387,7 @@ def upall [
 	let is_status = $status
 	let is_dry = $dry_run
 	let has_agy = ((which agy | where type == external | length) > 0)
+	let has_wsl = ((which wsl.exe | where type == external | length) > 0)
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 	let has_setup = (([($env.SETUP_DIR? | default ""), (if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" })] | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | length) > 0)
 
@@ -2366,6 +2399,7 @@ def upall [
 		upsh --status
 		uped --status
 		if ($has_agy) { upagy --status }
+		if ($has_wsl) { upwsl --status }
 		_ui_banner "Verificação de Status Concluída"
 		return
 	}
@@ -2377,6 +2411,7 @@ def upall [
 		upsh --dry-run
 		uped --dry-run
 		if ($has_agy) { upagy --dry-run }
+		if ($has_wsl) { upwsl --dry-run }
 		_ui_banner "Simulação Concluída"
 		return
 	}
@@ -2388,6 +2423,7 @@ def upall [
 	upsh
 	uped
 	if ($has_agy) { upagy }
+	if ($has_wsl) { upwsl }
 	clean-system
 	_ui_banner "Atualização Global Concluída com Sucesso"
 }
@@ -2407,6 +2443,7 @@ alias update-setup = upstp;
 alias upsetup = upstp;
 alias update-shell = upsh;
 alias update-agy = upagy;
+alias update-wsl = upwsl;
 alias update-system = upsys;
 alias update-all = upall;
 alias u = upall;
