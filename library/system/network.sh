@@ -13,6 +13,16 @@ _wifi_conf_escape() {
 	printf '%s' "${1:-}" | tr -d '\r\n' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
 }
 
+_wifi_normalize_type() {
+	case "$(printf '%s' "${1:-WPA}" | tr '[:lower:]' '[:upper:]')" in
+		""|"WPA"|"WPA2"|"WPA-PSK"|"WPA2-PSK"|"WPA2PSK") printf '%s' "WPA" ;;
+		"WPA3"|"SAE"|"WPA3-SAE"|"WPA3SAE") printf '%s' "WPA3" ;;
+		"WEP") printf '%s' "WEP" ;;
+		"OPEN"|"NOPASS"|"NONE") printf '%s' "OPEN" ;;
+		*) printf '%s' "WPA" ;;
+	esac
+}
+
 update-wifi() {
 	local _rc=0
 	_ui_step "Atualizando configurações de Wi-Fi..."
@@ -30,19 +40,46 @@ update-wifi() {
 			while IFS='=' read -r _name _ssid; do
 				_suffix="${_name#WIFI_SSID_}"
 				_password_var="WIFI_PASS_${_suffix}"
+				_type_var="WIFI_TYPE_${_suffix}"
 				eval "_password=\"\${${_password_var}:-}\""
+				eval "_type_raw=\"\${${_type_var}:-}\""
+				_type="$(_wifi_normalize_type "${_type_raw}")"
 
-				if [ -n "${_ssid}" ] && [ -n "${_password}" ]; then
+				if [ -n "${_ssid}" ] && { [ "${_type}" = "OPEN" ] || [ -n "${_password}" ]; }; then
 					if nmcli connection show "${_ssid}" > "/dev/null" 2>&1; then
-						_ui_sub "Atualizando rede: '${_ssid}'"
-						if ! nmcli connection modify "${_ssid}" wifi-sec.psk "${_password}" > "/dev/null" 2>&1; then
-							_pipe_rc=1
-						fi
+						_ui_sub "Atualizando rede (${_type}): '${_ssid}'"
+						case "${_type}" in
+							WPA3)
+								nmcli connection modify "${_ssid}" wifi-sec.key-mgmt sae wifi-sec.psk "${_password}" > "/dev/null" 2>&1 || _pipe_rc=1
+								;;
+							WEP)
+								nmcli connection modify "${_ssid}" wifi-sec.key-mgmt none wifi-sec.wep-key0 "${_password}" > "/dev/null" 2>&1 || _pipe_rc=1
+								;;
+							OPEN)
+								if nmcli -g 802-11-wireless-security.key-mgmt connection show "${_ssid}" 2> "/dev/null" | grep -q .; then
+									nmcli connection modify "${_ssid}" remove wifi-sec > "/dev/null" 2>&1 || _pipe_rc=1
+								fi
+								;;
+							*)
+								nmcli connection modify "${_ssid}" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "${_password}" > "/dev/null" 2>&1 || _pipe_rc=1
+								;;
+						esac
 					else
-						_ui_sub "Adicionando rede: '${_ssid}'"
-						if ! nmcli connection add type wifi con-name "${_ssid}" ssid "${_ssid}" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "${_password}" > "/dev/null" 2>&1; then
-							_pipe_rc=1
-						fi
+						_ui_sub "Adicionando rede (${_type}): '${_ssid}'"
+						case "${_type}" in
+							WPA3)
+								nmcli connection add type wifi con-name "${_ssid}" ssid "${_ssid}" wifi-sec.key-mgmt sae wifi-sec.psk "${_password}" > "/dev/null" 2>&1 || _pipe_rc=1
+								;;
+							WEP)
+								nmcli connection add type wifi con-name "${_ssid}" ssid "${_ssid}" wifi-sec.key-mgmt none wifi-sec.wep-key0 "${_password}" > "/dev/null" 2>&1 || _pipe_rc=1
+								;;
+							OPEN)
+								nmcli connection add type wifi con-name "${_ssid}" ssid "${_ssid}" > "/dev/null" 2>&1 || _pipe_rc=1
+								;;
+							*)
+								nmcli connection add type wifi con-name "${_ssid}" ssid "${_ssid}" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "${_password}" > "/dev/null" 2>&1 || _pipe_rc=1
+								;;
+						esac
 					fi
 				fi
 			done
@@ -77,15 +114,29 @@ update-wifi() {
 				while IFS='=' read -r _name _ssid; do
 					_suffix="${_name#WIFI_SSID_}"
 					_password_var="WIFI_PASS_${_suffix}"
+					_type_var="WIFI_TYPE_${_suffix}"
 					eval "_password=\"\${${_password_var}:-}\""
+					eval "_type_raw=\"\${${_type_var}:-}\""
+					_type="$(_wifi_normalize_type "${_type_raw}")"
 
-					if [ -n "${_ssid}" ] && [ -n "${_password}" ]; then
-						_ui_sub "Mapeando rede: '${_ssid}'"
+					if [ -n "${_ssid}" ] && { [ "${_type}" = "OPEN" ] || [ -n "${_password}" ]; }; then
+						_ui_sub "Mapeando rede (${_type}): '${_ssid}'"
 						_ssid_esc="$(_wifi_conf_escape "${_ssid}")"
 						_pass_esc="$(_wifi_conf_escape "${_password}")"
-						if ! printf 'network={\n    ssid="%s"\n    psk="%s"\n}\n\n' "${_ssid_esc}" "${_pass_esc}" >> "${_temporary_config}"; then
-							_pipe_rc=1
-						fi
+						case "${_type}" in
+							WPA3)
+								printf 'network={\n    ssid="%s"\n    key_mgmt=SAE\n    ieee80211w=2\n    psk="%s"\n}\n\n' "${_ssid_esc}" "${_pass_esc}" >> "${_temporary_config}" || _pipe_rc=1
+								;;
+							WEP)
+								printf 'network={\n    ssid="%s"\n    key_mgmt=NONE\n    wep_key0="%s"\n    wep_tx_keyidx=0\n}\n\n' "${_ssid_esc}" "${_pass_esc}" >> "${_temporary_config}" || _pipe_rc=1
+								;;
+							OPEN)
+								printf 'network={\n    ssid="%s"\n    key_mgmt=NONE\n}\n\n' "${_ssid_esc}" >> "${_temporary_config}" || _pipe_rc=1
+								;;
+							*)
+								printf 'network={\n    ssid="%s"\n    psk="%s"\n}\n\n' "${_ssid_esc}" "${_pass_esc}" >> "${_temporary_config}" || _pipe_rc=1
+								;;
+						esac
 					fi
 				done
 				exit "${_pipe_rc}"
@@ -146,14 +197,40 @@ update-wifi() {
 			while IFS='=' read -r _name _ssid; do
 				_suffix="${_name#WIFI_SSID_}"
 				_password_var="WIFI_PASS_${_suffix}"
+				_type_var="WIFI_TYPE_${_suffix}"
 				eval "_password=\"\${${_password_var}:-}\""
+				eval "_type_raw=\"\${${_type_var}:-}\""
+				_type="$(_wifi_normalize_type "${_type_raw}")"
 
-				if [ -n "${_ssid}" ] && [ -n "${_password}" ]; then
-					_ui_sub "Injetando perfil: '${_ssid}'"
+				if [ -n "${_ssid}" ] && { [ "${_type}" = "OPEN" ] || [ -n "${_password}" ]; }; then
+					_ui_sub "Injetando perfil (${_type}): '${_ssid}'"
 					_ssid_xml="$(_wifi_xml_escape "${_ssid}")"
 					_pass_xml="$(_wifi_xml_escape "${_password}")"
 					_xml_file="$(command mktemp)" || { _pipe_rc=1; break; }
 					chmod 0600 "${_xml_file}" 2> "/dev/null" || true
+
+					case "${_type}" in
+						WPA3)
+							_auth_xml="WPA3SAE"
+							_enc_xml="AES"
+							_key_type_xml="passPhrase"
+							;;
+						WEP)
+							_auth_xml="open"
+							_enc_xml="WEP"
+							_key_type_xml="networkKey"
+							;;
+						OPEN)
+							_auth_xml="open"
+							_enc_xml="none"
+							_key_type_xml=""
+							;;
+						*)
+							_auth_xml="WPA2PSK"
+							_enc_xml="AES"
+							_key_type_xml="passPhrase"
+							;;
+					esac
 
 					cat <<- EOF >| "${_xml_file}"
 						<?xml version="1.0"?>
@@ -169,15 +246,23 @@ update-wifi() {
 						    <MSM>
 						        <security>
 						            <authEncryption>
-						                <authentication>WPA2PSK</authentication>
-						                <encryption>AES</encryption>
+						                <authentication>${_auth_xml}</authentication>
+						                <encryption>${_enc_xml}</encryption>
 						                <useOneX>false</useOneX>
 						            </authEncryption>
-						            <sharedKey>
-						                <keyType>passPhrase</keyType>
-						                <protected>false</protected>
-						                <keyMaterial>${_pass_xml}</keyMaterial>
-						            </sharedKey>
+					EOF
+
+					if [ -n "${_key_type_xml}" ]; then
+						cat <<- EOF >> "${_xml_file}"
+							            <sharedKey>
+							                <keyType>${_key_type_xml}</keyType>
+							                <protected>false</protected>
+							                <keyMaterial>${_pass_xml}</keyMaterial>
+							            </sharedKey>
+						EOF
+					fi
+
+					cat <<- 'EOF' >> "${_xml_file}"
 						        </security>
 						    </MSM>
 						</WLANProfile>
