@@ -1855,7 +1855,6 @@ Set-Alias "upcho" "Update-Choco" -Force -Option AllScope
 Set-Alias "upsys" "Update-System" -Force -Option AllScope
 Set-Alias "upagy" "Update-Agy" -Force -Option AllScope
 Set-Alias "upwsl" "Update-Wsl" -Force -Option AllScope
-Set-Alias "update-wsl" "Update-Wsl" -Force -Option AllScope
 Set-Alias "upsh" "Update-Shell" -Force -Option AllScope
 Set-Alias "upmod" "Update-Module" -Force -Option AllScope
 Set-Alias "upwin" "Update-Windows" -Force -Option AllScope
