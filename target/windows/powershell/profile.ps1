@@ -1971,15 +1971,55 @@ function _Get-EmacsServerFile {
 	return (Join-Path $baseHome ".emacs.d\server\server")
 }
 
+function _Test-EmacsServerFile([string]$Path) {
+	if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $false }
+	$firstLine = Get-Content -LiteralPath $Path -TotalCount 1 -ErrorAction SilentlyContinue
+	if (-not $firstLine -or $firstLine -notmatch '^([^:\s]+):(\d+)\s+(\d+)') {
+		Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+		return $false
+	}
+	$port = [int]$Matches[2]
+	$srvPid = [int]$Matches[3]
+	$proc = Get-Process -Id $srvPid -ErrorAction SilentlyContinue
+	if (-not $proc -or $proc.ProcessName -notmatch '^emacs') {
+		Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+		return $false
+	}
+	$tcp = $null
+	$alive = $false
+	try {
+		$tcp = New-Object System.Net.Sockets.TcpClient
+		$ar = $tcp.BeginConnect("127.0.0.1", $port, $null, $null)
+		if ($ar.AsyncWaitHandle.WaitOne(150)) {
+			$tcp.EndConnect($ar)
+			$alive = $true
+		}
+	} catch {
+		$alive = $false
+	} finally {
+		if ($tcp) { $tcp.Dispose() }
+	}
+	if (-not $alive) {
+		Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+		return $false
+	}
+	return $true
+}
+
+function _Resolve-EmacsClientCli {
+	return (Get-Command emacsclient -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+
 function _Ensure-EmacsDaemon {
 	$srvFile = _Get-EmacsServerFile
-	if (Get-Command emacsclientw -ErrorAction SilentlyContinue) {
-		if (Test-Path -LiteralPath $srvFile) {
-			& emacsclientw --server-file $srvFile --eval "t" *> $null
+	$cli = _Resolve-EmacsClientCli
+	if (_Test-EmacsServerFile $srvFile) {
+		if ($cli) {
+			& $cli.Source --server-file $srvFile --eval "t" *> $null
 			if ($LASTEXITCODE -eq 0) { return $srvFile }
+		} else {
+			return $srvFile
 		}
-		& emacsclientw --eval "t" *> $null
-		if ($LASTEXITCODE -eq 0) { return $null }
 	}
 	if (-not (Get-Command runemacs -ErrorAction SilentlyContinue)) {
 		return $null
@@ -1987,12 +2027,16 @@ function _Ensure-EmacsDaemon {
 	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
 	$initDir = Join-Path $baseHome ".emacs.d"
 	Start-Process -FilePath "runemacs" -ArgumentList @("--no-site-file", "--fg-daemon", "--init-directory", $initDir) -WindowStyle Hidden
-	for ($i = 0; $i -lt 40; $i++) {
-		Start-Sleep -Milliseconds 150
+	for ($i = 0; $i -lt 80; $i++) {
+		Start-Sleep -Milliseconds 250
 		$checkFile = _Get-EmacsServerFile
-		if ((Test-Path -LiteralPath $checkFile) -and (Get-Command emacsclientw -ErrorAction SilentlyContinue)) {
-			& emacsclientw --server-file $checkFile --eval "t" *> $null
-			if ($LASTEXITCODE -eq 0) { return $checkFile }
+		if (_Test-EmacsServerFile $checkFile) {
+			if ($cli) {
+				& $cli.Source --server-file $checkFile --eval "t" *> $null
+				if ($LASTEXITCODE -eq 0) { return $checkFile }
+			} else {
+				return $checkFile
+			}
 		}
 	}
 	return $null
@@ -2000,6 +2044,10 @@ function _Ensure-EmacsDaemon {
 
 function ek {
 	taskkill /IM emacs.exe /F 2> $null
+	$srvFile = _Get-EmacsServerFile
+	if ($srvFile -and (Test-Path -LiteralPath $srvFile)) {
+		Remove-Item -LiteralPath $srvFile -Force -ErrorAction SilentlyContinue
+	}
 	_restore_tty_cursor
 }
 function es {
@@ -2017,12 +2065,17 @@ function ec {
 	$srvFile = _Ensure-EmacsDaemon
 	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
 	$initDir = Join-Path $baseHome ".emacs.d"
-	$cliArgs = @("--create-frame", "--alternate-editor", "")
-	if ($srvFile) { $cliArgs += @("--server-file", $srvFile) }
-	if ($args) { $cliArgs += $args }
-	& emacsclientw @cliArgs
-	if ($LASTEXITCODE -ne 0 -and (Get-Command runemacs -ErrorAction SilentlyContinue)) {
+	if ($srvFile -and (Get-Command emacsclientw -ErrorAction SilentlyContinue)) {
+		$cliArgs = @("--create-frame", "--server-file", $srvFile)
+		if ($args) { $cliArgs += $args }
+		& emacsclientw @cliArgs
+		if ($LASTEXITCODE -ne 0 -and (Get-Command runemacs -ErrorAction SilentlyContinue)) {
+			Start-Process -FilePath "runemacs" -ArgumentList (@("--no-site-file", "--init-directory", $initDir) + $args)
+		}
+	} elseif (Get-Command runemacs -ErrorAction SilentlyContinue) {
 		Start-Process -FilePath "runemacs" -ArgumentList (@("--no-site-file", "--init-directory", $initDir) + $args)
+	} else {
+		_ui_err "emacs not found."
 	}
 	_restore_tty_cursor
 }
@@ -2051,14 +2104,14 @@ Set-Alias "open-emacs-nw" "emacs-open-nw" -Force -Option AllScope
 function Invoke-EmacsEshell {
 	$dir = if ($args) { $args[0] } else { "." }
 	if (Test-Path $dir) { $dir = (Resolve-Path $dir).Path.Replace('\', '/') }
-	if (Get-Command emacsclientw -ErrorAction SilentlyContinue) {
-		$srvFile = _Ensure-EmacsDaemon
-		$cliArgs = @("--create-frame", "--no-wait", "--alternate-editor", "")
-		if ($srvFile) { $cliArgs += @("--server-file", $srvFile) }
-		$cliArgs += @("--eval", "(progn (cd `"$dir/`") (aweshell/new))")
+	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+	$initDir = Join-Path $baseHome ".emacs.d"
+	$srvFile = _Ensure-EmacsDaemon
+	if ($srvFile -and (Get-Command emacsclientw -ErrorAction SilentlyContinue)) {
+		$cliArgs = @("--create-frame", "--no-wait", "--server-file", $srvFile, "--eval", "(progn (cd `"$dir/`") (aweshell/new))")
 		& emacsclientw @cliArgs
 	} elseif (Get-Command runemacs -ErrorAction SilentlyContinue) {
-		runemacs --no-site-file --eval "(progn (cd `"$dir/`") (aweshell/new))"
+		Start-Process -FilePath "runemacs" -ArgumentList @("--no-site-file", "--init-directory", $initDir, "--eval", "(progn (cd `"$dir/`") (aweshell/new))")
 	} else {
 		_ui_err "emacs not found."
 	}
@@ -2070,13 +2123,18 @@ Set-Alias "oes" "Invoke-EmacsEshell" -Force -Option AllScope
 Set-Alias "esh" "Invoke-EmacsEshell" -Force -Option AllScope
 
 function oe {
-	$app = "emacsclientw"
 	$target = if ($args) { $args } else { @(".") }
+	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+	$initDir = Join-Path $baseHome ".emacs.d"
 	$srvFile = _Ensure-EmacsDaemon
-	$argList = @("--create-frame", "--no-wait", "--alternate-editor", '""')
-	if ($srvFile) { $argList += @("--server-file", $srvFile) }
-	$argList += $target
-	Start-Process -FilePath $app -ArgumentList $argList -WindowStyle Hidden
+	if ($srvFile -and (Get-Command emacsclientw -ErrorAction SilentlyContinue)) {
+		$argList = @("--create-frame", "--no-wait", "--server-file", $srvFile) + $target
+		Start-Process -FilePath "emacsclientw" -ArgumentList $argList -WindowStyle Hidden
+	} elseif (Get-Command runemacs -ErrorAction SilentlyContinue) {
+		Start-Process -FilePath "runemacs" -ArgumentList (@("--no-site-file", "--init-directory", $initDir) + $target)
+	} else {
+		_ui_err "emacs not found."
+	}
 	_restore_tty_cursor
 }
 Set-Alias "emacs-start" "es" -Force -Option AllScope
@@ -2313,8 +2371,8 @@ function Invoke-OpenSmart {
 		$ext = [System.IO.Path]::GetExtension($target).ToLower()
 		$docExts = @('.pdf', '.epub', '.djvu', '.sqlite', '.sqlite3', '.db', '.org', '.md', '.txt', '.tex', '.el', '.sh', '.py', '.c', '.h', '.rs', '.go', '.js', '.ts', '.json', '.yaml', '.yml', '.toml', '.xml', '.csv', '.log', '.diff', '.patch', '.zip', '.tar', '.gz', '.xz', '.7z')
 		if ($docExts -contains $ext) {
-			if (Get-Command emacsclientw -ErrorAction SilentlyContinue) {
-				Start-Process -FilePath "emacsclientw" -ArgumentList @("-n", $target) -WindowStyle Hidden
+			if ((Get-Command emacsclientw -ErrorAction SilentlyContinue) -or (Get-Command runemacs -ErrorAction SilentlyContinue)) {
+				oe $target
 				continue
 			} elseif (Get-Command emacs -ErrorAction SilentlyContinue) {
 				emacs -nw $target
