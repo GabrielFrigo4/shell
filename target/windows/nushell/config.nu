@@ -1194,14 +1194,42 @@ def _git_pull_resilient [repo: string, --clean-prod] {
 			$has_stash = true
 		}
 	}
-	mut pull_ok = ((do { ^$git_bin -C $repo pull --ff-only } | complete).exit_code == 0)
-	if not $pull_ok {
-		$pull_ok = ((do { ^$git_bin -C $repo pull --rebase } | complete).exit_code == 0)
-	}
-	if not $pull_ok {
-		$pull_ok = ((do { ^$git_bin -C $repo pull } | complete).exit_code == 0)
-	}
-	if $pull_ok {
+	let sync_res = (with-env { GIT_TERMINAL_PROMPT: "0" } {
+		let br_res = (do { ^$git_bin -C $repo branch --show-current } | complete)
+		let current_branch = ($br_res.stdout | str trim)
+		let fetch_res = (do { ^$git_bin -C $repo fetch } | complete)
+		if $fetch_res.exit_code != 0 {
+			{ ok: false, err: $"($fetch_res.stdout)\n($fetch_res.stderr)" }
+		} else if ($current_branch | is-empty) {
+			{ ok: true, err: "" }
+		} else {
+			let up_res = (do { ^$git_bin -C $repo rev-parse --abbrev-ref --symbolic-full-name '@{u}' } | complete)
+			let upstream = ($up_res.stdout | str trim)
+			if ($upstream | is-empty) {
+				{ ok: false, err: $"Branch '($current_branch)' sem upstream configurado." }
+			} else {
+				let ff_res = (do { ^$git_bin -C $repo merge --ff-only $upstream } | complete)
+				if $ff_res.exit_code == 0 {
+					{ ok: true, err: "" }
+				} else {
+					let rb_res = (do { ^$git_bin -C $repo rebase $upstream } | complete)
+					if $rb_res.exit_code == 0 {
+						{ ok: true, err: "" }
+					} else {
+						do { ^$git_bin -C $repo rebase --abort } | complete | ignore
+						let mg_res = (do { ^$git_bin -C $repo merge --no-edit $upstream } | complete)
+						if $mg_res.exit_code == 0 {
+							{ ok: true, err: "" }
+						} else {
+							do { ^$git_bin -C $repo merge --abort } | complete | ignore
+							{ ok: false, err: $"($mg_res.stdout)\n($mg_res.stderr)" }
+						}
+					}
+				}
+			}
+		}
+	})
+	if $sync_res.ok {
 		if $has_stash {
 			if $clean_prod {
 				_ui_warn "Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado)."
@@ -1217,6 +1245,10 @@ def _git_pull_resilient [repo: string, --clean-prod] {
 		return true
 	}
 	_ui_err $"Falha na sincronização Git de ($repo)."
+	let err_lines = ($sync_res.err | lines | each { |l| $l | str trim } | where { |l| $l | is-not-empty } | first 6)
+	for err_line in $err_lines {
+		_ui_warn $err_line
+	}
 	false
 }
 

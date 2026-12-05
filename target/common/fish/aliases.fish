@@ -40,6 +40,7 @@ end
 
 function _git_pull_resilient --argument-names dir mode
     test -n "$dir"; and begin test -d "$dir/.git"; or test -f "$dir/.git"; end; or return 1
+    set -lx GIT_TERMINAL_PROMPT 0
     set -l clean_prod 0
     if test "$mode" = "--clean-prod"
         set clean_prod 1
@@ -66,12 +67,37 @@ function _git_pull_resilient --argument-names dir mode
     end
 
     set -l pull_ok 0
-    if command git -C "$dir" pull --ff-only >/dev/null 2>&1
-        set pull_ok 1
-    else if command git -C "$dir" pull --rebase >/dev/null 2>&1
-        set pull_ok 1
-    else if command git -C "$dir" pull >/dev/null 2>&1
-        set pull_ok 1
+    set -l git_err
+    set -l current_branch (command git -C "$dir" branch --show-current 2>/dev/null | string trim)
+    set git_err (command git -C "$dir" fetch 2>&1)
+    if test $status -eq 0
+        set git_err
+        if test -n "$current_branch"
+            set -l upstream (command git -C "$dir" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null | string trim)
+            if test -n "$upstream"
+                set git_err (command git -C "$dir" merge --ff-only "$upstream" 2>&1)
+                if test $status -eq 0
+                    set pull_ok 1
+                else
+                    set git_err (command git -C "$dir" rebase "$upstream" 2>&1)
+                    if test $status -eq 0
+                        set pull_ok 1
+                    else
+                        command git -C "$dir" rebase --abort >/dev/null 2>&1; or true
+                        set git_err (command git -C "$dir" merge --no-edit "$upstream" 2>&1)
+                        if test $status -eq 0
+                            set pull_ok 1
+                        else
+                            command git -C "$dir" merge --abort >/dev/null 2>&1; or true
+                        end
+                    end
+                end
+            else
+                set git_err "Branch '$current_branch' sem upstream configurado."
+            end
+        else
+            set pull_ok 1
+        end
     end
 
     if test $pull_ok -eq 1
@@ -89,6 +115,16 @@ function _git_pull_resilient --argument-names dir mode
         return 0
     end
     _ui_err "Falha na sincronização Git de $dir."
+    set -l err_count 0
+    for line in $git_err
+        set -l trimmed (string trim -- "$line")
+        if test -n "$trimmed"
+            set err_count (math $err_count + 1)
+            if test $err_count -le 6
+                _ui_warn "$trimmed"
+            end
+        end
+    end
     return 1
 end
 

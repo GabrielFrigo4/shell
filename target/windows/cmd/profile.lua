@@ -1471,6 +1471,13 @@ end
 local function git_pull_resilient(dir_path, clean_prod)
 	if not is_git_repo(dir_path) then return false end
 	local function exec_ok(r) return r == true or r == 0 end
+	local function git_run(args)
+		local p = io.popen([[set "GIT_TERMINAL_PROMPT=0" && git -C "]] .. dir_path .. [[" ]] .. args .. [[ 2>&1]])
+		if not p then return false, "" end
+		local out = p:read("*a") or ""
+		local ok = p:close()
+		return exec_ok(ok), out
+	end
 	local num_pipe = io.popen([[git -C "]] .. dir_path .. [[" diff --numstat 2>nul]])
 	if num_pipe then
 		for line in num_pipe:lines() do
@@ -1499,12 +1506,34 @@ local function git_pull_resilient(dir_path, clean_prod)
 			has_stash = true
 		end
 	end
-	local pull_ok = exec_ok(os.execute([[git -C "]] .. dir_path .. [[" pull --ff-only >nul 2>nul]]))
-	if not pull_ok then
-		pull_ok = exec_ok(os.execute([[git -C "]] .. dir_path .. [[" pull --rebase >nul 2>nul]]))
-	end
-	if not pull_ok then
-		pull_ok = exec_ok(os.execute([[git -C "]] .. dir_path .. [[" pull]]))
+	local br_pipe = io.popen([[git -C "]] .. dir_path .. [[" branch --show-current 2>nul]])
+	local current_branch = br_pipe and trim(br_pipe:read("*a") or "") or ""
+	if br_pipe then br_pipe:close() end
+
+	local pull_ok, git_err = git_run("fetch")
+	if pull_ok then
+		git_err = ""
+		if current_branch ~= "" then
+			local up_pipe = io.popen([[git -C "]] .. dir_path .. [[" rev-parse --abbrev-ref --symbolic-full-name @{u} 2>nul]])
+			local upstream = up_pipe and trim(up_pipe:read("*a") or "") or ""
+			if up_pipe then up_pipe:close() end
+			if upstream ~= "" then
+				pull_ok, git_err = git_run([[merge --ff-only "]] .. upstream .. [["]])
+				if not pull_ok then
+					pull_ok, git_err = git_run([[rebase "]] .. upstream .. [["]])
+					if not pull_ok then
+						os.execute([[git -C "]] .. dir_path .. [[" rebase --abort >nul 2>nul]])
+						pull_ok, git_err = git_run([[merge --no-edit "]] .. upstream .. [["]])
+						if not pull_ok then
+							os.execute([[git -C "]] .. dir_path .. [[" merge --abort >nul 2>nul]])
+						end
+					end
+				end
+			else
+				pull_ok = false
+				git_err = "Branch '" .. current_branch .. "' sem upstream configurado."
+			end
+		end
 	end
 	if pull_ok then
 		if has_stash then
@@ -1519,6 +1548,16 @@ local function git_pull_resilient(dir_path, clean_prod)
 		return true
 	end
 	_ui_err("Falha na sincronização Git de " .. dir_path .. ".")
+	local err_count = 0
+	for line in (git_err or ""):gmatch("[^\r\n]+") do
+		local trimmed = trim(line)
+		if trimmed ~= "" then
+			err_count = err_count + 1
+			if err_count <= 6 then
+				_ui_warn(trimmed)
+			end
+		end
+	end
 	return false
 end
 

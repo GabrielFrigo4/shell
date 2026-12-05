@@ -455,18 +455,47 @@ function _Invoke-GitPullResilient {
 		}
 	}
 	$pullOk = $false
-	git -C $RepoPath pull --ff-only *>$null
-	if ($LASTEXITCODE -eq 0) {
-		$pullOk = $true
-	} else {
-		git -C $RepoPath pull --rebase *>$null
+	$gitErr = ""
+	$hadPromptEnv = Test-Path Env:GIT_TERMINAL_PROMPT
+	$prevPromptEnv = $env:GIT_TERMINAL_PROMPT
+	try {
+		$env:GIT_TERMINAL_PROMPT = "0"
+		$currentBranch = (git -C $RepoPath branch --show-current 2>$null | Out-String).Trim()
+		$gitErr = (git -C $RepoPath fetch 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
 		if ($LASTEXITCODE -eq 0) {
-			$pullOk = $true
-		} else {
-			git -C $RepoPath pull
-			if ($LASTEXITCODE -eq 0) {
+			$gitErr = ""
+			if ($currentBranch) {
+				$upstream = (git -C $RepoPath rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null | Out-String).Trim()
+				if ($upstream) {
+					$gitErr = (git -C $RepoPath merge --ff-only $upstream 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
+					if ($LASTEXITCODE -eq 0) {
+						$pullOk = $true
+					} else {
+						$gitErr = (git -C $RepoPath rebase $upstream 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
+						if ($LASTEXITCODE -eq 0) {
+							$pullOk = $true
+						} else {
+							git -C $RepoPath rebase --abort *>$null
+							$gitErr = (git -C $RepoPath merge --no-edit $upstream 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
+							if ($LASTEXITCODE -eq 0) {
+								$pullOk = $true
+							} else {
+								git -C $RepoPath merge --abort *>$null
+							}
+						}
+					}
+				} else {
+					$gitErr = "Branch '$currentBranch' sem upstream configurado."
+				}
+			} else {
 				$pullOk = $true
 			}
+		}
+	} finally {
+		if ($hadPromptEnv) {
+			$env:GIT_TERMINAL_PROMPT = $prevPromptEnv
+		} else {
+			Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue
 		}
 	}
 	if ($pullOk) {
@@ -485,6 +514,11 @@ function _Invoke-GitPullResilient {
 		return $true
 	}
 	_ui_err "Falha na sincronização Git de $RepoPath."
+	if ($gitErr) {
+		$gitErr -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" } | Select-Object -First 6 | ForEach-Object {
+			_ui_warn $_
+		}
+	}
 	return $false
 }
 

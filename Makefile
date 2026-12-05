@@ -160,6 +160,91 @@ test:
 			if make-archive -f invalid_fmt -q "$${_plain}" > "/dev/null" 2>&1; then exit 1; fi; \
 			if extract-archive -q "$${_tmp}/nao_existe.zip" > "/dev/null" 2>&1; then exit 1; fi'; \
 	fi
+	echo "🔄 Validando E2E de sincronização Git resiliente (_git_pull_resilient)..."
+	_git_e2e_sh=""; \
+	if command -v zsh > "/dev/null" 2>&1; then \
+		_git_e2e_sh="zsh"; \
+	elif command -v bash > "/dev/null" 2>&1; then \
+		_git_e2e_sh="bash"; \
+	elif sh -c 'f-f() { :; }' 2> "/dev/null"; then \
+		_git_e2e_sh="sh"; \
+	fi; \
+	if [ -n "$${_git_e2e_sh}" ] && command -v git > "/dev/null" 2>&1; then \
+		"$${_git_e2e_sh}" -c 'set -eu; \
+			export SHELL_REPO_DIR="$$(pwd -P)"; \
+			_tmp="$$(mktemp -d)"; \
+			trap "rm -rf -- \"$${_tmp}\"" EXIT INT TERM; \
+			export HOME="$${_tmp}/home"; \
+			mkdir -p "$${HOME}"; \
+			. ./core/detect.sh 2> "/dev/null" || true; \
+			. ./core/ui.sh 2> "/dev/null" || true; \
+			. ./core/elevate.sh 2> "/dev/null" || true; \
+			. ./library/functions/git.sh; \
+			_remote="$${_tmp}/remote.git"; \
+			_a="$${_tmp}/clone_a"; \
+			_b="$${_tmp}/clone_b"; \
+			git init --bare "$${_remote}" > "/dev/null" 2>&1; \
+			git clone -q "$${_remote}" "$${_a}" 2> "/dev/null"; \
+			git -C "$${_a}" config user.name "test"; \
+			git -C "$${_a}" config user.email "test@example.com"; \
+			git -C "$${_a}" checkout -b main > "/dev/null" 2>&1 || true; \
+			printf "base\n" > "$${_a}/shared.txt"; \
+			git -C "$${_a}" add shared.txt; \
+			git -C "$${_a}" commit -q -m "init"; \
+			git -C "$${_a}" push -q -u origin main; \
+			git -C "$${_remote}" symbolic-ref HEAD refs/heads/main; \
+			git clone -q "$${_remote}" "$${_b}" 2> "/dev/null"; \
+			git -C "$${_b}" config user.name "test"; \
+			git -C "$${_b}" config user.email "test@example.com"; \
+			printf "ff\n" > "$${_a}/ff.txt"; \
+			git -C "$${_a}" add ff.txt; \
+			git -C "$${_a}" commit -q -m "ff"; \
+			git -C "$${_a}" push -q; \
+			_ff_out="$$(_git_pull_resilient "$${_b}" 2>&1)"; \
+			[ -z "$${_ff_out}" ]; \
+			[ -f "$${_b}/ff.txt" ]; \
+			printf "from_a\n" > "$${_a}/a_only.txt"; \
+			git -C "$${_a}" add a_only.txt; \
+			git -C "$${_a}" commit -q -m "a_only"; \
+			git -C "$${_a}" push -q; \
+			printf "from_b\n" > "$${_b}/b_only.txt"; \
+			git -C "$${_b}" add b_only.txt; \
+			git -C "$${_b}" commit -q -m "b_only"; \
+			_rb_out="$$(_git_pull_resilient "$${_b}" 2>&1)"; \
+			[ -z "$${_rb_out}" ]; \
+			[ -f "$${_b}/a_only.txt" ] && [ -f "$${_b}/b_only.txt" ]; \
+			printf "conflict_a\n" > "$${_a}/shared.txt"; \
+			git -C "$${_a}" add shared.txt; \
+			git -C "$${_a}" commit -q -m "conflict_a"; \
+			git -C "$${_a}" push -q; \
+			printf "conflict_b\n" > "$${_b}/shared.txt"; \
+			git -C "$${_b}" add shared.txt; \
+			git -C "$${_b}" commit -q -m "conflict_b"; \
+			set +e; \
+			_conf_out="$$(_git_pull_resilient "$${_b}" 2>&1)"; \
+			_conf_rc=$$?; \
+			set -e; \
+			[ "$${_conf_rc}" -ne 0 ]; \
+			[ ! -d "$${_b}/.git/rebase-merge" ] && [ ! -d "$${_b}/.git/rebase-apply" ] && [ ! -f "$${_b}/.git/MERGE_HEAD" ]; \
+			printf "%s\n" "$${_conf_out}" | grep -q "Falha na sincronização Git"; \
+			printf "%s\n" "$${_conf_out}" | grep -q "WARN"; \
+			git -C "$${_b}" reset --hard origin/main > "/dev/null" 2>&1; \
+			git -C "$${_b}" checkout -b local-only > "/dev/null" 2>&1; \
+			set +e; \
+			_up_out="$$(_git_pull_resilient "$${_b}" 2>&1)"; \
+			_up_rc=$$?; \
+			set -e; \
+			[ "$${_up_rc}" -ne 0 ]; \
+			printf "%s\n" "$${_up_out}" | grep -q "sem upstream configurado"; \
+			git -C "$${_b}" checkout -q main; \
+			git -C "$${_b}" remote set-url origin "file://$${_tmp}/nao_existe_remote.git"; \
+			set +e; \
+			_net_out="$$(_git_pull_resilient "$${_b}" 2>&1)"; \
+			_net_rc=$$?; \
+			set -e; \
+			[ "$${_net_rc}" -ne 0 ]; \
+			printf "%s\n" "$${_net_out}" | grep -q "WARN"'; \
+	fi
 	echo "✅ Sintaxe e invariantes do Shell validadas com sucesso!"
 
 audit: test

@@ -9,10 +9,22 @@ _git_pull_exec() {
 	local _dir="${1}" _ran_as_root="${2}" _escalator="${3}"
 	[ "$#" -ge 3 ] && shift 3 || return 1
 	if [ "${_ran_as_root}" -eq 1 ] && [ -n "${_escalator}" ]; then
-		command "${_escalator}" git -C "${_dir}" "$@"
+		command "${_escalator}" env GIT_TERMINAL_PROMPT=0 git -C "${_dir}" "$@"
 	else
-		command git -C "${_dir}" "$@"
+		command env GIT_TERMINAL_PROMPT=0 git -C "${_dir}" "$@"
 	fi
+}
+
+_git_emit_err() {
+	local _raw="${1:-}" _line="" _count=0
+	[ -n "${_raw}" ] || return 0
+	printf '%s\n' "${_raw}" | tr -d '\r' | while IFS= read -r _line; do
+		[ -n "$(printf '%s' "${_line}" | tr -d ' \t')" ] || continue
+		_count="$(( _count + 1 ))"
+		if [ "${_count}" -le 6 ]; then
+			_ui_warn "${_line}"
+		fi
+	done
 }
 
 _git_add_safe_directory() {
@@ -174,17 +186,28 @@ _git_pull_resilient() {
 		fi
 	fi
 
-	local _pull_ok=0
-	if [ -n "${_current_branch}" ]; then
-		if _git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" pull --ff-only > "/dev/null" 2>&1; then
-			_pull_ok=1
-		elif _git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" pull --rebase > "/dev/null" 2>&1; then
-			_pull_ok=1
-		elif _git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" pull > "/dev/null" 2>&1; then
-			_pull_ok=1
-		fi
-	else
-		if _git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" fetch > "/dev/null" 2>&1; then
+	local _pull_ok=0 _git_err="" _upstream=""
+	if _git_err="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" fetch 2>&1)"; then
+		_git_err=""
+		if [ -n "${_current_branch}" ]; then
+			_upstream="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2> "/dev/null" || true)"
+			if [ -n "${_upstream}" ]; then
+				if _git_err="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" merge --ff-only "${_upstream}" 2>&1)"; then
+					_pull_ok=1
+				elif _git_err="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" rebase "${_upstream}" 2>&1)"; then
+					_pull_ok=1
+				else
+					_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" rebase --abort > "/dev/null" 2>&1 || true
+					if _git_err="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" merge --no-edit "${_upstream}" 2>&1)"; then
+						_pull_ok=1
+					else
+						_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" merge --abort > "/dev/null" 2>&1 || true
+					fi
+				fi
+			else
+				_git_err="Branch '${_current_branch}' sem upstream configurado."
+			fi
+		else
 			_pull_ok=1
 		fi
 	fi
@@ -220,6 +243,7 @@ _git_pull_resilient() {
 
 	_git_pull_heal_perms "${_dir}" "${_is_windows}" "${_cur_uid}" "${_ran_as_root}" "${_real_u}" "${_real_g}" "${_git_dir}" "${_is_vault}" "${_chmod_spec}"
 	_ui_err "Falha na sincronização Git de ${_dir}."
+	_git_emit_err "${_git_err}"
 	return 1
 }
 
