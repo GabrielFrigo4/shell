@@ -106,7 +106,12 @@ _hyp_bhyve_dispatch() {
 			_ui_step "Reiniciando VM ${_label} no Bhyve (${_vm_name})..."
 			_as_root vm restart "${_vm_name}"
 			;;
-		--status|--list|-l|status|list|info)
+		--list|-l|list|ps|-ps|--ps)
+			local _flt="${_guest_id}"
+			[ "${1:-}" = "-a" ] || [ "${1:-}" = "--all" ] && _flt="all"
+			_hyp_list_vms_table "freebsd" "${_flt}"
+			;;
+		--status|status|info)
 			_as_root vm list
 			;;
 		--console|console)
@@ -203,7 +208,12 @@ _hyp_kvm_dispatch() {
 			_ui_step "Reiniciando VM ${_label} no KVM (${_vm_name})..."
 			_hyp_virsh_cmd reboot "${_vm_name}"
 			;;
-		--status|--list|-l|status|list|info)
+		--list|-l|list|ps|-ps|--ps)
+			local _flt="${_guest_id}"
+			[ "${1:-}" = "-a" ] || [ "${1:-}" = "--all" ] && _flt="all"
+			_hyp_list_vms_table "linux" "${_flt}"
+			;;
+		--status|status|info)
 			_hyp_virsh_cmd dominfo "${_vm_name}" 2> "/dev/null" || _hyp_virsh_cmd list --all
 			_hyp_virsh_cmd domifaddr "${_vm_name}" 2> "/dev/null" || true
 			;;
@@ -273,7 +283,12 @@ _hyp_qemu_dispatch() {
 			_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			sh "${_tool}" restart "${_vm_name}" "${_guest_id}"
 			;;
-		--status|--list|-l|status|list|info) sh "${_tool}" status "${_vm_name}" ;;
+		--list|-l|list|ps|-ps|--ps)
+			local _flt="${_guest_id}"
+			[ "${1:-}" = "-a" ] || [ "${1:-}" = "--all" ] && _flt="all"
+			_hyp_list_vms_table "${_q_os}" "${_flt}"
+			;;
+		--status|status|info)         sh "${_tool}" status "${_vm_name}" ;;
 		--console|console)
 			_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			sh "${_tool}" console "${_vm_name}"
@@ -362,7 +377,12 @@ _hyp_vmm_dispatch() {
 			_hyp_vm_require_existing "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_as_root vmctl stop "${_vm_name}" 2> "/dev/null" || true; _as_root vmctl start "${_vm_name}"
 			;;
-		--status|--list|-l|status|list|info) _as_root vmctl status ;;
+		--list|-l|list|ps|-ps|--ps)
+			local _flt="${_guest_id}"
+			[ "${1:-}" = "-a" ] || [ "${1:-}" = "--all" ] && _flt="all"
+			_hyp_list_vms_table "openbsd" "${_flt}"
+			;;
+		--status|status|info) _as_root vmctl status ;;
 		--console|console)
 			_hyp_vm_require_existing "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_as_root vmctl console "${_vm_name}"
@@ -442,7 +462,12 @@ _hyp_hyperv_dispatch() {
 			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" restart "${_vm_name}"
 			;;
-		--status|--list|-l|status|list|info) "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}" ;;
+		--list|-l|list|ps|-ps|--ps)
+			local _flt="${_guest_id}"
+			[ "${1:-}" = "-a" ] || [ "${1:-}" = "--all" ] && _flt="all"
+			_hyp_list_vms_table "windows" "${_flt}"
+			;;
+		--status|status|info) "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}" ;;
 		--console|console)
 			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" console "${_vm_name}"

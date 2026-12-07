@@ -191,4 +191,65 @@ fi
 	[ "${_hyp_pos_1}" = "lab" ] && [ "${_hyp_pos_2}" = "15.1-RELEASE" ] && [ "${_hyp_pos_3}" = "192.168.10.20" ] && [ "${_hyp_prov_preset}" = "dev" ] && [ "${_hyp_prov_setup_run}" = "dev" ] && [ "${_hyp_prov_vault}" -eq 1 ]
 )
 
+[ "$(_hyp_guess_vm_type "debian")" = "lx" ] || exit 1
+[ "$(_hyp_guess_vm_type "FreeBSD")" = "fb" ] || exit 1
+[ "$(_hyp_guess_vm_type "ob-lab")" = "ob" ] || exit 1
+[ "$(_hyp_guess_vm_type "nb-test")" = "nb" ] || exit 1
+
+vms --help > "/dev/null" 2>&1 || exit 1
+if SHELL_VIRT_ENV_OVERRIDE="container" vms > "/dev/null" 2>&1; then
+	printf 'FAIL: vms should be blocked inside container\n' >&2
+	exit 1
+fi
+if SHELL_VIRT_ENV_OVERRIDE="vm" lx ps > "/dev/null" 2>&1; then
+	printf 'FAIL: lx ps should be blocked inside vm\n' >&2
+	exit 1
+fi
+
+(
+	_tmp_bin="$(mktemp -d)"
+	trap 'rm -rf "${_tmp_bin}"' EXIT INT TERM
+	cat << 'EOF' >| "${_tmp_bin}/vm"
+#!/bin/sh
+printf 'NAME  DATASTORE  LOADER  CPU  MEMORY  VNC  AUTO  STATE\n'
+printf 'debian default uefi 2 2G - No Stopped\n'
+printf 'FreeBSD default uefi 2 2G - No Running (1234)\n'
+EOF
+	cat << 'EOF' >| "${_tmp_bin}/bastille"
+#!/bin/sh
+printf ' JID  Boot  Prio  State  IP Address  Published Ports  Hostname  Release  Path\n'
+printf ' 1  on  99  Up  192.168.10.10  -  lab  15.1-RELEASE  /usr/local/bastille/jails/lab\n'
+EOF
+	chmod 0755 "${_tmp_bin}/vm" "${_tmp_bin}/bastille"
+	PATH="${_tmp_bin}:${PATH}"
+	_as_root() { "$@"; }
+	_t_lx="$(_hyp_list_vms_table "freebsd" "lx")"
+	printf '%s\n' "${_t_lx}" | grep -q 'debian.*lx.*bhyve.*Stopped' || { printf 'FAIL: filtered lx table mismatch\n' >&2; exit 1; }
+	! printf '%s\n' "${_t_lx}" | grep -q 'FreeBSD' || { printf 'FAIL: filtered lx table leaked FreeBSD\n' >&2; exit 1; }
+	_t_all="$(_hyp_list_vms_table "freebsd" "all")"
+	printf '%s\n' "${_t_all}" | grep -q 'FreeBSD.*fb.*bhyve' || { printf 'FAIL: all vm table missing FreeBSD\n' >&2; exit 1; }
+	_t_fbc="$(_hyp_list_containers_table "freebsd" "fbc")"
+	printf '%s\n' "${_t_fbc}" | grep -q 'lab.*fbc.*bastille.*Up.*192.168.10.10' || { printf 'FAIL: fbc table mismatch\n' >&2; exit 1; }
+) || exit 1
+
+(
+	_fake_home="$(mktemp -d)"
+	_tmp_bin="$(mktemp -d)"
+	trap 'rm -rf "${_fake_home}" "${_tmp_bin}"' EXIT INT TERM
+	printf '#!/bin/sh\nexit 1\n' >| "${_tmp_bin}/git"
+	printf '#!/bin/sh\nexit 1\n' >| "${_tmp_bin}/gh"
+	chmod 0755 "${_tmp_bin}/git" "${_tmp_bin}/gh"
+	HOME="${_fake_home}" WORKSPACE_DIR="${_fake_home}/ws" VAULT_DIR="" PATH="${_tmp_bin}:${PATH}"
+	_v_warn="$(_hyp_prov_container_vault_push "bastille" "lab" "/root/.local/share/vault" 2>&1)"
+	printf '%s\n' "${_v_warn}" | grep -q "Vault" || { printf 'FAIL: Tier 3 vault fallback did not warn\n' >&2; exit 1; }
+) || exit 1
+
+. "${_ROOT}/library/ecosystem.sh"
+for _fn in setup-run profile-run vault-run; do
+	command -v "${_fn}" > "/dev/null" 2>&1 || { printf 'FAIL: missing function %s\n' "${_fn}" >&2; exit 1; }
+done
+for _al in setup stp profile prfl vault vlt; do
+	alias "${_al}" > "/dev/null" 2>&1 || { printf 'FAIL: missing alias %s\n' "${_al}" >&2; exit 1; }
+done
+
 printf 'OK: test-hypervisor.sh\n'

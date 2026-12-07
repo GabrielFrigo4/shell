@@ -21,7 +21,8 @@ _hyp_print_vm_help() {
 	  --start, -s, start, up     Inicia a VM sob demanda
 	  --stop, -c, stop, down     Desliga a VM
 	  --restart, -r, restart     Reinicia a VM
-	  --status, -l, status       Exibe status, interfaces e informações
+	  ps, -ps, --list [-a]       Lista VMs em tabela (-a inclui outros tipos)
+	  --status, status, info     Exibe status detalhado do backend nativo
 	  --console, console         Abre o console serial direto da VM
 	  ip                         Exibe o IP resolvido da VM
 	  snapshot [nome]            Cria snapshot/checkpoint da VM
@@ -57,7 +58,7 @@ linux() {
 
 	if [ "${_host_os}" = "freebsd" ] && command -v linux-host > "/dev/null" 2>&1; then
 		case "${_action}" in
-			create|init|bootstrap|destroy|rm|delete|snapshot|snap|ip|--start|-s|start|up|--stop|--close|-c|-k|stop|down|poweroff|--restart|-r|restart|reboot|--status|--list|-l|status|list|info|--console|console)
+			create|init|bootstrap|destroy|rm|delete|snapshot|snap|ip|--start|-s|start|up|--stop|--close|-c|-k|stop|down|poweroff|--restart|-r|restart|reboot|--status|--list|-l|status|list|info|ps|-ps|--ps|--console|console)
 				_hyp_vm_dispatch "lx" "Linux" "${_vm_name}" "${_lx_user}" "${_lx_ip}" "$@"
 				;;
 			ssh)
@@ -143,3 +144,22 @@ netbsd() {
 }
 unalias nb > "/dev/null" 2>&1 || true
 nb() { netbsd "$@"; }
+
+### ================================
+### VISAO GERAL DE VMS E CONTAINERS
+### ================================
+unalias vms > "/dev/null" 2>&1 || true
+vms() {
+	case "${1:-}" in
+		-h|--help|help)
+			cat <<- 'EOF'
+			Uso: vms [ps|--list]
+
+			Lista em tabela unificada todas as VMs e containers do host atual.
+			EOF
+			return 0
+			;;
+	esac
+	_hyp_require_not_container "vms" || return 1
+	_hyp_list_all_table
+}

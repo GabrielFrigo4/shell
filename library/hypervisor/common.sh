@@ -664,10 +664,21 @@ _hyp_prov_container_vault_push() {
 	local _engine="$1"
 	local _target="$2"
 	local _dst="$3"
-	local _src="" _tmp_b=""
+	local _src="" _tmp_bare="" _tmp_b=""
 	_src="$(_hyp_prov_find_vault_dir || true)"
 	if [ -z "${_src}" ]; then
-		_ui_warn "Vault local não encontrado no host; pulando repasse do Vault."
+		_tmp_bare="$(mktemp -d "${TMPDIR:-/tmp}/vault-bare-XXXXXX")"
+		chmod 0700 "${_tmp_bare}"
+		if { command -v gh > "/dev/null" 2>&1 && gh repo clone "GabrielFrigo4/vault" "${_tmp_bare}" -- --bare > "/dev/null" 2>&1; } || \
+			git clone --bare "git@github.com:GabrielFrigo4/vault.git" "${_tmp_bare}" > "/dev/null" 2>&1; then
+			_src="${_tmp_bare}"
+		else
+			rm -rf "${_tmp_bare}"
+			_tmp_bare=""
+		fi
+	fi
+	if [ -z "${_src}" ]; then
+		_ui_warn "Vault não encontrado localmente e clone remoto indisponível; execute 'vlt' dentro do container quando tiver acesso."
 		return 0
 	fi
 	_tmp_b="$(mktemp "${TMPDIR:-/tmp}/vault-XXXXXX.bundle")"
@@ -675,10 +686,12 @@ _hyp_prov_container_vault_push() {
 	if ! git -C "${_src}" bundle create "${_tmp_b}" HEAD > "/dev/null" 2>&1; then
 		if ! git -C "${_src}" bundle create "${_tmp_b}" --all > "/dev/null" 2>&1; then
 			rm -f "${_tmp_b}"
-			_ui_warn "Não foi possível empacotar o Vault local; pulando."
+			[ -n "${_tmp_bare}" ] && rm -rf "${_tmp_bare}"
+			_ui_warn "Não foi possível empacotar o Vault; execute 'vlt' dentro do container quando tiver acesso."
 			return 0
 		fi
 	fi
+	[ -n "${_tmp_bare}" ] && rm -rf "${_tmp_bare}"
 	_ui_sub "Transferindo clone isolado do Vault para '${_target}' (${_dst})..."
 	local _cmd='set -eu; umask 077; _d="$1"; mkdir -p "${_d%/*}" /tmp; chmod 0700 "${_d%/*}" 2>"/dev/null" || true; cat > /tmp/.vault.bundle; chmod 0600 /tmp/.vault.bundle; rm -rf "${_d}"; git clone /tmp/.vault.bundle "${_d}" >"/dev/null" 2>&1; chmod 0700 "${_d}"; git -C "${_d}" remote set-url origin git@github.com:GabrielFrigo4/vault.git; rm -f /tmp/.vault.bundle'
 	if [ "${_engine}" = "bastille" ]; then
@@ -687,5 +700,167 @@ _hyp_prov_container_vault_push() {
 		incus exec "${_target}" -- /usr/bin/env sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}"
 	fi
 	rm -f "${_tmp_b}"
+	_ui_info "Vault clonado em '${_dst}' (protegido). Use 'vlt' quando precisar destravar segredos."
 	return 0
+}
+
+### ================================
+### LISTAGEM EM TABELA
+### ================================
+_hyp_print_table_header() {
+	printf '%-16s %-5s %-8s %-10s %-16s %s\n' "NAME" "TYPE" "ENGINE" "STATE" "IP" "INFO"
+	printf '%-16s %-5s %-8s %-10s %-16s %s\n' "----------------" "-----" "--------" "----------" "----------------" "--------------------"
+}
+
+_hyp_guess_vm_type() {
+	local _raw="${1:-}"
+	if [ "${_raw}" = "$(_hyp_default_vm_name lx)" ]; then printf '%s\n' "lx"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name fb)" ]; then printf '%s\n' "fb"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name ob)" ]; then printf '%s\n' "ob"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name nb)" ]; then printf '%s\n' "nb"; return 0; fi
+	local _low="$(printf '%s' "${_raw}" | tr '[:upper:]' '[:lower:]')"
+	case "${_low}" in
+		*debian*|*ubuntu*|*linux*|*arch*|*fedora*|lx|lx[-_]*) printf '%s\n' "lx" ;;
+		*freebsd*|fb|fb[-_]*)                                 printf '%s\n' "fb" ;;
+		*openbsd*|ob|ob[-_]*)                                 printf '%s\n' "ob" ;;
+		*netbsd*|nb|nb[-_]*)                                  printf '%s\n' "nb" ;;
+		*)                                                    printf '%s\n' "vm" ;;
+	esac
+}
+
+_hyp_list_vms_rows() {
+	local _host_os="$1"
+	local _filter="${2:-all}"
+	local _name="" _state="" _cpu="" _mem="" _type="" _ip="" _info="" _d="" _line=""
+	case "${_host_os}" in
+		freebsd)
+			command -v vm > "/dev/null" 2>&1 || return 0
+			{ _as_root vm list 2> "/dev/null" || vm list 2> "/dev/null" || true; } | awk 'NR>1 && $1 != "" { print $1 "|" $4 "|" $5 "|" $NF }' | while IFS='|' read -r _name _cpu _mem _state; do
+				_type="$(_hyp_guess_vm_type "${_name}")"
+				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
+				_ip="-"
+				[ "${_name}" = "$(_hyp_default_vm_name "${_type}")" ] && _ip="$(_hyp_default_vm_ip "${_type}" || echo "-")"
+				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "bhyve" "${_state}" "${_ip:-"-"}" "${_cpu}vCPU/${_mem}"
+			done
+			;;
+		linux)
+			command -v virsh > "/dev/null" 2>&1 || return 0
+			_hyp_virsh_cmd list --all 2> "/dev/null" | awk 'NR>2 && $2 != "" { st=$3; for(i=4;i<=NF;i++) st=st" "$i; print $2 "|" st }' | while IFS='|' read -r _name _state; do
+				_type="$(_hyp_guess_vm_type "${_name}")"
+				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
+				_ip="$(_hyp_resolve_kvm_ip "${_name}" "-" 2> "/dev/null" || echo "-")"
+				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "kvm" "${_state}" "${_ip:-"-"}" "libvirt"
+			done
+			;;
+		openbsd)
+			command -v vmctl > "/dev/null" 2>&1 || return 0
+			_as_root vmctl status 2> "/dev/null" | awk 'NR>1 && $NF != "" { print $NF "|" $(NF-1) "|" $3 "|" $4 }' | while IFS='|' read -r _name _state _cpu _mem; do
+				_type="$(_hyp_guess_vm_type "${_name}")"
+				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
+				_ip="-"
+				[ "${_name}" = "$(_hyp_default_vm_name "${_type}")" ] && _ip="$(_hyp_default_vm_ip "${_type}" || echo "-")"
+				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "vmm" "${_state}" "${_ip:-"-"}" "${_cpu}vCPU/${_mem}"
+			done
+			;;
+		macos|netbsd)
+			local _vms_root="${XDG_DATA_HOME:-${HOME}/.local/share}/vms"
+			[ -d "${_vms_root}" ] || return 0
+			for _d in "${_vms_root}"/*; do
+				[ -d "${_d}" ] || continue
+				[ -f "${_d}/disk0.qcow2" ] || [ -f "${_d}/disk0.raw" ] || continue
+				_name="${_d##*/}"
+				_type="$(_hyp_guess_vm_type "${_name}")"
+				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
+				_state="stopped"
+				if [ -f "${_d}/qemu.pid" ] && kill -0 "$(cat "${_d}/qemu.pid" 2> "/dev/null" || echo 0)" 2> "/dev/null"; then
+					_state="running"
+				fi
+				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "qemu" "${_state}" "127.0.0.1" "userland"
+			done
+			;;
+		windows)
+			local _ps_exe="" _ps_script="" _win_script=""
+			_ps_exe="$(_hyp_find_pwsh || true)"
+			_ps_script="$(_hyp_find_setup_vm_tool "backend-hyperv.ps1" || true)"
+			[ -n "${_ps_exe}" ] && [ -n "${_ps_script}" ] || return 0
+			_win_script="${_ps_script}"
+			command -v cygpath > "/dev/null" 2>&1 && _win_script="$(cygpath -w "${_ps_script}" 2> "/dev/null" || echo "${_ps_script}")"
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -Command "Get-VM | ForEach-Object { \$_.Name + '|' + \$_.State }" 2> "/dev/null" | tr -d '\r' | while IFS='|' read -r _name _state; do
+				[ -n "${_name}" ] || continue
+				_type="$(_hyp_guess_vm_type "${_name}")"
+				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
+				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "hyperv" "${_state}" "-" "vm"
+			done
+			;;
+	esac
+}
+
+_hyp_list_containers_rows() {
+	local _host_os="$1"
+	local _filter="${2:-all}"
+	local _name="" _state="" _ip="" _rel="" _path="" _jid=""
+	case "${_host_os}" in
+		freebsd)
+			[ "${_filter}" != "all" ] && [ "${_filter}" != "fbc" ] && return 0
+			command -v bastille > "/dev/null" 2>&1 || return 0
+			{ _as_root bastille list all 2> "/dev/null" || bastille list all 2> "/dev/null" || true; } | awk 'NR>1 && $1 != "" { print $4 "|" $5 "|" $(NF-1) "|" $NF }' | while IFS='|' read -r _state _ip _rel _path; do
+				_name="${_path##*/}"
+				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "fbc" "bastille" "${_state}" "${_ip:-"-"}" "${_rel}"
+			done
+			;;
+		linux)
+			[ "${_filter}" != "all" ] && [ "${_filter}" != "lxc" ] && return 0
+			command -v incus > "/dev/null" 2>&1 || return 0
+			incus list -c ns4 --format csv 2> "/dev/null" | while IFS=',' read -r _name _state _ip; do
+				[ -n "${_name}" ] || continue
+				_ip="${_ip%% *}"
+				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "incus" "${_state}" "${_ip:-"-"}" "container"
+			done
+			;;
+	esac
+}
+
+_hyp_list_vms_table() {
+	local _host_os="$1"
+	local _filter="${2:-all}"
+	local _rows=""
+	_rows="$(_hyp_list_vms_rows "${_host_os}" "${_filter}")"
+	if [ -z "${_rows}" ]; then
+		_ui_info "Nenhuma VM encontrada (filtro: ${_filter})."
+		return 0
+	fi
+	_hyp_print_table_header
+	printf '%s\n' "${_rows}"
+}
+
+_hyp_list_containers_table() {
+	local _host_os="$1"
+	local _filter="${2:-all}"
+	local _rows=""
+	_rows="$(_hyp_list_containers_rows "${_host_os}" "${_filter}")"
+	if [ -z "${_rows}" ]; then
+		_ui_info "Nenhum container encontrado (filtro: ${_filter})."
+		return 0
+	fi
+	_hyp_print_table_header
+	printf '%s\n' "${_rows}"
+}
+
+_hyp_list_all_table() {
+	local _host_os="$(_hyp_get_os)"
+	local _virt_env="$(_hyp_get_virt_env)"
+	local _rows="" _vm_rows="" _ct_rows=""
+	[ "${_virt_env}" = "bare-metal" ] && _vm_rows="$(_hyp_list_vms_rows "${_host_os}" "all")"
+	[ "${_virt_env}" != "container" ] && _ct_rows="$(_hyp_list_containers_rows "${_host_os}" "all")"
+	if [ -n "${_vm_rows}" ] && [ -n "${_ct_rows}" ]; then
+		_rows="$(printf '%s\n%s' "${_vm_rows}" "${_ct_rows}")"
+	else
+		_rows="${_vm_rows}${_ct_rows}"
+	fi
+	if [ -z "${_rows}" ]; then
+		_ui_info "Nenhuma VM ou container encontrado neste host (${_host_os})."
+		return 0
+	fi
+	_hyp_print_table_header
+	printf '%s\n' "${_rows}"
 }

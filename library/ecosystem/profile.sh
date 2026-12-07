@@ -153,5 +153,58 @@ sync-extensions() {
 	fi
 	unset _target_editor _action _ext_flags _sync_script _cand _arg
 }
+### --------------------------------
+### PROFILE RUN & DISPATCHER
+### --------------------------------
+_profile_find_repo() {
+	local _cand
+	for _cand in \
+		"${PROFILE_DIR:-}" \
+		"${XDG_DATA_HOME:-${HOME}/.local/share}/profile" \
+		"${HOME}/.local/share/profile" \
+		"${XDG_CONFIG_HOME:-${HOME}/.config}/profile" \
+		"${HOME}/.config/profile" \
+		"/usr/local/share/profile"; do
+		[ -n "${_cand}" ] || continue
+		if [ -e "${_cand}/.git" ] || [ -f "${_cand}/profile.sh" ]; then
+			printf '%s\n' "${_cand}"
+			return 0
+		fi
+	done
+	return 1
+}
+
+_profile_clone_repo() {
+	local _dest="${1:-${XDG_DATA_HOME:-${HOME}/.local/share}/profile}"
+	mkdir -p "$(dirname "${_dest}")" 2> "/dev/null" || true
+	if command -v gh > "/dev/null" 2>&1 && gh repo clone "GabrielFrigo4/profile" "${_dest}" 2> "/dev/null"; then
+		chmod 0755 "${_dest}/profile.sh" "${_dest}/install.sh" 2> "/dev/null" || true
+		return 0
+	fi
+	if git clone "https://github.com/GabrielFrigo4/profile.git" "${_dest}"; then
+		chmod 0755 "${_dest}/profile.sh" "${_dest}/install.sh" 2> "/dev/null" || true
+		return 0
+	fi
+	return 1
+}
+
+profile-run() {
+	local _target _exec_sh
+	_target="$(_profile_find_repo || true)"
+	if [ -z "${_target}" ]; then
+		_target="${XDG_DATA_HOME:-${HOME}/.local/share}/profile"
+		_ui_step "Profile não localizado; clonando em ${_target}..."
+		_profile_clone_repo "${_target}" || { _ui_err "Falha ao clonar Universal Profile."; return 1; }
+	fi
+	_exec_sh="$(command -v zsh 2> "/dev/null" || command -v bash 2> "/dev/null" || command -v sh)"
+	if [ "$#" -eq 0 ]; then
+		PROFILE_DIR="${_target}" "${_exec_sh}" "${_target}/profile.sh" sync
+	else
+		PROFILE_DIR="${_target}" "${_exec_sh}" "${_target}/profile.sh" "$@"
+	fi
+}
+
 alias update-extensions="sync-extensions"
 alias upext="sync-extensions"
+alias profile="profile-run"
+alias prfl="profile-run"

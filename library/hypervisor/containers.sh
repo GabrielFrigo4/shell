@@ -114,7 +114,8 @@ freebsd-container() {
 				  --start, -s, start, up                 Inicia a Jail
 				  --stop, -c, stop, down                 Para a Jail
 				  --restart, -r, restart                 Reinicia a Jail
-				  --status, -l, status, list             Lista Jails
+				  ps, -ps, --list [-l]                   Lista Jails em tabela padronizada
+				  --status, status, info                 Status nativo completo do Bastille
 				  --console, console                     Abre console da Jail
 				  ssh [...]                              Conecta via SSH na Jail
 				  [cmd...]                               Sem args abre console; com args executa
@@ -201,7 +202,10 @@ freebsd-container() {
 			_ui_step "Reiniciando Jail FreeBSD (${_jail_name})..."
 			_as_root bastille restart "${_jail_name}"
 			;;
-		--status|--list|-l|status|list|info)
+		--list|-l|list|ps|-ps|--ps)
+			_hyp_list_containers_table "freebsd" "fbc"
+			;;
+		--status|status|info)
 			_as_root bastille list
 			;;
 		--console|console)
@@ -245,7 +249,8 @@ linux-container() {
 				  --start, -s, start, up           Inicia o container Incus
 				  --stop, -c, stop, down           Para o container Incus
 				  --restart, -r, restart           Reinicia o container Incus
-				  --status, -l, status, list       Lista containers Incus
+				  ps, -ps, --list [-l]             Lista containers em tabela padronizada
+				  --status, status, info           Status nativo completo do Incus
 				  --console, console               Abre console interativo do container
 				  ssh [...]                        Conecta via SSH no container
 				  [cmd...]                         Sem args abre shell; com args executa
@@ -322,7 +327,10 @@ linux-container() {
 			_ui_step "Reiniciando container Linux Incus (${_container_name})..."
 			incus restart "${_container_name}"
 			;;
-		--status|--list|-l|status|list|info)
+		--list|-l|list|ps|-ps|--ps)
+			_hyp_list_containers_table "linux" "lxc"
+			;;
+		--status|status|info)
 			incus list
 			;;
 		--console|console)

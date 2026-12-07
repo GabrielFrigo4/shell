@@ -120,9 +120,15 @@ setup-run() {
 		_setup_clone_repo "${_target}" || { _ui_err "Falha ao clonar Universal Setup."; return 1; }
 	fi
 	_exec_sh="$(command -v sh 2> "/dev/null" || echo "sh")"
+	if [ "${1:-}" = "dev" ]; then
+		SETUP_DIR="${_target}" "${_exec_sh}" "${_target}/setup.sh" base || return 1
+		SETUP_DIR="${_target}" "${_exec_sh}" "${_target}/setup.sh" dev-host
+		return $?
+	fi
 	SETUP_DIR="${_target}" "${_exec_sh}" "${_target}/setup.sh" "$@"
 }
 
 alias upstp="update-setup"
 alias upsetup="update-setup"
 alias setup="setup-run"
+alias stp="setup-run"
