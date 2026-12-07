@@ -16,10 +16,14 @@ $env:PYTHONPYCACHEPREFIX = if ($env:XDG_CACHE_HOME) { [System.IO.Path]::Combine(
 
 function Get-Msys2UserHome {
 	$root     = if ($env:MSYS2_ROOT) { $env:MSYS2_ROOT } else { 'C:\msys64' }
-	$homeBase = if ($env:MSYS2_HOME) { $env:MSYS2_HOME } else { [System.IO.Path]::Combine($root, 'home') }
+	$homeBase = if ($env:MSYS2_HOME) { $env:MSYS2_HOME } elseif ($env:MSYS_HOME) { $env:MSYS_HOME } else { [System.IO.Path]::Combine($root, 'home') }
 	$user     = if ($env:MSYS2_USER) { $env:MSYS2_USER } else { $env:USERNAME }
 
 	if ([System.IO.Directory]::Exists($homeBase)) {
+		if ([System.IO.Directory]::Exists([System.IO.Path]::Combine($homeBase, '.local')) -or
+		    [System.IO.Directory]::Exists([System.IO.Path]::Combine($homeBase, '.emacs.d'))) {
+			return $homeBase
+		}
 		$target = [System.IO.Path]::Combine($homeBase, $user)
 		if ([System.IO.Directory]::Exists($target)) { return $target }
 		$lowerTarget = [System.IO.Path]::Combine($homeBase, $user.ToLower())
@@ -92,7 +96,7 @@ if ($vaultDir) {
 	if ([System.IO.Directory]::Exists($sshKeysDir) -and (Get-Command "vault-keys" -ErrorAction SilentlyContinue)) {
 		$cacheRoot = if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell') } else { [System.IO.Path]::Combine($HOME, '.cache', 'shell') }
 		$sigFile = [System.IO.Path]::Combine($cacheRoot, 'ssh_keys_sig')
-		$sigParts = Get-ChildItem -Path $sshKeysDir -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { "$($_.Name)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }
+		$sigParts = Get-ChildItem -Path $sshKeysDir -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { "$($_.Name)|$($_.Length)" }
 		$sshSig = ($sigParts -join ';')
 		$prevSig = if ([System.IO.File]::Exists($sigFile)) { [System.IO.File]::ReadAllText($sigFile).Trim() } else { "" }
 		if ($sshSig -ne $prevSig) {
@@ -838,7 +842,9 @@ Parâmetros:
 		(Join-Path $HOME ".emacs.d"),
 		$(if ($env:USERPROFILE) { Join-Path $env:USERPROFILE ".emacs.d" }),
 		$(if ($env:APPDATA) { Join-Path $env:APPDATA ".emacs.d" }),
-		(Join-Path $HOME ".config\emacs")
+		(Join-Path $HOME ".config\emacs"),
+		$(if ($MsysHome) { Join-Path $MsysHome ".emacs.d" }),
+		$(if ($MsysHome) { Join-Path $MsysHome ".config\emacs" })
 	) | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -Unique
 	$emacsPath = $emacsCandidates | Select-Object -First 1
 
@@ -852,9 +858,6 @@ Parâmetros:
 			_ui_sub "git -C $emacsPath pull --ff-only"
 		} else {
 			_ui_sub "Atualizando Emacs em $emacsPath..."
-			if (Test-Path (Join-Path $emacsPath "usr\local")) {
-				git -C $emacsPath clean -fd "usr/local" 2>$null
-			}
 			_Invoke-GitPullResilient $emacsPath -CleanProd | Out-Null
 			if (Test-Path (Join-Path $emacsPath ".gitmodules")) {
 				_ui_sub "Sincronizando submódulos Elisp..."
@@ -1051,7 +1054,9 @@ function Update-EmacsModes {
 		(Join-Path $HOME ".emacs.d"),
 		$(if ($env:USERPROFILE) { Join-Path $env:USERPROFILE ".emacs.d" }),
 		$(if ($env:APPDATA) { Join-Path $env:APPDATA ".emacs.d" }),
-		(Join-Path $HOME ".config\emacs")
+		(Join-Path $HOME ".config\emacs"),
+		$(if ($MsysHome) { Join-Path $MsysHome ".emacs.d" }),
+		$(if ($MsysHome) { Join-Path $MsysHome ".config\emacs" })
 	) | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -Unique
 	$emacsPath = $emacsCandidates | Select-Object -First 1
 
@@ -1117,7 +1122,7 @@ Parâmetros:
 		} elseif ($DryRun) {
 			_ui_step "[DRY-RUN] Atualização do Universal Profile em: $target..."
 			_ui_sub "git -C $target pull --ff-only"
-		} else {
+		} elseif (-not $Pull) {
 			_ui_step "Atualizando Universal Profile em: $target..."
 			_Invoke-GitPullResilient $target -CleanProd | Out-Null
 		}
@@ -1715,7 +1720,11 @@ Atualiza o clone local do Universal Setup via git pull sem executar receitas.
 	if ($Doctor) {
 		$sh = Get-Msys2Shell
 		if ($sh) {
-			& $sh "$target/setup.sh" doctor
+			$targetPosix = ($target -replace '\\', '/')
+			if ($targetPosix -match '^[A-Za-z]:') {
+				$targetPosix = "/" + $targetPosix.Substring(0, 1).ToLower() + $targetPosix.Substring(2)
+			}
+			& $sh -c "SETUP_DIR='$targetPosix' sh '$targetPosix/setup.sh' doctor"
 		} else {
 			_ui_warn "Ambiente MSYS2/POSIX não encontrado para setup.sh doctor."
 		}
@@ -2092,14 +2101,29 @@ function _Ensure-EmacsDaemon {
 }
 
 function ek {
-	taskkill /IM emacs.exe /F 2> $null
 	$srvFile = _Get-EmacsServerFile
+	$cli = _Resolve-EmacsClientCli
+	$graceful = $false
+	if ($srvFile -and (_Test-EmacsServerFile $srvFile) -and $cli) {
+		& $cli.Source --server-file $srvFile --eval "(kill-emacs)" *> $null
+		if ($LASTEXITCODE -eq 0) {
+			$graceful = $true
+			for ($i = 0; $i -lt 20; $i++) {
+				if (-not (Get-Process -Name "emacs" -ErrorAction SilentlyContinue)) { break }
+				Start-Sleep -Milliseconds 100
+			}
+		}
+	}
+	if (-not $graceful -or (Get-Process -Name "emacs" -ErrorAction SilentlyContinue)) {
+		taskkill /IM emacs.exe /F 2> $null
+	}
 	if ($srvFile -and (Test-Path -LiteralPath $srvFile)) {
 		Remove-Item -LiteralPath $srvFile -Force -ErrorAction SilentlyContinue
 	}
 	_restore_tty_cursor
 }
 function es {
+	$null = _Test-EmacsServerFile (_Get-EmacsServerFile)
 	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
 	$initDir = Join-Path $baseHome ".emacs.d"
 	Start-Process -FilePath "runemacs" -ArgumentList @("--no-site-file", "--fg-daemon", "--init-directory", $initDir) -WindowStyle Hidden
@@ -2116,7 +2140,7 @@ function ec {
 	$initDir = Join-Path $baseHome ".emacs.d"
 	if ($srvFile -and (Get-Command emacsclientw -ErrorAction SilentlyContinue)) {
 		$cliArgs = @("--create-frame", "--server-file", $srvFile)
-		if ($args) { $cliArgs += $args }
+		if ($args) { $cliArgs += $args } else { $cliArgs += "--no-wait" }
 		& emacsclientw @cliArgs
 		if ($LASTEXITCODE -ne 0 -and (Get-Command runemacs -ErrorAction SilentlyContinue)) {
 			Start-Process -FilePath "runemacs" -ArgumentList (@("--no-site-file", "--init-directory", $initDir) + $args)
@@ -2152,15 +2176,16 @@ Set-Alias "open-emacs-nw" "emacs-open-nw" -Force -Option AllScope
 
 function Invoke-EmacsEshell {
 	$dir = if ($args) { $args[0] } else { "." }
-	if (Test-Path $dir) { $dir = (Resolve-Path $dir).Path.Replace('\', '/') }
+	if (Test-Path $dir) { $dir = (Resolve-Path $dir).Path }
+	$safeDir = ($dir.Replace('\', '/') -replace '"', '\"')
 	$baseHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
 	$initDir = Join-Path $baseHome ".emacs.d"
 	$srvFile = _Ensure-EmacsDaemon
 	if ($srvFile -and (Get-Command emacsclientw -ErrorAction SilentlyContinue)) {
-		$cliArgs = @("--create-frame", "--no-wait", "--server-file", $srvFile, "--eval", "(progn (cd `"$dir/`") (aweshell/new))")
+		$cliArgs = @("--create-frame", "--no-wait", "--server-file", $srvFile, "--eval", "(progn (cd `"$safeDir/`") (aweshell/new))")
 		& emacsclientw @cliArgs
 	} elseif (Get-Command runemacs -ErrorAction SilentlyContinue) {
-		Start-Process -FilePath "runemacs" -ArgumentList @("--no-site-file", "--init-directory", $initDir, "--eval", "(progn (cd `"$dir/`") (aweshell/new))")
+		Start-Process -FilePath "runemacs" -ArgumentList @("--no-site-file", "--init-directory", $initDir, "--eval", "(progn (cd `"$safeDir/`") (aweshell/new))")
 	} else {
 		_ui_err "emacs not found."
 	}
@@ -2379,14 +2404,14 @@ function Invoke-UniversalEditor {
 	$target = if ($args) { $args } else { @(".") }
 	if (Get-Command nvim -ErrorAction SilentlyContinue) {
 		nvim @target
-	} elseif (Get-Command vim -ErrorAction SilentlyContinue) {
-		vim @target
 	} elseif (Get-Command hx -ErrorAction SilentlyContinue) {
 		hx @target
+	} elseif (Get-Command vim -ErrorAction SilentlyContinue) {
+		vim @target
 	} elseif (Get-Command emacs -ErrorAction SilentlyContinue) {
-		emacs -nw @target
+		emacs --no-site-file -nw @target
 	} elseif (Get-Command emacs.exe -ErrorAction SilentlyContinue) {
-		emacs.exe -nw @target
+		emacs.exe --no-site-file -nw @target
 	} else {
 		notepad.exe @target
 	}
@@ -4114,6 +4139,15 @@ function runtime-exec {
 		} else {
 			Write-Error "Backend hyperv sem HYPERV_HOST_IP/HYPERV_HOST_USER configurado."
 			return 1
+		}
+	} elseif ($resolved -eq "msys2") {
+		$sh = Get-Msys2Shell
+		if ($sh) {
+			$escapedArgs = @($bin) + @($rest) | ForEach-Object { "'$($_ -replace "'", "'\''")'" }
+			$cmdLine = $escapedArgs -join " "
+			& $sh -lc $cmdLine
+		} else {
+			& $bin @rest
 		}
 	} else {
 		& $bin @rest

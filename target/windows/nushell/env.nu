@@ -42,15 +42,16 @@ $env.Path = $_cleaned_path
 $env.PATH = $_cleaned_path
 
 $env.EMACS_SOCKET_NAME = ($env.HOME | path join ".emacs.d" "var" "server" "auth" "server");
+$env.EMACS_SERVER_FILE = ($env.EMACS_SERVER_FILE? | default $env.EMACS_SOCKET_NAME);
 $env.MICRO_TRUECOLOR = 1;
 $env.PYTHONPYCACHEPREFIX = (if ($env.XDG_CACHE_HOME? | is-not-empty) { [$env.XDG_CACHE_HOME, "pycache"] | path join } else { [$env.HOME, ".cache", "pycache"] | path join })
 
 let _msys_root = ($env.MSYS2_ROOT? | default "C:\\msys64")
-let _msys_home_base = ($env.MSYS2_HOME? | default ([$_msys_root, "home"] | path join))
+let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$_msys_root, "home"] | path join)))
 let _msys_user = ($env.MSYS2_USER? | default ($env.USERNAME? | default ""))
 let _msys_home = if ($_msys_user | is-not-empty) { [$_msys_home_base, $_msys_user] | path join } else { "" }
 let _msys_home_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str lowercase)] | path join } else { "" }
-let _resolved_msys = if ($_msys_home | is-not-empty) and ($_msys_home | path exists) { $_msys_home } else if ($_msys_home_lower | is-not-empty) and ($_msys_home_lower | path exists) { $_msys_home_lower } else { "" }
+let _resolved_msys = if ([$_msys_home_base, ".local"] | path join | path exists) or ([$_msys_home_base, ".emacs.d"] | path join | path exists) { $_msys_home_base } else if ($_msys_home | is-not-empty) and ($_msys_home | path exists) { $_msys_home } else if ($_msys_home_lower | is-not-empty) and ($_msys_home_lower | path exists) { $_msys_home_lower } else { "" }
 
 let _shell_candidates = [
 	($env.SHELL_REPO_DIR? | default ""),
@@ -143,6 +144,12 @@ $env.PROMPT_OS_NAME = $_win_name
 $env.PROMPT_OS_ICON = $_win_icon
 $env.PROMPT_OS_KERNEL = $_win_nt
 
+$env.PROMPT_IS_ADMIN = (if ($env.PROMPT_IS_ADMIN? | is-not-empty) {
+	($env.PROMPT_IS_ADMIN | into string | str lowercase) in ["1", "true", "yes"]
+} else {
+	try { ((^net session | complete).exit_code == 0) } catch { false }
+})
+
 def create_left_prompt [] {
 	let gray = (ansi -e '90m')
 	let blue = (ansi -e '94m')
@@ -156,25 +163,60 @@ def create_left_prompt [] {
 	let time = (date now | format date "%H:%M:%S")
 	let date = (date now | format date "%d/%m/%y")
 	let home_dir = ($env.HOME? | default ($env.USERPROFILE? | default "~"))
-	let dir = (if ($env.PWD == $home_dir) { "~" } else { $env.PWD | path basename })
+	let leaf = ($env.PWD | path basename)
+	let dir = (if ($env.PWD == $home_dir) { "~" } else if ($leaf | is-empty) { $env.PWD } else { $leaf })
 	let user = ($env.USER? | default ($env.USERNAME? | default "user"))
 
-	mut git_info = ""
+	mut style = ($env.PROMPT_STYLE? | default "multi")
+	if not ($style in ["multi", "multi-mini", "single", "single-mini"]) {
+		$style = "single"
+	}
+
+	mut branch_name = ""
+	mut is_dirty = false
 	let branch = (do { ^git symbolic-ref --short HEAD } | complete)
 	if $branch.exit_code == 0 and ($branch.stdout | str trim | is-not-empty) {
-		let bname = ($branch.stdout | str trim)
-		let dirty_check = (do { ^git status --porcelain=v1 -uno --ignore-submodules=dirty } | complete)
-		let indicator = (if ($dirty_check.stdout | str trim | is-not-empty) { $"($yellow)*" } else { "" })
-		$git_info = $" ($gray)($red)󰊢 ($magenta)($bname)($indicator)($gray)"
+		$branch_name = ($branch.stdout | str trim)
+	} else {
+		let sha = (do { ^git rev-parse --short HEAD } | complete)
+		if $sha.exit_code == 0 and ($sha.stdout | str trim | is-not-empty) {
+			$branch_name = $"HEAD@($sha.stdout | str trim)"
+		}
 	}
+	if ($branch_name | is-not-empty) {
+		let dirty_check = (do { ^git status --porcelain=v1 -uno --ignore-submodules=dirty } | complete)
+		$is_dirty = ($dirty_check.stdout | str trim | is-not-empty)
+	}
+	let indicator = (if $is_dirty { $"($yellow)*" } else { "" })
+
+	let is_admin = ($env.PROMPT_IS_ADMIN? | default false)
+	let user_color = (if $is_admin { $magenta } else { $green })
+	let user_icon_color = (if $is_admin { $red } else { $blue })
+	let arrow_color = (if $is_admin { $red } else { $blue })
 
 	let os_icon = ($env.PROMPT_OS_ICON? | default "")
 	let os_name = ($env.PROMPT_OS_NAME? | default "Windows")
 	let os_kernel = ($env.PROMPT_OS_KERNEL? | default "")
 	let nt_seg = (if ($os_kernel | is-not-empty) { $" ($blue)󰣆 ($magenta)($os_kernel)" } else { "" })
+
+	if $style == "single-mini" {
+		let git_single = (if ($branch_name | is-not-empty) { $" ($red)󰊢 ($magenta)($branch_name)($indicator)" } else { "" })
+		return $"($blue) ($magenta)nu ($yellow) ($cyan)($dir)($git_single) ($arrow_color)($reset) "
+	}
+	if $style == "single" {
+		let git_single = (if ($branch_name | is-not-empty) { $" ($red)󰊢 ($magenta)($branch_name)($indicator)" } else { "" })
+		return $"($gray)($blue)($os_icon) ($magenta)($os_name)($nt_seg) ($blue) ($magenta)nu($gray) ($yellow) ($cyan)($dir)($git_single) ($arrow_color)($reset) "
+	}
+	if $style == "multi-mini" {
+		let root_info = (if $is_admin { $"─($gray)($user_icon_color) ($user_color)($user)($gray)" } else { "" })
+		let git_mini = (if ($branch_name | is-not-empty) { $"─($gray)($red)󰊢 ($magenta)($branch_name)($indicator)($gray)" } else { "" })
+		return $"\n($gray)┌─($blue)($os_icon) ($magenta)($os_name) ($blue) ($magenta)nu($gray)─($yellow) ($cyan)($dir)($gray)($root_info)($git_mini)\n($gray)└─($arrow_color)($reset) "
+	}
+
+	let git_info = (if ($branch_name | is-not-empty) { $" ($gray)($red)󰊢 ($magenta)($branch_name)($indicator)($gray)" } else { "" })
 	let line1 = $"($gray)($blue)($os_icon) ($magenta)($os_name)($nt_seg) ($blue) ($magenta)nu($gray)"
-	let line2 = $"($gray)┌──($blue) ($green)($time)($gray)─($blue) ($green)($date)($gray)─($yellow) ($cyan)($dir)($gray)─ ($blue) ($green)($user)($gray)($git_info)"
-	let line3 = $"($gray)└─($blue)($reset) "
+	let line2 = $"($gray)┌──($blue) ($green)($time)($gray)─($blue) ($green)($date)($gray)─($yellow) ($cyan)($dir)($gray)─ ($user_icon_color) ($user_color)($user)($gray)($git_info)"
+	let line3 = $"($gray)└─($arrow_color)($reset) "
 
 	$"\n($line1)\n($line2)\n($line3)"
 }

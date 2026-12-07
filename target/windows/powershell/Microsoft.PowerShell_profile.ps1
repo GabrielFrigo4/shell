@@ -113,19 +113,34 @@ function prompt {
 	$date = (Get-Date).ToString("dd/MM/yy")
 	$loc = (Get-Location).Path
 	$pwd = Split-Path -Leaf $loc
-	if ($loc -eq $HOME -or $loc -eq $env:USERPROFILE) { $pwd = "~" }
+	if ($loc -eq $HOME -or $loc -eq $env:USERPROFILE) {
+		$pwd = "~"
+	} elseif (-not $pwd) {
+		$pwd = $loc
+	}
 	$user = $env:USERNAME
 
-	$gitInfo = ""
+	$style = if ($env:PROMPT_STYLE) { $env:PROMPT_STYLE } else { "multi" }
+	if ($style -notin @("multi", "multi-mini", "single", "single-mini")) { $style = "single" }
+
+	$gitBranch = ""
+	$gitDirty = ""
+	$oldEap = $ErrorActionPreference
 	try {
+		$ErrorActionPreference = "Continue"
 		$b = (git symbolic-ref --short HEAD 2>$null)
-		if ($b) {
-			$dirty = ""
-			$status = (git status --porcelain=v1 -uno --ignore-submodules=dirty 2>$null)
-			if ($status) { $dirty = "$yellow*" }
-			$gitInfo = " $gray$red󰊢 $magenta$b$dirty$gray"
+		if (-not $b) {
+			$sha = (git rev-parse --short HEAD 2>$null)
+			if ($sha) { $b = "HEAD@$sha" }
 		}
-	} catch { }
+		if ($b) {
+			$gitBranch = "$b".Trim()
+			$status = (git status --porcelain=v1 -uno --ignore-submodules=dirty 2>$null)
+			if ($status) { $gitDirty = "$yellow*" }
+		}
+	} catch { } finally {
+		$ErrorActionPreference = $oldEap
+	}
 
 	$isUserAdmin = if ($null -ne $global:IsAdmin) {
 		$global:IsAdmin
@@ -134,11 +149,31 @@ function prompt {
 	} else {
 		$false
 	}
-	$userColor = if ($isUserAdmin) { $red } else { $green }
+	$userColor = if ($isUserAdmin) { $magenta } else { $green }
+	$userIconColor = if ($isUserAdmin) { $red } else { $blue }
+	$arrowColor = if ($isUserAdmin) { $red } else { $blue }
 	$ntSegment = if ($script:winNt) { " $blue󰣆 $magenta$($script:winNt)" } else { "" }
+
+	if ($style -eq "single-mini") {
+		$gitSingle = if ($gitBranch) { " $red󰊢 $magenta$gitBranch$gitDirty" } else { "" }
+		return "$blue $magenta$shellName $yellow $cyan$pwd$gitSingle $arrowColor$reset "
+	}
+	if ($style -eq "single") {
+		$gitSingle = if ($gitBranch) { " $red󰊢 $magenta$gitBranch$gitDirty" } else { "" }
+		return "$gray$blue$osIcon $magenta$osName$ntSegment $blue $magenta$shellName$gray $yellow $cyan$pwd$gitSingle $arrowColor$reset "
+	}
+	if ($style -eq "multi-mini") {
+		$rootInfo = if ($isUserAdmin) { "─$gray$userIconColor $userColor$user$gray" } else { "" }
+		$gitMini = if ($gitBranch) { "─$gray$red󰊢 $magenta$gitBranch$gitDirty$gray" } else { "" }
+		$m1 = "$gray┌─$blue$osIcon $magenta$osName $blue $magenta$shellName$gray─$yellow $cyan$pwd$gray$rootInfo$gitMini"
+		$m2 = "$gray└─$arrowColor$reset "
+		return "`n$m1`n$m2"
+	}
+
+	$gitInfo = if ($gitBranch) { " $gray$red󰊢 $magenta$gitBranch$gitDirty$gray" } else { "" }
 	$l1 = "$gray$blue$osIcon $magenta$osName$ntSegment $blue $magenta$shellName$gray"
-	$l2 = "$gray┌──$blue $green$time$gray─$blue $green$date$gray─$yellow $cyan$pwd$gray─ $blue $userColor$user$gray$gitInfo"
-	$l3 = "$gray└─$blue$reset "
+	$l2 = "$gray┌──$blue $green$time$gray─$blue $green$date$gray─$yellow $cyan$pwd$gray─ $userIconColor $userColor$user$gray$gitInfo"
+	$l3 = "$gray└─$arrowColor$reset "
 
 	return "`n$l1`n$l2`n$l3"
 }

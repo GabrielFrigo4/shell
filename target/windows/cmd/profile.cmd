@@ -19,6 +19,12 @@ if defined VAULT_DIR if exist "%VAULT_DIR%\vault.cmd" (
 	call "%USERPROFILE%\.vault\vault.cmd"
 ) else if defined MSYS2_HOME if exist "%MSYS2_HOME%\.local\share\vault\vault.cmd" (
 	call "%MSYS2_HOME%\.local\share\vault\vault.cmd"
+) else if defined MSYS2_HOME if exist "%MSYS2_HOME%\%USERNAME%\.local\share\vault\vault.cmd" (
+	call "%MSYS2_HOME%\%USERNAME%\.local\share\vault\vault.cmd"
+) else if defined MSYS_HOME if exist "%MSYS_HOME%\.local\share\vault\vault.cmd" (
+	call "%MSYS_HOME%\.local\share\vault\vault.cmd"
+) else if defined MSYS_HOME if exist "%MSYS_HOME%\%USERNAME%\.local\share\vault\vault.cmd" (
+	call "%MSYS_HOME%\%USERNAME%\.local\share\vault\vault.cmd"
 ) else if exist "C:\msys64\home\%USERNAME%\.local\share\vault\vault.cmd" (
 	call "C:\msys64\home\%USERNAME%\.local\share\vault\vault.cmd"
 )
@@ -27,6 +33,7 @@ rem ================================
 rem VARS
 rem ================================
 set "HOME=%USERPROFILE%"
+if not defined EMACS_SERVER_FILE set "EMACS_SERVER_FILE=%USERPROFILE%\.emacs.d\var\server\auth\server"
 set "SYSTEM32=%SystemRoot%\System32"
 if not defined ONEDRIVE set "ONEDRIVE=%HOME%\OneDrive"
 call :__resolve_known_folder DESKTOP "Desktop" "%HOME%\Desktop"
@@ -65,6 +72,12 @@ if not defined SHELL_REPO_DIR (
 		set "SHELL_REPO_DIR=%USERPROFILE%\.config\shell"
 	) else if defined MSYS2_HOME if exist "%MSYS2_HOME%\.local\share\shell\shell.sh" (
 		set "SHELL_REPO_DIR=%MSYS2_HOME%\.local\share\shell"
+	) else if defined MSYS2_HOME if exist "%MSYS2_HOME%\%USERNAME%\.local\share\shell\shell.sh" (
+		set "SHELL_REPO_DIR=%MSYS2_HOME%\%USERNAME%\.local\share\shell"
+	) else if defined MSYS_HOME if exist "%MSYS_HOME%\.local\share\shell\shell.sh" (
+		set "SHELL_REPO_DIR=%MSYS_HOME%\.local\share\shell"
+	) else if defined MSYS_HOME if exist "%MSYS_HOME%\%USERNAME%\.local\share\shell\shell.sh" (
+		set "SHELL_REPO_DIR=%MSYS_HOME%\%USERNAME%\.local\share\shell"
 	) else if exist "C:\msys64\home\%USERNAME%\.local\share\shell\shell.sh" (
 		set "SHELL_REPO_DIR=C:\msys64\home\%USERNAME%\.local\share\shell"
 	) else if exist "%PROGRAMFILES%\Shell\shell.sh" (
@@ -188,27 +201,27 @@ doskey sw-auto=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOO
 doskey personal-server=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; personal-server $*"
 doskey venture-server=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; venture-server $*"
 
-doskey ek=taskkill /IM emacs.exe /F
-doskey emacs-kill=taskkill /IM emacs.exe /F
-doskey es=runemacs --no-site-file --fg-daemon --init-directory "%HOME%\.emacs.d"
-doskey emacs-start=runemacs --no-site-file --fg-daemon --init-directory "%HOME%\.emacs.d"
-doskey er=taskkill /IM emacs.exe /F ^&^& runemacs --no-site-file --fg-daemon --init-directory "%HOME%\.emacs.d"
-doskey emacs-restart=taskkill /IM emacs.exe /F ^&^& runemacs --no-site-file --fg-daemon --init-directory "%HOME%\.emacs.d"
-doskey ec=emacsclientw.exe --create-frame --alternate-editor "" $*
-doskey emacs-client=emacsclientw.exe --create-frame --alternate-editor "" $*
-doskey oe=emacsclientw.exe --create-frame --alternate-editor "" .
-doskey emacs-open=emacsclientw.exe --create-frame --alternate-editor "" .
-doskey open-emacs=emacsclientw.exe --create-frame --alternate-editor "" .
+doskey ek=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; ek"
+doskey emacs-kill=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; ek"
+doskey es=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; es"
+doskey emacs-start=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; es"
+doskey er=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; er"
+doskey emacs-restart=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; er"
+doskey ec=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; ec $*"
+doskey emacs-client=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; ec $*"
+doskey oe=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; oe $*"
+doskey emacs-open=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; oe $*"
+doskey open-emacs=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; oe $*"
 doskey en=emacs.exe --no-site-file -nw $*
 doskey enw=emacs.exe --no-site-file -nw $*
 doskey emacs-nw=emacs.exe --no-site-file -nw $*
 doskey oen=emacs.exe --no-site-file -nw .
 doskey oenw=emacs.exe --no-site-file -nw .
 doskey open-emacs-nw=emacs.exe --no-site-file -nw .
-doskey emacs-eshell=emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"
-doskey open-eshell=emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"
-doskey oes=emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"
-doskey esh=emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"
+doskey emacs-eshell=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-EmacsEshell $*"
+doskey open-eshell=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-EmacsEshell $*"
+doskey oes=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-EmacsEshell $*"
+doskey esh=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-EmacsEshell $*"
 
 doskey editor=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-UniversalEditor $*"
 doskey e=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-UniversalEditor $*"
@@ -256,9 +269,9 @@ doskey ant=start "" antigravity-ide $*
 doskey open-smart=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-OpenSmart $*"
 doskey o=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-OpenSmart $*"
 doskey open=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-OpenSmart $*"
-doskey take=(if not exist "$*" mkdir "$*") ^&^& cd /d "$*"
-doskey take-dir=(if not exist "$*" mkdir "$*") ^&^& cd /d "$*"
-doskey mkcd=(if not exist "$*" mkdir "$*") ^&^& cd /d "$*"
+doskey take=(if not exist $* mkdir $*) ^&^& cd /d $*
+doskey take-dir=(if not exist $* mkdir $*) ^&^& cd /d $*
+doskey mkcd=(if not exist $* mkdir $*) ^&^& cd /d $*
 doskey cdb=for /f "delims=" %i in ('git rev-parse --show-toplevel 2^>nul') do @cd /d "%i"
 doskey cd-git-root=for /f "delims=" %i in ('git rev-parse --show-toplevel 2^>nul') do @cd /d "%i"
 doskey ..=cd /d ..

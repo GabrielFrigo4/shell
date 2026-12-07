@@ -234,14 +234,27 @@ local function get_home_dir()
 end
 
 local function get_msys2_home()
-	local explicit = os.getenv("MSYS2_HOME")
-	if explicit and is_dir(explicit) then return explicit end
+	local explicit = os.getenv("MSYS2_HOME") or os.getenv("MSYS_HOME")
+	local user_name = os.getenv("MSYS2_USER") or os.getenv("USERNAME") or ""
+	if explicit and is_dir(explicit) then
+		if is_dir(explicit .. [[\.local]]) or is_dir(explicit .. [[\.emacs.d]]) then
+			return explicit
+		end
+		if user_name ~= "" then
+			if is_dir(explicit .. [[\]] .. user_name) then
+				return explicit .. [[\]] .. user_name
+			end
+			if is_dir(explicit .. [[\]] .. string.lower(user_name)) then
+				return explicit .. [[\]] .. string.lower(user_name)
+			end
+		end
+		return explicit
+	end
 
 	local root_dir = os.getenv("MSYS2_ROOT") or [[C:\msys64]]
 	local home_base = root_dir .. [[\home]]
 	if not is_dir(home_base) then return nil end
 
-	local user_name = os.getenv("MSYS2_USER") or os.getenv("USERNAME") or ""
 	if user_name ~= "" then
 		if is_dir(home_base .. [[\]] .. user_name) then
 			return home_base .. [[\]] .. user_name
@@ -363,13 +376,20 @@ local function load_vault_lua()
 				ssh_dir = dir_path .. [[\keys]]
 			end
 			if is_dir(ssh_dir) and os.globfiles then
-				local entries = os.globfiles(ssh_dir .. [[\*.key]], 2) or os.globfiles(ssh_dir .. [[\*.key]]) or {}
+				local entries = os.globfiles(ssh_dir .. [[\*]], 2) or os.globfiles(ssh_dir .. [[\*]]) or {}
 				local sig_parts = {}
 				for _, entry in ipairs(entries) do
 					if type(entry) == "table" then
-						table.insert(sig_parts, tostring(entry.name or "") .. "|" .. tostring(entry.size or "") .. "|" .. tostring(entry.mtime or ""))
+						local ename = tostring(entry.name or "")
+						local etype = tostring(entry.type or "")
+						if ename ~= "" and ename ~= "." and ename ~= ".." and not etype:find("dir") then
+							table.insert(sig_parts, ename .. "|" .. tostring(entry.size or ""))
+						end
 					else
-						table.insert(sig_parts, tostring(entry))
+						local estr = tostring(entry)
+						if estr ~= "" and estr ~= "." and estr ~= ".." then
+							table.insert(sig_parts, estr)
+						end
 					end
 				end
 				table.sort(sig_parts)
@@ -457,9 +477,17 @@ local function get_git_branch()
 	if content == nil then
 		return { branch = DEFAULT_BRANCH_DATA(), is_dirty = false }
 	end
-	local branch_data = content:match("(.+)\n")
-	if not branch_data then
-		return { branch = nil, is_dirty = false }
+	local branch_data = content:match("([^\r\n]+)")
+	if not branch_data or trim(branch_data) == "" then
+		local sha_handle = io.popen([[git rev-parse --short HEAD 2>nul]])
+		local sha = sha_handle and sha_handle:read("*a") or ""
+		if sha_handle then sha_handle:close() end
+		sha = trim(sha:match("([^\r\n]+)") or "")
+		if sha ~= "" then
+			branch_data = "HEAD@" .. sha
+		else
+			return { branch = nil, is_dirty = false }
+		end
 	end
 
 	local is_dirty = false
@@ -662,6 +690,8 @@ local function extract_prompt(prompt_text)
 	local prompt_dir = last(split(prompt_cwd, "\\"))
 	if prompt_cwd == os.getenv("HOME") or prompt_cwd == os.getenv("USERPROFILE") or (MSYS_HOME and prompt_cwd == MSYS_HOME) then
 		prompt_dir = "~"
+	elseif not prompt_dir or prompt_dir == "" then
+		prompt_dir = prompt_cwd
 	end
 
 	return {
@@ -786,12 +816,74 @@ function prompt_filter:filter(prompt)
 		end
 	end
 
+	local style = os.getenv("PROMPT_STYLE") or "multi"
+	if style ~= "multi" and style ~= "multi-mini" and style ~= "single" and style ~= "single-mini" then
+		style = "single"
+	end
+
 	local nt_segment = ""
 	if win_nt_ver and win_nt_ver ~= "" then
 		nt_segment = text_bright_blue(" 󰣆 ") .. text_bright_magenta(win_nt_ver)
 	end
 
-	local line1 = text_bright_black("") ..
+	local branch_info = clink.promptcoroutine(get_git_branch)
+	local active_branch = nil
+	local active_dirty = false
+	if branch_info ~= nil then
+		active_branch = branch_info.branch
+		active_dirty = branch_info.is_dirty or false
+		current.branch = active_branch
+		current.is_dirty = active_dirty
+	elseif current.branch ~= nil then
+		active_branch = current.branch
+		active_dirty = current.is_dirty or false
+	end
+
+	local arrow_fn = is_admin and text_bright_red or text_bright_blue
+	local dirty_indicator = active_dirty and text_bright_yellow("*") or ""
+
+	if style == "single-mini" then
+		local git_single = active_branch and (" " .. text_bright_red("󰊢 ") .. text_bright_magenta(active_branch) .. dirty_indicator) or ""
+		prompt = GET_RESET() ..
+			text_bright_blue(" ") .. text_bright_magenta("cmd") ..
+			" " .. text_bright_yellow(" ") .. text_bright_cyan(prompt_info.dir) ..
+			git_single .. " " .. arrow_fn(" ") .. GET_RESET()
+		current.prompt = prompt
+		return prompt
+	end
+
+	if style == "single" then
+		local git_single = active_branch and (" " .. text_bright_red("󰊢 ") .. text_bright_magenta(active_branch) .. dirty_indicator) or ""
+		prompt = GET_RESET() ..
+			text_bright_black("") .. text_bright_blue(win_icon .. " ") .. text_bright_magenta(win_info) .. nt_segment ..
+			text_bright_blue("  ") .. text_bright_magenta("cmd") .. text_bright_black(" ") ..
+			text_bright_yellow(" ") .. text_bright_cyan(prompt_info.dir) ..
+			git_single .. " " .. arrow_fn(" ") .. GET_RESET()
+		current.prompt = prompt
+		return prompt
+	end
+
+	if style == "multi-mini" then
+		local root_info = ""
+		if is_admin then
+			root_info = text_bright_black("─") .. text_bright_red(" ") .. text_bright_magenta("admin") .. text_bright_black("")
+		end
+		local git_mini = ""
+		if active_branch then
+			git_mini = text_bright_black("─") .. text_bright_red("󰊢 ") .. text_bright_magenta(active_branch) .. dirty_indicator .. text_bright_black("")
+		end
+		local mini_l1 = text_bright_black("\n┌─") ..
+			text_bright_blue(win_icon .. " ") .. text_bright_magenta(win_info) ..
+			text_bright_blue("  ") .. text_bright_magenta("cmd") .. text_bright_black("─") ..
+			text_bright_yellow(" ") .. text_bright_cyan(prompt_info.dir) .. text_bright_black("") ..
+			root_info .. git_mini
+		local mini_l2 = text_bright_black("\n└─") .. arrow_fn(" ")
+		prompt = GET_RESET() .. mini_l1 .. mini_l2 .. GET_RESET()
+		current.prompt = prompt
+		return prompt
+	end
+
+	local line1 = text_bright_black("\n") ..
 		text_bright_blue(win_icon .. " ") ..
 		text_bright_magenta(win_info) ..
 		nt_segment ..
@@ -808,26 +900,12 @@ function prompt_filter:filter(prompt)
 		text_bright_yellow(" ") .. text_bright_cyan(prompt_info.dir) .. text_bright_black("─ ")
 
 	if is_admin then
-		line2 = line2 .. text_bright_black("") .. text_bright_blue(" ") .. text_bright_red("admin") .. text_bright_black("")
+		line2 = line2 .. text_bright_black("") .. text_bright_red(" ") .. text_bright_magenta("admin") .. text_bright_black("")
 	else
 		line2 = line2 .. text_bright_black("") .. text_bright_blue(" ") .. text_bright_green(active_user) .. text_bright_black("")
 	end
 
-	local branch_info = clink.promptcoroutine(get_git_branch)
-	local active_branch = nil
-	local active_dirty = false
-	if branch_info ~= nil and branch_info.branch ~= nil then
-		active_branch = branch_info.branch
-		active_dirty = branch_info.is_dirty
-		current.branch = active_branch
-		current.is_dirty = active_dirty
-	elseif current.branch ~= nil then
-		active_branch = current.branch
-		active_dirty = current.is_dirty or false
-	end
-
 	if active_branch then
-		local dirty_indicator = active_dirty and text_bright_yellow("*") or ""
 		line2 = line2 .. " " .. text_bright_black("") .. text_bright_red("󰊢 ") .. text_bright_magenta(active_branch) .. dirty_indicator .. text_bright_black("")
 	end
 
@@ -835,7 +913,7 @@ function prompt_filter:filter(prompt)
 		line2 = line2 .. " " .. text_bright_black("") .. text_bright_blue(" ") .. text_bright_cyan(prompt_info.venv) .. text_bright_black("")
 	end
 
-	local line3 = text_bright_black("\n└─") .. text_bright_blue(" ")
+	local line3 = text_bright_black("\n└─") .. arrow_fn(" ")
 
 	prompt = GET_RESET() .. line1 .. line2 .. line3 .. GET_RESET()
 	current.prompt = prompt
@@ -1014,8 +1092,8 @@ end
 local pwsh_exe_cmd = get_pwsh_exe()
 local web_browser_cmd = get_web_browser_cmd()
 local default_editor_cmd = has_cmd("nvim") and [[nvim]]
-	or (has_cmd("vim") and [[vim]]
-	or (has_cmd("hx") and [[hx]] or [[emacs.exe --no-site-file -nw]]))
+	or (has_cmd("hx") and [[hx]]
+	or (has_cmd("vim") and [[vim]] or [[emacs.exe --no-site-file -nw]]))
 local has_rg = has_cmd("rg")
 local has_eza = has_cmd("eza")
 local has_bat = has_cmd("bat")
@@ -1034,32 +1112,17 @@ local aliases = {
 	["upget"] = [[winget upgrade --all]],
 	["upscp"] = [[scoop update && scoop update --all]],
 	["upcho"] = pwsh_exe_cmd .. [[ -NoProfile -Command "Start-Process choco -ArgumentList 'upgrade all -y' -Verb RunAs -Wait"]],
-	["upwin"] = pwsh_exe_cmd .. [[ -NoProfile -Command "Get-WindowsUpdate -AcceptAll -Install -AutoReboot"]],
+	["upwin"] = pwsh_exe_cmd .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (Get-Command Update-Windows -ErrorAction SilentlyContinue) { Update-Windows } else { Get-WindowsUpdate -AcceptAll -Install -AutoReboot } }"]],
 
 	["goto-msys"] = [[cd /d "]] .. msys_target_dir .. [["]],
 	["show-msys"] = [[start "" "]] .. msys_target_dir .. [["]],
 
-	["ek"] = [[taskkill /IM emacs.exe /F]],
-	["emacs-kill"] = [[taskkill /IM emacs.exe /F]],
-	["es"] = [[runemacs --no-site-file --fg-daemon]],
-	["emacs-start"] = [[runemacs --no-site-file --fg-daemon]],
-	["er"] = [[taskkill /IM emacs.exe /F && runemacs --no-site-file --fg-daemon]],
-	["emacs-restart"] = [[taskkill /IM emacs.exe /F && runemacs --no-site-file --fg-daemon]],
-	["ec"] = [[emacsclientw.exe --create-frame --alternate-editor ""]],
-	["emacs-client"] = [[emacsclientw.exe --create-frame --alternate-editor ""]],
-	["oe"] = [[emacsclientw.exe --create-frame --alternate-editor "" .]],
-	["emacs-open"] = [[emacsclientw.exe --create-frame --alternate-editor "" .]],
 	["en"] = [[emacs.exe --no-site-file -nw]],
 	["enw"] = [[emacs.exe --no-site-file -nw]],
 	["emacs-nw"] = [[emacs.exe --no-site-file -nw]],
 	["oen"] = [[emacs.exe --no-site-file -nw .]],
 	["oenw"] = [[emacs.exe --no-site-file -nw .]],
-	["open-emacs"] = [[emacsclientw.exe --create-frame --alternate-editor "" .]],
 	["open-emacs-nw"] = [[emacs.exe --no-site-file -nw .]],
-	["emacs-eshell"] = [[emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"]],
-	["open-eshell"] = [[emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"]],
-	["oes"] = [[emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"]],
-	["esh"] = [[emacsclientw.exe --create-frame --alternate-editor "" --eval "(progn (cd \".\") (aweshell/new))"]],
 
 	-- --------------------------------
 	-- DESKTOP APPLICATIONS & EDITORS
@@ -1156,7 +1219,6 @@ local aliases = {
 	["tail"] = [[busybox tail]],
 	["touch"] = [[busybox touch]],
 	["which"] = [[where]],
-	["open"] = [[start]],
 	["hist"] = [[doskey /history]],
 	["hg"] = [[doskey /history]],
 	["z"] = [[zoxide]],
@@ -1290,25 +1352,73 @@ local rewrite_commands = {
 		return build_ssh_server_cmd("VENTURE_SERVER_IP", "VENTURE_SERVER_USER", "VENTURE_SERVER_KEY", "venture-server.key", raw_args)
 	end,
 	["o"] = function(raw_args)
-		return build_ps_invoke_cmd("Invoke-OpenSmart", raw_args)
+		return build_ps_invoke_args_cmd("Invoke-OpenSmart", nil, raw_args)
 	end,
 	["open-smart"] = function(raw_args)
-		return build_ps_invoke_cmd("Invoke-OpenSmart", raw_args)
+		return build_ps_invoke_args_cmd("Invoke-OpenSmart", nil, raw_args)
+	end,
+	["open"] = function(raw_args)
+		return build_ps_invoke_args_cmd("Invoke-OpenSmart", nil, raw_args)
+	end,
+	["ek"] = function(raw_args)
+		return build_ps_invoke_args_cmd("ek", nil, raw_args)
+	end,
+	["emacs-kill"] = function(raw_args)
+		return build_ps_invoke_args_cmd("ek", nil, raw_args)
+	end,
+	["es"] = function(raw_args)
+		return build_ps_invoke_args_cmd("es", nil, raw_args)
+	end,
+	["emacs-start"] = function(raw_args)
+		return build_ps_invoke_args_cmd("es", nil, raw_args)
+	end,
+	["er"] = function(raw_args)
+		return build_ps_invoke_args_cmd("er", nil, raw_args)
+	end,
+	["emacs-restart"] = function(raw_args)
+		return build_ps_invoke_args_cmd("er", nil, raw_args)
+	end,
+	["ec"] = function(raw_args)
+		return build_ps_invoke_args_cmd("ec", nil, raw_args)
+	end,
+	["emacs-client"] = function(raw_args)
+		return build_ps_invoke_args_cmd("ec", nil, raw_args)
+	end,
+	["oe"] = function(raw_args)
+		return build_ps_invoke_args_cmd("oe", nil, raw_args)
+	end,
+	["emacs-open"] = function(raw_args)
+		return build_ps_invoke_args_cmd("oe", nil, raw_args)
+	end,
+	["open-emacs"] = function(raw_args)
+		return build_ps_invoke_args_cmd("oe", nil, raw_args)
+	end,
+	["emacs-eshell"] = function(raw_args)
+		return build_ps_invoke_args_cmd("Invoke-EmacsEshell", nil, raw_args)
+	end,
+	["open-eshell"] = function(raw_args)
+		return build_ps_invoke_args_cmd("Invoke-EmacsEshell", nil, raw_args)
+	end,
+	["oes"] = function(raw_args)
+		return build_ps_invoke_args_cmd("Invoke-EmacsEshell", nil, raw_args)
+	end,
+	["esh"] = function(raw_args)
+		return build_ps_invoke_args_cmd("Invoke-EmacsEshell", nil, raw_args)
 	end,
 	["runtime"] = function(raw_args)
-		return build_ps_invoke_cmd("runtime", raw_args)
+		return build_ps_invoke_args_cmd("runtime", nil, raw_args)
 	end,
 	["runtime-exec"] = function(raw_args)
-		return build_ps_invoke_cmd("runtime-exec", raw_args)
+		return build_ps_invoke_args_cmd("runtime-exec", nil, raw_args)
 	end,
 	["rt"] = function(raw_args)
-		return build_ps_invoke_cmd("runtime-exec", raw_args)
+		return build_ps_invoke_args_cmd("runtime-exec", nil, raw_args)
 	end,
 	["agy-container"] = function(raw_args)
-		return build_ps_invoke_cmd("agy-container", raw_args)
+		return build_ps_invoke_args_cmd("agy-container", nil, raw_args)
 	end,
 	["agy-ct"] = function(raw_args)
-		return build_ps_invoke_cmd("agy-container", raw_args)
+		return build_ps_invoke_args_cmd("agy-container", nil, raw_args)
 	end,
 	["path-front"] = function(raw_args)
 		local p = parse_first_arg(raw_args):gsub('"', "")
@@ -1775,7 +1885,10 @@ local function cmd_sync_extensions(args)
 		local bash_cmd = get_bash_cmd()
 		if bash_cmd then
 			local unix_target = to_unix_path(target_dir)
-			local safe_flags = flags:gsub('"', '\\"')
+			local mapped_flags = flags
+				:gsub("%-%-status", "status")
+				:gsub("(^|%s)%-s(%s|$)", "%1status%2")
+			local safe_flags = trim(mapped_flags):gsub('"', '\\"')
 			os.execute([["]] .. bash_cmd .. [[ -c "MSYS=winsymlinks:nativestrict ']] .. unix_target .. [[/profile.sh' extensions ]] .. safe_flags .. [[""]])
 		else
 			_ui_warn("Ambiente MSYS2/Bash não detectado no PATH.")
@@ -1921,9 +2034,6 @@ local function cmd_uped(args)
 				_ui_sub([[git -C "]] .. dir_path .. [[" pull --ff-only]])
 			else
 				_ui_sub("Atualizando " .. name .. " em " .. dir_path .. "...")
-				if name == "Emacs" and is_dir(dir_path .. [[\usr\local]]) then
-					os.execute([[git -C "]] .. dir_path .. [[" clean -fd usr/local >nul 2>&1]])
-				end
 				git_pull_resilient(dir_path, true)
 				if has_submodules and exists(dir_path .. [[\.gitmodules]]) then
 					_ui_sub("Sincronizando submódulos Elisp...")
@@ -2281,8 +2391,12 @@ end
 
 local function cmd_net_switch(args)
 	local arg_str = trim(args or "")
-	local boot = [[if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; ]]
-	os.execute(get_pwsh_exe() .. [[ -NoProfile -ExecutionPolicy Bypass -Command "]] .. boot .. [[Switch-Network ]] .. arg_str .. [["]])
+	local boot = [[if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Switch-Network -ErrorAction SilentlyContinue) -and $env:SHELL_REPO_DIR -and (Test-Path -LiteralPath (Join-Path $env:SHELL_REPO_DIR 'target\windows\powershell\profile.ps1'))) { . (Join-Path $env:SHELL_REPO_DIR 'target\windows\powershell\profile.ps1') }; ]]
+	local parts = { "Switch-Network" }
+	for _, tok in ipairs(split_cmd_args(arg_str)) do
+		parts[#parts + 1] = ps_single_quote(tok)
+	end
+	os.execute(get_pwsh_exe() .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { ]] .. boot .. table.concat(parts, " ") .. [[ }"]])
 end
 
 local function cmd_clean_system(args)
@@ -2387,11 +2501,11 @@ local function cmd_upwsl(args)
 end
 
 local function cmd_upstp(args)
-	run_pwsh_fn("Update-Setup", args)
+	os.execute(build_ps_invoke_args_cmd("Update-Setup", nil, args))
 end
 
 local function cmd_setup(args)
-	run_pwsh_fn("Invoke-Setup", args)
+	os.execute(build_ps_invoke_args_cmd("Invoke-Setup", nil, args))
 end
 
 local function cmd_upall(args)
@@ -2417,6 +2531,7 @@ local function cmd_upall(args)
 		or is_git_repo(home_dir .. [[\.local\share\setup]])
 		or is_git_repo(home_dir .. [[\.config\setup]])
 		or is_git_repo(home_dir .. [[\.setup]])
+		or (MSYS_HOME and is_git_repo(MSYS_HOME .. [[\.local\share\setup]]))
 
 	if is_status then
 		_ui_banner("Status Global do Ecossistema")

@@ -147,12 +147,8 @@ sync-extensions() {
 
 	if [ -n "${_sync_script}" ]; then
 		"${_exec_sh}" "${_sync_script}" extensions "${_action}" "${_target_editor}" ${_ext_flags}
-	elif [ -f "${HOME}/.local/share/setup/common/editors/sync-extensions.sh" ]; then
-		"${_exec_sh}" "${HOME}/.local/share/setup/common/editors/sync-extensions.sh" "${_target_editor}" "${_action}"
-	elif [ -f "/usr/local/share/setup/common/editors/sync-extensions.sh" ]; then
-		"${_exec_sh}" "/usr/local/share/setup/common/editors/sync-extensions.sh" "${_target_editor}" "${_action}"
 	else
-		_ui_warn "Mecanismo de sincronização de extensões não encontrado no Profile ou Setup."
+		_ui_warn "Mecanismo de sincronização de extensões não encontrado no Profile."
 		return 1
 	fi
 	unset _target_editor _action _ext_flags _sync_script _cand _arg

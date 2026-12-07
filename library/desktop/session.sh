@@ -645,8 +645,8 @@ _x11_session_env() {
 	local _xres_target="${HOME}/.Xresources" _xres_src=""
 	if [ -f "${HOME}/.local/share/profile/terminals/xterm/Xresources" ]; then
 		_xres_src="${HOME}/.local/share/profile/terminals/xterm/Xresources"
-	elif [ -f "${PROFILE_REPO_DIR:-}/terminals/xterm/Xresources" ]; then
-		_xres_src="${PROFILE_REPO_DIR}/terminals/xterm/Xresources"
+	elif [ -f "${PROFILE_DIR:-${PROFILE_REPO_DIR:-}}/terminals/xterm/Xresources" ]; then
+		_xres_src="${PROFILE_DIR:-${PROFILE_REPO_DIR}}/terminals/xterm/Xresources"
 	fi
 	if [ -n "${_xres_src}" ]; then
 		if [ ! -f "${_xres_target}" ] || ! cmp -s "${_xres_src}" "${_xres_target}" 2> "/dev/null"; then

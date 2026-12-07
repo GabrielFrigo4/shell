@@ -6,17 +6,31 @@
 ### EMACS
 ### --------------------------------
 export EMACS_SOCKET_NAME="${EMACS_SOCKET_NAME:-${HOME}/.emacs.d/var/server/auth/server}"
+export EMACS_SERVER_FILE="${EMACS_SERVER_FILE:-${EMACS_SOCKET_NAME}}"
 
 _emacs_win_user() {
 	printf '%s\n' "${USERNAME:-$(id -un 2> "/dev/null" || printf '%s' "${USER:-}")}"
 }
 
+_emacs_win_to_native() {
+	local _raw_path="${1}"
+	if command -v cygpath > "/dev/null" 2>&1; then
+		command cygpath -m "${_raw_path}" 2> "/dev/null" || printf '%s\n' "${_raw_path}"
+	else
+		printf '%s\n' "${_raw_path}"
+	fi
+}
+
 _emacs_win_socket_path() {
-	local _socket_name="${EMACS_SOCKET_NAME:-${HOME}/.emacs.d/var/server/auth/server}"
+	local _socket_name="${EMACS_SERVER_FILE:-${EMACS_SOCKET_NAME:-${HOME}/.emacs.d/var/server/auth/server}}"
 	case "${_socket_name}" in
 		*/*|*\\*) printf '%s\n' "${_socket_name}" ;;
 		*) printf '%s\n' "${XDG_RUNTIME_DIR:-/tmp}/emacs$(id -u 2> "/dev/null" || printf '0')/${_socket_name}" ;;
 	esac
+}
+
+_emacs_win_server_file_native() {
+	_emacs_win_to_native "$(_emacs_win_socket_path)"
 }
 
 _emacs_win_posix_pids() {
@@ -126,7 +140,7 @@ _emacs_win_timeout_eval() {
 	local _lisp_expr="${2:-t}"
 	local _client_bin=""
 	local _socket_path=""
-	_socket_path="$(_emacs_win_socket_path)"
+	_socket_path="$(_emacs_win_server_file_native)"
 	if command -v emacsclient > "/dev/null" 2>&1; then
 		_client_bin="emacsclient"
 	elif command -v emacsclientw > "/dev/null" 2>&1; then
@@ -135,10 +149,10 @@ _emacs_win_timeout_eval() {
 		return 127
 	fi
 	if command -v timeout > "/dev/null" 2>&1; then
-		command timeout "${_timeout_seconds}" "${_client_bin}" -s "${_socket_path}" --eval "${_lisp_expr}" > "/dev/null" 2>&1
+		command timeout "${_timeout_seconds}" "${_client_bin}" --server-file "${_socket_path}" --eval "${_lisp_expr}" > "/dev/null" 2>&1
 		return "$?"
 	fi
-	command "${_client_bin}" -s "${_socket_path}" --eval "${_lisp_expr}" > "/dev/null" 2>&1
+	command "${_client_bin}" --server-file "${_socket_path}" --eval "${_lisp_expr}" > "/dev/null" 2>&1
 }
 
 _emacs_win_cleanup_socket() {
@@ -210,7 +224,9 @@ _emacs_kill() {
 }
 _emacs_start() {
 	command -v runemacs > "/dev/null" 2>&1 || { _ui_err "runemacs not found."; return 127; }
-	command runemacs --no-site-file --fg-daemon
+	local _init_native=""
+	_init_native="$(_emacs_win_to_native "${HOME}/.emacs.d")"
+	command runemacs --no-site-file --init-directory "${_init_native}" --fg-daemon
 	local _status=$?
 	_restore_tty_cursor
 	return ${_status}
@@ -224,8 +240,16 @@ _emacs_restart() {
 _emacs_client() {
 	command -v emacsclientw > "/dev/null" 2>&1 || { _ui_err "emacsclientw not found."; return 127; }
 	_emacs_win_ensure_healthy_socket
-	command emacsclientw --create-frame --alternate-editor "" "$@"
-	local _status=$?
+	local _srv_native=""
+	_srv_native="$(_emacs_win_server_file_native)"
+	local _status=0
+	if [ "$#" -eq 0 ]; then
+		command emacsclientw --server-file "${_srv_native}" --no-wait --create-frame --alternate-editor ""
+		_status=$?
+	else
+		command emacsclientw --server-file "${_srv_native}" --create-frame --alternate-editor "" "$@"
+		_status=$?
+	fi
 	_restore_tty_cursor
 	return ${_status}
 }
@@ -247,12 +271,14 @@ _emacs_nw() {
 _emacs_open() {
 	command -v emacsclientw > "/dev/null" 2>&1 || { _ui_err "emacsclientw not found."; return 127; }
 	_emacs_win_ensure_healthy_socket
+	local _srv_native=""
+	_srv_native="$(_emacs_win_server_file_native)"
 	local _status=0
 	if [ "$#" -eq 0 ]; then
-		command emacsclientw --create-frame --alternate-editor "" .
+		command emacsclientw --server-file "${_srv_native}" --no-wait --create-frame --alternate-editor "" .
 		_status=$?
 	else
-		command emacsclientw --create-frame --alternate-editor "" "$@"
+		command emacsclientw --server-file "${_srv_native}" --no-wait --create-frame --alternate-editor "" "$@"
 		_status=$?
 	fi
 	_restore_tty_cursor
@@ -282,14 +308,21 @@ _emacs_eshell() {
 	else
 		_dir="${PWD}"
 	fi
+	_dir="$(_emacs_win_to_native "${_dir}")"
+	local _safe_dir=""
+	_safe_dir="$(printf '%s' "${_dir}" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 
+	local _srv_native=""
+	_srv_native="$(_emacs_win_server_file_native)"
 	local _status=0
 	if command -v emacsclientw > "/dev/null" 2>&1; then
 		_emacs_win_ensure_healthy_socket
-		command emacsclientw --create-frame --alternate-editor "" --eval "(progn (cd \"${_dir}/\") (aweshell/new))"
+		command emacsclientw --server-file "${_srv_native}" --no-wait --create-frame --alternate-editor "" --eval "(progn (cd \"${_safe_dir}/\") (aweshell/new))"
 		_status=$?
 	else
-		command runemacs --no-site-file --eval "(progn (cd \"${_dir}/\") (aweshell/new))"
+		local _init_native=""
+		_init_native="$(_emacs_win_to_native "${HOME}/.emacs.d")"
+		command runemacs --no-site-file --init-directory "${_init_native}" --eval "(progn (cd \"${_safe_dir}/\") (aweshell/new))"
 		_status=$?
 	fi
 	_restore_tty_cursor

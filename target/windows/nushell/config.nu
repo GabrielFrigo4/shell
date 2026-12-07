@@ -10,13 +10,15 @@ $env.config.buffer_editor = "notepad++";
 $env.config.show_banner = false;
 
 let _msys_root = ($env.MSYS2_ROOT? | default "C:\\msys64")
-let _msys_home_base = ($env.MSYS2_HOME? | default ([$_msys_root, "home"] | path join))
+let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$_msys_root, "home"] | path join)))
 let _msys_user = ($env.MSYS2_USER? | default ($env.USERNAME? | default ""))
 
 let _msys_target = if ($_msys_user | is-not-empty) { [$_msys_home_base, $_msys_user] | path join } else { "" }
 let _msys_target_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str lowercase)] | path join } else { "" }
 
-let MsysHome = if ($_msys_target | is-not-empty) and ($_msys_target | path exists) {
+let MsysHome = if ([$_msys_home_base, ".local"] | path join | path exists) or ([$_msys_home_base, ".emacs.d"] | path join | path exists) {
+	$_msys_home_base
+} else if ($_msys_target | is-not-empty) and ($_msys_target | path exists) {
 	$_msys_target
 } else if ($_msys_target_lower | is-not-empty) and ($_msys_target_lower | path exists) {
 	$_msys_target_lower
@@ -97,14 +99,42 @@ let _vault_candidates = [
 ]
 let _active_vault = ($_vault_candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0)
 
+def _is_gitcrypt_locked [file_path: string] {
+	try {
+		((open --raw $file_path | bytes at 0..15 | bytes index-of 0x[4749544352595054]) >= 0)
+	} catch {
+		false
+	}
+}
+
+def _win_pwsh [] {
+	if (which pwsh | is-not-empty) { "pwsh" } else { "powershell" }
+}
+
+def _ps_quote [s: string] {
+	let escaped = ($s | str replace -a "'" "''")
+	$"'($escaped)'"
+}
+
+def _win_start_gui [file_path: string, raw_args: list<string>, --hidden] {
+	let pw = (_win_pwsh)
+	let f_q = (_ps_quote $file_path)
+	let hidden_flag = if $hidden { " -WindowStyle Hidden" } else { "" }
+	let arg_part = if ($raw_args | is-empty) {
+		""
+	} else {
+		let quoted_list = ($raw_args | each { |a| _ps_quote $a } | str join ", ")
+		$" -ArgumentList @\(($quoted_list)\)"
+	}
+	^$pw -NoProfile -Command $"Start-Process -FilePath ($f_q)($arg_part)($hidden_flag)"
+}
+
 if ($_active_vault | is-not-empty) {
 	$env.VAULT_DIR = $_active_vault
 	let _key_path = ([$_active_vault, "keys", "vault.key"] | path join)
 	let _pattern = ($"($_active_vault)/**/*.env" | str replace -a '\' '/')
 	if ($_key_path | path exists) and (which git-crypt | is-not-empty) {
-		let _has_locked = ((glob $_pattern) | any { |f|
-			try { (open --raw $f | bytes at 0..10 | decode | str contains "GITCRYPT") } catch { false }
-		})
+		let _has_locked = ((glob $_pattern) | any { |f| _is_gitcrypt_locked $f })
 		if $_has_locked {
 			try { do { cd $_active_vault; ^git-crypt unlock $_key_path } | complete }
 		}
@@ -115,8 +145,7 @@ if ($_active_vault | is-not-empty) {
 		if ($base_name | str contains "template") or ($base_name | str contains "example") {
 			continue
 		}
-		let is_locked = (try { (open --raw $f | bytes at 0..10 | decode | str contains "GITCRYPT") } catch { false })
-		if $is_locked {
+		if (_is_gitcrypt_locked $f) {
 			continue
 		}
 		let raw_lines = (try {
@@ -235,29 +264,31 @@ alias man = wsl man;
 alias wman = win-man;
 alias uman = unix-man;
 alias mandoc = unix-man;
-alias Goto-Home = cd $"($Home)";
-alias Goto-OneDrive = cd $"($OneDrive)";
-alias Goto-Desktop = cd $"($Desktop)";
-alias Goto-Documents = cd $"($Documents)";
-alias Goto-Workspace = cd $"($Workspace)";
-alias Goto-Images = cd $"($Images)";
-alias Goto-Downloads = cd $"($Downloads)";
-alias Goto-Virtual-Store = cd $"($VIRTUAL_STORE)";
-alias Goto-FASM-Store = cd $"($FASM_STORE)";
-alias Goto-Machine = cd $"($System32)";
-alias Goto-Msys = cd (if ($MsysHome | is-not-empty) { $MsysHome } else { "C:\\msys64" });
-alias Show-Explorer = explorer.exe .;
-alias Show-Home = explorer.exe $"($Home)";
-alias Show-OneDrive = explorer.exe $"($OneDrive)";
-alias Show-Desktop = explorer.exe $"($Desktop)";
-alias Show-Documents = explorer.exe $"($Documents)";
-alias Show-Workspace = explorer.exe $"($Workspace)";
-alias Show-Images = explorer.exe $"($Images)";
-alias Show-Downloads = explorer.exe $"($Downloads)";
-alias Show-Virtual-Store = explorer.exe $"($VIRTUAL_STORE)";
-alias Show-FASM-Store = explorer.exe $"($FASM_STORE)";
-alias Show-Machine = explorer.exe $"($System32)";
-alias Show-Msys = explorer.exe (if ($MsysHome | is-not-empty) { $MsysHome } else { "C:\\msys64" });
+def --env Goto-Home [] { cd ($env.HOME? | default ($env.USERPROFILE? | default "~")) }
+def --env Goto-OneDrive [] { cd ($env.ONEDRIVE? | default ([$env.USERPROFILE? | default "~", "OneDrive"] | path join)) }
+def --env Goto-Desktop [] { cd ($env.DESKTOP? | default ([$env.USERPROFILE? | default "~", "Desktop"] | path join)) }
+def --env Goto-Documents [] { cd ($env.DOCUMENTS? | default ([$env.USERPROFILE? | default "~", "Documents"] | path join)) }
+def --env Goto-Workspace [] { cd ($env.WORKSPACE? | default ([$env.USERPROFILE? | default "~", "Workspace"] | path join)) }
+def --env Goto-Images [] { cd ($env.IMAGES? | default ([$env.USERPROFILE? | default "~", "Pictures"] | path join)) }
+def --env Goto-Downloads [] { cd ($env.DOWNLOADS? | default ([$env.USERPROFILE? | default "~", "Downloads"] | path join)) }
+def --env Goto-Virtual-Store [] { cd ($env.VIRTUAL_STORE? | default ([$env.LOCALAPPDATA? | default "~", "VirtualStore"] | path join)) }
+def --env Goto-FASM-Store [] { cd ($env.FASM_STORE? | default ([$env.LOCALAPPDATA? | default "~", "VirtualStore", "Program Files", "FASM"] | path join)) }
+def --env Goto-Machine [] { cd ($env.SYSTEM32? | default "C:\\Windows\\System32") }
+def --env Goto-Msys [] { let m = ($env._MSYS_HOME? | default ""); cd (if ($m | is-not-empty) { $m } else { "C:\\msys64" }) }
+alias Goto-User = Goto-Home;
+def Show-Explorer [] { ^explorer.exe . }
+def Show-Home [] { ^explorer.exe ($env.HOME? | default ($env.USERPROFILE? | default "~")) }
+def Show-OneDrive [] { ^explorer.exe ($env.ONEDRIVE? | default ([$env.USERPROFILE? | default "~", "OneDrive"] | path join)) }
+def Show-Desktop [] { ^explorer.exe ($env.DESKTOP? | default ([$env.USERPROFILE? | default "~", "Desktop"] | path join)) }
+def Show-Documents [] { ^explorer.exe ($env.DOCUMENTS? | default ([$env.USERPROFILE? | default "~", "Documents"] | path join)) }
+def Show-Workspace [] { ^explorer.exe ($env.WORKSPACE? | default ([$env.USERPROFILE? | default "~", "Workspace"] | path join)) }
+def Show-Images [] { ^explorer.exe ($env.IMAGES? | default ([$env.USERPROFILE? | default "~", "Pictures"] | path join)) }
+def Show-Downloads [] { ^explorer.exe ($env.DOWNLOADS? | default ([$env.USERPROFILE? | default "~", "Downloads"] | path join)) }
+def Show-Virtual-Store [] { ^explorer.exe ($env.VIRTUAL_STORE? | default ([$env.LOCALAPPDATA? | default "~", "VirtualStore"] | path join)) }
+def Show-FASM-Store [] { ^explorer.exe ($env.FASM_STORE? | default ([$env.LOCALAPPDATA? | default "~", "VirtualStore", "Program Files", "FASM"] | path join)) }
+def Show-Machine [] { ^explorer.exe ($env.SYSTEM32? | default "C:\\Windows\\System32") }
+def Show-Msys [] { let m = ($env._MSYS_HOME? | default ""); ^explorer.exe (if ($m | is-not-empty) { $m } else { "C:\\msys64" }) }
+alias Show-User = Show-Home;
 
 def --wrapped personal-server [...rest] {
 	let ip = ($env.PERSONAL_SERVER_IP? | default "")
@@ -291,12 +322,84 @@ def --wrapped venture-server [...rest] {
 	}
 }
 
-alias ek = taskkill /IM emacs.exe /F;
-alias es = runemacs --no-site-file --fg-daemon;
-alias ec = emacsclientw --create-frame --alternate-editor "";
-alias oe = emacsclientw --create-frame --alternate-editor "" .;
+def _emacs_server_file [] {
+	let env_srv = ($env.EMACS_SERVER_FILE? | default ($env.EMACS_SOCKET_NAME? | default ""))
+	if ($env_srv | is-not-empty) { return $env_srv }
+	let base_home = ($env.HOME? | default ($env.USERPROFILE? | default "~"))
+	[$base_home, ".emacs.d", "var", "server", "auth", "server"] | path join
+}
+
+def _emacs_init_dir [] {
+	let base_home = ($env.HOME? | default ($env.USERPROFILE? | default "~"))
+	[$base_home, ".emacs.d"] | path join
+}
+
+def ek [] {
+	let srv = (_emacs_server_file)
+	mut graceful = false
+	if ($srv | path exists) and (which emacsclient | is-not-empty) {
+		let res = (try { do { ^emacsclient --server-file $srv --eval "(kill-emacs)" } | complete } catch { { exit_code: 1 } })
+		if $res.exit_code == 0 {
+			$graceful = true
+			sleep 300ms
+		}
+	}
+	if not $graceful or ((do { ^tasklist /FI "IMAGENAME eq emacs.exe" } | complete).stdout | str contains "emacs.exe") {
+		try { do { ^taskkill /IM emacs.exe /F } | complete | ignore }
+	}
+	if ($srv | path exists) { try { rm -f $srv } }
+}
+
+def es [] {
+	let srv = (_emacs_server_file)
+	if ($srv | path exists) and (which emacsclient | is-not-empty) {
+		let probe = (try { do { ^emacsclient --server-file $srv --eval "t" } | complete } catch { { exit_code: 1 } })
+		if $probe.exit_code != 0 {
+			try { rm -f $srv }
+		}
+	}
+	let init_dir = (_emacs_init_dir)
+	_win_start_gui "runemacs" ["--no-site-file", "--fg-daemon", "--init-directory", $init_dir] --hidden
+}
+
+def er [] {
+	try { ek }
+	es
+}
+
+def --wrapped ec [...rest: string] {
+	let srv = (_emacs_server_file)
+	let init_dir = (_emacs_init_dir)
+	if (which emacsclientw | is-not-empty) {
+		let args = if ($rest | is-empty) {
+			["--create-frame", "--no-wait", "--server-file", $srv, "--alternate-editor", ""]
+		} else {
+			["--create-frame", "--server-file", $srv, "--alternate-editor", ""] | append $rest
+		}
+		^emacsclientw ...$args
+	} else if (which runemacs | is-not-empty) {
+		_win_start_gui "runemacs" (["--no-site-file", "--init-directory", $init_dir] | append $rest)
+	} else {
+		_ui_err "emacs not found."
+	}
+}
+
+def --wrapped oe [...rest: string] {
+	let srv = (_emacs_server_file)
+	let init_dir = (_emacs_init_dir)
+	let target = if ($rest | is-empty) { ["."] } else { $rest }
+	if (which emacsclientw | is-not-empty) {
+		^emacsclientw --create-frame --no-wait --server-file $srv --alternate-editor "" ...$target
+	} else if (which runemacs | is-not-empty) {
+		_win_start_gui "runemacs" (["--no-site-file", "--init-directory", $init_dir] | append $target)
+	} else {
+		_ui_err "emacs not found."
+	}
+}
+
 alias emacs-kill = ek;
 alias emacs-start = es;
+alias emacs-restart = er;
 alias emacs-client = ec;
 alias emacs-open = oe;
 alias clr = clear;
@@ -352,10 +455,12 @@ def emacs-eshell [dir?: string] {
 	let full_dir = if ($target_dir | path exists) { ($target_dir | path expand | str replace -a '\' '/') } else { "." }
 	let safe_dir = ($full_dir | str replace -a '"' '\"')
 	let eval_expr = '(progn (cd "' + $safe_dir + '/")(aweshell/new))'
+	let srv = (_emacs_server_file)
+	let init_dir = (_emacs_init_dir)
 	if (which emacsclientw | is-not-empty) {
-		^emacsclientw --create-frame --alternate-editor "" --eval $eval_expr
+		^emacsclientw --create-frame --no-wait --server-file $srv --alternate-editor "" --eval $eval_expr
 	} else if (which runemacs | is-not-empty) {
-		^runemacs --no-site-file --eval $eval_expr
+		_win_start_gui "runemacs" ["--no-site-file", "--init-directory", $init_dir, "--eval", $eval_expr]
 	} else {
 		_ui_err "emacs not found."
 	}
@@ -364,8 +469,7 @@ alias open-eshell = emacs-eshell;
 alias oes = emacs-eshell;
 alias esh = emacs-eshell;
 def open-vlc [...args: string] {
-	let target = if ($args | is-empty) { "" } else { $args | str join " " }
-	^pwsh -NoProfile -Command $"Start-Process -FilePath 'vlc' -ArgumentList '($target)'"
+	_win_start_gui "vlc" $args
 }
 alias ov = open-vlc;
 
@@ -379,15 +483,13 @@ def open-mpv [...args: string] {
 alias om = open-mpv;
 
 def open-wireshark [...args: string] {
-	let target = if ($args | is-empty) { "" } else { $args | str join " " }
-	^pwsh -NoProfile -Command $"Start-Process -FilePath 'wireshark' -ArgumentList '($target)'"
+	_win_start_gui "wireshark" $args
 }
 alias open-shark = open-wireshark;
 alias os = open-wireshark;
 
 def open-firefox [...args: string] {
-	let target = if ($args | is-empty) { "" } else { $args | str join " " }
-	^pwsh -NoProfile -Command $"Start-Process -FilePath 'firefox' -ArgumentList '($target)'"
+	_win_start_gui "firefox" $args
 }
 alias of = open-firefox;
 
@@ -423,8 +525,7 @@ def open-browser [...args: string] {
 		}
 	}
 	if ($chosen | is-not-empty) {
-		let target = if ($args | is-empty) { "" } else { $args | str join " " }
-		^pwsh -NoProfile -Command $"Start-Process -FilePath '($chosen)' -ArgumentList '($target)'"
+		_win_start_gui $chosen $args
 	} else {
 		_ui_err "Nenhum navegador suportado encontrado."
 	}
@@ -441,8 +542,7 @@ def open-onlyoffice [...args: string] {
 		$bin = "C:\\Program Files\\ONLYOFFICE\\DesktopEditors\\DesktopEditors.exe"
 	}
 	if ($bin | is-not-empty) {
-		let target = if ($args | is-empty) { "" } else { $args | str join " " }
-		^pwsh -NoProfile -Command $"Start-Process -FilePath '($bin)' -ArgumentList '($target)'"
+		_win_start_gui $bin $args
 	} else {
 		_ui_err "OnlyOffice não encontrado."
 	}
@@ -458,8 +558,7 @@ def open-libreoffice [...args: string] {
 		$bin = "C:\\Program Files\\LibreOffice\\program\\soffice.exe"
 	}
 	if ($bin | is-not-empty) {
-		let target = if ($args | is-empty) { "" } else { $args | str join " " }
-		^pwsh -NoProfile -Command $"Start-Process -FilePath '($bin)' -ArgumentList '($target)'"
+		_win_start_gui $bin $args
 	} else {
 		_ui_err "LibreOffice não encontrado."
 	}
@@ -467,11 +566,10 @@ def open-libreoffice [...args: string] {
 alias ol = open-libreoffice;
 
 def open-terminal [...args: string] {
-	let target = if ($args | is-empty) { "" } else { $args | str join " " }
 	if (which wt.exe | is-not-empty) or (which wt | is-not-empty) {
-		^pwsh -NoProfile -Command $"Start-Process -FilePath 'wt.exe' -ArgumentList '($target)'"
+		_win_start_gui "wt.exe" $args
 	} else {
-		^pwsh -NoProfile -Command "Start-Process -FilePath 'powershell.exe'"
+		_win_start_gui "powershell.exe" $args
 	}
 }
 alias ot = open-terminal;
@@ -482,8 +580,7 @@ def open-thunderbird [...args: string] {
 		$bin = "C:\\Program Files\\Mozilla Thunderbird\\thunderbird.exe"
 	}
 	if ($bin | is-not-empty) {
-		let target = if ($args | is-empty) { "" } else { $args | str join " " }
-		^pwsh -NoProfile -Command $"Start-Process -FilePath '($bin)' -ArgumentList '($target)'"
+		_win_start_gui $bin $args
 	} else {
 		_ui_err "Thunderbird não encontrado."
 	}
@@ -500,29 +597,32 @@ alias ocm = codium .;
 alias open-zed = zed .;
 alias oz = zed .;
 def open-antigravity [...args: string] {
-	let target = if ($args | is-empty) { "." } else { $args | str join " " }
-	let safe_target = ($target | str replace -a "'" "''")
-	^pwsh -NoProfile -Command $"Start-Process -FilePath 'antigravity-ide' -ArgumentList '($safe_target)' -WindowStyle Hidden"
+	let target = if ($args | is-empty) { ["."] } else { $args }
+	let local_exe = if ($env.LOCALAPPDATA? | is-not-empty) { [$env.LOCALAPPDATA, "Programs", "Antigravity IDE", "Antigravity IDE.exe"] | path join } else { "" }
+	let bin = if ($local_exe | is-not-empty) and ($local_exe | path exists) { $local_exe } else { "antigravity-ide" }
+	_win_start_gui $bin $target --hidden
 }
 alias open-ant = open-antigravity;
 alias oa = open-antigravity;
 def ant [...args: string] {
 	if ($args | is-empty) {
-		^pwsh -NoProfile -Command "Start-Process -FilePath 'antigravity-ide' -WindowStyle Hidden"
+		let local_exe = if ($env.LOCALAPPDATA? | is-not-empty) { [$env.LOCALAPPDATA, "Programs", "Antigravity IDE", "Antigravity IDE.exe"] | path join } else { "" }
+		let bin = if ($local_exe | is-not-empty) and ($local_exe | path exists) { $local_exe } else { "antigravity-ide" }
+		_win_start_gui $bin [] --hidden
 	} else {
 		open-antigravity ...$args
 	}
 }
 
 def open-kate [...args: string] {
-	let target = if ($args | is-empty) { "." } else { $args | str join " " }
-	^pwsh -NoProfile -Command $"Start-Process -FilePath 'kate' -ArgumentList '($target)' -WindowStyle Hidden"
+	let target = if ($args | is-empty) { ["."] } else { $args }
+	_win_start_gui "kate" $target --hidden
 }
 alias ok = open-kate;
 
 def open-geany [...args: string] {
-	let target = if ($args | is-empty) { "." } else { $args | str join " " }
-	^pwsh -NoProfile -Command $"Start-Process -FilePath 'geany' -ArgumentList '($target)' -WindowStyle Hidden"
+	let target = if ($args | is-empty) { ["."] } else { $args }
+	_win_start_gui "geany" $target --hidden
 }
 alias og = open-geany;
 
@@ -544,14 +644,14 @@ def --wrapped editor [...rest] {
 	let target = if ($rest | is-empty) { ["."] } else { $rest }
 	if (which nvim | is-not-empty) {
 		^nvim ...$target
-	} else if (which vim | is-not-empty) {
-		^vim ...$target
 	} else if (which hx | is-not-empty) {
 		^hx ...$target
+	} else if (which vim | is-not-empty) {
+		^vim ...$target
 	} else if (which emacs | is-not-empty) {
-		^emacs -nw ...$target
+		^emacs --no-site-file -nw ...$target
 	} else if (which emacs.exe | is-not-empty) {
-		^emacs.exe -nw ...$target
+		^emacs.exe --no-site-file -nw ...$target
 	} else {
 		notepad.exe ...$target
 	}
@@ -565,19 +665,20 @@ def open-smart [...args: string] {
 	}
 	for target in $args {
 		if ($target | str starts-with "http://") or ($target | str starts-with "https://") {
-			^pwsh -NoProfile -Command $"Start-Process '($target)'"
+			let pw = (_win_pwsh)
+			^$pw -NoProfile -Command $"Start-Process (_ps_quote $target)"
 		} else if ($target | path exists) and ($target | path type) == "dir" {
 			explorer.exe $target
 		} else {
 			let doc_exts = [".pdf", ".epub", ".djvu", ".sqlite", ".sqlite3", ".db", ".org", ".md", ".txt", ".tex", ".el", ".sh", ".py", ".c", ".h", ".rs", ".go", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".xml", ".csv", ".log", ".diff", ".patch", ".zip", ".tar", ".gz", ".xz", ".7z"]
 			let ext = ($target | path parse | get extension | str lowercase)
 			let dot_ext = $".($ext)"
-			let safe_target = ($target | str replace -a "'" "''")
 			if ($doc_exts | any { |e| $e == $dot_ext }) and (which emacsclientw | is-not-empty) {
-				let ps_cmd = "Start-Process -FilePath 'emacsclientw' -ArgumentList @('-n', '" + $safe_target + "') -WindowStyle Hidden"
-				^pwsh -NoProfile -Command $ps_cmd
+				let srv = (_emacs_server_file)
+				_win_start_gui "emacsclientw" ["--server-file", $srv, "--no-wait", $target] --hidden
 			} else {
-				^pwsh -NoProfile -Command $"Start-Process '($safe_target)'"
+				let pw = (_win_pwsh)
+				^$pw -NoProfile -Command $"Start-Process (_ps_quote $target)"
 			}
 		}
 	}
@@ -946,6 +1047,14 @@ def --wrapped runtime-exec [...rest] {
 		} else {
 			error make { msg: "Backend hyperv sem HYPERV_HOST_IP/HYPERV_HOST_USER configurado." }
 		}
+	} else if $res == "msys2" {
+		let sh = (get-msys-shell)
+		if ($sh | is-not-empty) {
+			let cmd_line = ([$bin] | append $cmd_rest | each { |a| "'" + ($a | str replace -a "'" "'\\''") + "'" } | str join " ")
+			^$sh -lc $cmd_line
+		} else {
+			^$bin ...$cmd_rest
+		}
 	} else {
 		^$bin ...$cmd_rest
 	}
@@ -986,7 +1095,20 @@ def --wrapped agy [...rest] {
 	if ($res == "wsl") {
 		agy-wsl ...$rest
 	} else if ($res in ["podman", "docker"]) {
-		^$res run --rm -it -v $"($env.PWD):/work" -w /work debian:stable agy ...$rest
+		let ct = ($env.RUNTIME_CONTAINER_NAME? | default "dev")
+		let img = ($env.RUNTIME_CONTAINER_IMAGE? | default "debian:stable")
+		let st = (try { do { ^$res container inspect -f '{{.State.Running}}' $ct } | complete | get stdout | str trim } catch { "" })
+		if $st == "true" {
+			^$res exec -it $ct agy ...$rest
+		} else {
+			^$res run --rm -it -v $"($env.PWD):/work" -w /work $img agy ...$rest
+		}
+	} else if $res == "hyperv" {
+		if ($env.HYPERV_HOST_IP? | is-not-empty) and ($env.HYPERV_HOST_USER? | is-not-empty) {
+			^ssh $"($env.HYPERV_HOST_USER)@($env.HYPERV_HOST_IP)" agy ...$rest
+		} else {
+			error make { msg: "Backend hyperv sem HYPERV_HOST_IP/HYPERV_HOST_USER configurado." }
+		}
 	} else {
 		agy-native ...$rest
 	}
@@ -1130,12 +1252,13 @@ def clean-system [...args: string] {
 	_ui_step "Executando limpeza de pacotes e caches do sistema..."
 	if (which scoop | is-not-empty) {
 		_ui_sub "Limpando cache do Scoop..."
-		try { scoop cache rm * }
-		try { scoop cleanup * }
+		try { ^scoop cache rm '*' }
+		try { ^scoop cleanup '*' }
 	}
 	if (which choco | is-not-empty) {
 		_ui_sub "Limpando cache do Chocolatey..."
-		try { ^powershell -NoProfile -Command "Start-Process choco -ArgumentList 'cache remove' -Verb RunAs -Wait" }
+		let pw = (_win_pwsh)
+		try { ^$pw -NoProfile -Command "Start-Process choco -ArgumentList 'cache remove' -Verb RunAs -Wait" }
 	}
 	_ui_ok "Limpeza do sistema concluída!"
 }
@@ -1537,9 +1660,6 @@ def uped [
 			_ui_sub $"git -C ($emacs_dir) pull --ff-only"
 		} else {
 			_ui_sub $"Atualizando Emacs em ($emacs_dir)..."
-			if ([$emacs_dir, "usr", "local"] | path join | path exists) {
-				try { ^git -C $emacs_dir clean -fd "usr/local" }
-			}
 			_git_pull_resilient $emacs_dir --clean-prod | ignore
 			if ([$emacs_dir, ".gitmodules"] | path join | path exists) {
 				_ui_sub "Sincronizando submódulos Elisp..."
@@ -1756,16 +1876,35 @@ def vault-ssh-config [--quiet (-q)] {
 		""
 	]
 	let pat = ($"($ssh_dir)/*.key" | str replace -a '\' '/')
+	let manifest_path = ([$target, "config", "ssh-hosts.conf"] | path join)
+	let manifest_lines = if ($manifest_path | path exists) {
+		(open --raw $manifest_path | decode utf-8 | lines | each { |l| $l | str trim } | where { |l| ($l | is-not-empty) and (not ($l | str starts-with '#')) })
+	} else {
+		[]
+	}
 	for k in (glob $pat) {
 		let name = ($k | path basename)
 		if ($name == "vault.key") or ($name == "age.key") or ($name | str contains ".age") { continue }
-		let is_locked = (try { (open --raw $k | bytes at 0..10 | decode | str contains "GITCRYPT") } catch { false })
-		if $is_locked { continue }
+		if (_is_gitcrypt_locked $k) { continue }
 		let k_posix = ($k | str replace -a '\' '/')
 		mut h_alias = ""
 		mut h_name = ""
 		mut h_user = "git"
-		if $name == "github.key" {
+		if ($manifest_lines | is-not-empty) {
+			for ml in $manifest_lines {
+				let cols = ($ml | split row '|')
+				if ($cols | length) < 6 or (($cols | get 0) != $name) { continue }
+				$h_alias = ($cols | get 1)
+				let env_host = ($cols | get 4)
+				$h_name = if ($env_host | is-not-empty) { ($env | get -o $env_host | default "") } else { ($cols | get 2) }
+				if ($h_name | is-empty) { $h_alias = ""; break }
+				let def_user = if (($cols | get 3) | is-not-empty) { ($cols | get 3) } else { "git" }
+				let env_user_var = ($cols | get 5)
+				let env_user = if ($env_user_var | is-not-empty) { ($env | get -o $env_user_var | default "") } else { "" }
+				$h_user = if ($env_user | is-not-empty) { $env_user } else { $def_user }
+				break
+			}
+		} else if $name == "github.key" {
 			$h_alias = "github.com"
 			$h_name = "github.com"
 		} else if $name == "gitlab.key" {
@@ -1849,8 +1988,7 @@ def vault-keys [--quiet (-q), --no-config] {
 		for k in (glob $pat) {
 			let name = ($k | path basename)
 			if ($name == "vault.key") or ($name == "age.key") or ($name | str contains ".age") { continue }
-			let is_locked = (try { (open --raw $k | bytes at 0..10 | decode | str contains "GITCRYPT") } catch { false })
-			if $is_locked { continue }
+			if (_is_gitcrypt_locked $k) { continue }
 			$total += 1
 			let pub1 = $"($k).pub"
 			let pub2 = ($k | str replace -r '\.key$' '.pub')
@@ -1888,12 +2026,18 @@ def vault-status [] {
 	}
 }
 
-def vault-lock [] {
+def vault-lock [key_path?: string, --force (-f)] {
 	let target = (_resolve_vault_root)
 	if ($target | is-empty) { return }
-	if (which git-crypt | is-not-empty) {
-		do { cd $target; ^git-crypt lock }
+	if (which git-crypt | is-empty) { return }
+	if not $force {
+		let kp = if ($key_path | is-not-empty) { $key_path } else { ([$target, "keys", "vault.key"] | path join) }
+		if not ($kp | path exists) {
+			_ui_err $"Chave mestra não encontrada: ($kp). Use --force para bloquear mesmo assim."
+			return
+		}
 	}
+	do { cd $target; ^git-crypt lock }
 }
 
 def vault-unlock [key_path?: string] {
@@ -1921,7 +2065,7 @@ if ($_active_vault | is-not-empty) {
 	if ($_ssh_dir | path exists) {
 		let _cache_root = (if ($env.LOCALAPPDATA? | is-not-empty) { [$env.LOCALAPPDATA, "shell"] | path join } else { [$env.HOME, ".cache", "shell"] | path join })
 		let _sig_file = ([$_cache_root, "ssh_keys_sig"] | path join)
-		let _sig = (ls $_ssh_dir | sort-by name | each { |r| $"($r.name | path basename)|($r.size)|($r.modified | into int)" } | str join ";")
+		let _sig = (ls $_ssh_dir | where type == file | sort-by name | each { |r| $"($r.name | path basename)|($r.size)" } | str join ";")
 		let _prev = (try { (open --raw $_sig_file | decode utf-8 | str trim) } catch { "" })
 		if $_sig != $_prev {
 			try { vault-keys --quiet }
@@ -2186,7 +2330,6 @@ def upsh [
 						}
 					}
 				}
-				break
 			}
 		}
 		let cmd_dir = ([$target, "target", "windows", "cmd"] | path join)
@@ -2345,7 +2488,13 @@ def upstp [
 	if $doctor {
 		let sh = (get-msys-shell)
 		if ($sh | is-not-empty) {
-			^$sh $"($target)/setup.sh" doctor
+			let target_fwd = ($target | str replace -a '\' '/')
+			let target_posix = if ($target_fwd =~ '^[A-Za-z]:') {
+				$"/($target_fwd | str substring 0..<1 | str lowercase)($target_fwd | str substring 2..)"
+			} else {
+				$target_fwd
+			}
+			^$sh -c $"SETUP_DIR='($target_posix)' sh '($target_posix)/setup.sh' doctor"
 		} else {
 			_ui_warn "Ambiente MSYS2/POSIX não encontrado."
 		}
@@ -2373,7 +2522,14 @@ def setup [...args: string] {
 	let target = (if ($found | is-not-empty) { $found } else { [$user_home, ".local", "share", "setup"] | path join })
 	let sh = (get-msys-shell)
 	if ($sh | is-not-empty) {
-		^$sh $"($target)/setup.sh" ...$args
+		let target_fwd = ($target | str replace -a '\' '/')
+		let target_posix = if ($target_fwd =~ '^[A-Za-z]:') {
+			$"/($target_fwd | str substring 0..<1 | str lowercase)($target_fwd | str substring 2..)"
+		} else {
+			$target_fwd
+		}
+		let arg_str = ($args | each { |a| "'" + ($a | str replace -a "'" "'\\''") + "'" } | str join " ")
+		^$sh -c $"SETUP_DIR='($target_posix)' sh '($target_posix)/setup.sh' ($arg_str)"
 	} else {
 		_ui_warn "Ambiente MSYS2/POSIX não detectado."
 	}
@@ -2388,8 +2544,9 @@ def upall [
 	let is_dry = $dry_run
 	let has_agy = ((which agy | where type == external | length) > 0)
 	let has_wsl = ((which wsl.exe | where type == external | length) > 0)
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
-	let has_setup = (([($env.SETUP_DIR? | default ""), (if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" })] | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | length) > 0)
+	let has_setup = (([($env.SETUP_DIR? | default ""), (if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" }), (if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "setup"] | path join } else { "" })] | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | length) > 0)
 
 	if ($is_status) {
 		_ui_banner "Status Global do Ecossistema"
@@ -2454,12 +2611,14 @@ alias syscls = clean-system;
 alias clear-system = clean-system;
 
 def update-emacs-modes [] {
+	let msys_home = ($env._MSYS_HOME? | default "")
 	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 	let emacs_paths = [
 		(if ($env.HOME? | is-not-empty) { [$env.HOME, ".emacs.d"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".emacs.d"] | path join } else { "" }),
 		(if ($env.APPDATA? | is-not-empty) { [$env.APPDATA, ".emacs.d"] | path join } else { "" }),
-		(if ($user_home | is-not-empty) { [$user_home, ".config", "emacs"] | path join } else { "" })
+		(if ($user_home | is-not-empty) { [$user_home, ".config", "emacs"] | path join } else { "" }),
+		(if ($msys_home | is-not-empty) { [$msys_home, ".emacs.d"] | path join } else { "" })
 	]
 	let emacs_dir = ($emacs_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get -o 0)
 	if ($emacs_dir | is-empty) {
@@ -2500,6 +2659,18 @@ alias shell-bench = bench-shell;
 
 def clean-cache [] {
 	_ui_step "Limpando caches temporários do Shell..."
+	let home_dir = ($env.USERPROFILE? | default ($env.HOME? | default ""))
+	let cache_roots = [
+		(if ($env.LOCALAPPDATA? | is-not-empty) { [$env.LOCALAPPDATA, "shell"] | path join } else { "" }),
+		(if ($env.XDG_CACHE_HOME? | is-not-empty) { [$env.XDG_CACHE_HOME, "shell"] | path join } else { "" }),
+		(if ($home_dir | is-not-empty) { [$home_dir, ".cache", "shell"] | path join } else { "" })
+	] | where { |p| ($p | is-not-empty) and ($p | path exists) } | uniq
+	for root in $cache_roots {
+		let pat = ($"($root)/*" | str replace -a '\' '/')
+		for item in (try { glob $pat } catch { [] }) {
+			try { rm -rf $item }
+		}
+	}
 	_ui_ok "Cache do Universal Shell limpo com sucesso!"
 }
 alias ccache = clean-cache;
@@ -2514,15 +2685,17 @@ alias upwf = update-wifi;
 
 def update-network [] {
 	_ui_step "Auditando configurações e adaptadores de rede..."
-	^pwsh -NoProfile -Command "Get-NetAdapter | Format-Table -AutoSize"
+	let pw = (_win_pwsh)
+	^$pw -NoProfile -Command "Get-NetAdapter | Format-Table -AutoSize"
 	_ui_ok "Rede verificada com sucesso!"
 }
 alias upnet = update-network;
 
 def --wrapped net-switch [...args: string] {
-	let joined = ($args | str join " ")
+	let pw = (_win_pwsh)
+	let joined = ($args | each { |a| _ps_quote $a } | str join " ")
 	let boot = "if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Switch-Network -ErrorAction SilentlyContinue) -and $env:SHELL_REPO_DIR -and (Test-Path -LiteralPath (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1'))) { . (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1') }"
-	^pwsh -NoProfile -ExecutionPolicy Bypass -Command $"($boot); Switch-Network ($joined)"
+	^$pw -NoProfile -ExecutionPolicy Bypass -Command $"($boot); Switch-Network ($joined)"
 }
 alias net-use = net-switch;
 alias nsw = net-switch;
@@ -2537,4 +2710,4 @@ alias sw-wifi = net-switch wifi;
 alias use-auto = net-switch auto;
 alias sw-auto = net-switch auto;
 
-def er [] { ek; es };
+# EOF

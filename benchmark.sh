@@ -63,8 +63,7 @@ case "${_iterations}" in
 esac
 
 if [ -t 1 ]; then
-	_ui_escape=$'\e'
-	[ "${#_ui_escape}" -ne 1 ] && _ui_escape="$(printf '\x1b')"
+	_ui_escape="$(printf '\x1b')"
 	_ui_color_reset="${_ui_escape}[0m"
 	_ui_color_bold="${_ui_escape}[1m"
 	_ui_color_green="${_ui_escape}[32m"
@@ -137,9 +136,9 @@ _format_ms() {
 }
 
 _measure_nav_latency() {
-	local _target_shell="${1}"
-	local _shell_binary="${2}"
-	local _navigation_latency_ms="$("${_python_bin}" -c "
+	_target_shell="${1}"
+	_shell_binary="${2}"
+	_navigation_latency_ms="$("${_python_bin}" -c "
 import sys, time, subprocess
 shell_bin = sys.argv[1]
 repo = sys.argv[2]
@@ -199,9 +198,9 @@ except Exception:
 }
 
 _measure_prompt_latency() {
-	local _target_shell="${1}"
-	local _shell_binary="${2}"
-	local _prompt_latency_ms="$("${_python_bin}" -c "
+	_target_shell="${1}"
+	_shell_binary="${2}"
+	_prompt_latency_ms="$("${_python_bin}" -c "
 import sys, time, subprocess
 shell_bin = sys.argv[1]
 repo = sys.argv[2]
@@ -265,8 +264,8 @@ except Exception:
 ### BINARY RESOLVER
 ### --------------------------------
 _resolve_shell_bin() {
-	local _target="${1}"
-	local _bin=""
+	_target="${1}"
+	_bin=""
 	if [ "${_os}" = "windows" ]; then
 		if [ -x "/usr/bin/${_target}.exe" ]; then
 			_bin="/usr/bin/${_target}.exe"
