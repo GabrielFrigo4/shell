@@ -1235,11 +1235,30 @@ Parâmetros:
 	}
 }
 
+function _Unblock-PowerShellScript([string]$PathValue) {
+	if (-not $PathValue -or -not (Test-Path -LiteralPath $PathValue)) { return }
+	if ($PathValue -match '\.ps(1|m1|d1)$') {
+		Unblock-File -LiteralPath $PathValue -ErrorAction SilentlyContinue
+	}
+}
+
+function _Ensure-PowerShellExecutionPolicy {
+	try {
+		$current = Get-ExecutionPolicy -Scope CurrentUser -ErrorAction SilentlyContinue
+		if ($current -ne "Bypass") {
+			Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy Bypass -Force -ErrorAction SilentlyContinue
+		}
+	} catch {
+	}
+}
+
 function _Sync-PhysicalFile([string]$Src, [string]$Dst) {
 	if (-not (Test-Path $Src)) { return $false }
+	_Unblock-PowerShellScript $Src
 	if (Test-Path $Dst) {
 		$item = Get-Item $Dst -Force -ErrorAction SilentlyContinue
 		if ($item -and ($item.LinkType -or ($item.FullName -eq (Get-Item $Src -Force).FullName))) {
+			_Unblock-PowerShellScript $Dst
 			return $false
 		}
 	}
@@ -1248,6 +1267,7 @@ function _Sync-PhysicalFile([string]$Src, [string]$Dst) {
 		New-Item -ItemType Directory -Path $parent -Force -ErrorAction SilentlyContinue | Out-Null
 	}
 	Copy-Item $Src $Dst -Force -ErrorAction SilentlyContinue
+	_Unblock-PowerShellScript $Dst
 	return $true
 }
 
@@ -1302,7 +1322,10 @@ Parâmetros:
 		$pwshDir = Join-Path $target "target\windows\powershell"
 		$pwshScript = Join-Path $pwshDir "profile.ps1"
 		$pwshVisual = Join-Path $pwshDir "Microsoft.PowerShell_profile.ps1"
+		_Ensure-PowerShellExecutionPolicy
 		if (Test-Path $pwshScript) {
+			_Unblock-PowerShellScript $pwshScript
+			_Unblock-PowerShellScript $pwshVisual
 			_ui_sub "Recarregando perfis e funções do Universal Shell..."
 			. $pwshScript
 			if (Test-Path $pwshVisual) { . $pwshVisual }
@@ -1373,6 +1396,15 @@ Parâmetros:
 
 function Reinstall-Shell {
 	_ui_step "Recarregando ambiente do PowerShell..."
+	_Ensure-PowerShellExecutionPolicy
+	if ($PROFILE) {
+		_Unblock-PowerShellScript $PROFILE
+		if ($PROFILE.CurrentUserAllHosts) { _Unblock-PowerShellScript $PROFILE.CurrentUserAllHosts }
+	}
+	if ($env:SHELL_REPO_DIR) {
+		_Unblock-PowerShellScript (Join-Path $env:SHELL_REPO_DIR "target\windows\powershell\profile.ps1")
+		_Unblock-PowerShellScript (Join-Path $env:SHELL_REPO_DIR "target\windows\powershell\Microsoft.PowerShell_profile.ps1")
+	}
 	$global:_ShellCoreLoaded = $false
 	if ($PROFILE -and (Test-Path $PROFILE)) {
 		. $PROFILE
@@ -3125,7 +3157,7 @@ function _Mkar-IsDefaultIgnored([string]$relativePath) {
 
 function _Mkar-RunGitLines([string]$workingDir, [string[]]$gitArgs) {
 	$gitCmd = Get-Command git -ErrorAction SilentlyContinue
-	if (-not $gitCmd) { return @() }
+	if (-not $gitCmd) { return ,@() }
 	$psi = New-Object System.Diagnostics.ProcessStartInfo
 	$psi.FileName = $gitCmd.Source
 	$escaped = @("-C", $workingDir, "-c", "core.quotePath=false") + $gitArgs | ForEach-Object {
@@ -3142,18 +3174,18 @@ function _Mkar-RunGitLines([string]$workingDir, [string[]]$gitArgs) {
 	$stdout = $proc.StandardOutput.ReadToEnd()
 	$proc.WaitForExit()
 	$null = $stderrTask.GetAwaiter().GetResult()
-	if ($proc.ExitCode -ne 0) { return @() }
+	if ($proc.ExitCode -ne 0) { return ,@() }
 	$result = New-Object System.Collections.Generic.List[string]
 	foreach ($line in ($stdout -split "`r?`n")) {
 		if (-not [string]::IsNullOrEmpty($line)) {
 			$result.Add($line.Replace('\', '/'))
 		}
 	}
-	return $result.ToArray()
+	return ,@($result.ToArray())
 }
 
 function _Mkar-EmitGitTree([string]$directory, [string]$prefix, [System.Collections.Generic.List[string]]$collector) {
-	$entries = _Mkar-RunGitLines $directory @("ls-files", "--cached", "--others", "--exclude-standard")
+	$entries = @(_Mkar-RunGitLines $directory @("ls-files", "--cached", "--others", "--exclude-standard"))
 	foreach ($entry in $entries) {
 		$fullPath = [System.IO.Path]::Combine($directory, $entry.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
 		if ([System.IO.File]::Exists($fullPath)) {
@@ -3212,8 +3244,8 @@ function _Mkar-CollectFiles([string]$targetAbs, [string]$targetBase, [string]$se
 	$raw = New-Object System.Collections.Generic.List[string]
 	$isGitRepo = $false
 	if (-not $includeAll -and (Get-Command git -ErrorAction SilentlyContinue)) {
-		$checkGit = _Mkar-RunGitLines $targetAbs @("rev-parse", "--is-inside-work-tree")
-		if ($checkGit.Count -gt 0 -and $checkGit[0].Trim() -eq "true") {
+		$checkGit = @(_Mkar-RunGitLines $targetAbs @("rev-parse", "--is-inside-work-tree"))
+		if ($checkGit.Count -gt 0 -and ([string]$checkGit[0]).Trim() -eq "true") {
 			$isGitRepo = $true
 		}
 	}
@@ -3221,7 +3253,7 @@ function _Mkar-CollectFiles([string]$targetAbs, [string]$targetBase, [string]$se
 	if ($isGitRepo) {
 		_Mkar-EmitGitTree $targetAbs "" $raw
 		if ($includePatterns.Count -gt 0) {
-			$ignoredEntries = _Mkar-RunGitLines $targetAbs @("ls-files", "--others", "--ignored", "--exclude-standard")
+			$ignoredEntries = @(_Mkar-RunGitLines $targetAbs @("ls-files", "--others", "--ignored", "--exclude-standard"))
 			foreach ($ignored in $ignoredEntries) {
 				$full = [System.IO.Path]::Combine($targetAbs, $ignored.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
 				if ([System.IO.File]::Exists($full) -and (_Mkar-MatchesAnyPattern $ignored $includePatterns)) {
@@ -3257,7 +3289,7 @@ function _Mkar-CollectFiles([string]$targetAbs, [string]$targetBase, [string]$se
 		}
 	}
 	$final.Sort([System.StringComparer]::Ordinal)
-	return $final.ToArray()
+	return ,@($final.ToArray())
 }
 
 function _Mkar-IsNonEmptyFile([string]$pathValue) {
@@ -3754,7 +3786,7 @@ function Invoke-MakeArchive {
 		$selfRelative = $outputPath.Substring($targetPrefix.Length).Replace('\', '/')
 	}
 
-	$entries = _Mkar-CollectFiles $targetAbs $targetBase $selfRelative $includeAll $excludePatterns.ToArray() $includePatterns.ToArray()
+	[string[]]$entries = @(_Mkar-CollectFiles $targetAbs $targetBase $selfRelative $includeAll $excludePatterns.ToArray() $includePatterns.ToArray())
 	if ($entries.Count -eq 0) {
 		_ui_warn "Nenhum arquivo elegível encontrado em '$targetArg'."
 		$global:LASTEXITCODE = 1
