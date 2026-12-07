@@ -32,6 +32,9 @@ _bhyve_ensure_linux() {
 	fi
 
 	if ! pgrep -f "bhyve.*${_bhyve_vm}" > "/dev/null" 2>&1; then
+		if command -v _hyp_vm_require_or_prompt > "/dev/null" 2>&1; then
+			_hyp_vm_require_or_prompt "freebsd" "lx" "Linux" "${_bhyve_vm}" || return 1
+		fi
 		if ! command -v vm > "/dev/null" 2>&1; then
 			_bhyve_err "Utilitário 'vm' (vm-bhyve) não encontrado para iniciar '${_bhyve_vm}'."
 			return 1

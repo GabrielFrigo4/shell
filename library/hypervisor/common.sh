@@ -339,3 +339,93 @@ _hyp_incus_login_shell() {
 	local _ct="$1"
 	incus exec "${_ct}" -- /usr/bin/env sh -c 's="$(command -v zsh 2> "/dev/null" || command -v bash 2> "/dev/null" || command -v sh 2> "/dev/null" || echo sh)"; exec "${s}" -l'
 }
+
+### ================================
+### DETECCAO E CRIACAO INTERATIVA
+### ================================
+_hyp_vm_exists() {
+	local _host_os="$1"
+	local _vm_name="$2"
+	local _guest_id="${3:-}"
+	local _d="" _ps_exe="" _ps_script="" _win_script=""
+
+	case "${_host_os}" in
+		freebsd)
+			[ -f "/zroot/vm/${_vm_name}/${_vm_name}.conf" ] && return 0
+			if command -v vm > "/dev/null" 2>&1; then
+				if (_as_root vm list 2> "/dev/null" || vm list 2> "/dev/null") | awk -v v="${_vm_name}" 'NR>1 && $1==v { ok=1 } END { exit !ok }'; then
+					return 0
+				fi
+			fi
+			return 1
+			;;
+		linux)
+			command -v virsh > "/dev/null" 2>&1 && _hyp_virsh_cmd dominfo "${_vm_name}" > "/dev/null" 2>&1
+			;;
+		macos|netbsd)
+			_d="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm_name}"
+			[ -f "${_d}/disk0.qcow2" ] || [ -f "${_d}/disk0.raw" ]
+			;;
+		openbsd)
+			if command -v vmctl > "/dev/null" 2>&1 && _as_root vmctl status "${_vm_name}" > "/dev/null" 2>&1; then
+				return 0
+			fi
+			grep -q "^vm \"${_vm_name}\"" /etc/vm.conf 2> "/dev/null"
+			;;
+		windows)
+			_ps_exe="$(_hyp_find_pwsh || true)"
+			_ps_script="$(_hyp_find_setup_vm_tool "backend-hyperv.ps1" || true)"
+			[ -n "${_ps_exe}" ] && [ -n "${_ps_script}" ] || return 1
+			_win_script="${_ps_script}"
+			command -v cygpath > "/dev/null" 2>&1 && _win_script="$(cygpath -w "${_ps_script}" 2> "/dev/null" || echo "${_ps_script}")"
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}" > "/dev/null" 2>&1
+			;;
+		*)
+			return 1
+			;;
+	esac
+}
+
+_hyp_vm_require_or_prompt() {
+	local _host_os="$1"
+	local _guest_id="$2"
+	local _label="$3"
+	local _vm_name="$4"
+	local _ans=""
+
+	if _hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}"; then
+		return 0
+	fi
+
+	_ui_warn "VM ${_label} ('${_vm_name}') ainda não existe neste host."
+	if { [ -t 0 ] && [ -t 1 ]; } || [ "${HYP_FORCE_INTERACTIVE:-0}" = "1" ]; then
+		printf "Deseja criar e provisionar '%s' (%s) agora? [s/N]: " "${_vm_name}" "${_guest_id}"
+		read -r _ans || _ans="n"
+		case "${_ans}" in
+			s|S|y|Y)
+				_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}"
+				return $?
+				;;
+		esac
+		_ui_info "Execute '${_guest_id} create' quando quiser criar esta VM."
+		return 1
+	fi
+
+	_ui_info "Execute '${_guest_id} create' para criar e provisionar esta VM."
+	return 1
+}
+
+_hyp_vm_require_existing() {
+	local _host_os="$1"
+	local _guest_id="$2"
+	local _label="$3"
+	local _vm_name="$4"
+
+	if _hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}"; then
+		return 0
+	fi
+
+	_ui_warn "VM ${_label} ('${_vm_name}') não existe neste host (nada a fazer)."
+	_ui_info "Execute '${_guest_id} create' para criar esta VM."
+	return 1
+}

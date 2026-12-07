@@ -41,9 +41,8 @@ _hyp_bhyve_dispatch() {
 	local _vm_user="$4"
 	local _vm_ip="$5"
 	local _action="${6:-}"
-	local _hyp_bhyve_sync_pwd=0
+	local _hyp_bhyve_sync_pwd=1
 	local _tool=""
-	[ "${_guest_id}" = "lx" ] && _hyp_bhyve_sync_pwd=1
 	[ "$#" -ge 6 ] && shift 6
 
 	case "${_action}" in
@@ -52,10 +51,12 @@ _hyp_bhyve_dispatch() {
 			;;
 		bootstrap)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: IP não configurado."; return 1; }
+			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
 			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_vm_ip}" "$@"
 			;;
 		destroy|rm|delete)
+			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_tool="$(_hyp_find_setup_vm_tool "backend-bhyve.sh" || true)"
 			if [ -n "${_tool}" ]; then
 				if [ -n "${_vm_ip}" ]; then
@@ -68,6 +69,7 @@ _hyp_bhyve_dispatch() {
 			fi
 			;;
 		snapshot|snap)
+			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_tool="$(_hyp_find_setup_vm_tool "backend-bhyve.sh" || true)"
 			if [ -n "${_tool}" ]; then
 				sh "${_tool}" snapshot "${_vm_name}" "$@"
@@ -80,6 +82,7 @@ _hyp_bhyve_dispatch() {
 			printf '%s\n' "${_vm_ip:-desconhecido}"
 			;;
 		--start|-s|start|up)
+			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Iniciando VM ${_label} no Bhyve (${_vm_name})..."
 			if command -v _as_root > "/dev/null" 2>&1; then
 				_as_root vm start "${_vm_name}" > "/dev/null" 2>&1 || true
@@ -94,10 +97,12 @@ _hyp_bhyve_dispatch() {
 			fi
 			;;
 		--stop|--close|-c|-k|stop|down|poweroff)
+			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Desligando VM ${_label} no Bhyve (${_vm_name})..."
 			_as_root vm stop "${_vm_name}" > "/dev/null" 2>&1 || _as_root vm poweroff "${_vm_name}"
 			;;
 		--restart|-r|restart|reboot)
+			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Reiniciando VM ${_label} no Bhyve (${_vm_name})..."
 			_as_root vm restart "${_vm_name}"
 			;;
@@ -105,20 +110,24 @@ _hyp_bhyve_dispatch() {
 			_as_root vm list
 			;;
 		--console|console)
+			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_as_root vm console "${_vm_name}"
 			;;
 		ssh)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
+			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "$@"
 			;;
 		"")
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
+			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}"
 			;;
 		*)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
+			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "${_action}" "$@"
 			;;
@@ -136,6 +145,7 @@ _hyp_kvm_dispatch() {
 	local _vm_ip="$5"
 	local _action="${6:-}"
 	local _target_ip="" _tool=""
+	local _hyp_bhyve_sync_pwd=1
 	[ "$#" -ge 6 ] && shift 6
 
 	case "${_action}" in
@@ -144,6 +154,7 @@ _hyp_kvm_dispatch() {
 			return $?
 			;;
 		bootstrap)
+			_hyp_vm_require_or_prompt "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_kvm_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}"
 			_target_ip="$(_hyp_resolve_kvm_ip "${_vm_name}" "${_vm_ip}")"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido via domifaddr/env."; return 1; }
@@ -159,6 +170,7 @@ _hyp_kvm_dispatch() {
 
 	case "${_action}" in
 		destroy|rm|delete)
+			_hyp_vm_require_existing "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_tool="$(_hyp_find_setup_vm_tool "backend-kvm.sh" || true)"
 			if [ -n "${_tool}" ]; then
 				sh "${_tool}" destroy "${_vm_name}" "$@"
@@ -168,6 +180,7 @@ _hyp_kvm_dispatch() {
 			fi
 			;;
 		snapshot|snap)
+			_hyp_vm_require_existing "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			local _snap_name="${1:-snap-$(date +%Y%m%d-%H%M%S)}"
 			_hyp_virsh_cmd snapshot-create-as "${_vm_name}" "${_snap_name}"
 			;;
@@ -176,14 +189,17 @@ _hyp_kvm_dispatch() {
 			printf '%s\n' "${_target_ip:-desconhecido}"
 			;;
 		--start|-s|start|up)
+			_hyp_vm_require_or_prompt "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Iniciando VM ${_label} no KVM (${_vm_name})..."
 			_hyp_virsh_cmd start "${_vm_name}"
 			;;
 		--stop|--close|-c|-k|stop|down|poweroff)
+			_hyp_vm_require_existing "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Desligando VM ${_label} no KVM (${_vm_name})..."
 			_hyp_virsh_cmd shutdown "${_vm_name}" 2> "/dev/null" || _hyp_virsh_cmd destroy "${_vm_name}" 2> "/dev/null" || true
 			;;
 		--restart|-r|restart|reboot)
+			_hyp_vm_require_existing "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Reiniciando VM ${_label} no KVM (${_vm_name})..."
 			_hyp_virsh_cmd reboot "${_vm_name}"
 			;;
@@ -192,21 +208,25 @@ _hyp_kvm_dispatch() {
 			_hyp_virsh_cmd domifaddr "${_vm_name}" 2> "/dev/null" || true
 			;;
 		--console|console)
+			_hyp_vm_require_existing "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_virsh_cmd console "${_vm_name}"
 			;;
 		ssh)
+			_hyp_vm_require_or_prompt "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_kvm_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}"
 			_target_ip="$(_hyp_resolve_kvm_ip "${_vm_name}" "${_vm_ip}")"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido via domifaddr/env."; return 1; }
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}" "$@"
 			;;
 		"")
+			_hyp_vm_require_or_prompt "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_kvm_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}"
 			_target_ip="$(_hyp_resolve_kvm_ip "${_vm_name}" "${_vm_ip}")"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido via domifaddr/env."; return 1; }
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}"
 			;;
 		*)
+			_hyp_vm_require_or_prompt "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_hyp_kvm_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}"
 			_target_ip="$(_hyp_resolve_kvm_ip "${_vm_name}" "${_vm_ip}")"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido via domifaddr/env."; return 1; }
@@ -239,31 +259,54 @@ _hyp_qemu_dispatch() {
 		return 1
 	fi
 
+	local _q_os="$(_hyp_get_os)"
 	case "${_action}" in
-		--start|-s|start|up)         sh "${_tool}" start "${_vm_name}" "${_guest_id}" ;;
-		--stop|--close|-c|-k|stop|down|poweroff) sh "${_tool}" stop "${_vm_name}" ;;
-		--restart|-r|restart|reboot) sh "${_tool}" restart "${_vm_name}" "${_guest_id}" ;;
+		--start|-s|start|up)
+			_hyp_vm_require_or_prompt "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" start "${_vm_name}" "${_guest_id}"
+			;;
+		--stop|--close|-c|-k|stop|down|poweroff)
+			_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" stop "${_vm_name}"
+			;;
+		--restart|-r|restart|reboot)
+			_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" restart "${_vm_name}" "${_guest_id}"
+			;;
 		--status|--list|-l|status|list|info) sh "${_tool}" status "${_vm_name}" ;;
-		--console|console)           sh "${_tool}" console "${_vm_name}" ;;
-		destroy|rm|delete)           sh "${_tool}" destroy "${_vm_name}" "$@" ;;
-		snapshot|snap)               sh "${_tool}" snapshot "${_vm_name}" "$@" ;;
+		--console|console)
+			_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" console "${_vm_name}"
+			;;
+		destroy|rm|delete)
+			_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" destroy "${_vm_name}" "$@"
+			;;
+		snapshot|snap)
+			_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" snapshot "${_vm_name}" "$@"
+			;;
 		ip)                          sh "${_tool}" ip "${_vm_name}" "${_guest_id}" ;;
 		bootstrap)
+			_hyp_vm_require_or_prompt "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			sh "${_tool}" ensure "${_vm_name}" "${_guest_id}" || return 1
 			_hyp_ssh_port="$(sh "${_tool}" port "${_vm_name}" "${_guest_id}" 2> "/dev/null" || echo 22)"
 			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_target_ip}" --port "${_hyp_ssh_port}" "$@"
 			;;
 		ssh)
+			_hyp_vm_require_or_prompt "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			sh "${_tool}" ensure "${_vm_name}" "${_guest_id}" || return 1
 			_hyp_ssh_port="$(sh "${_tool}" port "${_vm_name}" "${_guest_id}" 2> "/dev/null" || echo 22)"
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}" "$@"
 			;;
 		"")
+			_hyp_vm_require_or_prompt "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			sh "${_tool}" ensure "${_vm_name}" "${_guest_id}" || return 1
 			_hyp_ssh_port="$(sh "${_tool}" port "${_vm_name}" "${_guest_id}" 2> "/dev/null" || echo 22)"
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}"
 			;;
 		*)
+			_hyp_vm_require_or_prompt "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			sh "${_tool}" ensure "${_vm_name}" "${_guest_id}" || return 1
 			_hyp_ssh_port="$(sh "${_tool}" port "${_vm_name}" "${_guest_id}" 2> "/dev/null" || echo 22)"
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}" "${_action}" "$@"
@@ -290,6 +333,7 @@ _hyp_vmm_dispatch() {
 			return $?
 			;;
 		destroy|rm|delete)
+			_hyp_vm_require_existing "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_tool="$(_hyp_find_setup_vm_tool "backend-vmm.sh" || true)"
 			if [ -n "${_tool}" ]; then
 				sh "${_tool}" destroy "${_vm_name}" "$@"
@@ -306,11 +350,23 @@ _hyp_vmm_dispatch() {
 	fi
 
 	case "${_action}" in
-		--start|-s|start|up)         _as_root vmctl start "${_vm_name}" ;;
-		--stop|--close|-c|-k|stop|down|poweroff) _as_root vmctl stop "${_vm_name}" ;;
-		--restart|-r|restart|reboot) _as_root vmctl stop "${_vm_name}" 2> "/dev/null" || true; _as_root vmctl start "${_vm_name}" ;;
+		--start|-s|start|up)
+			_hyp_vm_require_or_prompt "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_as_root vmctl start "${_vm_name}"
+			;;
+		--stop|--close|-c|-k|stop|down|poweroff)
+			_hyp_vm_require_existing "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_as_root vmctl stop "${_vm_name}"
+			;;
+		--restart|-r|restart|reboot)
+			_hyp_vm_require_existing "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_as_root vmctl stop "${_vm_name}" 2> "/dev/null" || true; _as_root vmctl start "${_vm_name}"
+			;;
 		--status|--list|-l|status|list|info) _as_root vmctl status ;;
-		--console|console)           _as_root vmctl console "${_vm_name}" ;;
+		--console|console)
+			_hyp_vm_require_existing "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_as_root vmctl console "${_vm_name}"
+			;;
 		ip)
 			_tool="$(_hyp_find_setup_vm_tool "backend-vmm.sh" || true)"
 			if [ -n "${_tool}" ]; then
@@ -320,21 +376,25 @@ _hyp_vmm_dispatch() {
 			fi
 			;;
 		bootstrap)
+			_hyp_vm_require_or_prompt "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			[ -z "${_target_ip}" ] && _tool="$(_hyp_find_setup_vm_tool "backend-vmm.sh" || true)" && [ -n "${_tool}" ] && _target_ip="$(sh "${_tool}" ip "${_vm_name}" 2> "/dev/null" || true)"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido."; return 1; }
 			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_target_ip}" "$@"
 			;;
 		ssh)
+			_hyp_vm_require_or_prompt "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			[ -z "${_target_ip}" ] && _tool="$(_hyp_find_setup_vm_tool "backend-vmm.sh" || true)" && [ -n "${_tool}" ] && _target_ip="$(sh "${_tool}" ip "${_vm_name}" 2> "/dev/null" || true)"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido."; return 1; }
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}" "$@"
 			;;
 		"")
+			_hyp_vm_require_or_prompt "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			[ -z "${_target_ip}" ] && _tool="$(_hyp_find_setup_vm_tool "backend-vmm.sh" || true)" && [ -n "${_tool}" ] && _target_ip="$(sh "${_tool}" ip "${_vm_name}" 2> "/dev/null" || true)"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido."; return 1; }
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}"
 			;;
 		*)
+			_hyp_vm_require_or_prompt "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			[ -z "${_target_ip}" ] && _tool="$(_hyp_find_setup_vm_tool "backend-vmm.sh" || true)" && [ -n "${_tool}" ] && _target_ip="$(sh "${_tool}" ip "${_vm_name}" 2> "/dev/null" || true)"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido."; return 1; }
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}" "${_action}" "$@"
@@ -370,33 +430,55 @@ _hyp_hyperv_dispatch() {
 	command -v cygpath > "/dev/null" 2>&1 && _win_script="$(cygpath -w "${_ps_script}" 2> "/dev/null" || echo "${_ps_script}")"
 
 	case "${_action}" in
-		--start|-s|start|up)         "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" start "${_vm_name}" ;;
-		--stop|--close|-c|-k|stop|down|poweroff) "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" stop "${_vm_name}" ;;
-		--restart|-r|restart|reboot) "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" restart "${_vm_name}" ;;
+		--start|-s|start|up)
+			_hyp_vm_require_or_prompt "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" start "${_vm_name}"
+			;;
+		--stop|--close|-c|-k|stop|down|poweroff)
+			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" stop "${_vm_name}"
+			;;
+		--restart|-r|restart|reboot)
+			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" restart "${_vm_name}"
+			;;
 		--status|--list|-l|status|list|info) "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}" ;;
-		--console|console)           "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" console "${_vm_name}" ;;
-		destroy|rm|delete)           "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" destroy "${_vm_name}" "$@" ;;
-		snapshot|snap)               "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" snapshot "${_vm_name}" "$@" ;;
+		--console|console)
+			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" console "${_vm_name}"
+			;;
+		destroy|rm|delete)
+			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" destroy "${_vm_name}" "$@"
+			;;
+		snapshot|snap)
+			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" snapshot "${_vm_name}" "$@"
+			;;
 		ip)                          "${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}" ;;
 		bootstrap)
+			_hyp_vm_require_or_prompt "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ensure "${_vm_name}" > "/dev/null" 2>&1 || true
 			[ -z "${_target_ip}" ] && _target_ip="$("${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}" 2> "/dev/null" | tr -d '\r' | head -n 1 || true)"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido no Hyper-V."; return 1; }
 			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_target_ip}" "$@"
 			;;
 		ssh)
+			_hyp_vm_require_or_prompt "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ensure "${_vm_name}" > "/dev/null" 2>&1 || true
 			[ -z "${_target_ip}" ] && _target_ip="$("${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}" 2> "/dev/null" | tr -d '\r' | head -n 1 || true)"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido no Hyper-V."; return 1; }
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}" "$@"
 			;;
 		"")
+			_hyp_vm_require_or_prompt "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ensure "${_vm_name}" > "/dev/null" 2>&1 || true
 			[ -z "${_target_ip}" ] && _target_ip="$("${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}" 2> "/dev/null" | tr -d '\r' | head -n 1 || true)"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido no Hyper-V."; return 1; }
 			_hyp_ssh_connect "${_vm_user}" "${_target_ip}"
 			;;
 		*)
+			_hyp_vm_require_or_prompt "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ensure "${_vm_name}" > "/dev/null" 2>&1 || true
 			[ -z "${_target_ip}" ] && _target_ip="$("${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}" 2> "/dev/null" | tr -d '\r' | head -n 1 || true)"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido no Hyper-V."; return 1; }

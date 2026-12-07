@@ -71,4 +71,34 @@ if [ -n "${_SETUP_DIR}" ] && [ -f "${_SETUP_DIR}/common/vm/vm-create.sh" ]; then
 	done
 fi
 
+_out_missing="$(
+	_hyp_vm_exists() { return 1; }
+	_hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "OpenBSD" < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_out_missing}" | grep -q 'ob create' || { printf 'FAIL: missing VM non-interactive should suggest ob create\n' >&2; exit 1; }
+printf '%s\n' "${_out_missing}" | grep -q '^RC=1$' || { printf 'FAIL: missing VM non-interactive should return 1\n' >&2; exit 1; }
+
+_out_declined="$(
+	_hyp_vm_exists() { return 1; }
+	_hyp_vm_run_create() { printf 'UNEXPECTED_CREATE %s\n' "$*"; return 0; }
+	export HYP_FORCE_INTERACTIVE=1
+	printf 'n\n' | _hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "OpenBSD" 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_out_declined}" | grep -q '\[s/N\]' || { printf 'FAIL: interactive prompt not shown on declined test\n' >&2; exit 1; }
+printf '%s\n' "${_out_declined}" | grep -q 'UNEXPECTED_CREATE' && { printf 'FAIL: declined prompt should not invoke create\n' >&2; exit 1; }
+printf '%s\n' "${_out_declined}" | grep -q '^RC=1$' || { printf 'FAIL: declined prompt should return 1\n' >&2; exit 1; }
+
+_out_accepted="$(
+	_hyp_vm_exists() { return 1; }
+	_hyp_vm_run_create() { printf 'CREATED:%s\n' "$*"; return 0; }
+	export HYP_FORCE_INTERACTIVE=1
+	printf 's\n' | _hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "OpenBSD" 2>&1
+)"
+printf '%s\n' "${_out_accepted}" | grep -q 'CREATED:ob --name OpenBSD$' || { printf 'FAIL: accepted prompt should invoke _hyp_vm_run_create ob --name OpenBSD\n' >&2; exit 1; }
+
+if ( _hyp_vm_exists() { return 1; }; _hyp_vm_require_existing "freebsd" "ob" "OpenBSD" "OpenBSD" > "/dev/null" 2>&1 ); then
+	printf 'FAIL: _hyp_vm_require_existing should return 1 on missing VM\n' >&2
+	exit 1
+fi
+
 printf 'OK: test-hypervisor.sh\n'
