@@ -429,3 +429,263 @@ _hyp_vm_require_existing() {
 	_ui_info "Execute '${_guest_id} create' para criar esta VM."
 	return 1
 }
+
+### ================================
+### PROVISIONAMENTO MODULAR
+### ================================
+_hyp_prov_reset() {
+	_hyp_prov_preset="env"
+	_hyp_prov_explicit=0
+	_hyp_prov_shell=1
+	_hyp_prov_profile=1
+	_hyp_prov_setup_clone=1
+	_hyp_prov_setup_run=""
+	_hyp_prov_vault=0
+}
+
+_hyp_prov_valid_setup() {
+	case "${1:-}" in
+		base|server|dev-host|desktop|dev) return 0 ;;
+		*)
+			_ui_err "Perfil de setup inválido: '${1:-}' (use base, server, dev-host, desktop ou dev)."
+			return 1
+			;;
+	esac
+}
+
+_hyp_prov_apply_preset() {
+	case "${1:-}" in
+		virgin|bare|none)
+			_hyp_prov_preset="virgin"
+			_hyp_prov_shell=0
+			_hyp_prov_profile=0
+			_hyp_prov_setup_clone=0
+			_hyp_prov_setup_run=""
+			;;
+		shell)
+			_hyp_prov_preset="shell"
+			_hyp_prov_shell=1
+			_hyp_prov_profile=0
+			_hyp_prov_setup_clone=0
+			_hyp_prov_setup_run=""
+			;;
+		env)
+			_hyp_prov_preset="env"
+			_hyp_prov_shell=1
+			_hyp_prov_profile=1
+			_hyp_prov_setup_clone=1
+			_hyp_prov_setup_run=""
+			;;
+		server)
+			_hyp_prov_preset="server"
+			_hyp_prov_shell=1
+			_hyp_prov_profile=1
+			_hyp_prov_setup_clone=1
+			_hyp_prov_setup_run="server"
+			;;
+		dev)
+			_hyp_prov_preset="dev"
+			_hyp_prov_shell=1
+			_hyp_prov_profile=1
+			_hyp_prov_setup_clone=1
+			_hyp_prov_setup_run="dev"
+			;;
+		*)
+			_ui_err "Perfil de provisionamento inválido: '${1:-}' (use virgin, shell, env, server ou dev)."
+			return 1
+			;;
+	esac
+	return 0
+}
+
+_hyp_prov_apply_setup() {
+	_hyp_prov_valid_setup "${1:-}" || return 1
+	_hyp_prov_preset="setup:${1}"
+	_hyp_prov_shell=1
+	_hyp_prov_profile=1
+	_hyp_prov_setup_clone=1
+	_hyp_prov_setup_run="$1"
+	return 0
+}
+
+_hyp_prov_apply_with() {
+	_hyp_prov_preset="custom"
+	_hyp_prov_shell=0
+	_hyp_prov_profile=0
+	_hyp_prov_setup_clone=0
+	_hyp_prov_setup_run=""
+	_hyp_prov_vault=0
+	local _rest="${1:-}," _tok="" _sp=""
+	while [ -n "${_rest}" ]; do
+		_tok="${_rest%%,*}"
+		_rest="${_rest#*,}"
+		case "${_tok}" in
+			"") ;;
+			none|virgin)
+				_hyp_prov_shell=0
+				_hyp_prov_profile=0
+				_hyp_prov_setup_clone=0
+				_hyp_prov_setup_run=""
+				_hyp_prov_vault=0
+				;;
+			shell)     _hyp_prov_shell=1 ;;
+			profile)   _hyp_prov_profile=1 ;;
+			setup)     _hyp_prov_setup_clone=1 ;;
+			setup:*)
+				_sp="${_tok#setup:}"
+				_hyp_prov_valid_setup "${_sp}" || return 1
+				_hyp_prov_setup_clone=1
+				_hyp_prov_setup_run="${_sp}"
+				;;
+			vault)     _hyp_prov_vault=1 ;;
+			nfs|share) ;;
+			all)
+				_hyp_prov_shell=1
+				_hyp_prov_profile=1
+				_hyp_prov_setup_clone=1
+				_hyp_prov_setup_run="dev"
+				_hyp_prov_vault=1
+				;;
+			*)
+				_ui_err "Camada inválida em --with: '${_tok}'"
+				return 1
+				;;
+		esac
+	done
+	return 0
+}
+
+_hyp_prov_parse_args() {
+	_hyp_prov_reset
+	_hyp_pos_1=""
+	_hyp_pos_2=""
+	_hyp_pos_3=""
+	local _pos_n=0
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			--virgin|--bare|--no-bootstrap) _hyp_prov_apply_preset "virgin" || return 1; _hyp_prov_explicit=1; shift ;;
+			--shell)                        _hyp_prov_apply_preset "shell" || return 1; _hyp_prov_explicit=1; shift ;;
+			--env)                          _hyp_prov_apply_preset "env" || return 1; _hyp_prov_explicit=1; shift ;;
+			--server)                       _hyp_prov_apply_preset "server" || return 1; _hyp_prov_explicit=1; shift ;;
+			--dev)                          _hyp_prov_apply_preset "dev" || return 1; _hyp_prov_explicit=1; shift ;;
+			--preset|--mode)
+				[ "$#" -ge 2 ] || { _ui_err "Faltou valor para $1"; return 1; }
+				_hyp_prov_apply_preset "$2" || return 1
+				_hyp_prov_explicit=1
+				shift 2
+				;;
+			--preset=*|--mode=*)            _hyp_prov_apply_preset "${1#*=}" || return 1; _hyp_prov_explicit=1; shift ;;
+			--setup)
+				if [ "$#" -ge 2 ] && [ "${2#-}" = "$2" ]; then
+					_hyp_prov_apply_setup "$2" || return 1
+					shift 2
+				else
+					_hyp_prov_apply_setup "server" || return 1
+					shift
+				fi
+				_hyp_prov_explicit=1
+				;;
+			--setup=*)                      _hyp_prov_apply_setup "${1#*=}" || return 1; _hyp_prov_explicit=1; shift ;;
+			--with)
+				[ "$#" -ge 2 ] || { _ui_err "Faltou lista de camadas para --with"; return 1; }
+				_hyp_prov_apply_with "$2" || return 1
+				_hyp_prov_explicit=1
+				shift 2
+				;;
+			--with=*)                       _hyp_prov_apply_with "${1#*=}" || return 1; _hyp_prov_explicit=1; shift ;;
+			--vault)                        _hyp_prov_vault=1; shift ;;
+			--nfs|--share|--no-nfs|--no-share) shift ;;
+			-*)
+				_ui_err "Opção desconhecida: $1"
+				return 1
+				;;
+			*)
+				_pos_n=$((_pos_n + 1))
+				case "${_pos_n}" in
+					1) _hyp_pos_1="$1" ;;
+					2) _hyp_pos_2="$1" ;;
+					3) _hyp_pos_3="$1" ;;
+				esac
+				shift
+				;;
+		esac
+	done
+	return 0
+}
+
+_hyp_prov_prompt() {
+	if [ "${_hyp_prov_explicit}" -eq 1 ] || [ "${_hyp_prov_vault}" -eq 1 ]; then
+		return 0
+	fi
+	if ! { [ -t 0 ] && [ -t 1 ]; } && [ "${HYP_FORCE_INTERACTIVE:-0}" != "1" ]; then
+		return 0
+	fi
+	local _pchoice="" _vchoice=""
+	printf 'Perfil (%s) [1:virgin 2:shell 3:env(padrão) 4:server 5:dev]: ' "${1:-container}"
+	read -r _pchoice || _pchoice="3"
+	case "${_pchoice}" in
+		""|3|env)           _hyp_prov_apply_preset "env" ;;
+		1|virgin|bare|none) _hyp_prov_apply_preset "virgin" ;;
+		2|shell)            _hyp_prov_apply_preset "shell" ;;
+		4|server)           _hyp_prov_apply_preset "server" ;;
+		5|dev)              _hyp_prov_apply_preset "dev" ;;
+		*)
+			_ui_warn "Opção '${_pchoice}' inválida; usando padrão 'env'."
+			_hyp_prov_apply_preset "env"
+			;;
+	esac
+	if [ "${_hyp_prov_preset}" != "virgin" ]; then
+		printf 'Incluir Vault privado? [s/N]: '
+		read -r _vchoice || _vchoice="n"
+		case "${_vchoice}" in
+			s|S|y|Y) _hyp_prov_vault=1 ;;
+		esac
+	fi
+	return 0
+}
+
+_hyp_prov_find_vault_dir() {
+	local _ws_root="${WORKSPACE_DIR:-${HOME}/Workspace}"
+	local _cand=""
+	for _cand in \
+		"${VAULT_DIR:-}" \
+		"${HOME}/.local/share/vault" \
+		"${_ws_root}/Environment/Vault" \
+		"${HOME}/Workspace/Environment/Vault"; do
+		if [ -n "${_cand}" ] && [ -d "${_cand}/.git" ]; then
+			printf '%s\n' "${_cand}"
+			return 0
+		fi
+	done
+	return 1
+}
+
+_hyp_prov_container_vault_push() {
+	local _engine="$1"
+	local _target="$2"
+	local _dst="$3"
+	local _src="" _tmp_b=""
+	_src="$(_hyp_prov_find_vault_dir || true)"
+	if [ -z "${_src}" ]; then
+		_ui_warn "Vault local não encontrado no host; pulando repasse do Vault."
+		return 0
+	fi
+	_tmp_b="$(mktemp "${TMPDIR:-/tmp}/vault-XXXXXX.bundle")"
+	chmod 0600 "${_tmp_b}"
+	if ! git -C "${_src}" bundle create "${_tmp_b}" HEAD > "/dev/null" 2>&1; then
+		if ! git -C "${_src}" bundle create "${_tmp_b}" --all > "/dev/null" 2>&1; then
+			rm -f "${_tmp_b}"
+			_ui_warn "Não foi possível empacotar o Vault local; pulando."
+			return 0
+		fi
+	fi
+	_ui_sub "Transferindo clone isolado do Vault para '${_target}' (${_dst})..."
+	local _cmd='set -eu; umask 077; _d="$1"; mkdir -p "${_d%/*}" /tmp; chmod 0700 "${_d%/*}" 2>"/dev/null" || true; cat > /tmp/.vault.bundle; chmod 0600 /tmp/.vault.bundle; rm -rf "${_d}"; git clone /tmp/.vault.bundle "${_d}" >"/dev/null" 2>&1; chmod 0700 "${_d}"; git -C "${_d}" remote set-url origin git@github.com:GabrielFrigo4/vault.git; rm -f /tmp/.vault.bundle'
+	if [ "${_engine}" = "bastille" ]; then
+		_as_root bastille cmd "${_target}" /bin/sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}"
+	else
+		incus exec "${_target}" -- /usr/bin/env sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}"
+	fi
+	rm -f "${_tmp_b}"
+	return 0
+}

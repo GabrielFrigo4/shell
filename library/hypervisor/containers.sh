@@ -2,6 +2,99 @@
 # Library: Native System Container Orchestrators
 # ----------------------------------------------------------------
 
+_hyp_container_apply() {
+	local _engine="$1" _target="$2" _preset="$3"
+	local _p_sh="$4" _p_pr="$5" _p_sc="$6" _p_sr="$7" _p_va="$8"
+	if [ "${_p_sh}" -eq 0 ] && [ "${_p_pr}" -eq 0 ] && [ "${_p_sc}" -eq 0 ] && [ "${_p_va}" -eq 0 ]; then
+		_ui_info "Modo virgin: nenhuma camada selecionada para '${_target}'."
+		return 0
+	fi
+	_ui_step "Aplicando perfil '${_preset}' em '${_target}' (${_engine})..."
+	local _payload='
+		set -eu
+		_eng="$1"; _sh="$2"; _pr="$3"; _sc="$4"; _sr="$5"; _va="$6"
+		_pkgs=""
+		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ] || [ "${_va}" -eq 1 ]; then _pkgs="git"; fi
+		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }curl"; fi
+		if [ "${_sh}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }zsh"; fi
+		if [ -n "${_pkgs}" ]; then
+			if [ "${_eng}" = "bastille" ]; then
+				env ASSUME_ALWAYS_YES=yes pkg bootstrap -f || true
+				env ASSUME_ALWAYS_YES=yes pkg install -y ${_pkgs}
+			elif command -v apt-get > "/dev/null" 2>&1; then
+				apt-get update && apt-get install -y ${_pkgs}
+			elif command -v dnf > "/dev/null" 2>&1; then
+				dnf install -y ${_pkgs}
+			elif command -v pacman > "/dev/null" 2>&1; then
+				pacman -Sy --noconfirm ${_pkgs}
+			fi
+		fi
+		if [ "${_sh}" -eq 1 ]; then
+			_z="$(command -v zsh 2> "/dev/null" || true)"
+			if [ -n "${_z}" ]; then
+				grep -qx "${_z}" /etc/shells 2> "/dev/null" || echo "${_z}" >> /etc/shells
+				if [ "${_eng}" = "bastille" ]; then
+					pw usermod root -s "${_z}" > "/dev/null" 2>&1 || true
+				else
+					chsh -s "${_z}" "$(id -un)" > "/dev/null" 2>&1 || usermod -s "${_z}" "$(id -un)" > "/dev/null" 2>&1 || true
+				fi
+			fi
+		fi
+		_sh_dir="${HOME}/.local/share/shell"
+		[ "${_eng}" = "bastille" ] && _sh_dir="/usr/local/share/shell"
+		if [ "${_sh}" -eq 1 ]; then
+			mkdir -p "${_sh_dir%/*}"
+			if [ -d "${_sh_dir}/.git" ]; then git -C "${_sh_dir}" pull --ff-only; else git clone https://github.com/GabrielFrigo4/shell.git "${_sh_dir}"; fi
+		fi
+		_repos=""
+		[ "${_sc}" -eq 1 ] && _repos="setup"
+		[ "${_pr}" -eq 1 ] && _repos="${_repos:+${_repos} }profile"
+		if [ -n "${_repos}" ]; then
+			mkdir -p "${HOME}/.local/share"
+			for _r in ${_repos}; do
+				_d="${HOME}/.local/share/${_r}"
+				if [ -d "${_d}/.git" ]; then git -C "${_d}" pull --ff-only; else git clone "https://github.com/GabrielFrigo4/${_r}.git" "${_d}"; fi
+			done
+		fi
+		if [ "${_sh}" -eq 1 ]; then
+			SHELL_CONTEXT=container sh "${_sh_dir}/install.sh"
+		fi
+		if [ "${_pr}" -eq 1 ] && [ -f "${HOME}/.local/share/profile/profile.sh" ]; then
+			sh "${HOME}/.local/share/profile/profile.sh" sync
+		fi
+		if [ -n "${_sr}" ] && [ "${_sr}" != "none" ] && [ -f "${HOME}/.local/share/setup/setup.sh" ]; then
+			if [ "${_sr}" = "dev" ]; then
+				SHELL_CONTEXT=container sh "${HOME}/.local/share/setup/setup.sh" base
+				SHELL_CONTEXT=container sh "${HOME}/.local/share/setup/setup.sh" dev-host
+			else
+				SHELL_CONTEXT=container sh "${HOME}/.local/share/setup/setup.sh" "${_sr}"
+			fi
+		fi
+		if [ -n "${_pkgs}" ]; then
+			if [ "${_eng}" = "bastille" ]; then
+				pkg clean -ay > "/dev/null" 2>&1 || true
+			elif command -v apt-get > "/dev/null" 2>&1; then
+				apt-get clean > "/dev/null" 2>&1 || true
+				rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* > "/dev/null" 2>&1 || true
+				rm -rf /var/lib/apt/lists/* > "/dev/null" 2>&1 || true
+			elif command -v dnf > "/dev/null" 2>&1; then
+				dnf clean all > "/dev/null" 2>&1 || true
+			elif command -v pacman > "/dev/null" 2>&1; then
+				pacman -Scc --noconfirm > "/dev/null" 2>&1 || true
+			fi
+		fi
+	'
+	if [ "${_engine}" = "bastille" ]; then
+		_as_root bastille cmd "${_target}" /bin/sh -c "${_payload}" _ "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1
+	else
+		incus exec "${_target}" -- /usr/bin/env sh -c "${_payload}" _ "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1
+	fi
+	if [ "${_p_va}" -eq 1 ]; then
+		_hyp_prov_container_vault_push "${_engine}" "${_target}" "/root/.local/share/vault" || return 1
+	fi
+	return 0
+}
+
 ### ================================
 ### FREEBSD CONTAINER BASTILLE
 ### ================================
@@ -15,16 +108,20 @@ freebsd-container() {
 				Orquestrador nativo de FreeBSD Jails via BastilleBSD (exclusivo FreeBSD):
 
 				Subcomandos:
-				  create [nome] [release] [ip]  Cria Jail FreeBSD configurada
-				  bootstrap [nome]              Instala Universal Shell/Profile na Jail
-				  destroy [nome]                Remove a Jail Bastille
-				  --start, -s, start, up        Inicia a Jail
-				  --stop, -c, stop, down        Para a Jail
-				  --restart, -r, restart        Reinicia a Jail
-				  --status, -l, status, list    Lista Jails
-				  --console, console            Abre console da Jail
-				  ssh [...]                     Conecta via SSH na Jail
-				  [cmd...]                      Sem argumentos abre console; com args executa
+				  create [nome] [release] [ip] [opções]  Cria Jail FreeBSD configurada
+				  bootstrap [nome] [opções]              Aplica perfil (shell/profile/setup/vault) na Jail
+				  destroy [nome]                         Remove a Jail Bastille
+				  --start, -s, start, up                 Inicia a Jail
+				  --stop, -c, stop, down                 Para a Jail
+				  --restart, -r, restart                 Reinicia a Jail
+				  --status, -l, status, list             Lista Jails
+				  --console, console                     Abre console da Jail
+				  ssh [...]                              Conecta via SSH na Jail
+				  [cmd...]                               Sem args abre console; com args executa
+
+				Perfis (create/bootstrap):
+				  --virgin | --shell | --env (padrão) | --server | --dev
+				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				EOF
 				return 0
 				;;
@@ -49,11 +146,13 @@ freebsd-container() {
 
 	case "${_action}" in
 		create|init)
-			local _target_jail="${1:-${_jail_name}}"
-			local _rel="${2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || echo "15.1-RELEASE")}"
-			local _jip="${3:-192.168.10.10}"
-			local _no_boot=0 _arg=""
-			for _arg in "$@"; do [ "${_arg}" = "--no-bootstrap" ] && _no_boot=1; done
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+			_hyp_prov_parse_args "$@" || return 1
+			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
+			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || echo "15.1-RELEASE")}"
+			local _jip="${_hyp_pos_3:-192.168.10.10}"
+			_hyp_prov_prompt "${_target_jail} (fbc)"
 			_ui_step "Provisionando Jail FreeBSD '${_target_jail}' (${_rel}, ${_jip})..."
 			if [ -f "/usr/local/etc/bastille/bastille.conf" ] && [ "$(sysrc -qn zfs_enable 2> "/dev/null" || true)" = "YES" ]; then
 				if [ "$(sysrc -f /usr/local/etc/bastille/bastille.conf -qn bastille_zfs_enable 2> "/dev/null" || true)" != "YES" ]; then
@@ -66,40 +165,20 @@ freebsd-container() {
 			fi
 			_as_root bastille create "${_target_jail}" "${_rel}" "${_jip}" || return 1
 			_as_root bastille start "${_target_jail}" || return 1
-			if [ "${_no_boot}" -eq 0 ]; then
-				freebsd-container bootstrap "${_target_jail}" || return 1
+			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
+				_ui_info "Modo virgin: Jail '${_target_jail}' criada sem alterações adicionais."
+			else
+				_hyp_container_apply "bastille" "${_target_jail}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" || return 1
 			fi
 			_ui_ok "Jail '${_target_jail}' pronta!"
 			;;
 		bootstrap)
-			local _target_jail="${1:-${_jail_name}}"
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+			_hyp_prov_parse_args "$@" || return 1
+			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
 			_hyp_bastille_ensure_up "${_target_jail}"
-			_ui_step "Instalando Universal Shell/Profile na Jail '${_target_jail}'..."
-			_as_root bastille cmd "${_target_jail}" /bin/sh -c '
-				set -eu
-				env ASSUME_ALWAYS_YES=yes pkg bootstrap -f || true
-				env ASSUME_ALWAYS_YES=yes pkg install -y git curl zsh
-				_z="$(command -v zsh 2> "/dev/null" || true)"
-				if [ -n "${_z}" ]; then
-					grep -qx "${_z}" /etc/shells 2> "/dev/null" || echo "${_z}" >> /etc/shells
-					pw usermod root -s "${_z}" > "/dev/null" 2>&1 || true
-				fi
-				if [ -d /usr/local/share/shell/.git ]; then
-					git -C /usr/local/share/shell pull --ff-only
-				else
-					git clone https://github.com/GabrielFrigo4/shell.git /usr/local/share/shell
-				fi
-				mkdir -p /root/.local/share
-				for _r in setup profile; do
-					_d="/root/.local/share/${_r}"
-					if [ -d "${_d}/.git" ]; then git -C "${_d}" pull --ff-only; else git clone "https://github.com/GabrielFrigo4/${_r}.git" "${_d}"; fi
-				done
-				SHELL_CONTEXT=container sh /usr/local/share/shell/install.sh
-				if [ -f /root/.local/share/profile/profile.sh ]; then
-					sh /root/.local/share/profile/profile.sh sync
-				fi
-				pkg clean -ay > "/dev/null" 2>&1 || true
-			'
+			_hyp_container_apply "bastille" "${_target_jail}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
 			local _target_jail="${1:-${_jail_name}}"
@@ -160,16 +239,20 @@ linux-container() {
 				Orquestrador nativo de containers de sistema Linux via Incus (exclusivo Linux):
 
 				Subcomandos:
-				  create [nome] [imagem]      Cria container Incus (padrão: images:debian/13)
-				  bootstrap [nome]            Instala Universal Shell/Profile no container
-				  destroy [nome]              Remove container Incus
-				  --start, -s, start, up      Inicia o container Incus
-				  --stop, -c, stop, down      Para o container Incus
-				  --restart, -r, restart      Reinicia o container Incus
-				  --status, -l, status, list  Lista containers Incus
-				  --console, console          Abre console interativo do container
-				  ssh [...]                   Conecta via SSH no container
-				  [cmd...]                    Sem argumentos abre shell; com args executa
+				  create [nome] [imagem] [opções]  Cria container Incus (padrão: images:debian/13)
+				  bootstrap [nome] [opções]        Aplica perfil (shell/profile/setup/vault)
+				  destroy [nome]                   Remove container Incus
+				  --start, -s, start, up           Inicia o container Incus
+				  --stop, -c, stop, down           Para o container Incus
+				  --restart, -r, restart           Reinicia o container Incus
+				  --status, -l, status, list       Lista containers Incus
+				  --console, console               Abre console interativo do container
+				  ssh [...]                        Conecta via SSH no container
+				  [cmd...]                         Sem args abre shell; com args executa
+
+				Perfis (create/bootstrap):
+				  --virgin | --shell | --env (padrão) | --server | --dev
+				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				EOF
 				return 0
 				;;
@@ -194,48 +277,28 @@ linux-container() {
 
 	case "${_action}" in
 		create|init)
-			local _target_ct="${1:-${_container_name}}"
-			local _image="${2:-images:debian/13}"
-			local _no_boot=0 _arg=""
-			for _arg in "$@"; do [ "${_arg}" = "--no-bootstrap" ] && _no_boot=1; done
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+			_hyp_prov_parse_args "$@" || return 1
+			local _target_ct="${_hyp_pos_1:-${_container_name}}"
+			local _image="${_hyp_pos_2:-images:debian/13}"
+			_hyp_prov_prompt "${_target_ct} (lxc)"
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."
 			incus launch "${_image}" "${_target_ct}" || return 1
-			if [ "${_no_boot}" -eq 0 ]; then
-				linux-container bootstrap "${_target_ct}" || return 1
+			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
+				_ui_info "Modo virgin: container '${_target_ct}' criado sem alterações adicionais."
+			else
+				_hyp_container_apply "incus" "${_target_ct}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" || return 1
 			fi
 			_ui_ok "Container '${_target_ct}' pronto!"
 			;;
 		bootstrap)
-			local _target_ct="${1:-${_container_name}}"
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+			_hyp_prov_parse_args "$@" || return 1
+			local _target_ct="${_hyp_pos_1:-${_container_name}}"
 			_hyp_incus_ensure_up "${_target_ct}"
-			_ui_step "Instalando Universal Shell/Profile no container '${_target_ct}'..."
-			incus exec "${_target_ct}" -- /usr/bin/env sh -c '
-				set -eu
-				if command -v apt > "/dev/null" 2>&1; then
-					apt update && apt install -y git curl zsh sudo
-				elif command -v dnf > "/dev/null" 2>&1; then
-					dnf install -y git curl zsh sudo && dnf clean all > "/dev/null" 2>&1 || true
-				elif command -v pacman > "/dev/null" 2>&1; then
-					pacman -Sy --noconfirm git curl zsh sudo && pacman -Scc --noconfirm > "/dev/null" 2>&1 || true
-				fi
-				_z="$(command -v zsh 2> "/dev/null" || true)"
-				if [ -n "${_z}" ]; then
-					grep -qx "${_z}" /etc/shells 2> "/dev/null" || echo "${_z}" >> /etc/shells
-					chsh -s "${_z}" "$(id -un)" > "/dev/null" 2>&1 || usermod -s "${_z}" "$(id -un)" > "/dev/null" 2>&1 || true
-				fi
-				mkdir -p "${HOME}/.local/share"
-				for _r in setup shell profile; do
-					_d="${HOME}/.local/share/${_r}"
-					if [ -d "${_d}/.git" ]; then git -C "${_d}" pull --ff-only; else git clone "https://github.com/GabrielFrigo4/${_r}.git" "${_d}"; fi
-				done
-				SHELL_CONTEXT=container sh "${HOME}/.local/share/shell/install.sh"
-				[ -f "${HOME}/.local/share/profile/profile.sh" ] && sh "${HOME}/.local/share/profile/profile.sh" sync
-				if command -v apt-get > "/dev/null" 2>&1; then
-					apt-get clean > "/dev/null" 2>&1 || true
-					rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* > "/dev/null" 2>&1 || true
-					rm -rf /var/lib/apt/lists/* > "/dev/null" 2>&1 || true
-				fi
-			'
+			_hyp_container_apply "incus" "${_target_ct}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
 			local _target_ct="${1:-${_container_name}}"

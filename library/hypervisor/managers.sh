@@ -15,8 +15,8 @@ _hyp_print_vm_help() {
 	  • OpenBSD: vmm(4) (vmctl)       • NetBSD: QEMU (-accel nvmm)
 
 	Subcomandos:
-	  create [opções]            Baixa imagem oficial, cria VM e aplica bootstrap
-	  bootstrap [opções]         Provisiona Environment (Shell/Profile/Setup) na VM
+	  create [opções]            Baixa imagem oficial, cria VM e aplica perfil selecionado
+	  bootstrap [opções]         Provisiona perfil modular na VM existente
 	  destroy [--force]          Remove a VM e seu armazenamento
 	  --start, -s, start, up     Inicia a VM sob demanda
 	  --stop, -c, stop, down     Desliga a VM
@@ -27,6 +27,10 @@ _hyp_print_vm_help() {
 	  snapshot [nome]            Cria snapshot/checkpoint da VM
 	  ssh [...]                  Conecta via SSH ou executa comando remoto
 	  [cmd...]                   Sem argumentos abre shell; com argumentos executa
+
+	Perfis (create/bootstrap):
+	  --virgin | --shell | --env (padrão) | --server | --dev
+	  --setup [perfil] | --with <camadas> | --vault | --no-nfs | --no-bootstrap
 	EOF
 }
 
