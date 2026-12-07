@@ -52,17 +52,54 @@ freebsd-container() {
 			local _target_jail="${1:-${_jail_name}}"
 			local _rel="${2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || echo "15.1-RELEASE")}"
 			local _jip="${3:-192.168.10.10}"
+			local _no_boot=0 _arg=""
+			for _arg in "$@"; do [ "${_arg}" = "--no-bootstrap" ] && _no_boot=1; done
 			_ui_step "Provisionando Jail FreeBSD '${_target_jail}' (${_rel}, ${_jip})..."
-			_as_root bastille bootstrap "${_rel}" update > "/dev/null" 2>&1 || _as_root bastille bootstrap "${_rel}"
-			_as_root bastille create "${_target_jail}" "${_rel}" "${_jip}"
-			_as_root bastille start "${_target_jail}"
+			if [ -f "/usr/local/etc/bastille/bastille.conf" ] && [ "$(sysrc -qn zfs_enable 2> "/dev/null" || true)" = "YES" ]; then
+				if [ "$(sysrc -f /usr/local/etc/bastille/bastille.conf -qn bastille_zfs_enable 2> "/dev/null" || true)" != "YES" ]; then
+					local _zpool="$(zpool list -H -o name 2> "/dev/null" | head -n 1 || true)"
+					[ -n "${_zpool}" ] && _as_root sysrc -f /usr/local/etc/bastille/bastille.conf bastille_zfs_enable="YES" bastille_zfs_zpool="${_zpool}" > "/dev/null" 2>&1 || true
+				fi
+			fi
+			if [ ! -f "/usr/local/bastille/releases/${_rel}/COPYRIGHT" ]; then
+				_as_root bastille bootstrap "${_rel}" < "/dev/null" || return 1
+			fi
+			_as_root bastille create "${_target_jail}" "${_rel}" "${_jip}" || return 1
+			_as_root bastille start "${_target_jail}" || return 1
+			if [ "${_no_boot}" -eq 0 ]; then
+				freebsd-container bootstrap "${_target_jail}" || return 1
+			fi
 			_ui_ok "Jail '${_target_jail}' pronta!"
 			;;
 		bootstrap)
 			local _target_jail="${1:-${_jail_name}}"
 			_hyp_bastille_ensure_up "${_target_jail}"
 			_ui_step "Instalando Universal Shell/Profile na Jail '${_target_jail}'..."
-			_as_root bastille cmd "${_target_jail}" /bin/sh -c 'pkg install -y git curl zsh && [ -d /usr/local/share/shell/.git ] || git clone https://github.com/GabrielFrigo4/shell.git /usr/local/share/shell; SHELL_CONTEXT=container sh /usr/local/share/shell/install.sh; pkg clean -ay > "/dev/null" 2>&1 || true'
+			_as_root bastille cmd "${_target_jail}" /bin/sh -c '
+				set -eu
+				env ASSUME_ALWAYS_YES=yes pkg bootstrap -f || true
+				env ASSUME_ALWAYS_YES=yes pkg install -y git curl zsh
+				_z="$(command -v zsh 2> "/dev/null" || true)"
+				if [ -n "${_z}" ]; then
+					grep -qx "${_z}" /etc/shells 2> "/dev/null" || echo "${_z}" >> /etc/shells
+					pw usermod root -s "${_z}" > "/dev/null" 2>&1 || true
+				fi
+				if [ -d /usr/local/share/shell/.git ]; then
+					git -C /usr/local/share/shell pull --ff-only
+				else
+					git clone https://github.com/GabrielFrigo4/shell.git /usr/local/share/shell
+				fi
+				mkdir -p /root/.local/share
+				for _r in setup profile; do
+					_d="/root/.local/share/${_r}"
+					if [ -d "${_d}/.git" ]; then git -C "${_d}" pull --ff-only; else git clone "https://github.com/GabrielFrigo4/${_r}.git" "${_d}"; fi
+				done
+				SHELL_CONTEXT=container sh /usr/local/share/shell/install.sh
+				if [ -f /root/.local/share/profile/profile.sh ]; then
+					sh /root/.local/share/profile/profile.sh sync
+				fi
+				pkg clean -ay > "/dev/null" 2>&1 || true
+			'
 			;;
 		destroy|rm|delete)
 			local _target_jail="${1:-${_jail_name}}"
@@ -159,15 +196,46 @@ linux-container() {
 		create|init)
 			local _target_ct="${1:-${_container_name}}"
 			local _image="${2:-images:debian/13}"
+			local _no_boot=0 _arg=""
+			for _arg in "$@"; do [ "${_arg}" = "--no-bootstrap" ] && _no_boot=1; done
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."
-			incus launch "${_image}" "${_target_ct}"
+			incus launch "${_image}" "${_target_ct}" || return 1
+			if [ "${_no_boot}" -eq 0 ]; then
+				linux-container bootstrap "${_target_ct}" || return 1
+			fi
 			_ui_ok "Container '${_target_ct}' pronto!"
 			;;
 		bootstrap)
 			local _target_ct="${1:-${_container_name}}"
 			_hyp_incus_ensure_up "${_target_ct}"
 			_ui_step "Instalando Universal Shell/Profile no container '${_target_ct}'..."
-			incus exec "${_target_ct}" -- /usr/bin/env sh -c 'if command -v apt > "/dev/null" 2>&1; then apt update && apt install -y git curl zsh sudo && apt-get clean > "/dev/null" 2>&1 && rm -rf /var/lib/apt/lists/*; elif command -v dnf > "/dev/null" 2>&1; then dnf install -y git curl zsh sudo && dnf clean all > "/dev/null" 2>&1; elif command -v pacman > "/dev/null" 2>&1; then pacman -Sy --noconfirm git curl zsh sudo && pacman -Scc --noconfirm > "/dev/null" 2>&1 || true; fi; [ -d "${HOME}/.local/share/shell" ] || git clone https://github.com/GabrielFrigo4/shell.git "${HOME}/.local/share/shell"; SHELL_CONTEXT=container sh "${HOME}/.local/share/shell/install.sh"'
+			incus exec "${_target_ct}" -- /usr/bin/env sh -c '
+				set -eu
+				if command -v apt > "/dev/null" 2>&1; then
+					apt update && apt install -y git curl zsh sudo
+				elif command -v dnf > "/dev/null" 2>&1; then
+					dnf install -y git curl zsh sudo && dnf clean all > "/dev/null" 2>&1 || true
+				elif command -v pacman > "/dev/null" 2>&1; then
+					pacman -Sy --noconfirm git curl zsh sudo && pacman -Scc --noconfirm > "/dev/null" 2>&1 || true
+				fi
+				_z="$(command -v zsh 2> "/dev/null" || true)"
+				if [ -n "${_z}" ]; then
+					grep -qx "${_z}" /etc/shells 2> "/dev/null" || echo "${_z}" >> /etc/shells
+					chsh -s "${_z}" "$(id -un)" > "/dev/null" 2>&1 || usermod -s "${_z}" "$(id -un)" > "/dev/null" 2>&1 || true
+				fi
+				mkdir -p "${HOME}/.local/share"
+				for _r in setup shell profile; do
+					_d="${HOME}/.local/share/${_r}"
+					if [ -d "${_d}/.git" ]; then git -C "${_d}" pull --ff-only; else git clone "https://github.com/GabrielFrigo4/${_r}.git" "${_d}"; fi
+				done
+				SHELL_CONTEXT=container sh "${HOME}/.local/share/shell/install.sh"
+				[ -f "${HOME}/.local/share/profile/profile.sh" ] && sh "${HOME}/.local/share/profile/profile.sh" sync
+				if command -v apt-get > "/dev/null" 2>&1; then
+					apt-get clean > "/dev/null" 2>&1 || true
+					rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* > "/dev/null" 2>&1 || true
+					rm -rf /var/lib/apt/lists/* > "/dev/null" 2>&1 || true
+				fi
+			'
 			;;
 		destroy|rm|delete)
 			local _target_ct="${1:-${_container_name}}"
