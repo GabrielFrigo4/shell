@@ -20,7 +20,7 @@ if [ -z "${_hypervisor_lib_base}" ] || [ ! -d "${_hypervisor_lib_base}/library/h
 	fi
 fi
 
-for _hypervisor_part in common.sh managers.sh; do
+for _hypervisor_part in common.sh backends.sh managers.sh containers.sh; do
 	[ -f "${_hypervisor_lib_base}/library/hypervisor/${_hypervisor_part}" ] && . "${_hypervisor_lib_base}/library/hypervisor/${_hypervisor_part}"
 done
 unset _hypervisor_lib_base _hypervisor_part

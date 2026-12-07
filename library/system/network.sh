@@ -102,39 +102,50 @@ update-wifi() {
 			trap 'command rm -f "${_temporary_config}"' EXIT INT TERM
 			chmod 0600 "${_temporary_config}" 2> "/dev/null" || true
 
-			cat <<- 'EOF' >| "${_temporary_config}"
+			cat <<- EOF >| "${_temporary_config}"
 				ctrl_interface=/var/run/wpa_supplicant
 				ctrl_interface_group=wheel
 				update_config=1
+				country=${WIFI_COUNTRY:-BR}
+				ap_scan=1
 
 			EOF
 
 			env | grep "^WIFI_SSID_" | sort | {
 				_pipe_rc=0
+				_auto_prio=100
 				while IFS='=' read -r _name _ssid; do
 					_suffix="${_name#WIFI_SSID_}"
 					_password_var="WIFI_PASS_${_suffix}"
 					_type_var="WIFI_TYPE_${_suffix}"
+					_prio_var="WIFI_PRIORITY_${_suffix}"
 					eval "_password=\"\${${_password_var}:-}\""
 					eval "_type_raw=\"\${${_type_var}:-}\""
+					eval "_priority=\"\${${_prio_var}:-}\""
+					case "${_priority}" in
+						""|*[!0-9]*)
+							_priority="${_auto_prio}"
+							;;
+					esac
+					[ "${_auto_prio}" -gt 10 ] && _auto_prio=$(( _auto_prio - 10 )) || _auto_prio=1
 					_type="$(_wifi_normalize_type "${_type_raw}")"
 
 					if [ -n "${_ssid}" ] && { [ "${_type}" = "OPEN" ] || [ -n "${_password}" ]; }; then
-						_ui_sub "Mapeando rede (${_type}): '${_ssid}'"
+						_ui_sub "Mapeando rede (${_type}, prioridade=${_priority}): '${_ssid}'"
 						_ssid_esc="$(_wifi_conf_escape "${_ssid}")"
 						_pass_esc="$(_wifi_conf_escape "${_password}")"
 						case "${_type}" in
 							WPA3)
-								printf 'network={\n    ssid="%s"\n    key_mgmt=SAE\n    ieee80211w=2\n    psk="%s"\n}\n\n' "${_ssid_esc}" "${_pass_esc}" >> "${_temporary_config}" || _pipe_rc=1
+								printf 'network={\n    ssid="%s"\n    key_mgmt=SAE\n    ieee80211w=2\n    psk="%s"\n    priority=%s\n}\n\n' "${_ssid_esc}" "${_pass_esc}" "${_priority}" >> "${_temporary_config}" || _pipe_rc=1
 								;;
 							WEP)
-								printf 'network={\n    ssid="%s"\n    key_mgmt=NONE\n    wep_key0="%s"\n    wep_tx_keyidx=0\n}\n\n' "${_ssid_esc}" "${_pass_esc}" >> "${_temporary_config}" || _pipe_rc=1
+								printf 'network={\n    ssid="%s"\n    key_mgmt=NONE\n    wep_key0="%s"\n    wep_tx_keyidx=0\n    priority=%s\n}\n\n' "${_ssid_esc}" "${_pass_esc}" "${_priority}" >> "${_temporary_config}" || _pipe_rc=1
 								;;
 							OPEN)
-								printf 'network={\n    ssid="%s"\n    key_mgmt=NONE\n}\n\n' "${_ssid_esc}" >> "${_temporary_config}" || _pipe_rc=1
+								printf 'network={\n    ssid="%s"\n    key_mgmt=NONE\n    priority=%s\n}\n\n' "${_ssid_esc}" "${_priority}" >> "${_temporary_config}" || _pipe_rc=1
 								;;
 							*)
-								printf 'network={\n    ssid="%s"\n    psk="%s"\n}\n\n' "${_ssid_esc}" "${_pass_esc}" >> "${_temporary_config}" || _pipe_rc=1
+								printf 'network={\n    ssid="%s"\n    psk="%s"\n    priority=%s\n}\n\n' "${_ssid_esc}" "${_pass_esc}" "${_priority}" >> "${_temporary_config}" || _pipe_rc=1
 								;;
 						esac
 					fi
@@ -704,6 +715,18 @@ _net_show_status_freebsd() {
 			_ui_info "Wifibox: parado"
 		fi
 	fi
+	if [ -S "/var/run/wpa_supplicant/wlan0" ] && command -v wpa_cli > "/dev/null" 2>&1; then
+		local _wpa_out=""
+		if command -v timeout > "/dev/null" 2>&1; then
+			_wpa_out="$(_as_root timeout 2 wpa_cli -i wlan0 status 2> "/dev/null" || true)"
+		fi
+		if [ -n "${_wpa_out}" ]; then
+			local _wpa_ssid="" _wpa_state=""
+			_wpa_ssid="$(printf '%s\n' "${_wpa_out}" | awk -F= '$1=="ssid"{print $2; exit}')"
+			_wpa_state="$(printf '%s\n' "${_wpa_out}" | awk -F= '$1=="wpa_state"{print $2; exit}')"
+			[ -n "${_wpa_state}" ] && _ui_info "Wi-Fi (${_wpa_state}): ${_wpa_ssid:-sem-ssid}"
+		fi
+	fi
 }
 
 _net_switch_freebsd() {
@@ -781,7 +804,11 @@ _net_switch_freebsd() {
 	case "${_target_iface}" in
 		wifibox*)
 			_as_root service wifibox status > "/dev/null" 2>&1 || _as_root service wifibox onestart > "/dev/null" 2>&1 || true
-			_as_root ifconfig "${_target_iface}" inet6 -ifdisabled accept_rtadv up > "/dev/null" 2>&1 || true
+			if [ "${WIFIBOX_IPV6:-0}" = "1" ]; then
+				_as_root ifconfig "${_target_iface}" inet6 -ifdisabled accept_rtadv up > "/dev/null" 2>&1 || true
+			else
+				_as_root ifconfig "${_target_iface}" inet6 -accept_rtadv ifdisabled up > "/dev/null" 2>&1 || true
+			fi
 			_as_root service dhclient forcerestart "${_target_iface}" > "/dev/null" 2>&1 || true
 			;;
 		wlan*)
@@ -815,7 +842,14 @@ _net_switch_freebsd() {
 		_wait_count=$(( _wait_count + 1 ))
 	done
 
-	_as_root /usr/sbin/rtsold -i -F -m -p "/var/run/rtsold.pid" "${_target_iface}" > "/dev/null" 2>&1 || true
+	case "${_target_iface}" in
+		wifibox*)
+			[ "${WIFIBOX_IPV6:-0}" = "1" ] && _as_root /usr/sbin/rtsold -i -F -m -p "/var/run/rtsold.pid" "${_target_iface}" > "/dev/null" 2>&1 || true
+			;;
+		*)
+			_as_root /usr/sbin/rtsold -i -F -m -p "/var/run/rtsold.pid" "${_target_iface}" > "/dev/null" 2>&1 || true
+			;;
+	esac
 
 	if [ "${_raw_iface}" != "auto" ]; then
 		case "${_target_iface}" in
@@ -1652,3 +1686,58 @@ alias use-wifi="net-switch wifi"
 alias sw-wifi="net-switch wifi"
 alias use-auto="net-switch auto"
 alias sw-auto="net-switch auto"
+
+### --------------------------------
+### NETWORK SELF-HEALING
+### --------------------------------
+net-heal() {
+	local _arg=""
+	for _arg in "$@"; do
+		case "${_arg}" in
+			-h|--help|help)
+				cat <<- 'EOF'
+				Uso: net-heal (aliases: nheal, wifi-heal)
+
+				Executa diagnóstico e auto-cura da conectividade Wi-Fi / DHCP / Wifibox.
+				EOF
+				return 0
+				;;
+		esac
+	done
+
+	local _os="$(_detect_os)"
+	_ui_step "Executando auto-cura de rede (${_os})..."
+	case "${_os}" in
+		freebsd)
+			if [ -x "/usr/local/sbin/net-auto-switch" ]; then
+				_as_root /usr/local/sbin/net-auto-switch heal
+			else
+				if [ -S "/var/run/wpa_supplicant/wlan0" ] && command -v wpa_cli > "/dev/null" 2>&1; then
+					_as_root wpa_cli -i wlan0 reassociate > "/dev/null" 2>&1 || true
+					sleep 2
+				fi
+				if [ -x "/usr/local/etc/rc.d/wifibox" ] && _as_root service wifibox status > "/dev/null" 2>&1; then
+					_as_root service wifibox restart > "/dev/null" 2>&1 || true
+				fi
+				_net_switch_freebsd "auto" "" "0" || true
+			fi
+			_net_show_status_freebsd
+			;;
+		linux)
+			if command -v nmcli > "/dev/null" 2>&1; then
+				_net_nmcli_cmd networking off || true
+				sleep 1
+				_net_nmcli_cmd networking on || true
+			else
+				_net_switch_linux "auto" "" "0" || true
+			fi
+			_net_show_status_linux
+			;;
+		*)
+			net-switch auto
+			;;
+	esac
+}
+
+alias nheal="net-heal"
+alias wifi-heal="net-heal"

@@ -1627,3 +1627,68 @@ alias use-wifi="net-switch wifi"
 alias sw-wifi="net-switch wifi"
 alias use-auto="net-switch auto"
 alias sw-auto="net-switch auto"
+
+function net-heal -d "Diagnostica e aplica auto-cura na conectividade Wi-Fi / DHCP / Wifibox"
+    _network_posix_dispatch net-heal $argv
+end
+alias nheal="net-heal"
+alias wifi-heal="net-heal"
+
+### ================================
+### HYPERVISOR & CONTAINERS
+### ================================
+function _hypervisor_posix_dispatch
+    set -l entry_func $argv[1]
+    set -l forward_args $argv[2..-1]
+    set -l repo ""
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
+        if test -n "$cand" -a -f "$cand/library/hypervisor.sh"
+            set repo "$cand"
+            break
+        end
+    end
+    if test -z "$repo"
+        _ui_err "Módulo library/hypervisor.sh não encontrado."
+        return 1
+    end
+
+    set -l runner ""
+    for candidate_shell in zsh bash sh
+        if type -q $candidate_shell
+            set runner $candidate_shell
+            break
+        end
+    end
+    if test -z "$runner"
+        _ui_err "Nenhum shell POSIX (zsh/bash/sh) disponível para executar $entry_func."
+        return 1
+    end
+
+    command $runner -c '
+        _repo="$1"
+        _fn="$2"
+        shift 2
+        export SHELL_REPO_DIR="${_repo}"
+        [ -f "${_repo}/core/detect.sh" ] && . "${_repo}/core/detect.sh" 2> "/dev/null" || true
+        [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
+        [ -f "${_repo}/core/elevate.sh" ] && . "${_repo}/core/elevate.sh" 2> "/dev/null" || true
+        [ -f "${_repo}/target/freebsd/bhyve.sh" ] && [ "$(uname -s 2> "/dev/null")" = "FreeBSD" ] && . "${_repo}/target/freebsd/bhyve.sh" 2> "/dev/null" || true
+        . "${_repo}/library/hypervisor.sh"
+        "${_fn}" "$@"
+    ' _ "$repo" "$entry_func" $forward_args
+end
+
+function linux -d "Orquestrador da VM Linux (bare-metal)"; _hypervisor_posix_dispatch linux $argv; end
+function lx -d "Orquestrador da VM Linux (bare-metal)"; _hypervisor_posix_dispatch lx $argv; end
+function freebsd -d "Orquestrador da VM FreeBSD (bare-metal)"; _hypervisor_posix_dispatch freebsd $argv; end
+function fb -d "Orquestrador da VM FreeBSD (bare-metal)"; _hypervisor_posix_dispatch fb $argv; end
+function openbsd -d "Orquestrador da VM OpenBSD (bare-metal)"; _hypervisor_posix_dispatch openbsd $argv; end
+function ob -d "Orquestrador da VM OpenBSD (bare-metal)"; _hypervisor_posix_dispatch ob $argv; end
+function netbsd -d "Orquestrador da VM NetBSD (bare-metal)"; _hypervisor_posix_dispatch netbsd $argv; end
+function nb -d "Orquestrador da VM NetBSD (bare-metal)"; _hypervisor_posix_dispatch nb $argv; end
+function freebsd-container -d "Orquestrador de Jails FreeBSD (Bastille)"; _hypervisor_posix_dispatch freebsd-container $argv; end
+function fbc -d "Orquestrador de Jails FreeBSD (Bastille)"; _hypervisor_posix_dispatch fbc $argv; end
+function linux-container -d "Orquestrador de containers Linux (Incus)"; _hypervisor_posix_dispatch linux-container $argv; end
+function lxc -d "Orquestrador de containers Linux (Incus)"; _hypervisor_posix_dispatch lxc $argv; end
+function container -d "Despachante unificado de containers (Incus/Bastille)"; _hypervisor_posix_dispatch container $argv; end
+function cntr -d "Despachante unificado de containers (Incus/Bastille)"; _hypervisor_posix_dispatch cntr $argv; end

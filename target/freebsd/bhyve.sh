@@ -11,6 +11,10 @@ _bhyve_err() {
 }
 
 _bhyve_ensure_linux() {
+	if command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
+		_bhyve_err "Gerenciamento de VM Bhyve bloqueado: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
+		return 1
+	fi
 	local _bhyve_vm="${1}" _bhyve_ip="${2}" _bhyve_user="${3}"
 	local _probe _wait_count
 
@@ -151,6 +155,10 @@ _bhyve_cleanup_vars() {
 
 linux-host() {
 	[ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS SH_WORD_SPLIT 2> "/dev/null" || true
+	if command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
+		_bhyve_err "Comando 'linux-host' bloqueado: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
+		return 1
+	fi
 	_bhyve_skip_pwd=0
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
@@ -199,6 +207,10 @@ linux-host() {
 
 agy-bhyve() {
 	[ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS SH_WORD_SPLIT 2> "/dev/null" || true
+	if command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
+		_bhyve_err "Comando 'agy-bhyve' bloqueado: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
+		return 1
+	fi
 	if ! _bhyve_ssh_prepare; then
 		_bhyve_cleanup_vars
 		return 1

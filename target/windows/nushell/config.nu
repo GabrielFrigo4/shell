@@ -2710,4 +2710,20 @@ alias sw-wifi = net-switch wifi;
 alias use-auto = net-switch auto;
 alias sw-auto = net-switch auto;
 
+def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
+	let pw = (_win_pwsh)
+	let joined = ($args | each { |a| _ps_quote $a } | str join " ")
+	let boot = "if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Invoke-GuestVm -ErrorAction SilentlyContinue) -and $env:SHELL_REPO_DIR -and (Test-Path -LiteralPath (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1'))) { . (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1') }"
+	^$pw -NoProfile -ExecutionPolicy Bypass -Command $"($boot); Invoke-GuestVm ($guest) ($joined)"
+}
+
+def --wrapped linux [...args: string] { _win_vm_dispatch "lx" ...$args }
+def --wrapped lx [...args: string] { _win_vm_dispatch "lx" ...$args }
+def --wrapped freebsd [...args: string] { _win_vm_dispatch "fb" ...$args }
+def --wrapped fb [...args: string] { _win_vm_dispatch "fb" ...$args }
+def --wrapped openbsd [...args: string] { _win_vm_dispatch "ob" ...$args }
+def --wrapped ob [...args: string] { _win_vm_dispatch "ob" ...$args }
+def --wrapped netbsd [...args: string] { _win_vm_dispatch "nb" ...$args }
+def --wrapped nb [...args: string] { _win_vm_dispatch "nb" ...$args }
+
 # EOF

@@ -11,7 +11,7 @@
 ### --------------------------------
 _SHELL_CACHE_DIR="${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-${USERNAME:-${LOGNAME:-$(id -un 2> "/dev/null" || echo "user")}}}"
 _SHELL_CACHE_FILE="${_SHELL_CACHE_DIR}/cache.env"
-_SHELL_CACHE_SCHEMA="2"
+_SHELL_CACHE_SCHEMA="3"
 
 [ -f "${_SHELL_CACHE_FILE}" ] && . "${_SHELL_CACHE_FILE}" 2> "/dev/null"
 if [ -d "${_SHELL_CACHE_DIR}" ] && [ "${_DETECTED_CACHE_SCHEMA:-}" != "${_SHELL_CACHE_SCHEMA}" ]; then
@@ -23,7 +23,7 @@ if [ -d "${_SHELL_CACHE_DIR}" ] && [ "${_DETECTED_CACHE_SCHEMA:-}" != "${_SHELL_
 		_DETECTED_BAT _DETECTED_RG _DETECTED_FD _DETECTED_DUST \
 		_DETECTED_PROCS _DETECTED_BOTTOM _DETECTED_ZOXIDE \
 		_DETECTED_CURSOR_THEME _DETECTED_CURSOR_SIZE _DETECTED_ESCALATOR \
-		_DETECTED_KERNEL_RELEASE _DETECTED_CACHE_SCHEMA 2> "/dev/null" || true
+		_DETECTED_KERNEL_RELEASE _DETECTED_VIRT_ENV _DETECTED_CACHE_SCHEMA 2> "/dev/null" || true
 fi
 
 if [ -z "${_DETECTED_SHELL:-}" ]; then
@@ -64,6 +64,7 @@ _cache_write() {
 		distro_version)    _var_name="_DETECTED_DISTRO_VERSION" ;;
 		nt_version)        _var_name="_DETECTED_NT_VERSION" ;;
 		kernel_release)    _var_name="_DETECTED_KERNEL_RELEASE" ;;
+		virt_env)          _var_name="_DETECTED_VIRT_ENV" ;;
 		escalator)         _var_name="_DETECTED_ESCALATOR" ;;
 		desktop_env)       _var_name="_DETECTED_DESKTOP_ENV" ;;
 		color_scheme)      _var_name="_DETECTED_COLOR_SCHEME" ;;
@@ -124,7 +125,7 @@ _cache_clean() {
 		_DETECTED_BAT _DETECTED_RG _DETECTED_FD _DETECTED_DUST \
 		_DETECTED_PROCS _DETECTED_BOTTOM _DETECTED_ZOXIDE \
 		_DETECTED_CURSOR_THEME _DETECTED_CURSOR_SIZE _DETECTED_ESCALATOR \
-		_DETECTED_KERNEL_RELEASE _DETECTED_CACHE_SCHEMA _IS_RAW_TTY_CACHED \
+		_DETECTED_KERNEL_RELEASE _DETECTED_VIRT_ENV _DETECTED_CACHE_SCHEMA _IS_RAW_TTY_CACHED \
 		_SHELL_TARGET_ENV_LOADED _SHELL_CONTEXT_LOADED 2> "/dev/null" || true
 }
 
@@ -170,6 +171,120 @@ _is_wsl() {
 		esac
 	fi
 	return 1
+}
+
+### --------------------------------
+### VIRTUALIZATION & CONTAINERS
+### --------------------------------
+_is_container() {
+	[ "${SHELL_CONTEXT:-}" = "container" ] && return 0
+	if [ -f "/.dockerenv" ] || [ -f "/run/.containerenv" ] || [ -f "/run/host/container-manager" ] || [ -n "${container:-}" ]; then
+		return 0
+	fi
+	case "$(_detect_os)" in
+		freebsd)
+			[ "$(command sysctl -n security.jail.jailed 2> "/dev/null" || echo 0)" = "1" ] && return 0
+			;;
+		linux)
+			if [ -r "/proc/1/cgroup" ] && command grep -Eq '(docker|kubepods|lxc|podman|containerd|libpod)' "/proc/1/cgroup" 2> "/dev/null"; then
+				return 0
+			fi
+			if command -v systemd-detect-virt > "/dev/null" 2>&1 && command systemd-detect-virt -c > "/dev/null" 2>&1; then
+				return 0
+			fi
+			;;
+		illumos)
+			if command -v zonename > "/dev/null" 2>&1 && [ "$(command zonename 2> "/dev/null" || echo global)" != "global" ]; then
+				return 0
+			fi
+			;;
+	esac
+	return 1
+}
+
+_is_vm() {
+	local _os="$(_detect_os)"
+	local _dmi="" _f="" _v=""
+	case "${_os}" in
+		freebsd)
+			case "$(command sysctl -n kern.vm_guest 2> "/dev/null" || echo none)" in
+				""|none) return 1 ;;
+				*) return 0 ;;
+			esac
+			;;
+		macos)
+			[ "$(command sysctl -n kern.hv_vmm_present 2> "/dev/null" || echo 0)" = "1" ] && return 0
+			return 1
+			;;
+		linux)
+			if command -v systemd-detect-virt > "/dev/null" 2>&1 && command systemd-detect-virt -v > "/dev/null" 2>&1; then
+				return 0
+			fi
+			for _f in /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/bios_vendor; do
+				[ -r "${_f}" ] || continue
+				read -r _v < "${_f}" 2> "/dev/null" || _v=""
+				_dmi="${_dmi} ${_v}"
+			done
+			case "${_dmi}" in
+				*BHYVE*|*bhyve*|*QEMU*|*KVM*|*VirtualBox*|*VMware*|*Hyper-V*|*"Virtual Machine"*|*OpenBSD*|*VMM*|*Xen*|*Bochs*|*Parallels*)
+					return 0
+					;;
+			esac
+			if [ -r "/proc/cpuinfo" ] && command grep -qw "hypervisor" "/proc/cpuinfo" 2> "/dev/null"; then
+				return 0
+			fi
+			;;
+		openbsd)
+			_dmi="$(command sysctl -n hw.vendor hw.product 2> "/dev/null" || true)"
+			case "${_dmi}" in
+				*QEMU*|*BHYVE*|*bhyve*|*KVM*|*VMware*|*VirtualBox*|*Hyper-V*|*OpenBSD*|*VMM*|*Xen*|*Bochs*) return 0 ;;
+			esac
+			;;
+		netbsd)
+			_dmi="$(command sysctl -n machdep.hypervisor machdep.dmi.system-vendor machdep.dmi.system-product 2> "/dev/null" || true)"
+			case "${_dmi}" in
+				*QEMU*|*BHYVE*|*bhyve*|*KVM*|*NVMM*|*VMware*|*VirtualBox*|*Hyper-V*|*Xen*|*Bochs*) return 0 ;;
+			esac
+			;;
+		windows)
+			_v="$(command tr -cd '[:print:]' < "/proc/registry/HKEY_LOCAL_MACHINE/HARDWARE/DESCRIPTION/System/BIOS/SystemProductName" 2> "/dev/null" || true)"
+			_dmi="${_dmi} ${_v}"
+			_v="$(command tr -cd '[:print:]' < "/proc/registry/HKEY_LOCAL_MACHINE/HARDWARE/DESCRIPTION/System/BIOS/SystemManufacturer" 2> "/dev/null" || true)"
+			_dmi="${_dmi} ${_v}"
+			case "${_dmi}" in
+				*QEMU*|*BHYVE*|*bhyve*|*KVM*|*VMware*|*VirtualBox*|*"Virtual Machine"*|*Xen*|*Bochs*) return 0 ;;
+			esac
+			;;
+	esac
+	return 1
+}
+
+_detect_virt_env() {
+	if [ -n "${SHELL_VIRT_ENV_OVERRIDE:-}" ]; then
+		echo "${SHELL_VIRT_ENV_OVERRIDE}"
+		return 0
+	fi
+	[ -n "${_DETECTED_VIRT_ENV+x}" ] && echo "${_DETECTED_VIRT_ENV}" && return 0
+	if [ -f "${_SHELL_CACHE_DIR}/virt_env" ]; then
+		_DETECTED_VIRT_ENV="$(_cache_read "virt_env")"
+		echo "${_DETECTED_VIRT_ENV}"
+		return 0
+	fi
+	if _is_wsl; then
+		_DETECTED_VIRT_ENV="wsl"
+	elif _is_container; then
+		_DETECTED_VIRT_ENV="container"
+	elif _is_vm; then
+		_DETECTED_VIRT_ENV="vm"
+	else
+		_DETECTED_VIRT_ENV="bare-metal"
+	fi
+	_cache_write "virt_env" "${_DETECTED_VIRT_ENV}"
+	echo "${_DETECTED_VIRT_ENV}"
+}
+
+_is_bare_metal() {
+	[ "$(_detect_virt_env)" = "bare-metal" ]
 }
 
 ### --------------------------------

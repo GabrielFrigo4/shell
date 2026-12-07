@@ -343,6 +343,14 @@ doskey agyra=agy -c --dangerously-skip-permissions $*
 doskey agyrd=agy -c --dangerously-skip-permissions $*
 doskey agy-return-auto=agy -c --dangerously-skip-permissions $*
 doskey agy-return-danger=agy -c --dangerously-skip-permissions $*
+doskey linux=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm lx $*"
+doskey lx=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm lx $*"
+doskey freebsd=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm fb $*"
+doskey fb=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm fb $*"
+doskey openbsd=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm ob $*"
+doskey ob=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm ob $*"
+doskey netbsd=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm nb $*"
+doskey nb=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm nb $*"
 
 set "_SHELL_CMD_PROFILE_ACTIVE="
 exit /b 0

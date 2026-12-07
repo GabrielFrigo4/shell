@@ -4223,3 +4223,117 @@ function agyra { agy -c --dangerously-skip-permissions @args }
 function agyrd { agy -c --dangerously-skip-permissions @args }
 function agy-return-auto { agy -c --dangerously-skip-permissions @args }
 function agy-return-danger { agy -c --dangerously-skip-permissions @args }
+
+### ================================
+### HYPERVISOR GUEST ORCHESTRATORS
+### ================================
+
+function _Get-VirtEnv {
+	if ($env:SHELL_VIRT_ENV_OVERRIDE) { return $env:SHELL_VIRT_ENV_OVERRIDE }
+	try {
+		$cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction SilentlyContinue
+		$mfg = "$($cs.Manufacturer) $($cs.Model)"
+		if ($mfg -match 'QEMU|BHYVE|KVM|VMware|VirtualBox|Virtual Machine|Xen|Bochs') {
+			return "vm"
+		}
+	} catch {}
+	return "bare-metal"
+}
+
+function _Resolve-HyperVScript {
+	$candidates = @(
+		$(if ($env:SETUP_DIR) { Join-Path $env:SETUP_DIR "common\vm\backend-hyperv.ps1" }),
+		(Join-Path $HOME ".local\share\setup\common\vm\backend-hyperv.ps1"),
+		(Join-Path $HOME "Workspace\Environment\Setup\common\vm\backend-hyperv.ps1"),
+		(Join-Path $HOME ".config\setup\common\vm\backend-hyperv.ps1")
+	)
+	if ($MsysHome) {
+		$candidates += (Join-Path $MsysHome ".local\share\setup\common\vm\backend-hyperv.ps1")
+	}
+	return ($candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1)
+}
+
+function Invoke-GuestVm {
+	param(
+		[Parameter(Mandatory=$true)][string]$GuestId,
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest
+	)
+	$action = if ($Rest -and $Rest.Count -gt 0) { $Rest[0] } else { "" }
+	if ($action -in @("-h", "--help", "help")) {
+		Write-Output "Uso: $GuestId [create|bootstrap|destroy|start|stop|restart|status|console|ip|snapshot|ssh|<cmd...>] (Windows Hyper-V, bare-metal)"
+		return
+	}
+	$virtEnv = _Get-VirtEnv
+	if ($virtEnv -ne "bare-metal") {
+		_ui_err "Operação '$GuestId' bloqueada: ambiente '$virtEnv' detectado (gerenciamento de VMs exige host bare-metal)."
+		$global:LASTEXITCODE = 1
+		return
+	}
+	$vmMap = @{
+		"lx" = @{ Name = $(if ($env:LINUX_VM_NAME) { $env:LINUX_VM_NAME } else { "debian" }); User = $(if ($env:LINUX_HOST_USER) { $env:LINUX_HOST_USER } else { $env:USERNAME }); Ip = $env:LINUX_HOST_IP }
+		"fb" = @{ Name = $(if ($env:FREEBSD_VM_NAME) { $env:FREEBSD_VM_NAME } else { "FreeBSD" }); User = $(if ($env:FREEBSD_HOST_USER) { $env:FREEBSD_HOST_USER } else { "freebsd" }); Ip = $env:FREEBSD_HOST_IP }
+		"ob" = @{ Name = $(if ($env:OPENBSD_VM_NAME) { $env:OPENBSD_VM_NAME } else { "OpenBSD" }); User = $(if ($env:OPENBSD_HOST_USER) { $env:OPENBSD_HOST_USER } else { "openbsd" }); Ip = $env:OPENBSD_HOST_IP }
+		"nb" = @{ Name = $(if ($env:NETBSD_VM_NAME) { $env:NETBSD_VM_NAME } else { "NetBSD" }); User = $(if ($env:NETBSD_HOST_USER) { $env:NETBSD_HOST_USER } else { "netbsd" }); Ip = $env:NETBSD_HOST_IP }
+	}
+	$meta = $vmMap[$GuestId]
+	if (-not $meta) { _ui_err "Guest desconhecido: $GuestId"; return }
+	$extra = if ($Rest -and $Rest.Count -gt 1) { @($Rest[1..($Rest.Count - 1)]) } else { @() }
+
+	if ($action -eq "create" -or $action -eq "init" -or $action -eq "bootstrap") {
+		$sh = Get-Msys2Shell
+		if (-not $sh) { _ui_err "MSYS2/POSIX shell necessário para $action."; $global:LASTEXITCODE = 1; return }
+		$setupScript = if ($action -eq "bootstrap") { "bootstrap.sh" } else { "vm-create.sh" }
+		$argStr = ($extra | ForEach-Object { "'$($_ -replace "'", "'\''")'" }) -join " "
+		if ($action -eq "bootstrap") {
+			$ipVal = if ($meta.Ip) { $meta.Ip } else { "" }
+			& $sh -lc "SETUP_DIR='${env:SETUP_DIR}'; [ -z `"`$SETUP_DIR`" ] && SETUP_DIR=`"`$HOME/.local/share/setup`"; sh `"`$SETUP_DIR/common/vm/$setupScript`" '$GuestId' '$($meta.User)' '$ipVal' $argStr"
+		} else {
+			& $sh -lc "SETUP_DIR='${env:SETUP_DIR}'; [ -z `"`$SETUP_DIR`" ] && SETUP_DIR=`"`$HOME/.local/share/setup`"; sh `"`$SETUP_DIR/common/vm/$setupScript`" '$GuestId' --name '$($meta.Name)' $argStr"
+		}
+		return
+	}
+
+	$hvScript = _Resolve-HyperVScript
+	if (-not $hvScript) { _ui_err "Script Setup\common\vm\backend-hyperv.ps1 não encontrado."; $global:LASTEXITCODE = 1; return }
+
+	switch ($action) {
+		{ $_ -in @("--start", "-s", "start", "up") }      { & $hvScript start $meta.Name; return }
+		{ $_ -in @("--stop", "--close", "-c", "-k", "stop", "down", "poweroff") } { & $hvScript stop $meta.Name; return }
+		{ $_ -in @("--restart", "-r", "restart", "reboot") } { & $hvScript restart $meta.Name; return }
+		{ $_ -in @("--status", "--list", "-l", "status", "list", "info") } { & $hvScript status $meta.Name; return }
+		{ $_ -in @("--console", "console") }              { & $hvScript console $meta.Name; return }
+		{ $_ -in @("destroy", "rm", "delete") }           { & $hvScript destroy $meta.Name @extra; return }
+		{ $_ -in @("snapshot", "snap") }                  { & $hvScript snapshot $meta.Name @extra; return }
+		"ip"                                              { & $hvScript ip $meta.Name; return }
+		"ssh" {
+			$null = & $hvScript ensure $meta.Name
+			$ip = if ($meta.Ip) { $meta.Ip } else { (& $hvScript ip $meta.Name | Select-Object -First 1) }
+			if (-not $ip) { _ui_err "IP não resolvido para $($meta.Name)."; $global:LASTEXITCODE = 1; return }
+			ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$($meta.User)@$ip" @extra
+			return
+		}
+		"" {
+			$null = & $hvScript ensure $meta.Name
+			$ip = if ($meta.Ip) { $meta.Ip } else { (& $hvScript ip $meta.Name | Select-Object -First 1) }
+			if (-not $ip) { _ui_err "IP não resolvido para $($meta.Name)."; $global:LASTEXITCODE = 1; return }
+			ssh -t -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$($meta.User)@$ip"
+			return
+		}
+		default {
+			$null = & $hvScript ensure $meta.Name
+			$ip = if ($meta.Ip) { $meta.Ip } else { (& $hvScript ip $meta.Name | Select-Object -First 1) }
+			if (-not $ip) { _ui_err "IP não resolvido para $($meta.Name)."; $global:LASTEXITCODE = 1; return }
+			ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$($meta.User)@$ip" @Rest
+			return
+		}
+	}
+}
+
+function linux { Invoke-GuestVm "lx" @args }
+function lx { Invoke-GuestVm "lx" @args }
+function freebsd { Invoke-GuestVm "fb" @args }
+function fb { Invoke-GuestVm "fb" @args }
+function openbsd { Invoke-GuestVm "ob" @args }
+function ob { Invoke-GuestVm "ob" @args }
+function netbsd { Invoke-GuestVm "nb" @args }
+function nb { Invoke-GuestVm "nb" @args }

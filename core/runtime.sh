@@ -288,8 +288,8 @@ _runtime_exec_container() {
 	local _os="${_RT_OS:-$(_runtime_get_os)}"
 	case "${_os}" in
 		freebsd)
-			if command -v bastille > "/dev/null" 2>&1 && command -v freebsd > "/dev/null" 2>&1; then
-				freebsd "$@"
+			if command -v bastille > "/dev/null" 2>&1 && command -v freebsd-container > "/dev/null" 2>&1; then
+				freebsd-container "$@"
 			elif command -v jexec > "/dev/null" 2>&1; then
 				_as_root jexec "${FREEBSD_JAIL_NAME:-freebsd}" "$@"
 			elif command -v podman > "/dev/null" 2>&1; then
@@ -300,8 +300,8 @@ _runtime_exec_container() {
 			fi
 			;;
 		linux)
-			if command -v incus > "/dev/null" 2>&1 && command -v linux > "/dev/null" 2>&1; then
-				linux "$@"
+			if command -v incus > "/dev/null" 2>&1 && command -v linux-container > "/dev/null" 2>&1; then
+				linux-container "$@"
 			elif command -v podman > "/dev/null" 2>&1; then
 				_runtime_exec_podman "$@"
 			elif command -v docker > "/dev/null" 2>&1; then
@@ -391,6 +391,10 @@ _runtime_exec_vz() {
 }
 
 _runtime_exec_vm() {
+	if command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
+		_runtime_msg_err "Execução em VM bloqueada: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
+		return 1
+	fi
 	local _os="${_RT_OS:-$(_runtime_get_os)}"
 	case "${_os}" in
 		freebsd|illumos) _runtime_exec_bhyve "$@" ;;
@@ -579,6 +583,10 @@ _runtime_agy_target_label() {
 			esac
 			;;
 		vm)
+			if command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
+				_runtime_msg_err "Despacho VM bloqueado: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
+				return 1
+			fi
 			case "${_RT_OS}" in
 				freebsd)        printf '%s\n' "agy-bhyve (agy-lx)" ;;
 				linux)          printf '%s\n' "agy-kvm" ;;
@@ -638,6 +646,11 @@ runtime() {
 
 	if ! _runtime_resolve "${_sub}"; then
 		_runtime_msg_err "Modo de runtime inválido '${_sub}'. Use 'auto', 'native', 'compat', 'container' ou 'vm'."
+		return 1
+	fi
+
+	if [ "${_RT_TIER}" = "vm" ] && command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
+		_runtime_msg_err "Modo 'vm' bloqueado: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
 		return 1
 	fi
 
@@ -717,6 +730,10 @@ eval 'agy() {
 			agy-container "$@"
 			;;
 		vm)
+			if command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
+				_runtime_msg_err "Despacho VM bloqueado: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
+				return 1
+			fi
 			case "${_RT_OS}" in
 				freebsd)
 					if command -v agy-bhyve > "/dev/null" 2>&1; then
