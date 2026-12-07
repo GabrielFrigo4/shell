@@ -107,7 +107,7 @@ jobs:
                       ### --------------------------------
                       ### DEPENDENCIES
                       ### --------------------------------
-                      pkg install -y zsh bash python3 gmake
+                      pkg install -y zsh bash python3 gmake git
 
                       ### --------------------------------
                       ### RUN SHELL TESTS & INSTALLER
@@ -168,7 +168,7 @@ jobs:
               with:
                   msystem: UCRT64
                   update: true
-                  install: zsh bash python lua make
+                  install: zsh bash python lua make git
 
             - name: Test in MSYS2 Shell (Zsh, Bash & test/ Suites)
               shell: msys2 {0}
@@ -398,20 +398,23 @@ jobs:
                       ### --------------------------------
                       ### DEPENDENCIES
                       ### --------------------------------
+                      _arch="$(uname -m)"
+                      _rel="$(uname -r | cut -d. -f1,2)"
+                      export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/${_arch}/${_rel}/All;https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/${_arch}/11.0/All;https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/${_arch}/10.0/All"
                       _pkgs=""
                       command -v zsh > "/dev/null" 2>&1 || _pkgs="${_pkgs} zsh"
                       command -v bash > "/dev/null" 2>&1 || _pkgs="${_pkgs} bash"
+                      command -v git > "/dev/null" 2>&1 || _pkgs="${_pkgs} git-base"
                       if ! command -v python3 > "/dev/null" 2>&1 && [ ! -x "/usr/pkg/bin/python3.12" ]; then
                         _pkgs="${_pkgs} python312"
                       fi
-                      if [ -n "${_pkgs}" ]; then
+                      for _p in ${_pkgs}; do
                         if command -v pkg_add > "/dev/null" 2>&1; then
-                          pkg_add -u ${_pkgs} || pkg_add -I ${_pkgs} || pkg_add ${_pkgs} || true
+                          pkg_add -u "${_p}" || pkg_add -I "${_p}" || pkg_add "${_p}" || true
                         elif command -v pkgin > "/dev/null" 2>&1; then
-                          pkgin -y update || true
-                          pkgin -y install ${_pkgs}
+                          pkgin -y install "${_p}" || true
                         fi
-                      fi
+                      done
 
                       if [ -x "/usr/pkg/bin/python3.12" ] && [ ! -x "/usr/pkg/bin/python3" ]; then
                         ln -sf /usr/pkg/bin/python3.12 /usr/pkg/bin/python3
