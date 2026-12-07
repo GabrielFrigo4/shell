@@ -439,8 +439,8 @@ fish_bin = resolve_shell("fish")
 
 for shell_bin, targets in ((bash_bin, bash_targets), (zsh_bin, zsh_targets), (sh_bin, sh_targets), (ksh_bin, ksh_targets), (fish_bin, fish_targets)):
     if shell_bin and targets:
-        for i in range(0, len(targets), 100):
-            r = subprocess.run([shell_bin, "-n", *targets[i:i + 100]])
+        for p in targets:
+            r = subprocess.run([shell_bin, "-n", p])
             if r.returncode != 0:
                 sys.exit(r.returncode)
 

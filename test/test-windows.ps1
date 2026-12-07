@@ -1,0 +1,114 @@
+$ErrorActionPreference = "Stop"
+
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).ProviderPath
+$env:SHELL_REPO_DIR = $repoRoot
+
+$profilePath = Join-Path $repoRoot "target\windows\powershell\profile.ps1"
+$msProfilePath = Join-Path $repoRoot "target\windows\powershell\Microsoft.PowerShell_profile.ps1"
+
+foreach ($f in @($profilePath, $msProfilePath)) {
+	$tokens = $null
+	$parseErrors = $null
+	[System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$tokens, [ref]$parseErrors) | Out-Null
+	if ($parseErrors -and $parseErrors.Count -gt 0) {
+		$parseErrors | ForEach-Object { [Console]::Error.WriteLine($_.Message) }
+		exit 1
+	}
+}
+
+. $profilePath
+. $msProfilePath
+
+function Assert-True([bool]$Cond, [string]$Msg) {
+	if (-not $Cond) {
+		throw "PowerShell assertion failed: $Msg"
+	}
+}
+
+$tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("shell_ps_test_" + [System.Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
+
+try {
+	$msysDirect = Join-Path $tmpRoot "msys_direct"
+	New-Item -ItemType Directory -Path (Join-Path $msysDirect ".local") -Force | Out-Null
+	$oldMsys2Home = $env:MSYS2_HOME
+	$oldMsysUser = $env:MSYS2_USER
+	try {
+		$env:MSYS2_HOME = $msysDirect
+		Assert-True ((Get-Msys2UserHome) -eq $msysDirect) "MSYS2_HOME with .local should resolve directly"
+
+		$msysParent = Join-Path $tmpRoot "msys_parent"
+		$msysSubUser = Join-Path $msysParent "testuser"
+		New-Item -ItemType Directory -Path $msysSubUser -Force | Out-Null
+		$env:MSYS2_HOME = $msysParent
+		$env:MSYS2_USER = "testuser"
+		Assert-True ((Get-Msys2UserHome) -eq $msysSubUser) "MSYS2_HOME parent dir should resolve user subdir"
+	} finally {
+		$env:MSYS2_HOME = $oldMsys2Home
+		$env:MSYS2_USER = $oldMsysUser
+	}
+
+	$oldStyle = $env:PROMPT_STYLE
+	try {
+		foreach ($st in @("multi", "multi-mini", "single", "single-mini")) {
+			$env:PROMPT_STYLE = $st
+			$p = prompt
+			Assert-True (-not [string]::IsNullOrWhiteSpace($p)) "prompt for style $st must not be empty"
+		}
+		Push-Location "C:\"
+		try {
+			$env:PROMPT_STYLE = "single-mini"
+			$rootPrompt = prompt
+			Assert-True ($rootPrompt -match 'C:\\') "drive root C:\ must not collapse to empty basename"
+		} finally {
+			Pop-Location
+		}
+	} finally {
+		$env:PROMPT_STYLE = $oldStyle
+	}
+
+	$gitRepo = Join-Path $tmpRoot "git_detached"
+	New-Item -ItemType Directory -Path $gitRepo -Force | Out-Null
+	git -C $gitRepo init -q
+	git -C $gitRepo config user.name "Test"
+	git -C $gitRepo config user.email "test@example.com"
+	Set-Content -Path (Join-Path $gitRepo "a.txt") -Value "hi" -Encoding UTF8
+	git -C $gitRepo add a.txt
+	git -C $gitRepo commit -q -m "init"
+	git -C $gitRepo checkout -q --detach HEAD
+	Push-Location $gitRepo
+	try {
+		$detachedPrompt = prompt
+		Assert-True ($detachedPrompt -match 'HEAD@') "detached HEAD must render HEAD@<sha> in prompt"
+	} finally {
+		Pop-Location
+	}
+
+	$plain = Join-Path $tmpRoot "plain_proj"
+	New-Item -ItemType Directory -Path (Join-Path $plain "src"), (Join-Path $plain "node_modules/pkg"), (Join-Path $plain "pasta com espaco") -Force | Out-Null
+	Set-Content -Path (Join-Path $plain "src\main.ps1") -Value "Write-Output ok" -Encoding UTF8
+	Set-Content -Path (Join-Path $plain "pasta com espaco\acao.txt") -Value "acao" -Encoding UTF8
+	Set-Content -Path (Join-Path $plain "node_modules\pkg\index.js") -Value "junk" -Encoding UTF8
+
+	$zipOut = Join-Path $plain "self.zip"
+	mkzip -q -o $zipOut $plain
+	Assert-True ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $zipOut)) "mkzip must succeed"
+
+	$extDir = Join-Path $tmpRoot "out_zip"
+	extract -q -C $extDir $zipOut
+	Assert-True ($LASTEXITCODE -eq 0) "extract must succeed"
+	Assert-True (Test-Path -LiteralPath (Join-Path $extDir "plain_proj\pasta com espaco\acao.txt")) "extracted spaced file must exist"
+	Assert-True (-not (Test-Path -LiteralPath (Join-Path $extDir "plain_proj\node_modules"))) "node_modules must be excluded"
+
+	$ErrorActionPreference = "Continue"
+	mkzip -f formato_invalido -q $plain 2>$null
+	Assert-True ($LASTEXITCODE -ne 0) "invalid format must fail non-zero"
+	extract -q (Join-Path $tmpRoot "missing.zip") 2>$null
+	Assert-True ($LASTEXITCODE -ne 0) "missing archive must fail non-zero"
+	$global:LASTEXITCODE = 0
+} finally {
+	Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Output "OK: test-windows.ps1"
+exit 0

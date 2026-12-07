@@ -1,0 +1,38 @@
+source ../target/windows/nushell/env.nu
+source ../target/windows/nushell/config.nu
+
+def assert-true [cond: bool, msg: string] {
+	if not $cond {
+		error make { msg: $"Nu assertion failed: ($msg)" }
+	}
+}
+
+assert-true (($env.EMACS_SERVER_FILE? | default "" | is-not-empty)) "EMACS_SERVER_FILE must be set by env.nu"
+
+with-env { PROMPT_STYLE: "multi" } {
+	assert-true ((create_left_prompt) | str contains "nu") "multi prompt must render nu"
+}
+with-env { PROMPT_STYLE: "multi-mini" } {
+	assert-true ((create_left_prompt) | str starts-with "\n") "multi-mini must open with newline"
+}
+with-env { PROMPT_STYLE: "single" } {
+	assert-true ((create_left_prompt) | str contains "nu") "single prompt must render nu"
+}
+with-env { PROMPT_STYLE: "single-mini" } {
+	assert-true ((create_left_prompt) | str contains "nu") "single-mini prompt must render nu"
+}
+
+let tmp = (mktemp -d)
+let locked_f = ($tmp | path join "locked.env")
+let plain_f = ($tmp | path join "plain.env")
+
+0x[00 47 49 54 43 52 59 50 54 00 01 02] | save -f --raw $locked_f
+"FOO=bar\n" | save -f --raw $plain_f
+
+assert-true (_is_gitcrypt_locked $locked_f) "_is_gitcrypt_locked must detect GITCRYPT header bytes"
+assert-true (not (_is_gitcrypt_locked $plain_f)) "_is_gitcrypt_locked must not flag plaintext file"
+
+mkzip -h | ignore
+
+rm -rf $tmp
+print "OK: test-windows-nu.nu"

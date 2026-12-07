@@ -107,11 +107,12 @@ jobs:
                       ### --------------------------------
                       ### DEPENDENCIES
                       ### --------------------------------
-                      pkg install -y zsh bash python3
+                      pkg install -y zsh bash python3 gmake
 
                       ### --------------------------------
-                      ### RUN UNIVERSAL SHELL INSTALLER
+                      ### RUN SHELL TESTS & INSTALLER
                       ### --------------------------------
+                      gmake test
                       ./install.sh --pure
 
                       ### --------------------------------
@@ -167,9 +168,9 @@ jobs:
               with:
                   msystem: UCRT64
                   update: true
-                  install: zsh bash python
+                  install: zsh bash python lua make
 
-            - name: Test in MSYS2 Shell (Zsh & Bash)
+            - name: Test in MSYS2 Shell (Zsh, Bash & test/ Suites)
               shell: msys2 {0}
               run: |
                   ### ================================
@@ -179,6 +180,16 @@ jobs:
                   OS=$(_detect_os)
                   echo "Detected OS: ${OS}"
                   [ "${OS}" = "windows" ] || { echo "Expected windows, got ${OS}"; exit 1; }
+
+                  ### --------------------------------
+                  ### LUAC & MODULAR SHELL TESTS
+                  ### --------------------------------
+                  luac -p target/windows/cmd/profile.lua
+                  for _t_sh in sh bash zsh; do
+                    for _tf in test/test-*.sh; do
+                      "${_t_sh}" "${_tf}" || exit 1
+                    done
+                  done
 
                   ### --------------------------------
                   ### RUN UNIVERSAL SHELL INSTALLER
@@ -208,74 +219,23 @@ jobs:
                   ### --------------------------------
                   ./benchmark.sh
 
-            - name: Test in PowerShell (Syntax & E2E Archive Suite)
+            - name: Test in PowerShell 7 & Windows PowerShell (Syntax & E2E Suite)
               shell: pwsh
               run: |
                   $ErrorActionPreference = "Stop"
-                  $env:SHELL_REPO_DIR = (Get-Location).ProviderPath
-                  $tokens = $null
-                  $parseErrors = $null
-                  $profilePath = Join-Path $env:SHELL_REPO_DIR "target/windows/powershell/profile.ps1"
-                  [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$tokens, [ref]$parseErrors) | Out-Null
-                  if ($parseErrors -and $parseErrors.Count -gt 0) {
-                      $parseErrors | ForEach-Object { Write-Error $_.Message }
-                      exit 1
-                  }
-
-                  . $profilePath
-
-                  $tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("shell_e2e_" + [System.Guid]::NewGuid().ToString("N"))
-                  New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
-                  try {
-                      $plain = Join-Path $tmpRoot "plain_proj"
-                      New-Item -ItemType Directory -Path (Join-Path $plain "src"), (Join-Path $plain "node_modules/pkg"), (Join-Path $plain "pasta com espaço") -Force | Out-Null
-                      Set-Content -Path (Join-Path $plain "src/main.ps1") -Value "Write-Output ok" -Encoding UTF8
-                      $utf8File = Join-Path $plain "pasta com espaço/ação_resumo.txt"
-                      Set-Content -Path $utf8File -Value "ação" -Encoding UTF8
-                      [System.IO.File]::SetLastWriteTimeUtc($utf8File, (New-Object System.DateTime(1975, 6, 1, 0, 0, 0, [System.DateTimeKind]::Utc)))
-                      Set-Content -Path (Join-Path $plain "node_modules/pkg/index.js") -Value "junk" -Encoding UTF8
-                      New-Item -ItemType Junction -Path (Join-Path $plain "loop_junction") -Target $plain | Out-Null
-
-                      $zipOut = Join-Path $plain "self.zip"
-                      mkzip -q -o $zipOut $plain
-                      if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $zipOut)) { exit 1 }
-
-                      $extDir = Join-Path $tmpRoot "out_zip"
-                      extract -q -C $extDir $zipOut
-                      if ($LASTEXITCODE -ne 0) { exit 1 }
-                      if (-not (Test-Path -LiteralPath (Join-Path $extDir "plain_proj/pasta com espaço/ação_resumo.txt"))) { exit 1 }
-                      if (Test-Path -LiteralPath (Join-Path $extDir "plain_proj/node_modules")) { exit 1 }
-                      if (Test-Path -LiteralPath (Join-Path $extDir "plain_proj/self.zip")) { exit 1 }
-
-                      $tgzOut = Join-Path $tmpRoot "plain.tar.gz"
-                      mktgz -q -o $tgzOut $plain
-                      if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tgzOut)) { exit 1 }
-                      $extTgz = Join-Path $tmpRoot "out_tgz"
-                      extract -q -C $extTgz $tgzOut
-                      if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $extTgz "plain_proj/src/main.ps1"))) { exit 1 }
-
-                      $ErrorActionPreference = "Continue"
-                      mkzip -f formato_invalido -q $plain 2>$null
-                      if ($LASTEXITCODE -eq 0) { Write-Error "Expected failure on invalid format"; exit 1 }
-                      extract -q (Join-Path $tmpRoot "missing.zip") 2>$null
-                      if ($LASTEXITCODE -eq 0) { Write-Error "Expected failure on missing archive"; exit 1 }
-                      $global:LASTEXITCODE = 0
-                  } finally {
-                      Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
-                  }
-                  exit 0
+                  pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                  powershell.exe -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
             - name: Test in CMD (Profile Bootstrap & Exit Propagation)
               shell: cmd
               run: |
-                  set "SHELL_REPO_DIR=%CD%"
-                  pwsh -NoProfile -ExecutionPolicy Bypass -Command "& { . '%SHELL_REPO_DIR%\target\windows\powershell\profile.ps1'; Invoke-MakeArchive -h > $null; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 } }"
+                  call test\test-windows-cmd.cmd
                   if errorlevel 1 exit /b 1
-                  pwsh -NoProfile -ExecutionPolicy Bypass -Command "& { . '%SHELL_REPO_DIR%\target\windows\powershell\profile.ps1'; Invoke-MakeArchive -f formato_invalido -q . 2>$null; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE } elseif (-not $?) { exit 1 } }"
-                  if not errorlevel 1 exit /b 1
                   exit /b 0
 
-            - name: Install & Test in Nushell (Syntax & E2E Archive Suite)
+            - name: Install & Test in Nushell (Syntax & E2E Suite)
               shell: pwsh
               run: |
                   $ErrorActionPreference = "Stop"
@@ -283,27 +243,8 @@ jobs:
                       choco install nushell -y --no-progress | Out-Null
                       $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
                   }
-                  $env:SHELL_REPO_DIR = (Get-Location).ProviderPath
-                  nu --commands "source target/windows/nushell/config.nu; mkzip -h | ignore"
-                  if ($LASTEXITCODE -ne 0) { exit 1 }
-
-                  $tmpNu = Join-Path ([System.IO.Path]::GetTempPath()) ("shell_nu_" + [System.Guid]::NewGuid().ToString("N"))
-                  New-Item -ItemType Directory -Path (Join-Path $tmpNu "proj/pasta com espaço") -Force | Out-Null
-                  Set-Content -Path (Join-Path $tmpNu "proj/pasta com espaço/ação.txt") -Value "nu-ok" -Encoding UTF8
-                  try {
-                      $zipNu = Join-Path $tmpNu "nu out.zip"
-                      $extNu = Join-Path $tmpNu "ext out"
-                      $projNu = Join-Path $tmpNu "proj"
-                      nu --commands "source target/windows/nushell/config.nu; mkzip -q -o '$zipNu' '$projNu'; extract -q -C '$extNu' '$zipNu'"
-                      if ($LASTEXITCODE -ne 0) { exit 1 }
-                      if (-not (Test-Path -LiteralPath (Join-Path $extNu "proj/pasta com espaço/ação.txt"))) { exit 1 }
-                      $ErrorActionPreference = "Continue"
-                      nu --commands "source target/windows/nushell/config.nu; mkzip -f formato_invalido -q '$projNu'" 2>$null
-                      if ($LASTEXITCODE -eq 0) { Write-Error "Expected non-zero exit code in Nushell"; exit 1 }
-                      $global:LASTEXITCODE = 0
-                  } finally {
-                      Remove-Item -LiteralPath $tmpNu -Recurse -Force -ErrorAction SilentlyContinue
-                  }
+                  nu test/test-windows-nu.nu
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                   exit 0
 
     macos:
@@ -328,8 +269,9 @@ jobs:
                   [ "${OS}" = "macos" ] || { echo "Expected macos, got ${OS}"; exit 1; }
 
                   ### --------------------------------
-                  ### RUN UNIVERSAL SHELL INSTALLER
+                  ### RUN SHELL TEST SUITE & INSTALLER
                   ### --------------------------------
+                  make test
                   ./install.sh --pure
 
                   ### --------------------------------
@@ -476,8 +418,15 @@ jobs:
                       fi
 
                       ### --------------------------------
-                      ### RUN UNIVERSAL SHELL INSTALLER
+                      ### RUN SHELL TESTS & INSTALLER
                       ### --------------------------------
+                      for _t_sh in sh bash zsh; do
+                        command -v "${_t_sh}" > "/dev/null" 2>&1 || continue
+                        "${_t_sh}" -c 'f-f() { :; }' 2> "/dev/null" || continue
+                        for _tf in test/test-*.sh; do
+                          "${_t_sh}" "${_tf}" || exit 1
+                        done
+                      done
                       ./install.sh --pure
 
                       ### --------------------------------

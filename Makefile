@@ -41,14 +41,14 @@ help:
 test:
 	echo "🧪 Validando sintaxe dos scripts do Shell..."
 	if command -v zsh > "/dev/null" 2>&1; then \
-		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/bash/*" -not -name "bash.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do zsh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/bash/*" ! -name "bash.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do zsh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 		zsh -n .scripts/emacs-client || exit 1; \
 	fi
 	if command -v bash > "/dev/null" 2>&1; then \
-		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do bash -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/zsh/*" ! -name "zsh.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do bash -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 		bash -n .scripts/emacs-client || exit 1; \
 	elif sh -c 'f-f() { :; }' 2> "/dev/null"; then \
-		find . -name "*.sh" -not -path "*/.git/*" -not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/zsh/*" -not -name "zsh.sh" -not -path "*/ksh/*" -not -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do sh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/zsh/*" ! -name "zsh.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do sh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 		sh -n .scripts/emacs-client || exit 1; \
 	fi
 	if command -v ksh > "/dev/null" 2>&1; then \
@@ -245,6 +245,26 @@ test:
 			[ "$${_net_rc}" -ne 0 ]; \
 			printf "%s\n" "$${_net_out}" | grep -q "WARN"'; \
 	fi
+	echo "🧪 Executando suítes modulares em test/ (multi-shell + Windows)..."
+	for _t_sh in sh bash zsh; do \
+		if command -v "$${_t_sh}" > "/dev/null" 2>&1; then \
+			if ! "$${_t_sh}" -c 'f-f() { :; }' 2> "/dev/null"; then continue; fi; \
+			for _tf in test/test-*.sh; do \
+				[ -f "$${_tf}" ] && "$${_t_sh}" "$${_tf}" || exit 1; \
+			done; \
+		fi; \
+	done
+	if command -v luac > "/dev/null" 2>&1 && [ -f target/windows/cmd/profile.lua ]; then \
+		luac -p target/windows/cmd/profile.lua || exit 1; \
+	fi
+	case "$$(uname -s 2> "/dev/null" || echo "")" in \
+		MINGW*|MSYS*|CYGWIN*) \
+			if command -v pwsh > "/dev/null" 2>&1; then pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1 || exit 1; fi; \
+			if command -v powershell > "/dev/null" 2>&1; then powershell -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1 || exit 1; fi; \
+			if command -v cmd.exe > "/dev/null" 2>&1; then MSYS2_ARG_CONV_EXCL="*" cmd.exe /c test\\test-windows-cmd.cmd || exit 1; fi; \
+			if command -v nu > "/dev/null" 2>&1; then nu test/test-windows-nu.nu || exit 1; fi; \
+			;; \
+	esac
 	echo "✅ Sintaxe e invariantes do Shell validadas com sucesso!"
 
 audit: test
@@ -255,13 +275,13 @@ format:
 	echo "🎨 Formatando arquivos com Prettier..."
 	if command -v prettier > "/dev/null" 2>&1; then \
 		find . -type f \( -name "*.md" -o -name "*.json" -o -name "*.jsonc" -o -name "*.yml" -o -name "*.yaml" -o -name "*.html" -o -name "*.css" \) \
-			-not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/.git/*" -not -path "*/.venv/*" -not -path "*/node_modules/*" \
-			-not -path "*/var/*" -not -path "*/tmp/*" -not -path "*/build/*" -not -path "*/dist/*" -not -path "*/.cache/*" \
+			! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/.git/*" ! -path "*/.venv/*" ! -path "*/node_modules/*" \
+			! -path "*/var/*" ! -path "*/tmp/*" ! -path "*/build/*" ! -path "*/dist/*" ! -path "*/.cache/*" \
 			-exec prettier --write {} + 2> "/dev/null" || true; \
 	elif command -v npx > "/dev/null" 2>&1; then \
 		find . -type f \( -name "*.md" -o -name "*.json" -o -name "*.jsonc" -o -name "*.yml" -o -name "*.yaml" -o -name "*.html" -o -name "*.css" \) \
-			-not -path "*/Open Source/*" -not -path "*/OSS/*" -not -path "*/.git/*" -not -path "*/.venv/*" -not -path "*/node_modules/*" \
-			-not -path "*/var/*" -not -path "*/tmp/*" -not -path "*/build/*" -not -path "*/dist/*" -not -path "*/.cache/*" \
+			! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/.git/*" ! -path "*/.venv/*" ! -path "*/node_modules/*" \
+			! -path "*/var/*" ! -path "*/tmp/*" ! -path "*/build/*" ! -path "*/dist/*" ! -path "*/.cache/*" \
 			-exec npx --yes prettier --write {} + 2> "/dev/null" || true; \
 	else \
 		echo "⚠️ Prettier não encontrado para formatação."; \
@@ -289,6 +309,6 @@ ci: test
 clean:
 	echo "🧹 Limpando artefatos temporários e caches do Shell..."
 	rm -rf .tmp/ *.tmp *.bak *.log
-	find . -type f \( -name "*.tmp" -o -name "*.bak" \) -not -path "*/.git/*" -exec rm -f {} + 2> "/dev/null" || true
-	find . -type d -name "__pycache__" -not -path "*/.git/*" -exec rm -rf {} + 2> "/dev/null" || true
+	find . -type f \( -name "*.tmp" -o -name "*.bak" \) ! -path "*/.git/*" -exec rm -f {} + 2> "/dev/null" || true
+	find . -type d -name "__pycache__" ! -path "*/.git/*" -exec rm -rf {} + 2> "/dev/null" || true
 	echo "✅ Workspace limpo!"
