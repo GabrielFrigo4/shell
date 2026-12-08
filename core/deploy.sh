@@ -92,6 +92,30 @@ _deploy_item() {
 	unset _had_msys _old_msys
 }
 
+_deploy_unblock_pwsh() {
+	_src_dir="$1"
+	_docs_dir="$2"
+	_pwsh_bin=""
+	if command -v pwsh > "/dev/null" 2>&1; then
+		_pwsh_bin="pwsh"
+	elif command -v powershell > "/dev/null" 2>&1; then
+		_pwsh_bin="powershell"
+	else
+		return 0
+	fi
+	if command -v cygpath > "/dev/null" 2>&1; then
+		_src_win="$(cygpath -w "${_src_dir}" 2> "/dev/null" || printf '%s' "${_src_dir}")"
+		_docs_win="$(cygpath -w "${_docs_dir}" 2> "/dev/null" || printf '%s' "${_docs_dir}")"
+	else
+		_src_win="${_src_dir}"
+		_docs_win="${_docs_dir}"
+	fi
+	_src_esc="$(printf '%s' "${_src_win}" | sed "s/'/''/g")"
+	_docs_esc="$(printf '%s' "${_docs_win}" | sed "s/'/''/g")"
+	"${_pwsh_bin}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { if ((Get-ExecutionPolicy -Scope CurrentUser -EA SilentlyContinue) -ne 'Bypass') { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy Bypass -Force -EA SilentlyContinue } } catch {}; foreach (\$d in @('${_src_esc}', (Join-Path '${_docs_esc}' 'PowerShell'), (Join-Path '${_docs_esc}' 'WindowsPowerShell'))) { if (\$d -and (Test-Path -LiteralPath \$d)) { Get-ChildItem -LiteralPath \$d -Filter '*.ps1' -EA SilentlyContinue | Unblock-File -EA SilentlyContinue } }" > "/dev/null" 2>&1 || true
+	unset _src_dir _docs_dir _pwsh_bin _src_win _docs_win _src_esc _docs_esc
+}
+
 ### ================================
 ### EXTENDED SHELL INSTALLER
 ### ================================
@@ -117,6 +141,7 @@ _install_extended_shell() {
 				_deploy_item "${_pwsh_dir}/Microsoft.PowerShell_profile.ps1" "${_win_docs}/PowerShell/Microsoft.PowerShell_profile.ps1"
 				_deploy_item "${_pwsh_dir}/profile.ps1" "${_win_docs}/WindowsPowerShell/profile.ps1"
 				_deploy_item "${_pwsh_dir}/Microsoft.PowerShell_profile.ps1" "${_win_docs}/WindowsPowerShell/Microsoft.PowerShell_profile.ps1"
+				_deploy_unblock_pwsh "${_pwsh_dir}" "${_win_docs}"
 
 				if [ -n "${_win_onedrive}" ] && [ "${_win_docs}" != "${_win_home}/Documents" ] && [ "${_win_docs}" != "${_win_home}/Documentos" ]; then
 					for _legacy_doc in "${_win_home}/Documents" "${_win_home}/Documentos" "${HOME}/Documents" "${HOME}/Documentos"; do

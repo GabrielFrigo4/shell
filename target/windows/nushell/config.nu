@@ -2332,6 +2332,25 @@ def upsh [
 				}
 			}
 		}
+		let pwsh_unblock_exe = if ((which pwsh | length) > 0) { "pwsh" } else if ((which powershell | length) > 0) { "powershell" } else { "" }
+		if ($pwsh_unblock_exe | is-not-empty) {
+			let esc_ps_dir = ($pwsh_dir | str replace -a "'" "''")
+			let esc_home = ($user_home | str replace -a "'" "''")
+			let ps_unblock_cmd = (
+				"try { if ((Get-ExecutionPolicy -Scope CurrentUser -EA SilentlyContinue) -ne 'Bypass') { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy Bypass -Force -EA SilentlyContinue } } catch {}; "
+				+ "foreach ($p in @('" + $esc_ps_dir + "', "
+				+ "(Join-Path '" + $esc_home + "' 'OneDrive\\Documentos\\PowerShell'), "
+				+ "(Join-Path '" + $esc_home + "' 'OneDrive\\Documents\\PowerShell'), "
+				+ "(Join-Path '" + $esc_home + "' 'Documentos\\PowerShell'), "
+				+ "(Join-Path '" + $esc_home + "' 'Documents\\PowerShell'), "
+				+ "(Join-Path '" + $esc_home + "' 'OneDrive\\Documentos\\WindowsPowerShell'), "
+				+ "(Join-Path '" + $esc_home + "' 'OneDrive\\Documents\\WindowsPowerShell'), "
+				+ "(Join-Path '" + $esc_home + "' 'Documentos\\WindowsPowerShell'), "
+				+ "(Join-Path '" + $esc_home + "' 'Documents\\WindowsPowerShell'))) "
+				+ "{ if ($p -and (Test-Path -LiteralPath $p)) { Get-ChildItem -LiteralPath $p -Filter '*.ps1' -EA SilentlyContinue | Unblock-File -EA SilentlyContinue } }"
+			)
+			try { ^$pwsh_unblock_exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $ps_unblock_cmd | ignore }
+		}
 		let cmd_dir = ([$target, "target", "windows", "cmd"] | path join)
 		if ($cmd_dir | path exists) and ($env.LOCALAPPDATA? | is-not-empty) {
 			let app_clink = ([$env.LOCALAPPDATA, "clink"] | path join)

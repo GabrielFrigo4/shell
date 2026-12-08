@@ -100,6 +100,20 @@ try {
 	Assert-True (Test-Path -LiteralPath (Join-Path $extDir "plain_proj\pasta com espaco\acao.txt")) "extracted spaced file must exist"
 	Assert-True (-not (Test-Path -LiteralPath (Join-Path $extDir "plain_proj\node_modules"))) "node_modules must be excluded"
 
+	Set-Content -Path (Join-Path $gitRepo ".gitignore") -Value "ignored.tmp" -Encoding UTF8
+	Set-Content -Path (Join-Path $gitRepo "ignored.tmp") -Value "skip" -Encoding UTF8
+	$gitZipOut = Join-Path $tmpRoot "git_repo.zip"
+	mkzip -q -o $gitZipOut $gitRepo
+	Assert-True ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $gitZipOut)) "mkzip inside git repo must succeed without scalar unwrapping error"
+	$gitExtDir = Join-Path $tmpRoot "out_git_zip"
+	extract -q -C $gitExtDir $gitZipOut
+	Assert-True ($LASTEXITCODE -eq 0) "extract git zip must succeed"
+	Assert-True (Test-Path -LiteralPath (Join-Path $gitExtDir "git_detached\a.txt")) "tracked git file must be archived"
+	Assert-True (-not (Test-Path -LiteralPath (Join-Path $gitExtDir "git_detached\ignored.tmp"))) "gitignored file must be excluded"
+	$gitTarOut = Join-Path $tmpRoot "git_repo.tar"
+	mktar -q -o $gitTarOut $gitRepo
+	Assert-True ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $gitTarOut)) "mktar inside git repo must succeed"
+
 	$ErrorActionPreference = "Continue"
 	mkzip -f formato_invalido -q $plain 2>$null
 	Assert-True ($LASTEXITCODE -ne 0) "invalid format must fail non-zero"

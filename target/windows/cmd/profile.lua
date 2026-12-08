@@ -2282,7 +2282,8 @@ local function cmd_upsh(args)
 		_ui_step("Atualizando Universal Shell em: " .. target_dir .. "...")
 		git_pull_resilient(target_dir, true)
 		local sync_script = "$r=" .. ps_single_quote(target_dir)
-			.. ";function s($src,$dst){if(-not(Test-Path $src)){return};if(Test-Path $dst){$i=Get-Item $dst -Force -EA SilentlyContinue;if($i -and($i.LinkType -or $i.FullName -eq(Get-Item $src -Force).FullName)){return}};$p=Split-Path $dst;if($p -and -not(Test-Path $p)){New-Item -ItemType Directory -Path $p -Force -EA SilentlyContinue|Out-Null};Copy-Item $src $dst -Force -EA SilentlyContinue}"
+			.. ";try{if((Get-ExecutionPolicy -Scope CurrentUser -EA SilentlyContinue) -ne 'Bypass'){Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy Bypass -Force -EA SilentlyContinue}}catch{}"
+			.. ";function s($src,$dst){if(-not(Test-Path $src)){return};if($src -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $src -EA SilentlyContinue};if(Test-Path $dst){$i=Get-Item $dst -Force -EA SilentlyContinue;if($i -and($i.LinkType -or $i.FullName -eq(Get-Item $src -Force).FullName)){if($dst -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $dst -EA SilentlyContinue};return}};$p=Split-Path $dst;if($p -and -not(Test-Path $p)){New-Item -ItemType Directory -Path $p -Force -EA SilentlyContinue|Out-Null};Copy-Item $src $dst -Force -EA SilentlyContinue;if($dst -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $dst -EA SilentlyContinue}}"
 			.. ";$h=if($env:USERPROFILE){$env:USERPROFILE}else{$HOME}"
 			.. ";$cmdSrc=Join-Path $r 'target\\windows\\cmd'"
 			.. ";if($env:LOCALAPPDATA){$cl=Join-Path $env:LOCALAPPDATA 'clink';if(Test-Path $cl){s(Join-Path $cmdSrc 'profile.lua')(Join-Path $cl 'profile.lua');s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $cl 'profile.cmd')}}"
