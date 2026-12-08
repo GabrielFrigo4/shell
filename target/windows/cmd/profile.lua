@@ -1527,7 +1527,7 @@ local function filter_alias(text)
 	return nil
 end
 
-if clink.onendedit then clink.onendedit(function() _G.__cmd_after_first = true end) end
+if clink.onendedit then clink.onendedit(function(line) local c = (line or ""):match("^%s*(%S+)"); c = c and c:lower() or ""; _G.__cmd_after_first = not (c == "cls" or c == "clear" or c == "c") end) end
 
 if clink.onfilterinput then
 	clink.onfilterinput(filter_alias)
@@ -1592,7 +1592,7 @@ local function filter_lua_cmd(text)
 	return nil
 end
 
-if clink.onendedit then clink.onendedit(function() _G.__cmd_after_first = true end) end
+if clink.onendedit then clink.onendedit(function(line) local c = (line or ""):match("^%s*(%S+)"); c = c and c:lower() or ""; _G.__cmd_after_first = not (c == "cls" or c == "clear" or c == "c") end) end
 
 if clink.onfilterinput then
 	clink.onfilterinput(filter_lua_cmd)
@@ -1752,7 +1752,7 @@ local function filter_updater_cmd(text)
 	end
 	return nil
 end
-if clink.onendedit then clink.onendedit(function() _G.__cmd_after_first = true end) end
+if clink.onendedit then clink.onendedit(function(line) local c = (line or ""):match("^%s*(%S+)"); c = c and c:lower() or ""; _G.__cmd_after_first = not (c == "cls" or c == "clear" or c == "c") end) end
 
 if clink.onfilterinput then
 	clink.onfilterinput(filter_updater_cmd)
