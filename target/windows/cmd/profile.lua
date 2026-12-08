@@ -872,20 +872,18 @@ function prompt_filter:filter(prompt)
 		if active_branch then
 			git_mini = text_bright_black("─") .. text_bright_red("󰊢 ") .. text_bright_magenta(active_branch) .. dirty_indicator .. text_bright_black("")
 		end
-		local leading_nl = (_G.__cmd_prompt_shown and "\n" or ""); _G.__cmd_prompt_shown = true
-		local mini_l1 = text_bright_black(leading_nl .. "┌─") ..
+		local mini_l1 = text_bright_black((_G.__cmd_after_first and "\n" or "") .. "┌─") ..
 			text_bright_blue(win_icon .. " ") .. text_bright_magenta(win_info) ..
 			text_bright_blue("  ") .. text_bright_magenta("cmd") .. text_bright_black("─") ..
 			text_bright_yellow(" ") .. text_bright_cyan(prompt_info.dir) .. text_bright_black("") ..
 			root_info .. git_mini
-		local mini_l2 = text_bright_black("\n└─") .. arrow_fn(" ")
+		local mini_l2 = text_bright_black((_G.__cmd_after_first and "\n" or "") .. "└─") .. arrow_fn(" ")
 		prompt = GET_RESET() .. mini_l1 .. mini_l2 .. GET_RESET()
 		current.prompt = prompt
 		return prompt
 	end
 
-	local leading_nl = (_G.__cmd_prompt_shown and "\n" or ""); _G.__cmd_prompt_shown = true
-	local line1 = text_bright_black(leading_nl .. "") ..
+	local line1 = text_bright_black((_G.__cmd_after_first and "\n" or "") .. "") ..
 		text_bright_blue(win_icon .. " ") ..
 		text_bright_magenta(win_info) ..
 		nt_segment ..
@@ -915,7 +913,7 @@ function prompt_filter:filter(prompt)
 		line2 = line2 .. " " .. text_bright_black("") .. text_bright_blue(" ") .. text_bright_cyan(prompt_info.venv) .. text_bright_black("")
 	end
 
-	local line3 = text_bright_black("\n└─") .. arrow_fn(" ")
+	local line3 = text_bright_black((_G.__cmd_after_first and "\n" or "") .. "└─") .. arrow_fn(" ")
 
 	prompt = GET_RESET() .. line1 .. line2 .. line3 .. GET_RESET()
 	current.prompt = prompt
@@ -1529,6 +1527,8 @@ local function filter_alias(text)
 	return nil
 end
 
+if clink.onendedit then clink.onendedit(function() _G.__cmd_after_first = true end) end
+
 if clink.onfilterinput then
 	clink.onfilterinput(filter_alias)
 end
@@ -1591,6 +1591,8 @@ local function filter_lua_cmd(text)
 	end
 	return nil
 end
+
+if clink.onendedit then clink.onendedit(function() _G.__cmd_after_first = true end) end
 
 if clink.onfilterinput then
 	clink.onfilterinput(filter_lua_cmd)
@@ -1750,6 +1752,8 @@ local function filter_updater_cmd(text)
 	end
 	return nil
 end
+if clink.onendedit then clink.onendedit(function() _G.__cmd_after_first = true end) end
+
 if clink.onfilterinput then
 	clink.onfilterinput(filter_updater_cmd)
 end
