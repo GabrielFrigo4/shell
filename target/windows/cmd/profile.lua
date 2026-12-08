@@ -406,7 +406,7 @@ local function load_vault_lua()
 						fh:close()
 					end
 					if ssh_sig ~= prev_sig then
-						local pw = has_cmd("pwsh") and "pwsh" or "powershell"
+						local pw = "pwsh"
 						local ps1 = dir_path .. [[\vault.ps1]]
 						if is_file(ps1) then
 							os.execute(pw .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { . ']] .. ps1:gsub("'", "''") .. [['; vault-keys -Quiet }" >nul 2>nul]])
@@ -952,7 +952,7 @@ end
 -- ================================
 
 local function get_pwsh_exe()
-	return has_cmd("pwsh") and "pwsh" or "powershell"
+	return "pwsh"
 end
 
 local function ps_single_quote(value)

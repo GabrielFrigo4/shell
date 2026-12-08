@@ -10,9 +10,10 @@ $env.config.buffer_editor = "notepad++";
 $env.config.show_banner = false;
 $env.config.completions.external.enable = true;
 $env.config.completions.external.max_results = 100;
-$env.config.completions.external.completer = {|spans|
+$env.config.completions.external.completer = {|place|
+	let spans = if (($place | describe) | str starts-with "record") { $place.command } else { $place }
 	if ($spans | is-empty) { return null }
-	let cmd_name = ($spans.0 | path basename | str replace -r '\.exe$' '' | str downcase)
+	let cmd_name = ($spans.0 | path basename | str replace -r '\.exe$' '' | str lowercase)
 	if (which carapace | is-not-empty) {
 		try { return (^carapace $cmd_name nushell ...$spans | from json) } catch { return null }
 	}
@@ -127,7 +128,7 @@ def _is_gitcrypt_locked [file_path: string] {
 }
 
 def _win_pwsh [] {
-	if (which pwsh | is-not-empty) { "pwsh" } else { "powershell" }
+	"pwsh"
 }
 
 def _ps_quote [s: string] {
@@ -735,7 +736,7 @@ alias hg = hist;
 def --wrapped _archive-dispatch [ps_func: string, sh_func: string, preset_format: string, ...rest] {
 	let all_args = (if ($preset_format | is-not-empty) { ["-f", $preset_format] | append $rest } else { $rest })
 	if $nu.os-info.name == "windows" {
-		let pwsh_exe = (if (which pwsh | is-not-empty) { "pwsh" } else if (which powershell | is-not-empty) { "powershell" } else { "" })
+		let pwsh_exe = (if (which pwsh | is-not-empty) { "pwsh" }  else { "" })
 		if ($pwsh_exe | is-empty) {
 			_ui_err $"PowerShell não encontrado para executar ($sh_func) no Windows."
 			error make { msg: $"PowerShell não encontrado para executar ($sh_func) no Windows." }
@@ -1226,14 +1227,14 @@ def upcho [] {
 		return
 	}
 	_ui_step "Atualizando pacotes via Chocolatey..."
-	let pw = if (which pwsh | is-not-empty) { "pwsh" } else { "powershell" }
+	let pw = "pwsh"
 	^$pw -NoProfile -Command "Start-Process choco -ArgumentList 'upgrade all -y' -Verb RunAs -Wait"
 	_ui_ok "Chocolatey atualizado com sucesso!"
 }
 
 def upwin [] {
 	_ui_step "Executando Windows Update com reinicialização automática se necessário..."
-	let pw = if (which pwsh | is-not-empty) { "pwsh" } else { "powershell" }
+	let pw = "pwsh"
 	^$pw -NoProfile -Command "Get-WindowsUpdate -AcceptAll -Install -AutoReboot"
 	_ui_ok "Windows Update finalizado!"
 }
@@ -1586,7 +1587,7 @@ def ensure-vim-junction [vimfiles_dir: string, is_status: bool, is_dry: bool] {
 		}
 	}
 
-	let pw = if (which pwsh | is-not-empty) { "pwsh" } else if (which powershell | is-not-empty) { "powershell" } else { "" }
+	let pw = if (which pwsh | is-not-empty) { "pwsh" }  else { "" }
 	if ($pw | is-empty) {
 		_ui_warn "PowerShell não encontrado para gerenciar junction Vim."
 		return
@@ -2461,8 +2462,10 @@ def upwsl [
 	}
 	_ui_step $"Atualizando WSL \(($wsl_bin) --update\)..."
 	let wsl_res = (do { ^$wsl_bin --update } | complete)
-	if ($wsl_res.stdout | str trim | is-not-empty) { print ($wsl_res.stdout | str trim) }
-	if ($wsl_res.stderr | str trim | is-not-empty) { print -e ($wsl_res.stderr | str trim) }
+	let wsl_out = (if (($wsl_res.stdout | describe) == "binary") { $wsl_res.stdout | decode utf-16le } else { $wsl_res.stdout | into string } | str replace -a "\u{0}" "" | str trim)
+	let wsl_err = (if (($wsl_res.stderr | describe) == "binary") { $wsl_res.stderr | decode utf-16le } else { $wsl_res.stderr | into string } | str replace -a "\u{0}" "" | str trim)
+	if ($wsl_out | is-not-empty) { print $wsl_out }
+	if ($wsl_err | is-not-empty) { print -e $wsl_err }
 	if $wsl_res.exit_code == 0 {
 		_ui_ok "WSL atualizado com sucesso!"
 	} else {
