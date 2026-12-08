@@ -1,4 +1,4 @@
-<#
+﻿<#
 # ----------------------------------------------------------------
 # Module: PowerShell Interactive Environment Profile
 # ----------------------------------------------------------------
@@ -1341,7 +1341,7 @@ Parâmetros:
 				(Join-Path $HOME "Documentos"),
 				(Join-Path $HOME "Documents")
 			)) {
-				foreach ($sub in @("PowerShell", "WindowsPowerShell")) {
+				foreach ($sub in @("PowerShell")) {
 					$candDir = Join-Path $baseDoc $sub
 					if (Test-Path $candDir) { $null = $pwshDirs.Add($candDir) }
 				}
@@ -2365,7 +2365,7 @@ function Invoke-OpenTerminal {
 	} elseif (Get-Command alacritty -ErrorAction SilentlyContinue) {
 		Start-Process -FilePath "alacritty" -ArgumentList $target
 	} else {
-		Start-Process -FilePath "powershell.exe"
+		Start-Process -FilePath "pwsh.exe"
 	}
 }
 Set-Alias "open-terminal" "Invoke-OpenTerminal" -Force -Option AllScope

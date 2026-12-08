@@ -85,17 +85,15 @@ jobs:
             - name: Checkout Code
               uses: actions/checkout@v7
 
-            - name: Refresh APT Package Index
-              run: sudo apt update
-
             - name: Test in FreeBSD Shell (zsh, bash, sh)
               uses: vmactions/freebsd-vm@v1
               with:
                   release: "15"
-                  mem: "4096"
-                  cpu: "4"
                   usesh: true
+                  cache-after-prepare: true
                   envs: "CI GITHUB_ACTIONS"
+                  prepare: |
+                      pkg install -r FreeBSD-ports -y zsh bash python3 gmake git
                   run: |
                       ### ================================
                       ### FREEBSD ENVIRONMENT
@@ -105,11 +103,6 @@ jobs:
                       OS=$(_detect_os)
                       echo "Detected OS: ${OS}"
                       [ "${OS}" = "freebsd" ] || { echo "Expected freebsd, got ${OS}"; exit 1; }
-
-                      ### --------------------------------
-                      ### DEPENDENCIES
-                      ### --------------------------------
-                      pkg install -r FreeBSD-ports -y zsh bash python3 gmake git
 
                       ### --------------------------------
                       ### RUN SHELL TESTS & INSTALLER
@@ -221,13 +214,11 @@ jobs:
                   ### --------------------------------
                   ./benchmark.sh
 
-            - name: Test in PowerShell 7 & Windows PowerShell (Syntax & E2E Suite)
+            - name: Test in PowerShell (pwsh Syntax & E2E Suite)
               shell: pwsh
               run: |
                   $ErrorActionPreference = "Stop"
                   pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1
-                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                  powershell.exe -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1
                   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
             - name: Test in CMD (Profile Bootstrap & Exit Propagation)
@@ -306,14 +297,14 @@ jobs:
             - name: Checkout Code
               uses: actions/checkout@v7
 
-            - name: Refresh APT Package Index
-              run: sudo apt update
-
             - name: Test in OpenBSD Shell (zsh, bash, ksh)
               uses: vmactions/openbsd-vm@v1
               with:
                   usesh: true
+                  cache-after-prepare: true
                   envs: "CI GITHUB_ACTIONS"
+                  prepare: |
+                      pkg_add -I zsh bash python
                   run: |
                       ### ================================
                       ### OPENBSD ENVIRONMENT
@@ -323,11 +314,6 @@ jobs:
                       OS=$(_detect_os)
                       echo "Detected OS: ${OS}"
                       [ "${OS}" = "openbsd" ] || { echo "Expected openbsd, got ${OS}"; exit 1; }
-
-                      ### --------------------------------
-                      ### DEPENDENCIES
-                      ### --------------------------------
-                      pkg_add -I zsh bash python
 
                       ### --------------------------------
                       ### RUN UNIVERSAL SHELL INSTALLER
@@ -378,28 +364,14 @@ jobs:
             - name: Checkout Code
               uses: actions/checkout@v7
 
-            - name: Refresh APT Package Index
-              run: sudo apt update
-
             - name: Test in NetBSD Shell (zsh, bash)
               uses: vmactions/netbsd-vm@v1
               with:
                   usesh: true
+                  cache-after-prepare: true
                   envs: "CI GITHUB_ACTIONS"
-                  run: |
-                      ### ================================
-                      ### NETBSD ENVIRONMENT
-                      ### ================================
+                  prepare: |
                       export PATH="/usr/pkg/bin:/usr/pkg/sbin:/usr/sbin:${PATH}"
-                      uname -a
-                      . ./core/detect.sh
-                      OS=$(_detect_os)
-                      echo "Detected OS: ${OS}"
-                      [ "${OS}" = "netbsd" ] || { echo "Expected netbsd, got ${OS}"; exit 1; }
-
-                      ### --------------------------------
-                      ### DEPENDENCIES
-                      ### --------------------------------
                       _arch="$(uname -m)"
                       _rel="$(uname -r | cut -d. -f1,2)"
                       export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/${_arch}/${_rel}/All;https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/${_arch}/11.0/All;https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/${_arch}/10.0/All"
@@ -417,10 +389,19 @@ jobs:
                           pkgin -y install "${_p}" || true
                         fi
                       done
-
                       if [ -x "/usr/pkg/bin/python3.12" ] && [ ! -x "/usr/pkg/bin/python3" ]; then
                         ln -sf /usr/pkg/bin/python3.12 /usr/pkg/bin/python3
                       fi
+                  run: |
+                      ### ================================
+                      ### NETBSD ENVIRONMENT
+                      ### ================================
+                      export PATH="/usr/pkg/bin:/usr/pkg/sbin:/usr/sbin:${PATH}"
+                      uname -a
+                      . ./core/detect.sh
+                      OS=$(_detect_os)
+                      echo "Detected OS: ${OS}"
+                      [ "${OS}" = "netbsd" ] || { echo "Expected netbsd, got ${OS}"; exit 1; }
 
                       ### --------------------------------
                       ### RUN SHELL TESTS & INSTALLER

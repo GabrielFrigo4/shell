@@ -16,7 +16,7 @@
 | **Runtime Engine**      | 🟢 Estável  | `SHELL_RUNTIME` (`core/runtime.sh`), `runtime-exec`/`rt` e despacho multi-SO (`agy-*`)                       |
 | **Módulos Comuns**      | 🟢 Estável  | Simetria modular em `target/common/` (`bash.sh`, `ksh.sh`, `sh.sh`, `zsh.sh`, `fish/*.fish`, `session.sh`)   |
 | **Resiliência TTY**     | 🟢 Estável  | Detecção de console puro, locale soberano UTF-8 e rendering adaptativo pill/micro                            |
-| **Paridade Windows**    | 🟢 Estável  | Executáveis defensivos (winget/scoop/choco), PowerShell 5.1/7 e NuShell                                      |
+| **Paridade Windows**    | 🟢 Estável  | Executáveis defensivos (winget/scoop/choco), PowerShell (`pwsh`) e NuShell                                   |
 | **UI & Semântica**      | 🟢 Estável  | Padrão `_ui_*` com ANSI POSIX puro via `printf`                                                              |
 | **Display Server Core** | 🟢 Estável  | Arquitetura `_dispatch_display_server` com simetria `-wayland` e `-x11`                                      |
 | **Lançadores Gráficos** | 🟢 Estável  | `graphical-launcher` (`gui`), `graphical-launcher-wayland` (`wgui`), `graphical-launcher-x11` (`xgui`)       |

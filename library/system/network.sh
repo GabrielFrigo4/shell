@@ -1532,7 +1532,7 @@ _net_switch_macos() {
 ### --------------------------------
 _net_find_pwsh() {
 	local _exe=""
-	for _exe in pwsh.exe powershell.exe pwsh powershell; do
+	for _exe in pwsh.exe pwsh; do
 		if command -v "${_exe}" > "/dev/null" 2>&1; then
 			printf '%s\n' "${_exe}"
 			return 0
@@ -1548,7 +1548,7 @@ _net_switch_windows() {
 	local _ps_cmd=""
 	_ps_exe="$(_net_find_pwsh || true)"
 	if [ -z "${_ps_exe}" ]; then
-		_ui_err "PowerShell (pwsh.exe/powershell.exe) não encontrado para gerenciar interfaces no Windows."
+		_ui_err "PowerShell (pwsh) não encontrado para gerenciar interfaces no Windows."
 		return 1
 	fi
 	if [ "${_raw_iface}" = "status" ]; then

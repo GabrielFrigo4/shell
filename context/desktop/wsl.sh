@@ -10,11 +10,6 @@ explorer() {
 	command explorer.exe "$@"
 }
 
-powershell() {
-	command -v powershell.exe > "/dev/null" 2>&1 || { _ui_err "powershell.exe not found."; return 127; }
-	command powershell.exe "$@"
-}
-
 pwsh() {
 	command -v pwsh.exe > "/dev/null" 2>&1 || { _ui_err "pwsh.exe not found."; return 127; }
 	command pwsh.exe "$@"
@@ -42,10 +37,10 @@ clip() {
 paste() {
 	if command -v win32yank.exe > "/dev/null" 2>&1; then
 		command win32yank.exe -o "$@"
-	elif command -v powershell.exe > "/dev/null" 2>&1; then
-		command powershell.exe -NoProfile -Command Get-Clipboard
+	elif command -v pwsh.exe > "/dev/null" 2>&1; then
+		command pwsh.exe -NoProfile -Command Get-Clipboard
 	else
-		_ui_err "No Windows clipboard tool found (win32yank.exe/powershell.exe)."
+		_ui_err "No Windows clipboard tool found (win32yank.exe/pwsh.exe)."
 		return 127
 	fi
 }

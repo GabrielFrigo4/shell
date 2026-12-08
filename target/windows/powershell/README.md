@@ -1,6 +1,6 @@
 # 💙 PowerShell Profiles
 
-> Perfis avançados para PowerShell Core (`pwsh`) e Windows PowerShell nativo.
+> Perfis avançados para PowerShell (`pwsh`).
 
 ---
 

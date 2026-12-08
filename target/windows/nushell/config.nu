@@ -588,7 +588,7 @@ def open-terminal [...args: string] {
 	if (which wt.exe | is-not-empty) or (which wt | is-not-empty) {
 		_win_start_gui "wt.exe" $args
 	} else {
-		_win_start_gui "powershell.exe" $args
+		_win_start_gui "pwsh.exe" $args
 	}
 }
 alias ot = open-terminal;
@@ -2345,24 +2345,9 @@ def upsh [
 				if $pwsh_synced {
 					_ui_sub $"Sincronizados perfis físicos PowerShell em: ($d)"
 				}
-				let win_ps_dir = (($d | path dirname) | path join "WindowsPowerShell")
-				if ($win_ps_dir | path exists) {
-					for f in ["profile.ps1", "Microsoft.PowerShell_profile.ps1"] {
-						let src = ([$pwsh_dir, $f] | path join)
-						let dst = ([$win_ps_dir, $f] | path join)
-						if ($src | path exists) {
-							let is_same = if ($dst | path exists) {
-								try { ($dst | path expand) == ($src | path expand) } catch { false }
-							} else {
-								false
-							}
-							if not $is_same { try { cp -f $src $dst } }
-						}
-					}
-				}
 			}
 		}
-		let pwsh_unblock_exe = if ((which pwsh | length) > 0) { "pwsh" } else if ((which powershell | length) > 0) { "powershell" } else { "" }
+		let pwsh_unblock_exe = if ((which pwsh | length) > 0) { "pwsh" } else { "" }
 		if ($pwsh_unblock_exe | is-not-empty) {
 			let esc_ps_dir = ($pwsh_dir | str replace -a "'" "''")
 			let esc_home = ($user_home | str replace -a "'" "''")
@@ -2372,11 +2357,7 @@ def upsh [
 				+ "(Join-Path '" + $esc_home + "' 'OneDrive\\Documentos\\PowerShell'), "
 				+ "(Join-Path '" + $esc_home + "' 'OneDrive\\Documents\\PowerShell'), "
 				+ "(Join-Path '" + $esc_home + "' 'Documentos\\PowerShell'), "
-				+ "(Join-Path '" + $esc_home + "' 'Documents\\PowerShell'), "
-				+ "(Join-Path '" + $esc_home + "' 'OneDrive\\Documentos\\WindowsPowerShell'), "
-				+ "(Join-Path '" + $esc_home + "' 'OneDrive\\Documents\\WindowsPowerShell'), "
-				+ "(Join-Path '" + $esc_home + "' 'Documentos\\WindowsPowerShell'), "
-				+ "(Join-Path '" + $esc_home + "' 'Documents\\WindowsPowerShell'))) "
+				+ "(Join-Path '" + $esc_home + "' 'Documents\\PowerShell'))) "
 				+ "{ if ($p -and (Test-Path -LiteralPath $p)) { Get-ChildItem -LiteralPath $p -Filter '*.ps1' -EA SilentlyContinue | Unblock-File -EA SilentlyContinue } }"
 			)
 			try { ^$pwsh_unblock_exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $ps_unblock_cmd | ignore }

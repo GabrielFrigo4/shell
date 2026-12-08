@@ -74,7 +74,7 @@ _hyp_find_setup_vm_tool() {
 
 _hyp_find_pwsh() {
 	local _exe=""
-	for _exe in pwsh.exe powershell.exe pwsh powershell; do
+	for _exe in pwsh.exe pwsh; do
 		if command -v "${_exe}" > "/dev/null" 2>&1; then
 			printf '%s\n' "${_exe}"
 			return 0

@@ -112,7 +112,7 @@ _deploy_unblock_pwsh() {
 	fi
 	_src_esc="$(printf '%s' "${_src_win}" | sed "s/'/''/g")"
 	_docs_esc="$(printf '%s' "${_docs_win}" | sed "s/'/''/g")"
-	"${_pwsh_bin}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { if ((Get-ExecutionPolicy -Scope CurrentUser -EA SilentlyContinue) -ne 'Bypass') { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy Bypass -Force -EA SilentlyContinue } } catch {}; foreach (\$d in @('${_src_esc}', (Join-Path '${_docs_esc}' 'PowerShell'), (Join-Path '${_docs_esc}' 'WindowsPowerShell'))) { if (\$d -and (Test-Path -LiteralPath \$d)) { Get-ChildItem -LiteralPath \$d -Filter '*.ps1' -EA SilentlyContinue | Unblock-File -EA SilentlyContinue } }" > "/dev/null" 2>&1 || true
+	"${_pwsh_bin}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { if ((Get-ExecutionPolicy -Scope CurrentUser -EA SilentlyContinue) -ne 'Bypass') { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy Bypass -Force -EA SilentlyContinue } } catch {}; foreach (\$d in @('${_src_esc}', (Join-Path '${_docs_esc}' 'PowerShell'))) { if (\$d -and (Test-Path -LiteralPath \$d)) { Get-ChildItem -LiteralPath \$d -Filter '*.ps1' -EA SilentlyContinue | Unblock-File -EA SilentlyContinue } }" > "/dev/null" 2>&1 || true
 	unset _src_dir _docs_dir _pwsh_bin _src_win _docs_win _src_esc _docs_esc
 }
 
@@ -139,8 +139,6 @@ _install_extended_shell() {
 			if [ "${_is_win}" -eq 1 ]; then
 				_deploy_item "${_pwsh_dir}/profile.ps1" "${_win_docs}/PowerShell/profile.ps1"
 				_deploy_item "${_pwsh_dir}/Microsoft.PowerShell_profile.ps1" "${_win_docs}/PowerShell/Microsoft.PowerShell_profile.ps1"
-				_deploy_item "${_pwsh_dir}/profile.ps1" "${_win_docs}/WindowsPowerShell/profile.ps1"
-				_deploy_item "${_pwsh_dir}/Microsoft.PowerShell_profile.ps1" "${_win_docs}/WindowsPowerShell/Microsoft.PowerShell_profile.ps1"
 				_deploy_unblock_pwsh "${_pwsh_dir}" "${_win_docs}"
 
 				if [ -n "${_win_onedrive}" ] && [ "${_win_docs}" != "${_win_home}/Documents" ] && [ "${_win_docs}" != "${_win_home}/Documentos" ]; then
