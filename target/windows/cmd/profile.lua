@@ -877,7 +877,7 @@ function prompt_filter:filter(prompt)
 			text_bright_blue("  ") .. text_bright_magenta("cmd") .. text_bright_black("─") ..
 			text_bright_yellow(" ") .. text_bright_cyan(prompt_info.dir) .. text_bright_black("") ..
 			root_info .. git_mini
-		local mini_l2 = text_bright_black((_G.__cmd_after_first and "\n" or "") .. "└─") .. arrow_fn(" ")
+		local mini_l2 = text_bright_black("\n└─") .. arrow_fn(" ")
 		prompt = GET_RESET() .. mini_l1 .. mini_l2 .. GET_RESET()
 		current.prompt = prompt
 		return prompt
@@ -913,7 +913,7 @@ function prompt_filter:filter(prompt)
 		line2 = line2 .. " " .. text_bright_black("") .. text_bright_blue(" ") .. text_bright_cyan(prompt_info.venv) .. text_bright_black("")
 	end
 
-	local line3 = text_bright_black((_G.__cmd_after_first and "\n" or "") .. "└─") .. arrow_fn(" ")
+	local line3 = text_bright_black("\n└─") .. arrow_fn(" ")
 
 	prompt = GET_RESET() .. line1 .. line2 .. line3 .. GET_RESET()
 	current.prompt = prompt
