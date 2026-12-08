@@ -14,7 +14,7 @@ MAKEFLAGS += --no-print-directory -s
 ### ================================
 help:
 	_e=$$'\e'; \
-	[ "$${#_e}" -eq 1 ] || _e=$$(printf '\x1b'); \
+	case "$${_e}" in ?) ;; *) _e=$$(printf '\x1b') ;; esac; \
 	cmd() { printf "    $${_e}[36mmake %-22s$${_e}[0m %s\n" "$$1" "$$2"; }; \
 	sec() { printf "\n  $${_e}[1;33m%s$${_e}[0m\n" "$$1"; }; \
 	sub() { printf "  $${_e}[1;34m  ── %s ──$${_e}[0m\n" "$$1"; }; \
@@ -274,15 +274,9 @@ prettier: format
 format:
 	echo "🎨 Formatando arquivos com Prettier..."
 	if command -v prettier > "/dev/null" 2>&1; then \
-		find . -type f \( -name "*.md" -o -name "*.json" -o -name "*.jsonc" -o -name "*.yml" -o -name "*.yaml" -o -name "*.html" -o -name "*.css" \) \
-			! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/.git/*" ! -path "*/.venv/*" ! -path "*/node_modules/*" \
-			! -path "*/var/*" ! -path "*/tmp/*" ! -path "*/build/*" ! -path "*/dist/*" ! -path "*/.cache/*" \
-			-exec prettier --write {} + 2> "/dev/null" || true; \
+		prettier --write --ignore-unknown .; \
 	elif command -v npx > "/dev/null" 2>&1; then \
-		find . -type f \( -name "*.md" -o -name "*.json" -o -name "*.jsonc" -o -name "*.yml" -o -name "*.yaml" -o -name "*.html" -o -name "*.css" \) \
-			! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/.git/*" ! -path "*/.venv/*" ! -path "*/node_modules/*" \
-			! -path "*/var/*" ! -path "*/tmp/*" ! -path "*/build/*" ! -path "*/dist/*" ! -path "*/.cache/*" \
-			-exec npx --yes prettier --write {} + 2> "/dev/null" || true; \
+		npx --yes prettier --write --ignore-unknown .; \
 	else \
 		echo "⚠️ Prettier não encontrado para formatação."; \
 	fi

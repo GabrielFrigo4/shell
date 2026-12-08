@@ -8,25 +8,24 @@
 
 $env.config.buffer_editor = "notepad++";
 $env.config.show_banner = false;
-$env.config.completions.external = {
-	enable: true
-	max_results: 100
-	completer: {|spans|
-		if ($spans | is-empty) { return null }
-		if (which carapace | is-not-empty) {
-			try { return (^carapace $spans.0 nushell ...$spans | from json) } catch { return null }
-		}
-		if $spans.0 == "gh" and (which gh | is-not-empty) {
-			let args = ($spans | skip 1)
-			let raw = (try { ^gh __complete ...$args | lines } catch { [] })
-			let items = ($raw | where {|l| ($l | is-not-empty) and (not ($l | str starts-with ":")) } | each {|l|
-				let p = ($l | split row "\t")
-				{ value: ($p.0), description: (if (($p | length) > 1) { $p.1 } else { $p.0 }) }
-			})
-			if ($items | is-not-empty) { return $items }
-		}
-		null
+$env.config.completions.external.enable = true;
+$env.config.completions.external.max_results = 100;
+$env.config.completions.external.completer = {|spans|
+	if ($spans | is-empty) { return null }
+	let cmd_name = ($spans.0 | path basename | str replace -r '\.exe$' '' | str downcase)
+	if (which carapace | is-not-empty) {
+		try { return (^carapace $cmd_name nushell ...$spans | from json) } catch { return null }
 	}
+	if $cmd_name == "gh" and (which gh | is-not-empty) {
+		let args = if (($spans | length) > 1) { $spans | skip 1 } else { [""] }
+		let raw = (try { ^gh __complete ...$args | lines } catch { [] })
+		let items = ($raw | where {|l| ($l | is-not-empty) and (not ($l | str starts-with ":")) } | each {|l|
+			let p = ($l | split row (char tab))
+			{ value: ($p | get 0), description: (if (($p | length) > 1) { $p | get 1 } else { $p | get 0 }) }
+		})
+		if ($items | is-not-empty) { return $items }
+	}
+	null
 };
 
 let _msys_root = ($env.MSYS2_ROOT? | default "C:\\msys64")

@@ -2673,32 +2673,52 @@ if clink.onfilterinput then
 end
 
 if clink and clink.argmatcher then
-	local function gh_complete_cb(_, _, line_state)
-		local args = {}
-		local count = line_state:getwordcount()
-		for i = 2, count do
-			local w = line_state:getword(i) or ""
-			table.insert(args, '"' .. w:gsub('"', '\\"') .. '"')
-		end
-		if count < 2 then
-			table.insert(args, '""')
-		end
-		local cmd = "gh __complete " .. table.concat(args, " ") .. " 2>nul"
-		local pipe = io.popen(cmd, "r")
-		if not pipe then return {} end
-		local matches = {}
-		for line in pipe:lines() do
-			if line ~= "" and line:sub(1, 1) ~= ":" then
-				local val, desc = line:match("^([^\t]+)\t?(.*)$")
-				if val and val ~= "" then
-					table.insert(matches, { match = val, description = desc or "" })
+	local has_carapace = false
+	local cpipe = io.popen("where carapace 2>nul", "r")
+	if cpipe then
+		local first = cpipe:read("*l")
+		cpipe:close()
+		if first and first ~= "" then
+			has_carapace = true
+			local init_pipe = io.popen("carapace _carapace cmd-clink 2>nul", "r")
+			if init_pipe then
+				local chunk_src = init_pipe:read("*a")
+				init_pipe:close()
+				if chunk_src and chunk_src ~= "" then
+					local fn = load(chunk_src)
+					if fn then pcall(fn) end
 				end
 			end
 		end
-		pipe:close()
-		return matches
 	end
-	clink.argmatcher("gh"):addarg({ fromhistory = false, gh_complete_cb }):loop(1)
+	if not has_carapace then
+		local function gh_complete_cb(_, _, line_state)
+			local args = {}
+			local count = line_state:getwordcount()
+			for i = 2, count do
+				local w = line_state:getword(i) or ""
+				table.insert(args, '"' .. w:gsub('"', '\\"') .. '"')
+			end
+			if count < 2 then
+				table.insert(args, '""')
+			end
+			local cmd = 'gh __complete ' .. table.concat(args, " ") .. ' 2>nul'
+			local pipe = io.popen('"' .. cmd .. '"', "r")
+			if not pipe then return {} end
+			local matches = {}
+			for line in pipe:lines() do
+				if line ~= "" and line:sub(1, 1) ~= ":" then
+					local val, desc = line:match("^([^\t]+)\t?(.*)$")
+					if val and val ~= "" then
+						table.insert(matches, { match = val, description = desc or "", type = "arg" })
+					end
+				end
+			end
+			pipe:close()
+			return matches
+		end
+		clink.argmatcher("gh"):addarg({ fromhistory = false, nosort = true, gh_complete_cb }):loop(1)
+	end
 end
 
 if settings and settings.set then

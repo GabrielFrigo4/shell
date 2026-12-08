@@ -1,0 +1,10 @@
+.git/
+.venv/
+.cache/
+node_modules/
+var/
+tmp/
+build/
+dist/
+Open Source/
+OSS/

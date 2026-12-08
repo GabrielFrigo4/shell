@@ -4377,21 +4377,36 @@ function nb { Invoke-GuestVm "nb" @args }
 if (Get-Command "carapace" -ErrorAction SilentlyContinue) {
 	$env:CARAPACE_BRIDGES = "zsh,fish,bash,inshellisense"
 	carapace _carapace powershell | Out-String | Invoke-Expression
-} elseif (Get-Command "gh" -ErrorAction SilentlyContinue) {
-	Register-ArgumentCompleter -Native -CommandName "gh" -ScriptBlock {
-		param($wordToComplete, $commandAst, $cursorPosition)
-		$tokens = @($commandAst.CommandElements | Select-Object -Skip 1 | ForEach-Object { $_.Extent.Text })
-		$lineText = $commandAst.Extent.Text
-		if ($cursorPosition -gt $lineText.Length -or [string]::IsNullOrEmpty($wordToComplete)) {
-			$tokens += ""
+} else {
+	$ghCmd = Get-Command "gh" -ErrorAction SilentlyContinue
+	if ($ghCmd) {
+		$compCacheDir = Join-Path ($env:LOCALAPPDATA ?? $env:TEMP) "shell\completions"
+		$ghCompFile = Join-Path $compCacheDir "gh.ps1"
+		try {
+			if (-not [System.IO.File]::Exists($ghCompFile) -or ((Get-Item -LiteralPath $ghCompFile).Length -lt 100)) {
+				if (-not [System.IO.Directory]::Exists($compCacheDir)) {
+					[System.IO.Directory]::CreateDirectory($compCacheDir) | Out-Null
+				}
+				$ghScript = (& $ghCmd.Source completion -s powershell 2>$null | Out-String)
+				if (-not [string]::IsNullOrWhiteSpace($ghScript)) {
+					[System.IO.File]::WriteAllText($ghCompFile, $ghScript, [System.Text.UTF8Encoding]::new($false))
+				}
+			}
+			if ([System.IO.File]::Exists($ghCompFile)) {
+				. $ghCompFile
+			}
+		} catch {
 		}
-		$raw = & gh __complete @tokens 2>$null
-		foreach ($line in $raw) {
-			if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith(":")) { continue }
-			$parts = $line -split "`t", 2
-			$val = $parts[0]
-			$desc = if ($parts.Count -gt 1 -and -not [string]::IsNullOrWhiteSpace($parts[1])) { $parts[1] } else { $val }
-			[System.Management.Automation.CompletionResult]::new($val, $val, "ParameterValue", $desc)
+	}
+	if (Get-Command "winget" -ErrorAction SilentlyContinue) {
+		Register-ArgumentCompleter -Native -CommandName "winget" -ScriptBlock {
+			param($wordToComplete, $commandAst, $cursorPosition)
+			[Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = [System.Text.UTF8Encoding]::new()
+			$Local:word = $wordToComplete.Replace('"', '""')
+			$Local:ast = $commandAst.ToString().Replace('"', '""')
+			winget complete --word="$Local:word" --commandline "$Local:ast" --position $cursorPosition | ForEach-Object {
+				[System.Management.Automation.CompletionResult]::new($_, $_, "ParameterValue", $_)
+			}
 		}
 	}
 }
