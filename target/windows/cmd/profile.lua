@@ -872,7 +872,8 @@ function prompt_filter:filter(prompt)
 		if active_branch then
 			git_mini = text_bright_black("─") .. text_bright_red("󰊢 ") .. text_bright_magenta(active_branch) .. dirty_indicator .. text_bright_black("")
 		end
-		local mini_l1 = text_bright_black("\n┌─") ..
+		local leading_nl = (_G.__cmd_prompt_shown and "\n" or ""); _G.__cmd_prompt_shown = true
+		local mini_l1 = text_bright_black(leading_nl .. "┌─") ..
 			text_bright_blue(win_icon .. " ") .. text_bright_magenta(win_info) ..
 			text_bright_blue("  ") .. text_bright_magenta("cmd") .. text_bright_black("─") ..
 			text_bright_yellow(" ") .. text_bright_cyan(prompt_info.dir) .. text_bright_black("") ..
@@ -883,7 +884,8 @@ function prompt_filter:filter(prompt)
 		return prompt
 	end
 
-	local line1 = text_bright_black("\n") ..
+	local leading_nl = (_G.__cmd_prompt_shown and "\n" or ""); _G.__cmd_prompt_shown = true
+	local line1 = text_bright_black(leading_nl .. "") ..
 		text_bright_blue(win_icon .. " ") ..
 		text_bright_magenta(win_info) ..
 		nt_segment ..
