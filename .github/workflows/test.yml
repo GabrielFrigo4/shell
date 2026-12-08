@@ -474,7 +474,7 @@ jobs:
                   usesh: true
                   envs: "CI GITHUB_ACTIONS"
                   prepare: |
-                      pkg install -q shell/zsh developer/versioning/git || true
+                      pkg install -q shell/zsh shell/bash developer/versioning/git || true
                   run: |
                       uname -a
                       . ./core/detect.sh
@@ -482,8 +482,8 @@ jobs:
                       sh -n target/illumos/environment.sh
                       zsh -n target/illumos/zsh/prompt.sh
                       bash -n target/illumos/bash/prompt.sh
-                      sh ./test/test-hypervisor.sh
-                      sh ./test/test-core.sh
+                      bash ./test/test-hypervisor.sh
+                      bash ./test/test-core.sh
                       zsh -c '
                         export SHELL_REPO_DIR="${PWD}"
                         export SHELL_CONTEXT="desktop"
