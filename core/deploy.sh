@@ -139,6 +139,11 @@ _install_extended_shell() {
 			if [ "${_is_win}" -eq 1 ]; then
 				_deploy_item "${_pwsh_dir}/profile.ps1" "${_win_docs}/PowerShell/profile.ps1"
 				_deploy_item "${_pwsh_dir}/Microsoft.PowerShell_profile.ps1" "${_win_docs}/PowerShell/Microsoft.PowerShell_profile.ps1"
+				if [ -d "${_pwsh_dir}/lib" ]; then
+					for _pl in "${_pwsh_dir}/lib/"*.ps1; do
+						[ -f "${_pl}" ] && _deploy_item "${_pl}" "${_win_docs}/PowerShell/lib/$(basename "${_pl}")"
+					done
+				fi
 				_deploy_unblock_pwsh "${_pwsh_dir}" "${_win_docs}"
 
 				if [ -n "${_win_onedrive}" ] && [ "${_win_docs}" != "${_win_home}/Documents" ] && [ "${_win_docs}" != "${_win_home}/Documentos" ]; then

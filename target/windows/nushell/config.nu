@@ -137,16 +137,12 @@ def _ps_quote [s: string] {
 }
 
 def _win_start_gui [file_path: string, raw_args: list<string>, --hidden] {
-	let pw = (_win_pwsh)
-	let f_q = (_ps_quote $file_path)
-	let hidden_flag = if $hidden { " -WindowStyle Hidden" } else { "" }
-	let arg_part = if ($raw_args | is-empty) {
-		""
-	} else {
-		let quoted_list = ($raw_args | each { |a| _ps_quote $a } | str join ", ")
-		$" -ArgumentList @\(($quoted_list)\)"
+	let flag = if $hidden { ["/b"] } else { [] }
+	try { ^cmd.exe /c start "" ...$flag $file_path ...$raw_args } catch {
+		let pw = (_win_pwsh)
+		let f_q = (_ps_quote $file_path)
+		^$pw -NoProfile -Command $"Start-Process -FilePath ($f_q)"
 	}
-	^$pw -NoProfile -Command $"Start-Process -FilePath ($f_q)($arg_part)($hidden_flag)"
 }
 
 if ($_active_vault | is-not-empty) {
@@ -743,11 +739,11 @@ def --wrapped _archive-dispatch [ps_func: string, sh_func: string, preset_format
 		}
 		let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 		let candidates = [
-			(if ($env.SHELL_REPO_DIR? | is-not-empty) { [$env.SHELL_REPO_DIR, "target", "windows", "powershell", "profile.ps1"] | path join } else { "" }),
-			(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "shell", "target", "windows", "powershell", "profile.ps1"] | path join } else { "" }),
-			(if ($user_home | is-not-empty) { [$user_home, ".config", "shell", "target", "windows", "powershell", "profile.ps1"] | path join } else { "" }),
-			(if ($user_home | is-not-empty) { [$user_home, ".shell", "target", "windows", "powershell", "profile.ps1"] | path join } else { "" }),
-			'C:\Program Files\Shell\target\windows\powershell\profile.ps1'
+			(if ($env.SHELL_REPO_DIR? | is-not-empty) { [$env.SHELL_REPO_DIR, "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
+			(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "shell", "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
+			(if ($user_home | is-not-empty) { [$user_home, ".config", "shell", "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
+			(if ($user_home | is-not-empty) { [$user_home, ".shell", "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
+			'C:\Program Files\Shell\target\windows\powershell\lib\archive.ps1'
 		]
 		let ps1_path = ($candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get -o 0 | default "")
 		let loader = (if ($ps1_path | is-not-empty) {
@@ -2328,6 +2324,15 @@ def upsh [
 		for d in $docs_cands {
 			if ($d | path exists) and ($pwsh_dir | path exists) {
 				mut pwsh_synced = false
+				let pwsh_lib_src = ([$pwsh_dir, "lib"] | path join)
+				if ($pwsh_lib_src | path exists) {
+					let pwsh_lib_dst = ([$d, "lib"] | path join)
+					mkdir $pwsh_lib_dst
+					for lf in (ls $pwsh_lib_src | where name =~ '\.ps1$' | get name) {
+						let ldst = ([$pwsh_lib_dst, ($lf | path basename)] | path join)
+						try { cp -f $lf $ldst }
+					}
+				}
 				for f in ["profile.ps1", "Microsoft.PowerShell_profile.ps1"] {
 					let src = ([$pwsh_dir, $f] | path join)
 					let dst = ([$d, $f] | path join)

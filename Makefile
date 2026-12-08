@@ -7,7 +7,7 @@ MAKEFLAGS += --no-print-directory -s
 # Makefile: Shell Runtime Engine
 # ----------------------------------------------------------------
 
-.PHONY: help hooks bench audit test format prettier install ci clean
+.PHONY: help hooks bench audit test format prettier install ci clean actions actions-logs actions-rerun
 
 ### ================================
 ### HELP & DOCUMENTATION
@@ -34,6 +34,9 @@ help:
 	cmd "clean"          "Remove artefatos temporários e caches do Shell"; \
 	cmd "ci"             "Executa suíte completa de testes e quality gate local"; \
 	echo ""
+	@printf "  %-16s %s\n" "actions" "Exibe o status dos últimos runs do GitHub Actions (gh)"
+	@printf "  %-16s %s\n" "actions-logs" "Exibe os logs de falha dos últimos runs no GitHub Actions"
+	@printf "  %-16s %s\n" "actions-rerun" "Re-executa apenas jobs falhos/cancelados no GitHub Actions"
 
 ### ================================
 ### TESTING & BENCHMARK
@@ -306,3 +309,21 @@ clean:
 	find . -type f \( -name "*.tmp" -o -name "*.bak" \) ! -path "*/.git/*" -exec rm -f {} + 2> "/dev/null" || true
 	find . -type d -name "__pycache__" ! -path "*/.git/*" -exec rm -rf {} + 2> "/dev/null" || true
 	echo "✅ Workspace limpo!"
+
+actions:
+	@command -v gh > "/dev/null" 2>&1 || { printf '❌ GitHub CLI (gh) não encontrado no PATH.\n' >&2; exit 1; }
+	@for id in $$(gh run list --limit 2 --json databaseId --jq '.[].databaseId'); do \
+		gh run view "$$id"; \
+	done
+
+actions-logs:
+	@command -v gh > "/dev/null" 2>&1 || { printf '❌ GitHub CLI (gh) não encontrado no PATH.\n' >&2; exit 1; }
+	@for id in $$(gh run list --limit 2 --json databaseId,conclusion --jq '.[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .databaseId'); do \
+		gh run view "$$id" --log-failed; \
+	done
+
+actions-rerun:
+	@command -v gh > "/dev/null" 2>&1 || { printf '❌ GitHub CLI (gh) não encontrado no PATH.\n' >&2; exit 1; }
+	@for id in $$(gh run list --limit 2 --json databaseId,conclusion --jq '.[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .databaseId'); do \
+		gh run rerun "$$id" --failed; \
+	done
