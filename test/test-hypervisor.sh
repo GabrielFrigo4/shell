@@ -22,7 +22,7 @@ for _env in bare-metal vm wsl container; do
 done
 
 for _blocked_env in vm wsl container; do
-	for _vm_cmd in lx linux fb freebsd ob openbsd nb netbsd; do
+	for _vm_cmd in lx linux fb freebsd ob openbsd nb netbsd il illumos; do
 		if SHELL_VIRT_ENV_OVERRIDE="${_blocked_env}" "${_vm_cmd}" status > "/dev/null" 2>&1; then
 			printf 'FAIL: %s status should be blocked inside %s\n' "${_vm_cmd}" "${_blocked_env}" >&2
 			exit 1
@@ -34,7 +34,7 @@ for _blocked_env in vm wsl container; do
 	done
 done
 
-for _ct_cmd in fbc freebsd-container lxc linux-container container cntr; do
+for _ct_cmd in fbc freebsd-container lxc linux-container ilc illumos-container container cntr; do
 	if ! SHELL_VIRT_ENV_OVERRIDE="container" "${_ct_cmd}" --help > "/dev/null" 2>&1; then
 		printf 'FAIL: %s --help failed\n' "${_ct_cmd}" >&2
 		exit 1
@@ -175,6 +175,11 @@ EOF
 			*"Dry-run vm-create"*) ;;
 			*) printf 'FAIL: vm-create.sh two-arg flags failed: %s\n' "${_dry}" >&2; exit 1 ;;
 		esac
+		_dry_il="$(sh "${_SETUP_DIR}/common/vm/vm-create.sh" il --dry-run --env)"
+		case "${_dry_il}" in
+			*"Dry-run vm-create"*) ;;
+			*) printf 'FAIL: vm-create.sh il --dry-run failed: %s\n' "${_dry_il}" >&2; exit 1 ;;
+		esac
 	fi
 fi
 
@@ -195,6 +200,12 @@ fi
 [ "$(_hyp_guess_vm_type "FreeBSD")" = "fb" ] || exit 1
 [ "$(_hyp_guess_vm_type "ob-lab")" = "ob" ] || exit 1
 [ "$(_hyp_guess_vm_type "nb-test")" = "nb" ] || exit 1
+[ "$(_hyp_guess_vm_type "OmniOS")" = "il" ] || exit 1
+[ "$(LINUX_HOST_USER="" USER="other" _hyp_default_vm_user lx)" = "debian" ] || exit 1
+[ "$(FREEBSD_HOST_USER="" FREEBSD_USER="" _hyp_default_vm_user fb)" = "freebsd" ] || exit 1
+[ "$(OPENBSD_HOST_USER="" OPENBSD_USER="" _hyp_default_vm_user ob)" = "openbsd" ] || exit 1
+[ "$(NETBSD_HOST_USER="" NETBSD_USER="" _hyp_default_vm_user nb)" = "netbsd" ] || exit 1
+[ "$(ILLUMOS_HOST_USER="" ILLUMOS_USER="" _hyp_default_vm_user il)" = "omnios" ] || exit 1
 
 vms --help > "/dev/null" 2>&1 || exit 1
 if SHELL_VIRT_ENV_OVERRIDE="container" vms > "/dev/null" 2>&1; then
@@ -251,5 +262,8 @@ done
 for _al in setup stp profile prfl vault vlt; do
 	alias "${_al}" > "/dev/null" 2>&1 || { printf 'FAIL: missing alias %s\n' "${_al}" >&2; exit 1; }
 done
+command -v shell > "/dev/null" 2>&1 || { printf 'FAIL: missing shell command\n' >&2; exit 1; }
+shell --help > "/dev/null" 2>&1 || exit 1
+shell status > "/dev/null" 2>&1 || exit 1
 
 printf 'OK: test-hypervisor.sh\n'

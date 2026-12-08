@@ -160,3 +160,61 @@ bench-shell() {
 		return 1
 	fi
 }
+
+### --------------------------------
+### SHELL COMMAND DISPATCHER
+### --------------------------------
+shell() {
+	local _sub="${1:-status}"
+	[ "$#" -ge 1 ] && shift 1 || true
+	case "${_sub}" in
+		-h|--help|help)
+			cat <<- 'EOF'
+			Uso: shell [subcomando] [opções]
+
+			Despachante do Universal Shell (sem colidir com /bin/sh):
+			  status, info    Exibe resumo do shell, SO, contexto e repositório (padrão)
+			  reload          Recarrega o arquivo de configuração (.zshrc/.bashrc/.shrc)
+			  update          Atualiza via git pull resiliente (update-shell / upsh)
+			  reinstall       Reexecuta install.sh no contexto atual
+			  bench           Executa benchmark de latência de inicialização
+			EOF
+			return 0
+			;;
+		status|info)
+			local _repo="${SHELL_REPO_DIR:-}"
+			[ -z "${_repo}" ] && [ -d "/usr/local/share/shell/.git" ] && _repo="/usr/local/share/shell"
+			[ -z "${_repo}" ] && [ -d "${HOME}/.local/share/shell/.git" ] && _repo="${HOME}/.local/share/shell"
+			local _os="$(_detect_os 2> "/dev/null" || uname -s)"
+			local _venv="$(_detect_virt_env 2> "/dev/null" || echo "bare-metal")"
+			local _sh_name="$(_detect_shell 2> "/dev/null" || echo "sh")"
+			local _branch=""
+			[ -n "${_repo}" ] && [ -e "${_repo}/.git" ] && _branch="$(git -C "${_repo}" branch --show-current 2> "/dev/null" || echo "detached")"
+			_ui_banner "Universal Shell"
+			_ui_info "SO: ${_os} | Virt: ${_venv} | Contexto: ${SHELL_CONTEXT:-desktop} | Shell: ${_sh_name}"
+			_ui_info "Repo: ${_repo:-ausente}${_branch:+ [${_branch}]}"
+			return 0
+			;;
+		reload)
+			local _rc="sh"
+			if [ -n "${ZSH_VERSION:-}" ]; then _rc="zsh"
+			elif [ -n "${BASH_VERSION:-}" ]; then _rc="bash"
+			elif [ -n "${KSH_VERSION:-}" ]; then _rc="ksh"
+			else _rc="$(_detect_shell 2> "/dev/null" || echo "sh")"; fi
+			if [ -f "${HOME}/.${_rc}rc" ]; then
+				. "${HOME}/.${_rc}rc" 2> "/dev/null" || true
+				_ui_ok "Ambiente recarregado (~/.${_rc}rc)."
+			else
+				_ui_warn "Arquivo ~/.${_rc}rc não encontrado."
+			fi
+			return 0
+			;;
+		update)    update-shell "$@" ;;
+		reinstall) reinstall-shell "$@" ;;
+		bench)     bench-shell "$@" ;;
+		*)
+			_ui_err "Subcomando inválido: ${_sub} (use status, reload, update, reinstall ou bench)."
+			return 1
+			;;
+	esac
+}

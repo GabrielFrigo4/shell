@@ -89,16 +89,18 @@ _hyp_default_vm_name() {
 		fb) printf '%s\n' "${FREEBSD_VM_NAME:-FreeBSD}" ;;
 		ob) printf '%s\n' "${OPENBSD_VM_NAME:-OpenBSD}" ;;
 		nb) printf '%s\n' "${NETBSD_VM_NAME:-NetBSD}" ;;
+		il) printf '%s\n' "${ILLUMOS_VM_NAME:-OmniOS}" ;;
 		*)  printf '%s\n' "$1" ;;
 	esac
 }
 
 _hyp_default_vm_user() {
 	case "$1" in
-		lx) printf '%s\n' "${LINUX_HOST_USER:-${USER:-debian}}" ;;
+		lx) printf '%s\n' "${LINUX_HOST_USER:-debian}" ;;
 		fb) printf '%s\n' "${FREEBSD_HOST_USER:-${FREEBSD_USER:-freebsd}}" ;;
 		ob) printf '%s\n' "${OPENBSD_HOST_USER:-${OPENBSD_USER:-openbsd}}" ;;
 		nb) printf '%s\n' "${NETBSD_HOST_USER:-${NETBSD_USER:-netbsd}}" ;;
+		il) printf '%s\n' "${ILLUMOS_HOST_USER:-${ILLUMOS_USER:-omnios}}" ;;
 		*)  printf '%s\n' "${USER:-root}" ;;
 	esac
 }
@@ -128,6 +130,12 @@ _hyp_default_vm_ip() {
 		nb)
 			if [ -n "${NETBSD_HOST_IP:-${NETBSD_IP:-}}" ]; then printf '%s\n' "${NETBSD_HOST_IP:-${NETBSD_IP:-}}"
 			elif [ "${_host_os}" = "freebsd" ]; then printf '%s\n' "192.168.8.5"
+			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
+			fi
+			;;
+		il)
+			if [ -n "${ILLUMOS_HOST_IP:-${ILLUMOS_IP:-}}" ]; then printf '%s\n' "${ILLUMOS_HOST_IP:-${ILLUMOS_IP:-}}"
+			elif [ "${_host_os}" = "freebsd" ]; then printf '%s\n' "192.168.8.6"
 			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
 			fi
 			;;
@@ -660,11 +668,25 @@ _hyp_prov_find_vault_dir() {
 	return 1
 }
 
+_hyp_prov_find_vault_key() {
+	local _ws_root="${WORKSPACE_DIR:-${HOME}/Workspace}" _src_hint="${1:-}" _k=""
+	for _k in \
+		"${VAULT_KEY_PATH:-}" \
+		"${_src_hint:+${_src_hint}/keys/vault.key}" \
+		"${VAULT_DIR:-}/keys/vault.key" \
+		"${HOME}/.local/share/vault/keys/vault.key" \
+		"${_ws_root}/Environment/Vault/keys/vault.key" \
+		"${HOME}/Workspace/Environment/Vault/keys/vault.key"; do
+		[ -n "${_k}" ] && [ -r "${_k}" ] && { printf '%s\n' "${_k}"; return 0; }
+	done
+	return 1
+}
+
 _hyp_prov_container_vault_push() {
 	local _engine="$1"
 	local _target="$2"
 	local _dst="$3"
-	local _src="" _tmp_bare="" _tmp_b=""
+	local _src="" _tmp_bare="" _tmp_b="" _kfile=""
 	_src="$(_hyp_prov_find_vault_dir || true)"
 	if [ -z "${_src}" ]; then
 		_tmp_bare="$(mktemp -d "${TMPDIR:-/tmp}/vault-bare-XXXXXX")"
@@ -691,6 +713,7 @@ _hyp_prov_container_vault_push() {
 			return 0
 		fi
 	fi
+	_kfile="$(_hyp_prov_find_vault_key "${_src}" || true)"
 	[ -n "${_tmp_bare}" ] && rm -rf "${_tmp_bare}"
 	_ui_sub "Transferindo clone isolado do Vault para '${_target}' (${_dst})..."
 	local _cmd='set -eu; umask 077; _d="$1"; mkdir -p "${_d%/*}" /tmp; chmod 0700 "${_d%/*}" 2>"/dev/null" || true; cat > /tmp/.vault.bundle; chmod 0600 /tmp/.vault.bundle; rm -rf "${_d}"; git clone /tmp/.vault.bundle "${_d}" >"/dev/null" 2>&1; chmod 0700 "${_d}"; git -C "${_d}" remote set-url origin git@github.com:GabrielFrigo4/vault.git; rm -f /tmp/.vault.bundle'
@@ -700,7 +723,18 @@ _hyp_prov_container_vault_push() {
 		incus exec "${_target}" -- /usr/bin/env sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}"
 	fi
 	rm -f "${_tmp_b}"
-	_ui_info "Vault clonado em '${_dst}' (protegido). Use 'vlt' quando precisar destravar segredos."
+	if [ -n "${_kfile}" ]; then
+		_ui_sub "Transferindo vault.key (0600) e destravando Vault em '${_target}'..."
+		local _kcmd='set -eu; umask 077; _d="$1"; mkdir -p "${_d}/keys"; chmod 0700 "${_d}/keys"; cat > "${_d}/keys/vault.key"; chmod 0600 "${_d}/keys/vault.key"; command -v git-crypt >"/dev/null" 2>&1 && (cd "${_d}" && git-crypt unlock keys/vault.key) || true'
+		if [ "${_engine}" = "bastille" ]; then
+			_as_root bastille cmd "${_target}" /bin/sh -c "${_kcmd}" _ "${_dst}" < "${_kfile}"
+		else
+			incus exec "${_target}" -- /usr/bin/env sh -c "${_kcmd}" _ "${_dst}" < "${_kfile}"
+		fi
+		_ui_ok "Vault desbloqueado em '${_dst}' via keys/vault.key!"
+	else
+		_ui_warn "Vault clonado em '${_dst}', mas keys/vault.key não foi encontrada no host; execute 'vlt unlock <chave>'."
+	fi
 	return 0
 }
 
@@ -718,12 +752,14 @@ _hyp_guess_vm_type() {
 	if [ "${_raw}" = "$(_hyp_default_vm_name fb)" ]; then printf '%s\n' "fb"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name ob)" ]; then printf '%s\n' "ob"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name nb)" ]; then printf '%s\n' "nb"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name il)" ]; then printf '%s\n' "il"; return 0; fi
 	local _low="$(printf '%s' "${_raw}" | tr '[:upper:]' '[:lower:]')"
 	case "${_low}" in
 		*debian*|*ubuntu*|*linux*|*arch*|*fedora*|lx|lx[-_]*) printf '%s\n' "lx" ;;
 		*freebsd*|fb|fb[-_]*)                                 printf '%s\n' "fb" ;;
 		*openbsd*|ob|ob[-_]*)                                 printf '%s\n' "ob" ;;
 		*netbsd*|nb|nb[-_]*)                                  printf '%s\n' "nb" ;;
+		*omnios*|*illumos*|il|il[-_]*)                        printf '%s\n' "il" ;;
 		*)                                                    printf '%s\n' "vm" ;;
 	esac
 }

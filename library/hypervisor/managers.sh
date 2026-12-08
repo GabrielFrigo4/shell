@@ -146,6 +146,29 @@ unalias nb > "/dev/null" 2>&1 || true
 nb() { netbsd "$@"; }
 
 ### ================================
+### ILLUMOS VM
+### ================================
+illumos() {
+	if [ "$#" -gt 0 ]; then
+		case "$1" in
+			-h|--help|help)
+				_hyp_print_vm_help "il" "illumos" "illumos (OmniOS)"
+				return 0
+				;;
+		esac
+	fi
+
+	_hyp_require_bare_metal "il" || return 1
+
+	local _vm_name="$(_hyp_default_vm_name il)"
+	local _il_user="$(_hyp_default_vm_user il)"
+	local _il_ip="$(_hyp_default_vm_ip il)"
+	_hyp_vm_dispatch "il" "illumos (OmniOS)" "${_vm_name}" "${_il_user}" "${_il_ip}" "$@"
+}
+unalias il > "/dev/null" 2>&1 || true
+il() { illumos "$@"; }
+
+### ================================
 ### VISAO GERAL DE VMS E CONTAINERS
 ### ================================
 unalias vms > "/dev/null" 2>&1 || true
