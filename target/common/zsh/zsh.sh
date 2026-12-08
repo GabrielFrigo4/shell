@@ -237,8 +237,19 @@ zle -N _zsh_expand_or_complete
 
 _lazy_compinit() {
 	bindkey '^I' _zsh_expand_or_complete
+	local _zf_dir _zf_stale=0
+	for _zf_dir in 		"${MINGW_PREFIX:-}/share/zsh/site-functions" 		"/ucrt64/share/zsh/site-functions" 		"/mingw64/share/zsh/site-functions" 		"/clang64/share/zsh/site-functions" 		"/usr/local/share/zsh/site-functions" 		"/opt/homebrew/share/zsh/site-functions"; do
+		if [ -n "${_zf_dir}" ] && [ -d "${_zf_dir}" ]; then
+			if (( ${fpath[(Ie)${_zf_dir}]} == 0 )); then
+				fpath=("${_zf_dir}" $fpath)
+			fi
+			if [ -s "${HOME}/.zcompdump" ] && [ "${_zf_dir}" -nt "${HOME}/.zcompdump" ]; then
+				_zf_stale=1
+			fi
+		fi
+	done
 	autoload -Uz compinit
-	if [ -s "${HOME}/.zcompdump" ]; then
+	if [ -s "${HOME}/.zcompdump" ] && [ "${_zf_stale}" -eq 0 ]; then
 		compinit -C -d "${HOME}/.zcompdump"
 	else
 		compinit -d "${HOME}/.zcompdump"

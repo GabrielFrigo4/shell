@@ -8,6 +8,26 @@
 
 $env.config.buffer_editor = "notepad++";
 $env.config.show_banner = false;
+$env.config.completions.external = {
+	enable: true
+	max_results: 100
+	completer: {|spans|
+		if ($spans | is-empty) { return null }
+		if (which carapace | is-not-empty) {
+			try { return (^carapace $spans.0 nushell ...$spans | from json) } catch { return null }
+		}
+		if $spans.0 == "gh" and (which gh | is-not-empty) {
+			let args = ($spans | skip 1)
+			let raw = (try { ^gh __complete ...$args | lines } catch { [] })
+			let items = ($raw | where {|l| ($l | is-not-empty) and (not ($l | str starts-with ":")) } | each {|l|
+				let p = ($l | split row "\t")
+				{ value: ($p.0), description: (if (($p | length) > 1) { $p.1 } else { $p.0 }) }
+			})
+			if ($items | is-not-empty) { return $items }
+		}
+		null
+	}
+};
 
 let _msys_root = ($env.MSYS2_ROOT? | default "C:\\msys64")
 let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$_msys_root, "home"] | path join)))
@@ -1950,6 +1970,17 @@ def vault-ssh-config [--quiet (-q)] {
 		let main_txt = (open --raw $main_conf | decode utf-8)
 		if not ($main_txt =~ '(?m)^\s*Include\s+(config\.d/\*\.conf|config\.d/vault\.conf)(\s|$)') {
 			$"Include config.d/vault.conf\n\n($main_txt)" | save -f $main_conf
+		}
+	}
+	if ($nu.os-info.name == "windows") {
+		let win_user = ($env.USERNAME? | default ($env.USER? | default ""))
+		if ($win_user | is-not-empty) {
+			for cfg in [$vault_conf, $main_conf] {
+				if ($cfg | path exists) {
+					let wcfg = ($cfg | str replace --all "/" "\\")
+					try { ^icacls $wcfg /inheritance:r /grant:r $"($win_user):F" "*S-1-5-18:F" "*S-1-5-32-544:F" /c /q o+e>| ignore }
+				}
+			}
 		}
 	}
 	if not $quiet {

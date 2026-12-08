@@ -130,11 +130,13 @@ if ! shopt -oq posix; then
 	if ! declare -F _init_completion > "/dev/null" 2>&1; then
 		_load_bash_completion() {
 			complete -r -D 2> "/dev/null" || true
-			if [ -f "/usr/share/bash-completion/bash_completion" ]; then
-				. "/usr/share/bash-completion/bash_completion"
-			elif [ -f "/etc/bash_completion" ]; then
-				. "/etc/bash_completion"
-			fi
+			for _bc_path in 				"/usr/share/bash-completion/bash_completion" 				"/usr/local/share/bash-completion/bash_completion.sh" 				"/usr/local/share/bash-completion/bash_completion" 				"/opt/homebrew/etc/profile.d/bash_completion.sh" 				"/usr/local/etc/profile.d/bash_completion.sh" 				"/etc/bash_completion"; do
+				if [ -f "${_bc_path}" ]; then
+					. "${_bc_path}"
+					break
+				fi
+			done
+			unset _bc_path
 			return 124
 		}
 		complete -D -F _load_bash_completion 2> "/dev/null" || true

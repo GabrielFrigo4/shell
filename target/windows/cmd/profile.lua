@@ -2239,6 +2239,16 @@ local function cmd_vault_perms(args)
 		_ui_step("Ajustando permissões de segurança em " .. target_dir .. "...")
 		os.execute([[icacls "]] .. target_dir .. [[" /inheritance:r /grant:r "]] .. current_user .. [[":(OI)(CI)F /c /q >nul 2>&1]])
 		os.execute([[icacls "]] .. target_dir .. [[\*" /reset /t /c /q >nul 2>&1]])
+		local home_prof = os.getenv("USERPROFILE") or ""
+		if home_prof ~= "" then
+			for _, ssh_cfg in ipairs({ home_prof .. "\\.ssh\\config", home_prof .. "\\.ssh\\config.d\\vault.conf" }) do
+				local f = io.open(ssh_cfg, "r")
+				if f then
+					f:close()
+					os.execute([[icacls "]] .. ssh_cfg .. [[" /inheritance:r /grant:r "]] .. current_user .. [[":F "*S-1-5-18:F" "*S-1-5-32-544:F" /c /q >nul 2>&1]])
+				end
+			end
+		end
 		os.execute([[git -C "]] .. target_dir .. [[" config core.hooksPath .githooks >nul 2>&1]])
 		_ui_ok("Permissões ajustadas com sucesso [acesso restrito a '" .. current_user .. "'].")
 	else
@@ -2660,6 +2670,35 @@ end
 
 if clink.onfilterinput then
 	clink.onfilterinput(filter_updater_cmd)
+end
+
+if clink and clink.argmatcher then
+	local function gh_complete_cb(_, _, line_state)
+		local args = {}
+		local count = line_state:getwordcount()
+		for i = 2, count do
+			local w = line_state:getword(i) or ""
+			table.insert(args, '"' .. w:gsub('"', '\\"') .. '"')
+		end
+		if count < 2 then
+			table.insert(args, '""')
+		end
+		local cmd = "gh __complete " .. table.concat(args, " ") .. " 2>nul"
+		local pipe = io.popen(cmd, "r")
+		if not pipe then return {} end
+		local matches = {}
+		for line in pipe:lines() do
+			if line ~= "" and line:sub(1, 1) ~= ":" then
+				local val, desc = line:match("^([^\t]+)\t?(.*)$")
+				if val and val ~= "" then
+					table.insert(matches, { match = val, description = desc or "" })
+				end
+			end
+		end
+		pipe:close()
+		return matches
+	end
+	clink.argmatcher("gh"):addarg({ fromhistory = false, gh_complete_cb }):loop(1)
 end
 
 if settings and settings.set then

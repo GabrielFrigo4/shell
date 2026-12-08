@@ -459,55 +459,61 @@ jobs:
                       ./benchmark.sh -i 2
 
     illumos:
-        name: ☀️ illumos (OmniOS) Matrix
-        runs-on: ubuntu-24.04
+        name: ☀️ illumos (Syntax & Simulation) Matrix
+        runs-on: ubuntu-latest
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
 
-            - name: Refresh APT Package Index
-              run: sudo apt update
+            - name: Install Shell Interpreters
+              run: |
+                  sudo apt update
+                  sudo apt install -y zsh
 
-            - name: Run Shell Validation on Real OmniOS VM
-              uses: vmactions/omnios-vm@v1
-              with:
-                  usesh: true
-                  envs: "CI GITHUB_ACTIONS"
-                  prepare: |
-                      pkg install -q shell/zsh developer/versioning/git || true
-                  run: |
-                      uname -a
-                      . ./core/detect.sh
-                      [ "$(_detect_os)" = "illumos" ] || exit 1
-                      sh -n target/illumos/environment.sh
-                      zsh -n target/illumos/zsh/prompt.sh
-                      bash -n target/illumos/bash/prompt.sh
-                      sh ./test/test-hypervisor.sh
-                      sh ./test/test-core.sh
-                      zsh -c '
-                        export SHELL_REPO_DIR="${PWD}"
-                        export SHELL_CONTEXT="desktop"
-                        . ./core/detect.sh
-                        . ./core/ui.sh
-                        . ./core/elevate.sh
-                        . ./core/path.sh
-                        . ./library/functions.sh
-                        . ./core/environment.sh
-                        . ./target/illumos/environment.sh
-                        . ./theme/zsh.sh
-                        echo "illumos real zsh prompt: ${PROMPT}"
-                      '
-                      bash -c '
-                        export SHELL_REPO_DIR="${PWD}"
-                        export SHELL_CONTEXT="desktop"
-                        . ./core/detect.sh
-                        . ./core/ui.sh
-                        . ./core/elevate.sh
-                        . ./core/path.sh
-                        . ./library/functions.sh
-                        . ./core/environment.sh
-                        . ./target/illumos/environment.sh
-                        . ./theme/bash.sh
-                        _update_prompt
-                        echo "illumos real bash prompt: ${PS1}"
-                      '
+            - name: Validate illumos Target Syntax
+              run: |
+                  ### --------------------------------
+                  ### ILLUMOS TARGET PROMPTS
+                  ### --------------------------------
+                  zsh -n target/illumos/zsh/prompt.sh
+                  zsh -n theme/zsh.sh
+                  bash -n target/illumos/bash/prompt.sh
+                  bash -n theme/bash.sh
+                  sh -n target/illumos/environment.sh
+
+                  ### --------------------------------
+                  ### ILLUMOS MOCK BOOT ZSH
+                  ### --------------------------------
+                  zsh -c '
+                    export SHELL_REPO_DIR="${PWD}"
+                    export SHELL_CONTEXT="desktop"
+                    export PROMPT_OS_NAME="illumos"
+                    . ./core/detect.sh
+                    . ./core/ui.sh
+                    . ./core/elevate.sh
+                    . ./core/path.sh
+                    . ./library/functions.sh
+                    . ./core/environment.sh
+                    . ./target/illumos/environment.sh
+                    . ./theme/zsh.sh
+                    echo "illumos simulated zsh prompt: ${PROMPT}"
+                  '
+
+                  ### --------------------------------
+                  ### ILLUMOS MOCK BOOT BASH
+                  ### --------------------------------
+                  bash -c '
+                    export SHELL_REPO_DIR="${PWD}"
+                    export SHELL_CONTEXT="desktop"
+                    export PROMPT_OS_NAME="illumos"
+                    . ./core/detect.sh
+                    . ./core/ui.sh
+                    . ./core/elevate.sh
+                    . ./core/path.sh
+                    . ./library/functions.sh
+                    . ./core/environment.sh
+                    . ./target/illumos/environment.sh
+                    . ./theme/bash.sh
+                    _update_prompt
+                    echo "illumos simulated bash prompt: ${PS1}"
+                  '

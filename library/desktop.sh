@@ -48,6 +48,8 @@ _shell_load_desktop_module() {
 ### ================================
 ### LAZY DEVICE MODULE
 ### ================================
+unset _SHELL_DESKTOP_DEVICE_LOADED _SHELL_DESKTOP_KIOSK_LOADED _SHELL_DESKTOP_SESSION_LOADED 2> "/dev/null" || true
+
 _shell_load_desktop_device() {
 	[ -n "${_SHELL_DESKTOP_DEVICE_LOADED:-}" ] && return 0
 	_shell_load_desktop_module "device.sh" && _SHELL_DESKTOP_DEVICE_LOADED=1

@@ -3157,7 +3157,7 @@ function _Mkar-IsDefaultIgnored([string]$relativePath) {
 
 function _Mkar-RunGitLines([string]$workingDir, [string[]]$gitArgs) {
 	$gitCmd = Get-Command git -ErrorAction SilentlyContinue
-	if (-not $gitCmd) { return ,@() }
+	if (-not $gitCmd) { return @() }
 	$psi = New-Object System.Diagnostics.ProcessStartInfo
 	$psi.FileName = $gitCmd.Source
 	$escaped = @("-C", $workingDir, "-c", "core.quotePath=false") + $gitArgs | ForEach-Object {
@@ -3174,14 +3174,14 @@ function _Mkar-RunGitLines([string]$workingDir, [string[]]$gitArgs) {
 	$stdout = $proc.StandardOutput.ReadToEnd()
 	$proc.WaitForExit()
 	$null = $stderrTask.GetAwaiter().GetResult()
-	if ($proc.ExitCode -ne 0) { return ,@() }
+	if ($proc.ExitCode -ne 0) { return @() }
 	$result = New-Object System.Collections.Generic.List[string]
 	foreach ($line in ($stdout -split "`r?`n")) {
 		if (-not [string]::IsNullOrEmpty($line)) {
 			$result.Add($line.Replace('\', '/'))
 		}
 	}
-	return ,@($result.ToArray())
+	return $result.ToArray()
 }
 
 function _Mkar-EmitGitTree([string]$directory, [string]$prefix, [System.Collections.Generic.List[string]]$collector) {
@@ -3289,7 +3289,7 @@ function _Mkar-CollectFiles([string]$targetAbs, [string]$targetBase, [string]$se
 		}
 	}
 	$final.Sort([System.StringComparer]::Ordinal)
-	return ,@($final.ToArray())
+	return $final.ToArray()
 }
 
 function _Mkar-IsNonEmptyFile([string]$pathValue) {
@@ -3427,6 +3427,7 @@ function _Mkar-PackZip([string]$targetParent, [string[]]$relativeEntries, [strin
 		if ([System.IO.File]::Exists($outputFile)) { Remove-Item -LiteralPath $outputFile -Force -ErrorAction SilentlyContinue }
 		$zipStream = [System.IO.File]::Create($outputFile)
 		try {
+			$addedCount = 0
 			$archive = New-Object System.IO.Compression.ZipArchive($zipStream, [System.IO.Compression.ZipArchiveMode]::Create, $false, [System.Text.Encoding]::UTF8)
 			try {
 				foreach ($entryRel in $relativeEntries) {
@@ -3447,6 +3448,7 @@ function _Mkar-PackZip([string]$targetParent, [string[]]$relativeEntries, [strin
 					} finally {
 						$entryStream.Dispose()
 					}
+					$addedCount++
 				}
 			} finally {
 				$archive.Dispose()
@@ -3454,8 +3456,10 @@ function _Mkar-PackZip([string]$targetParent, [string[]]$relativeEntries, [strin
 		} finally {
 			$zipStream.Dispose()
 		}
-		if (_Mkar-IsNonEmptyFile $outputFile) { return $true }
+		if ($addedCount -gt 0 -and [System.IO.File]::Exists($outputFile) -and ((Get-Item -LiteralPath $outputFile).Length -gt 22)) { return $true }
+		if ([System.IO.File]::Exists($outputFile)) { Remove-Item -LiteralPath $outputFile -Force -ErrorAction SilentlyContinue }
 	} catch {
+		if ([System.IO.File]::Exists($outputFile)) { Remove-Item -LiteralPath $outputFile -Force -ErrorAction SilentlyContinue }
 	}
 
 	$tarExe = _Mkar-FindTool @("bsdtar", "tar.exe", "tar")
@@ -4369,3 +4373,25 @@ function openbsd { Invoke-GuestVm "ob" @args }
 function ob { Invoke-GuestVm "ob" @args }
 function netbsd { Invoke-GuestVm "nb" @args }
 function nb { Invoke-GuestVm "nb" @args }
+
+if (Get-Command "carapace" -ErrorAction SilentlyContinue) {
+	$env:CARAPACE_BRIDGES = "zsh,fish,bash,inshellisense"
+	carapace _carapace powershell | Out-String | Invoke-Expression
+} elseif (Get-Command "gh" -ErrorAction SilentlyContinue) {
+	Register-ArgumentCompleter -Native -CommandName "gh" -ScriptBlock {
+		param($wordToComplete, $commandAst, $cursorPosition)
+		$tokens = @($commandAst.CommandElements | Select-Object -Skip 1 | ForEach-Object { $_.Extent.Text })
+		$lineText = $commandAst.Extent.Text
+		if ($cursorPosition -gt $lineText.Length -or [string]::IsNullOrEmpty($wordToComplete)) {
+			$tokens += ""
+		}
+		$raw = & gh __complete @tokens 2>$null
+		foreach ($line in $raw) {
+			if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith(":")) { continue }
+			$parts = $line -split "`t", 2
+			$val = $parts[0]
+			$desc = if ($parts.Count -gt 1 -and -not [string]::IsNullOrWhiteSpace($parts[1])) { $parts[1] } else { $val }
+			[System.Management.Automation.CompletionResult]::new($val, $val, "ParameterValue", $desc)
+		}
+	}
+}

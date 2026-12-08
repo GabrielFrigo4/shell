@@ -17,7 +17,6 @@ _hyp_container_apply() {
 		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ] || [ "${_va}" -eq 1 ]; then _pkgs="git"; fi
 		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }curl"; fi
 		if [ "${_sh}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }zsh"; fi
-		if [ "${_va}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }git-crypt"; fi
 		if [ -n "${_pkgs}" ]; then
 			if [ "${_eng}" = "bastille" ]; then
 				env ASSUME_ALWAYS_YES=yes pkg bootstrap -f || true
@@ -216,7 +215,7 @@ freebsd-container() {
 		ssh)
 			local _fb_ip="${FREEBSD_JAIL_IP:-${FREEBSD_HOST_IP:-}}"
 			[ -n "${_fb_ip}" ] || { _ui_err "FREEBSD_JAIL_IP/FREEBSD_HOST_IP não configurado."; return 1; }
-			_hyp_ssh_connect "${FREEBSD_HOST_USER:-freebsd}" "${_fb_ip}" "$@"
+			_hyp_ssh_connect "${FREEBSD_HOST_USER:-${USER:-freebsd}}" "${_fb_ip}" "$@"
 			;;
 		"")
 			_hyp_bastille_ensure_up "${_jail_name}"
@@ -346,7 +345,7 @@ linux-container() {
 			local _ct_ip="${LINUX_CONTAINER_IP:-${LINUX_HOST_IP:-}}"
 			[ -n "${_ct_ip}" ] || _ct_ip="$(incus list "${_container_name}" -c 4 --format csv 2> "/dev/null" | awk '{print $1; exit}' || true)"
 			[ -n "${_ct_ip}" ] || { _ui_err "IP do container '${_container_name}' não resolvido."; return 1; }
-			_hyp_ssh_connect "${LINUX_HOST_USER:-debian}" "${_ct_ip}" "$@"
+			_hyp_ssh_connect "${LINUX_HOST_USER:-${USER:-debian}}" "${_ct_ip}" "$@"
 			;;
 		"")
 			_hyp_incus_ensure_up "${_container_name}"
@@ -360,65 +359,6 @@ linux-container() {
 }
 unalias lxc > "/dev/null" 2>&1 || true
 lxc() { linux-container "$@"; }
-
-### ================================
-### ILLUMOS CONTAINER ZONES
-### ================================
-illumos-container() {
-	if [ "$#" -gt 0 ]; then
-		case "$1" in
-			-h|--help|help)
-				cat <<- 'EOF'
-				Uso: ilc [subcomando] [argumentos...] (alias: illumos-container)
-
-				Orquestrador nativo de Solaris/illumos Zones (exclusivo illumos):
-
-				Subcomandos:
-				  --start, -s, start, up           Inicia a Zone
-				  --stop, -c, stop, down           Desliga a Zone
-				  --restart, -r, restart           Reinicia a Zone
-				  ps, -ps, --list [-l]             Lista Zones
-				  --status, status, info           Status detalhado via zoneadm
-				  --console, console               Abre console da Zone (zlogin -C)
-				  destroy [nome]                   Para e desinstala a Zone
-				  [cmd...]                         Executa comando dentro da Zone via zlogin
-				EOF
-				return 0
-				;;
-		esac
-	fi
-
-	local _host_os="$(_hyp_get_os)"
-	if [ "${_host_os}" != "illumos" ]; then
-		_ui_err "ilc (Zones) é exclusivo do illumos (SO atual: '${_host_os}')."
-		return 1
-	fi
-	_hyp_require_not_container "ilc" || return 1
-
-	command -v zoneadm > "/dev/null" 2>&1 || { _ui_err "zoneadm não encontrado neste host illumos."; return 1; }
-
-	local _zone_name="${ILLUMOS_ZONE_NAME:-omnios}"
-	local _action="${1:-}"
-	[ "$#" -ge 1 ] && shift 1
-
-	case "${_action}" in
-		--start|-s|start|up)         _as_root zoneadm -z "${_zone_name}" boot ;;
-		--stop|--close|-c|-k|stop|down|poweroff) _as_root zoneadm -z "${_zone_name}" shutdown ;;
-		--restart|-r|restart|reboot) _as_root zoneadm -z "${_zone_name}" reboot ;;
-		--list|-l|list|ps|-ps|--ps|--status|status|info) _as_root zoneadm list -civ ;;
-		--console|console)           _as_root zlogin -C "${_zone_name}" ;;
-		destroy|rm|delete)
-			local _tz="${1:-${_zone_name}}"
-			_as_root zoneadm -z "${_tz}" halt > "/dev/null" 2>&1 || true
-			_as_root zoneadm -z "${_tz}" uninstall -F || return 1
-			_as_root zonecfg -z "${_tz}" delete -F > "/dev/null" 2>&1 || true
-			;;
-		"") _as_root zlogin "${_zone_name}" ;;
-		*)  _as_root zlogin "${_zone_name}" "${_action}" "$@" ;;
-	esac
-}
-unalias ilc > "/dev/null" 2>&1 || true
-ilc() { illumos-container "$@"; }
 
 ### ================================
 ### UNIVERSAL CONTAINER DISPATCHER
@@ -442,10 +382,9 @@ container() {
 				Despachante unificado de containers de sistema:
 				  • No Linux:   Incus (lxc)
 				  • No FreeBSD: BastilleBSD (fbc)
-				  • No illumos: Zones (ilc)
 				  • No macOS:   Apple container CLI (quando presente)
 
-				Execute 'lxc --help', 'fbc --help' ou 'ilc --help' para opções detalhadas.
+				Execute 'lxc --help' ou 'fbc --help' para opções detalhadas.
 				EOF
 				return 0
 				;;
@@ -455,9 +394,8 @@ container() {
 	case "${_host_os}" in
 		linux)   linux-container "$@" ;;
 		freebsd) freebsd-container "$@" ;;
-		illumos) illumos-container "$@" ;;
 		*)
-			_ui_err "Containers de sistema (fbc/lxc/ilc) estão disponíveis no FreeBSD (Bastille), Linux (Incus) e illumos (Zones)."
+			_ui_err "Containers de sistema (fbc/lxc) estão disponíveis no FreeBSD (Bastille) e Linux (Incus)."
 			return 1
 			;;
 	esac
