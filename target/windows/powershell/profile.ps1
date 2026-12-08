@@ -1,4 +1,4 @@
-﻿<#
+<#
 # ----------------------------------------------------------------
 # Module: PowerShell Interactive Environment Profile
 # ----------------------------------------------------------------
@@ -4380,7 +4380,7 @@ if (Get-Command "carapace" -ErrorAction SilentlyContinue) {
 } else {
 	$ghCmd = Get-Command "gh" -ErrorAction SilentlyContinue
 	if ($ghCmd) {
-		$compCacheDir = Join-Path ($env:LOCALAPPDATA ?? $env:TEMP) "shell\completions"
+		$compCacheDir = Join-Path $(if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { $env:TEMP }) "shell\completions"
 		$ghCompFile = Join-Path $compCacheDir "gh.ps1"
 		try {
 			if (-not [System.IO.File]::Exists($ghCompFile) -or ((Get-Item -LiteralPath $ghCompFile).Length -lt 100)) {
