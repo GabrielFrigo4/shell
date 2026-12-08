@@ -5,19 +5,20 @@
 ### ================================
 ### ANSI ESCAPE SEQUENCES
 ### ================================
-_esc=$'\e'
-if [ "${#_esc}" -ne 1 ]; then
-	_esc="$(printf '\x1b')"
+if [ -z "${_SHELL_ESC:-}" ] || [ "${#_SHELL_ESC}" -ne 1 ]; then
+	_SHELL_ESC=$'\e'
+	if [ "${#_SHELL_ESC}" -ne 1 ]; then
+		_SHELL_ESC="$(printf '\x1b')"
+	fi
 fi
-_ui_color_reset="${_esc}[0m"
-_ui_color_bold="${_esc}[1m"
-_ui_color_cyan="${_esc}[1;36m"
-_ui_color_green="${_esc}[1;32m"
-_ui_color_yellow="${_esc}[1;33m"
-_ui_color_red="${_esc}[1;31m"
-_ui_color_blue="${_esc}[1;34m"
-_ui_color_magenta="${_esc}[1;35m"
-unset _esc
+_ui_color_reset="${_SHELL_ESC}[0m"
+_ui_color_bold="${_SHELL_ESC}[1m"
+_ui_color_cyan="${_SHELL_ESC}[1;36m"
+_ui_color_green="${_SHELL_ESC}[1;32m"
+_ui_color_yellow="${_SHELL_ESC}[1;33m"
+_ui_color_red="${_SHELL_ESC}[1;31m"
+_ui_color_blue="${_SHELL_ESC}[1;34m"
+_ui_color_magenta="${_SHELL_ESC}[1;35m"
 
 _ui_has_color() {
 	[ -t 1 ] || return 1

@@ -10,6 +10,8 @@
 ### VARIABLES & SOVEREIGN LOCALE
 ### --------------------------------
 unset CDPATH
+command -v _env_build_scan_path > "/dev/null" 2>&1 && _env_build_scan_path
+_env_scan_path="${_SHELL_SCAN_PATH:-${PATH:-}}"
 
 if [ -z "${_DETECTED_OS:-}" ]; then
 	if command -v _detect_os > "/dev/null" 2>&1; then
@@ -124,9 +126,16 @@ if [ -n "${_current_sh}" ]; then
 	case "${SHELL:-}" in
 		*"/${_current_sh}") ;;
 		*)
-			_sh_path="$(command -v "${_current_sh}" 2> "/dev/null" || true)"
+			_sh_path=""
+			for _sh_dir in "/usr/local/bin" "/usr/bin" "/bin" "/usr/pkg/bin"; do
+				if [ -x "${_sh_dir}/${_current_sh}" ]; then
+					_sh_path="${_sh_dir}/${_current_sh}"
+					break
+				fi
+			done
+			[ -n "${_sh_path}" ] || _sh_path="$(PATH="${_env_scan_path}" command -v "${_current_sh}" 2> "/dev/null" || true)"
 			[ -n "${_sh_path}" ] && export SHELL="${_sh_path}"
-			unset _sh_path
+			unset _sh_path _sh_dir
 			;;
 	esac
 fi
@@ -135,12 +144,12 @@ unset _current_sh
 ### --------------------------------
 ### PRIVILEGE ESCALATION ALIASES
 ### --------------------------------
-if command -v doas > "/dev/null" 2>&1; then
-	if ! command -v sudo > "/dev/null" 2>&1; then
+if PATH="${_env_scan_path}" command -v doas > "/dev/null" 2>&1; then
+	if ! PATH="${_env_scan_path}" command -v sudo > "/dev/null" 2>&1; then
 		alias sudo="doas"
 	fi
-elif command -v sudo > "/dev/null" 2>&1; then
-	if ! command -v doas > "/dev/null" 2>&1; then
+elif PATH="${_env_scan_path}" command -v sudo > "/dev/null" 2>&1; then
+	if ! PATH="${_env_scan_path}" command -v doas > "/dev/null" 2>&1; then
 		alias doas="sudo"
 	fi
 fi
@@ -148,12 +157,12 @@ fi
 ### --------------------------------
 ### AUR COMPATIBILITY ALIASES
 ### --------------------------------
-if command -v paru > "/dev/null" 2>&1; then
-	if ! command -v yay > "/dev/null" 2>&1; then
+if PATH="${_env_scan_path}" command -v paru > "/dev/null" 2>&1; then
+	if ! PATH="${_env_scan_path}" command -v yay > "/dev/null" 2>&1; then
 		alias yay="paru"
 	fi
-elif command -v yay > "/dev/null" 2>&1; then
-	if ! command -v paru > "/dev/null" 2>&1; then
+elif PATH="${_env_scan_path}" command -v yay > "/dev/null" 2>&1; then
+	if ! PATH="${_env_scan_path}" command -v paru > "/dev/null" 2>&1; then
 		alias paru="yay"
 	fi
 fi
@@ -170,7 +179,7 @@ _is_generic_editor() {
 
 if _is_generic_editor "${EDITOR:-}"; then
 	for _editor in nvim hx micro kak vim nano ee mg mcedit vi; do
-		if command -v "${_editor}" > "/dev/null" 2>&1; then
+		if PATH="${_env_scan_path}" command -v "${_editor}" > "/dev/null" 2>&1; then
 			export EDITOR="${_editor}"
 			export VISUAL="${_editor}"
 			break
@@ -190,9 +199,9 @@ editor() {
 	fi
 }
 alias e="editor"
-command -v xterm > "/dev/null" 2>&1 && alias xterm="xterm -bc -bcf 600 -bcn 600"
+PATH="${_env_scan_path}" command -v xterm > "/dev/null" 2>&1 && alias xterm="xterm -bc -bcf 600 -bcn 600"
 [ -f "${HOME}/.Xresources" ] && export XENVIRONMENT="${HOME}/.Xresources"
-if [ -n "${DISPLAY:-}" ] && [ -f "${HOME}/.Xresources" ] && command -v xrdb > "/dev/null" 2>&1; then
+if [ -n "${DISPLAY:-}" ] && [ -f "${HOME}/.Xresources" ] && PATH="${_env_scan_path}" command -v xrdb > "/dev/null" 2>&1; then
 	_xrdb_disp="${DISPLAY}"
 	while :; do
 		case "${_xrdb_disp}" in
@@ -216,10 +225,10 @@ fi
 ### PACKAGE COMPATIBILITY ALIASES
 ### --------------------------------
 _SHELL_ENV_OS="${_DETECTED_OS}"
-_SHELL_BAT_BIN="${_DETECTED_BAT-$(_detect_bat)}"
-_SHELL_FD_BIN="${_DETECTED_FD-$(_detect_fd)}"
-_SHELL_EZA_BIN="${_DETECTED_EZA-$(_detect_eza)}"
-_SHELL_RG_BIN="${_DETECTED_RG-$(_detect_rg)}"
+_detect_cmd_into _SHELL_BAT_BIN bat batcat "${HOME}/.cargo/bin/bat"
+_detect_cmd_into _SHELL_FD_BIN fd fdfind fd-find "${HOME}/.cargo/bin/fd"
+_detect_cmd_into _SHELL_EZA_BIN eza exa "${HOME}/.cargo/bin/eza" "${HOME}/.cargo/bin/exa"
+_detect_cmd_into _SHELL_RG_BIN rg ripgrep "${HOME}/.cargo/bin/rg"
 _SHELL_GNU_LS_BIN=""
 
 [ "${_SHELL_BAT_BIN}" = "batcat" ] && alias bat="batcat"
@@ -451,7 +460,7 @@ eval 'ssh() {
 ### --------------------------------
 ### DUST DISK USAGE
 ### --------------------------------
-_SHELL_DUST_BIN="${_DETECTED_DUST-$(_detect_dust)}"
+_detect_cmd_into _SHELL_DUST_BIN dust "${HOME}/.cargo/bin/dust"
 if [ -n "${_SHELL_DUST_BIN}" ]; then
 	alias dust="${_SHELL_DUST_BIN}"
 fi
@@ -471,7 +480,7 @@ d() {
 ### --------------------------------
 ### PROCS PROCESS INSPECTION
 ### --------------------------------
-_SHELL_PROCS_BIN="${_DETECTED_PROCS-$(_detect_procs)}"
+_detect_cmd_into _SHELL_PROCS_BIN procs "${HOME}/.cargo/bin/procs"
 if [ -n "${_SHELL_PROCS_BIN}" ]; then
 	alias procs="${_SHELL_PROCS_BIN}"
 fi
@@ -509,13 +518,13 @@ pst() {
 ### --------------------------------
 ### BOTTOM SYSTEM MONITOR
 ### --------------------------------
-_btm_bin="${_DETECTED_BOTTOM-$(_detect_bottom)}"
+_detect_cmd_into _btm_bin btm bottom "${HOME}/.cargo/bin/btm"
 if [ -n "${_btm_bin}" ]; then
 	alias btm="${_btm_bin}"
 	alias t="${_btm_bin}"
-elif command -v btop > "/dev/null" 2>&1; then
+elif PATH="${_env_scan_path}" command -v btop > "/dev/null" 2>&1; then
 	alias t="btop"
-elif command -v htop > "/dev/null" 2>&1; then
+elif PATH="${_env_scan_path}" command -v htop > "/dev/null" 2>&1; then
 	alias t="htop"
 else
 	alias t="top"
@@ -526,7 +535,7 @@ unset _btm_bin
 ### ZOXIDE SMART NAVIGATION
 ### --------------------------------
 unalias z zi 2> "/dev/null" || true
-_zoxide_bin="${_DETECTED_ZOXIDE-$(_detect_zoxide)}"
+_detect_cmd_into _zoxide_bin zoxide "${HOME}/.cargo/bin/zoxide" "/usr/local/bin/zoxide"
 if [ -n "${_zoxide_bin}" ]; then
 	_ZO_DOCTOR=0
 	export _ZO_DOCTOR
@@ -582,9 +591,14 @@ fi
 alias ~="cd ~" ..="cd .." ...="cd ../.." ....="cd ../../.."
 alias -- -="cd -" 2> "/dev/null" || alias -="cd -" 2> "/dev/null" || true
 alias take="take-dir" mkcd="take-dir" cdb="cd-git-root"
-_shell_esc=$'\e'
-if [ "${#_shell_esc}" -ne 1 ]; then
-	_shell_esc="$(printf '\x1b')"
+if [ -n "${_SHELL_ESC:-}" ] && [ "${#_SHELL_ESC}" -eq 1 ]; then
+	_shell_esc="${_SHELL_ESC}"
+else
+	_shell_esc=$'\e'
+	if [ "${#_shell_esc}" -ne 1 ]; then
+		_shell_esc="$(printf '\x1b')"
+	fi
+	_SHELL_ESC="${_shell_esc}"
 fi
 alias clear="if [ -t 1 ]; then printf '%s[2J%s[3J%s[H' '${_shell_esc}' '${_shell_esc}' '${_shell_esc}'; fi"
 
@@ -657,3 +671,5 @@ if [ -t 1 ]; then
 	fi
 fi
 unset _shell_esc
+
+unset _env_scan_path

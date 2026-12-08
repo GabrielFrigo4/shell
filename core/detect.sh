@@ -11,7 +11,7 @@
 ### --------------------------------
 _SHELL_CACHE_DIR="${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-${USERNAME:-${LOGNAME:-$(id -un 2> "/dev/null" || echo "user")}}}"
 _SHELL_CACHE_FILE="${_SHELL_CACHE_DIR}/cache.env"
-_SHELL_CACHE_SCHEMA="3"
+_SHELL_CACHE_SCHEMA="4"
 
 [ -f "${_SHELL_CACHE_FILE}" ] && . "${_SHELL_CACHE_FILE}" 2> "/dev/null"
 if [ -d "${_SHELL_CACHE_DIR}" ] && [ "${_DETECTED_CACHE_SCHEMA:-}" != "${_SHELL_CACHE_SCHEMA}" ]; then
@@ -39,13 +39,15 @@ fi
 ### CACHE READ
 ### --------------------------------
 _cache_read() {
-	local _file="${_SHELL_CACHE_DIR}/${1}"
-	if [ -f "${_file}" ]; then
-		local _value
-		IFS= read -r _value < "${_file}" 2> "/dev/null"
-		echo "${_value}"
+	_cr_file="${_SHELL_CACHE_DIR}/${1}"
+	if [ -f "${_cr_file}" ]; then
+		_cr_val=""
+		IFS= read -r _cr_val < "${_cr_file}" 2> "/dev/null"
+		printf '%s\n' "${_cr_val}"
+		unset _cr_file _cr_val
 		return 0
 	fi
+	unset _cr_file
 	return 1
 }
 
@@ -54,62 +56,54 @@ _cache_read() {
 ### --------------------------------
 _cache_write() {
 	[ -d "${_SHELL_CACHE_DIR}" ] || command mkdir -p "${_SHELL_CACHE_DIR}" 2> "/dev/null" || return 1
-	printf '%s\n' "${2}" >| "${_SHELL_CACHE_DIR}/${1}" 2> "/dev/null"
-	local _var_name=""
+	_cw_var=""
 	case "${1}" in
-		os)                _var_name="_DETECTED_OS" ;;
-		distro)            _var_name="_DETECTED_DISTRO" ;;
-		distro_family)     _var_name="_DETECTED_DISTRO_FAMILY" ;;
-		distro_icon)       _var_name="_DETECTED_DISTRO_ICON" ;;
-		distro_version)    _var_name="_DETECTED_DISTRO_VERSION" ;;
-		nt_version)        _var_name="_DETECTED_NT_VERSION" ;;
-		kernel_release)    _var_name="_DETECTED_KERNEL_RELEASE" ;;
-		virt_env)          _var_name="_DETECTED_VIRT_ENV" ;;
-		escalator)         _var_name="_DETECTED_ESCALATOR" ;;
-		desktop_env)       _var_name="_DETECTED_DESKTOP_ENV" ;;
-		color_scheme)      _var_name="_DETECTED_COLOR_SCHEME" ;;
-		gtk_theme)         _var_name="_DETECTED_GTK_THEME" ;;
-		qt_theme)          _var_name="_DETECTED_QT_THEME" ;;
-		qt_platform_theme) _var_name="_DETECTED_QT_PLATFORM_THEME" ;;
-		eza)               _var_name="_DETECTED_EZA" ;;
-		bat)               _var_name="_DETECTED_BAT" ;;
-		rg)                _var_name="_DETECTED_RG" ;;
-		fd)                _var_name="_DETECTED_FD" ;;
-		dust)              _var_name="_DETECTED_DUST" ;;
-		procs)             _var_name="_DETECTED_PROCS" ;;
-		bottom)            _var_name="_DETECTED_BOTTOM" ;;
-		zoxide)            _var_name="_DETECTED_ZOXIDE" ;;
-		cursor_theme)      _var_name="_DETECTED_CURSOR_THEME" ;;
-		cursor_size)       _var_name="_DETECTED_CURSOR_SIZE" ;;
-		*)                 _var_name="_DETECTED_$(printf '%s' "${1}" | tr '[:lower:]' '[:upper:]')" ;;
+		os)                _cw_var="_DETECTED_OS" ;;
+		distro)            _cw_var="_DETECTED_DISTRO" ;;
+		distro_family)     _cw_var="_DETECTED_DISTRO_FAMILY" ;;
+		distro_icon)       _cw_var="_DETECTED_DISTRO_ICON" ;;
+		distro_version)    _cw_var="_DETECTED_DISTRO_VERSION" ;;
+		nt_version)        _cw_var="_DETECTED_NT_VERSION" ;;
+		kernel_release)    _cw_var="_DETECTED_KERNEL_RELEASE" ;;
+		virt_env)          _cw_var="_DETECTED_VIRT_ENV" ;;
+		escalator)         _cw_var="_DETECTED_ESCALATOR" ;;
+		desktop_env)       _cw_var="_DETECTED_DESKTOP_ENV" ;;
+		color_scheme)      _cw_var="_DETECTED_COLOR_SCHEME" ;;
+		gtk_theme)         _cw_var="_DETECTED_GTK_THEME" ;;
+		qt_theme)          _cw_var="_DETECTED_QT_THEME" ;;
+		qt_platform_theme) _cw_var="_DETECTED_QT_PLATFORM_THEME" ;;
+		cursor_theme)      _cw_var="_DETECTED_CURSOR_THEME" ;;
+		cursor_size)       _cw_var="_DETECTED_CURSOR_SIZE" ;;
+		*)                 _cw_var="_DETECTED_$(printf '%s' "${1}" | tr '[:lower:]' '[:upper:]')" ;;
 	esac
 	if [ -f "${_SHELL_CACHE_FILE}" ]; then
-		local _found=0
-		local _tmp_cache="${_SHELL_CACHE_FILE}.tmp.$$"
-		local _line
-		: >| "${_tmp_cache}" 2> "/dev/null" || true
-		while IFS= read -r _line || [ -n "${_line}" ]; do
-			case "${_line}" in
-				"${_var_name}="*)
-					if [ "${_found}" -eq 0 ]; then
-						printf '%s="%s"\n' "${_var_name}" "${2}" >> "${_tmp_cache}" 2> "/dev/null"
-						_found=1
+		_cw_found=0
+		_cw_tmp="${_SHELL_CACHE_FILE}.tmp.$$"
+		_cw_line=""
+		: >| "${_cw_tmp}" 2> "/dev/null" || true
+		while IFS= read -r _cw_line || [ -n "${_cw_line}" ]; do
+			case "${_cw_line}" in
+				"${_cw_var}="*)
+					if [ "${_cw_found}" -eq 0 ]; then
+						printf '%s="%s"\n' "${_cw_var}" "${2}" >> "${_cw_tmp}" 2> "/dev/null"
+						_cw_found=1
 					fi
 					;;
 				*)
-					printf '%s\n' "${_line}" >> "${_tmp_cache}" 2> "/dev/null"
+					printf '%s\n' "${_cw_line}" >> "${_cw_tmp}" 2> "/dev/null"
 					;;
 			esac
 		done < "${_SHELL_CACHE_FILE}"
-		if [ "${_found}" -eq 0 ]; then
-			printf '%s="%s"\n' "${_var_name}" "${2}" >> "${_tmp_cache}" 2> "/dev/null"
+		if [ "${_cw_found}" -eq 0 ]; then
+			printf '%s="%s"\n' "${_cw_var}" "${2}" >> "${_cw_tmp}" 2> "/dev/null"
 		fi
-		command mv -f "${_tmp_cache}" "${_SHELL_CACHE_FILE}" 2> "/dev/null" || command rm -f "${_tmp_cache}" 2> "/dev/null" || true
+		command mv -f "${_cw_tmp}" "${_SHELL_CACHE_FILE}" 2> "/dev/null" || command rm -f "${_cw_tmp}" 2> "/dev/null" || true
 	else
-		printf '_DETECTED_CACHE_SCHEMA="%s"\n%s="%s"\n' "${_SHELL_CACHE_SCHEMA}" "${_var_name}" "${2}" >| "${_SHELL_CACHE_FILE}" 2> "/dev/null" || true
+		printf '_DETECTED_CACHE_SCHEMA="%s"\n%s="%s"\n' "${_SHELL_CACHE_SCHEMA}" "${_cw_var}" "${2}" >| "${_SHELL_CACHE_FILE}" 2> "/dev/null" || true
 		_DETECTED_CACHE_SCHEMA="${_SHELL_CACHE_SCHEMA}"
 	fi
-	eval "${_var_name}=\"\${2}\"" 2> "/dev/null" || true
+	eval "${_cw_var}=\"\${2}\"" 2> "/dev/null" || true
+	unset _cw_var _cw_found _cw_tmp _cw_line
 }
 
 ### --------------------------------
@@ -1079,124 +1073,103 @@ _detect_distro_version() {
 }
 
 ### --------------------------------
+### WSL SCAN PATH & ZERO-FORK LOOKUP
+### --------------------------------
+_env_build_scan_path() {
+	_SHELL_SCAN_PATH="${PATH:-}"
+	if [ -n "${WSL_DISTRO_NAME:-}" ] || [ -n "${WSL_INTEROP:-}" ] || [ -e "/proc/sys/fs/binfmt_misc/WSLInterop" ]; then
+		_esp_out=""
+		_esp_rest="${PATH:-}"
+		while [ -n "${_esp_rest}" ]; do
+			case "${_esp_rest}" in
+				*:*)
+					_esp_dir="${_esp_rest%%:*}"
+					_esp_rest="${_esp_rest#*:}"
+					;;
+				*)
+					_esp_dir="${_esp_rest}"
+					_esp_rest=""
+					;;
+			esac
+			case "${_esp_dir}" in
+				/mnt/[a-z]/*|/mnt/[a-z]) continue ;;
+			esac
+			[ -n "${_esp_dir}" ] || continue
+			if [ -n "${_esp_out}" ]; then
+				_esp_out="${_esp_out}:${_esp_dir}"
+			else
+				_esp_out="${_esp_dir}"
+			fi
+		done
+		[ -n "${_esp_out}" ] && _SHELL_SCAN_PATH="${_esp_out}"
+		unset _esp_out _esp_rest _esp_dir
+	fi
+}
+
+_detect_cmd_into() {
+	_dci_var="$1"
+	shift
+	_dci_val=""
+	_dci_path="${_SHELL_SCAN_PATH:-${PATH:-}}"
+	for _dci_cand in "$@"; do
+		case "${_dci_cand}" in
+			/*)
+				if [ -x "${_dci_cand}" ]; then
+					_dci_val="${_dci_cand}"
+					break
+				fi
+				;;
+			*)
+				if PATH="${_dci_path}" command -v "${_dci_cand}" > "/dev/null" 2>&1; then
+					_dci_val="${_dci_cand}"
+					break
+				fi
+				;;
+		esac
+	done
+	eval "${_dci_var}=\"\${_dci_val}\""
+	unset _dci_var _dci_val _dci_path _dci_cand
+}
+
+### --------------------------------
 ### DETECT MODERN CLI BINARIES
 ### --------------------------------
 _detect_eza() {
-	[ -n "${_DETECTED_EZA+x}" ] && echo "${_DETECTED_EZA}" && return 0
-	if [ -f "${_SHELL_CACHE_DIR}/eza" ]; then
-		_DETECTED_EZA="$(_cache_read "eza")"
-		echo "${_DETECTED_EZA}"
-		return 0
-	fi
-	if command -v eza > "/dev/null" 2>&1; then _DETECTED_EZA="eza"
-	elif command -v exa > "/dev/null" 2>&1; then _DETECTED_EZA="exa"
-	elif [ -x "${HOME}/.cargo/bin/eza" ]; then _DETECTED_EZA="${HOME}/.cargo/bin/eza"
-	elif [ -x "${HOME}/.cargo/bin/exa" ]; then _DETECTED_EZA="${HOME}/.cargo/bin/exa"
-	else _DETECTED_EZA=""; fi
-	_cache_write "eza" "${_DETECTED_EZA}"
-	echo "${_DETECTED_EZA}"
+	_detect_cmd_into _DETECTED_EZA eza exa "${HOME}/.cargo/bin/eza" "${HOME}/.cargo/bin/exa"
+	printf '%s\n' "${_DETECTED_EZA}"
 }
 
 _detect_bat() {
-	[ -n "${_DETECTED_BAT+x}" ] && echo "${_DETECTED_BAT}" && return 0
-	if [ -f "${_SHELL_CACHE_DIR}/bat" ]; then
-		_DETECTED_BAT="$(_cache_read "bat")"
-		echo "${_DETECTED_BAT}"
-		return 0
-	fi
-	if command -v bat > "/dev/null" 2>&1; then _DETECTED_BAT="bat"
-	elif command -v batcat > "/dev/null" 2>&1; then _DETECTED_BAT="batcat"
-	elif [ -x "${HOME}/.cargo/bin/bat" ]; then _DETECTED_BAT="${HOME}/.cargo/bin/bat"
-	else _DETECTED_BAT=""; fi
-	_cache_write "bat" "${_DETECTED_BAT}"
-	echo "${_DETECTED_BAT}"
+	_detect_cmd_into _DETECTED_BAT bat batcat "${HOME}/.cargo/bin/bat"
+	printf '%s\n' "${_DETECTED_BAT}"
 }
 
 _detect_rg() {
-	[ -n "${_DETECTED_RG+x}" ] && echo "${_DETECTED_RG}" && return 0
-	if [ -f "${_SHELL_CACHE_DIR}/rg" ]; then
-		_DETECTED_RG="$(_cache_read "rg")"
-		echo "${_DETECTED_RG}"
-		return 0
-	fi
-	if command -v rg > "/dev/null" 2>&1; then _DETECTED_RG="rg"
-	elif command -v ripgrep > "/dev/null" 2>&1; then _DETECTED_RG="ripgrep"
-	elif [ -x "${HOME}/.cargo/bin/rg" ]; then _DETECTED_RG="${HOME}/.cargo/bin/rg"
-	else _DETECTED_RG=""; fi
-	_cache_write "rg" "${_DETECTED_RG}"
-	echo "${_DETECTED_RG}"
+	_detect_cmd_into _DETECTED_RG rg ripgrep "${HOME}/.cargo/bin/rg"
+	printf '%s\n' "${_DETECTED_RG}"
 }
 
 _detect_fd() {
-	[ -n "${_DETECTED_FD+x}" ] && echo "${_DETECTED_FD}" && return 0
-	if [ -f "${_SHELL_CACHE_DIR}/fd" ]; then
-		_DETECTED_FD="$(_cache_read "fd")"
-		echo "${_DETECTED_FD}"
-		return 0
-	fi
-	if command -v fd > "/dev/null" 2>&1; then _DETECTED_FD="fd"
-	elif command -v fdfind > "/dev/null" 2>&1; then _DETECTED_FD="fdfind"
-	elif command -v fd-find > "/dev/null" 2>&1; then _DETECTED_FD="fd-find"
-	elif [ -x "${HOME}/.cargo/bin/fd" ]; then _DETECTED_FD="${HOME}/.cargo/bin/fd"
-	else _DETECTED_FD=""; fi
-	_cache_write "fd" "${_DETECTED_FD}"
-	echo "${_DETECTED_FD}"
+	_detect_cmd_into _DETECTED_FD fd fdfind fd-find "${HOME}/.cargo/bin/fd"
+	printf '%s\n' "${_DETECTED_FD}"
 }
 
 _detect_dust() {
-	[ -n "${_DETECTED_DUST+x}" ] && echo "${_DETECTED_DUST}" && return 0
-	if [ -f "${_SHELL_CACHE_DIR}/dust" ]; then
-		_DETECTED_DUST="$(_cache_read "dust")"
-		echo "${_DETECTED_DUST}"
-		return 0
-	fi
-	if command -v dust > "/dev/null" 2>&1; then _DETECTED_DUST="dust"
-	elif [ -x "${HOME}/.cargo/bin/dust" ]; then _DETECTED_DUST="${HOME}/.cargo/bin/dust"
-	else _DETECTED_DUST=""; fi
-	_cache_write "dust" "${_DETECTED_DUST}"
-	echo "${_DETECTED_DUST}"
+	_detect_cmd_into _DETECTED_DUST dust "${HOME}/.cargo/bin/dust"
+	printf '%s\n' "${_DETECTED_DUST}"
 }
 
 _detect_procs() {
-	[ -n "${_DETECTED_PROCS+x}" ] && echo "${_DETECTED_PROCS}" && return 0
-	if [ -f "${_SHELL_CACHE_DIR}/procs" ]; then
-		_DETECTED_PROCS="$(_cache_read "procs")"
-		echo "${_DETECTED_PROCS}"
-		return 0
-	fi
-	if command -v procs > "/dev/null" 2>&1; then _DETECTED_PROCS="procs"
-	elif [ -x "${HOME}/.cargo/bin/procs" ]; then _DETECTED_PROCS="${HOME}/.cargo/bin/procs"
-	else _DETECTED_PROCS=""; fi
-	_cache_write "procs" "${_DETECTED_PROCS}"
-	echo "${_DETECTED_PROCS}"
+	_detect_cmd_into _DETECTED_PROCS procs "${HOME}/.cargo/bin/procs"
+	printf '%s\n' "${_DETECTED_PROCS}"
 }
 
 _detect_bottom() {
-	[ -n "${_DETECTED_BOTTOM+x}" ] && echo "${_DETECTED_BOTTOM}" && return 0
-	if [ -f "${_SHELL_CACHE_DIR}/bottom" ]; then
-		_DETECTED_BOTTOM="$(_cache_read "bottom")"
-		echo "${_DETECTED_BOTTOM}"
-		return 0
-	fi
-	if command -v btm > "/dev/null" 2>&1; then _DETECTED_BOTTOM="btm"
-	elif command -v bottom > "/dev/null" 2>&1; then _DETECTED_BOTTOM="bottom"
-	elif [ -x "${HOME}/.cargo/bin/btm" ]; then _DETECTED_BOTTOM="${HOME}/.cargo/bin/btm"
-	else _DETECTED_BOTTOM=""; fi
-	_cache_write "bottom" "${_DETECTED_BOTTOM}"
-	echo "${_DETECTED_BOTTOM}"
+	_detect_cmd_into _DETECTED_BOTTOM btm bottom "${HOME}/.cargo/bin/btm"
+	printf '%s\n' "${_DETECTED_BOTTOM}"
 }
 
 _detect_zoxide() {
-	[ -n "${_DETECTED_ZOXIDE+x}" ] && echo "${_DETECTED_ZOXIDE}" && return 0
-	if [ -f "${_SHELL_CACHE_DIR}/zoxide" ]; then
-		_DETECTED_ZOXIDE="$(_cache_read "zoxide")"
-		echo "${_DETECTED_ZOXIDE}"
-		return 0
-	fi
-	if command -v zoxide > "/dev/null" 2>&1; then _DETECTED_ZOXIDE="zoxide"
-	elif [ -x "${HOME}/.cargo/bin/zoxide" ]; then _DETECTED_ZOXIDE="${HOME}/.cargo/bin/zoxide"
-	elif [ -x "/usr/local/bin/zoxide" ]; then _DETECTED_ZOXIDE="/usr/local/bin/zoxide"
-	else _DETECTED_ZOXIDE=""; fi
-	_cache_write "zoxide" "${_DETECTED_ZOXIDE}"
-	echo "${_DETECTED_ZOXIDE}"
+	_detect_cmd_into _DETECTED_ZOXIDE zoxide "${HOME}/.cargo/bin/zoxide" "/usr/local/bin/zoxide"
+	printf '%s\n' "${_DETECTED_ZOXIDE}"
 }

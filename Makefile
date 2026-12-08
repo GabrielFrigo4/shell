@@ -34,9 +34,9 @@ help:
 	cmd "clean"          "Remove artefatos temporários e caches do Shell"; \
 	cmd "ci"             "Executa suíte completa de testes e quality gate local"; \
 	echo ""
-	@printf "  %-16s %s\n" "actions" "Exibe o status dos últimos runs do GitHub Actions (gh)"
-	@printf "  %-16s %s\n" "actions-logs" "Exibe os logs de falha dos últimos runs no GitHub Actions"
-	@printf "  %-16s %s\n" "actions-rerun" "Re-executa apenas jobs falhos/cancelados no GitHub Actions"
+	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions" "Exibe o status dos últimos runs do GitHub Actions (gh)"
+	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions-logs" "Exibe os logs de falha dos últimos runs no GitHub Actions"
+	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions-rerun" "Re-executa apenas jobs falhos/cancelados no GitHub Actions"
 
 ### ================================
 ### TESTING & BENCHMARK
@@ -263,7 +263,7 @@ test:
 	case "$$(uname -s 2> "/dev/null" || echo "")" in \
 		MINGW*|MSYS*|CYGWIN*) \
 			if command -v pwsh > "/dev/null" 2>&1; then pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1 || exit 1; fi; \
-			if command -v powershell > "/dev/null" 2>&1; then powershell -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1 || exit 1; fi; \
+			if command -v pwsh > "/dev/null" 2>&1; then pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1 || exit 1; fi; \
 			if command -v cmd.exe > "/dev/null" 2>&1; then MSYS2_ARG_CONV_EXCL="*" cmd.exe /c test\\test-windows-cmd.cmd || exit 1; fi; \
 			if command -v nu > "/dev/null" 2>&1; then nu test/test-windows-nu.nu || exit 1; fi; \
 			;; \

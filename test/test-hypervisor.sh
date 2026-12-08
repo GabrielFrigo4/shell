@@ -10,6 +10,7 @@ export SHELL_REPO_DIR="${_ROOT}"
 . "${_ROOT}/core/ui.sh"
 . "${_ROOT}/core/detect.sh"
 . "${_ROOT}/library/hypervisor.sh"
+command -v _shell_load_hypervisor > "/dev/null" 2>&1 && _shell_load_hypervisor
 . "${_ROOT}/library/system/network.sh"
 [ -f "${_ROOT}/target/freebsd/bhyve.sh" ] && . "${_ROOT}/target/freebsd/bhyve.sh"
 

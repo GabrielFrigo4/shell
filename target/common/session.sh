@@ -6,29 +6,31 @@
 ### DESKTOP ENVIRONMENT DETECTION
 ### ================================
 _ses_raw_de="${_DETECTED_DESKTOP_ENV:-${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-${DESKTOP_SESSION:-}}}}"
-_ses_lower_de="$(printf '%s' "${_ses_raw_de}" | tr '[:upper:]' '[:lower:]')"
 _ses_is_kde=0
 _ses_is_full_de=0
 if [ "${KDE_FULL_SESSION:-}" = "true" ]; then
 	_ses_is_kde=1
 	_ses_is_full_de=1
-elif [ -n "${_ses_lower_de}" ]; then
-	case "${_ses_lower_de}" in
-		*kde*|*plasma*)
+elif [ -n "${_ses_raw_de}" ]; then
+	case "${_ses_raw_de}" in
+		*[Kk][Dd][Ee]*|*[Pp][Ll][Aa][Ss][Mm][Aa]*)
 			_ses_is_kde=1
 			_ses_is_full_de=1
 			;;
-		*gnome*|*ubuntu*|*unity*|*zorin*|*xfce*|*mate*|*cinnamon*|*cosmic*|*budgie*|*pantheon*|*lxqt*|*lxde*|*deepin*|*dde*)
+		*[Gg][Nn][Oo][Mm][Ee]*|*[Uu][Bb][Uu][Nn][Tt][Uu]*|*[Uu][Nn][Ii][Tt][Yy]*|*[Zz][Oo][Rr][Ii][Nn]*|*[Xx][Ff][Cc][Ee]*|*[Mm][Aa][Tt][Ee]*|*[Cc][Ii][Nn][Nn][Aa][Mm][Oo][Nn]*|*[Cc][Oo][Ss][Mm][Ii][Cc]*|*[Bb][Uu][Dd][Gg][Ii][Ee]*|*[Pp][Aa][Nn][Tt][Hh][Ee][Oo][Nn]*|*[Ll][Xx][Qq][Tt]*|*[Ll][Xx][Dd][Ee]*|*[Dd][Ee][Ee][Pp][Ii][Nn]*|*[Dd][Dd][Ee]*)
 			_ses_is_full_de=1
 			;;
 	esac
 fi
 if [ "${_ses_is_full_de}" -eq 0 ] && [ -z "${_ses_raw_de}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && command -v pgrep > "/dev/null" 2>&1; then
 	_ses_uid=""
-	case "$(uname -s 2> "/dev/null")" in
-		MINGW*|MSYS*|CYGWIN*) _ses_uid="$(id -un 2> "/dev/null" || printf '%s' "${USER:-}")" ;;
+	_ses_os="${_DETECTED_OS:-}"
+	[ -n "${_ses_os}" ] || _ses_os="$(uname -s 2> "/dev/null")"
+	case "${_ses_os}" in
+		windows|MINGW*|MSYS*|CYGWIN*|mingw*|msys*|cygwin*) _ses_uid="$(id -un 2> "/dev/null" || printf '%s' "${USER:-}")" ;;
 		*) _ses_uid="$(id -u 2> "/dev/null" || id -un 2> "/dev/null" || printf '%s' "${USER:-}")" ;;
 	esac
+	unset _ses_os
 	if [ -n "${_ses_uid}" ]; then
 		if pgrep -u "${_ses_uid}" -x plasmashell > "/dev/null" 2>&1 || pgrep -u "${_ses_uid}" -x kwin_wayland > "/dev/null" 2>&1 || pgrep -u "${_ses_uid}" -x kwin_x11 > "/dev/null" 2>&1; then
 			_ses_is_kde=1
@@ -92,7 +94,7 @@ else
 	fi
 fi
 export SAL_USE_VCLPLUGIN="gtk3"
-unset _ses_raw_de _ses_lower_de _ses_is_kde _ses_is_full_de
+unset _ses_raw_de _ses_is_kde _ses_is_full_de
 
 ### ================================
 ### PYTHON PERFORMANCE CACHE

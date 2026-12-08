@@ -98,8 +98,7 @@ _deploy_unblock_pwsh() {
 	_pwsh_bin=""
 	if command -v pwsh > "/dev/null" 2>&1; then
 		_pwsh_bin="pwsh"
-	elif command -v powershell > "/dev/null" 2>&1; then
-		_pwsh_bin="powershell"
+
 	else
 		return 0
 	fi

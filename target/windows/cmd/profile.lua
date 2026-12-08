@@ -794,8 +794,18 @@ local win_icon = get_win_icon(win_major_num, win_build_num)
 -- APPEARANCE
 -- ================================
 
+local prompt_first_render = true
+if clink and clink.onendedit then
+	clink.onendedit(function(line)
+		local cmd = (line or ""):match("^%s*(%S+)")
+		cmd = cmd and cmd:lower() or ""
+		prompt_first_render = (cmd == "cls" or cmd == "clear" or cmd == "c")
+	end)
+end
+
 local prompt_filter = clink.promptfilter(10)
 function prompt_filter:filter(prompt)
+	local lead_nl = prompt_first_render and "" or "\n"
 	local prompt_info = extract_prompt(prompt)
 	current.venv = prompt_info.venv
 	current.cwd = prompt_info.cwd
@@ -872,7 +882,7 @@ function prompt_filter:filter(prompt)
 		if active_branch then
 			git_mini = text_bright_black("─") .. text_bright_red("󰊢 ") .. text_bright_magenta(active_branch) .. dirty_indicator .. text_bright_black("")
 		end
-		local mini_l1 = text_bright_black((_G.__cmd_after_first and "\n" or "") .. "┌─") ..
+		local mini_l1 = text_bright_black(lead_nl .. "┌─") ..
 			text_bright_blue(win_icon .. " ") .. text_bright_magenta(win_info) ..
 			text_bright_blue("  ") .. text_bright_magenta("cmd") .. text_bright_black("─") ..
 			text_bright_yellow(" ") .. text_bright_cyan(prompt_info.dir) .. text_bright_black("") ..
@@ -883,7 +893,7 @@ function prompt_filter:filter(prompt)
 		return prompt
 	end
 
-	local line1 = text_bright_black((_G.__cmd_after_first and "\n" or "") .. "") ..
+	local line1 = text_bright_black(lead_nl .. "") ..
 		text_bright_blue(win_icon .. " ") ..
 		text_bright_magenta(win_info) ..
 		nt_segment ..
@@ -1527,8 +1537,6 @@ local function filter_alias(text)
 	return nil
 end
 
-if clink.onendedit then clink.onendedit(function(line) local c = (line or ""):match("^%s*(%S+)"); c = c and c:lower() or ""; _G.__cmd_after_first = not (c == "cls" or c == "clear" or c == "c") end) end
-
 if clink.onfilterinput then
 	clink.onfilterinput(filter_alias)
 end
@@ -1592,14 +1600,12 @@ local function filter_lua_cmd(text)
 	return nil
 end
 
-if clink.onendedit then clink.onendedit(function(line) local c = (line or ""):match("^%s*(%S+)"); c = c and c:lower() or ""; _G.__cmd_after_first = not (c == "cls" or c == "clear" or c == "c") end) end
-
 if clink.onfilterinput then
 	clink.onfilterinput(filter_lua_cmd)
 end
 
 -- ================================
--- COMMAND DISPATCH
+-- COMMAND DISPATCH (LAZY UPDATERS)
 -- ================================
 
 local updater_cmd_names = {
@@ -1752,29 +1758,84 @@ local function filter_updater_cmd(text)
 	end
 	return nil
 end
-if clink.onendedit then clink.onendedit(function(line) local c = (line or ""):match("^%s*(%S+)"); c = c and c:lower() or ""; _G.__cmd_after_first = not (c == "cls" or c == "clear" or c == "c") end) end
-
 if clink.onfilterinput then
 	clink.onfilterinput(filter_updater_cmd)
 end
 
 if clink and clink.argmatcher then
 	local has_carapace = false
-	local cpipe = io.popen("where carapace 2>nul", "r")
-	if cpipe then
-		local first = cpipe:read("*l")
-		cpipe:close()
-		if first and first ~= "" then
-			has_carapace = true
-			local init_pipe = io.popen("carapace _carapace cmd-clink 2>nul", "r")
+	local car_bin = nil
+	local path_env = os.getenv("PATH") or ""
+	for dir in path_env:gmatch("[^;]+") do
+		local clean_dir = dir:gsub('^"(.*)"$', "%1"):gsub("[\\/]+$", "")
+		if clean_dir ~= "" then
+			local cand = clean_dir .. "\\carapace.exe"
+			local f = io.open(cand, "rb")
+			if f then
+				f:close()
+				car_bin = cand
+				break
+			end
+		end
+	end
+	if car_bin then
+		has_carapace = true
+		local cache_root = os.getenv("LOCALAPPDATA")
+		if cache_root and cache_root ~= "" then
+			cache_root = cache_root .. "\\shell"
+		else
+			local up = os.getenv("USERPROFILE") or os.getenv("HOME") or ""
+			cache_root = up .. "\\.cache\\shell"
+		end
+		local car_cache = cache_root .. "\\carapace_clink.lua"
+		local car_stamp = car_cache .. ".stamp"
+		local expected_stamp = car_bin
+		if os.stat then
+			local st = os.stat(car_bin)
+			if st then
+				expected_stamp = car_bin .. "|" .. tostring(st.size or 0) .. "|" .. tostring(st.mtime or 0)
+			end
+		end
+		local cache_valid = false
+		local sf = io.open(car_stamp, "r")
+		if sf then
+			local saved = sf:read("*l") or ""
+			sf:close()
+			if saved == expected_stamp then
+				local cf = io.open(car_cache, "r")
+				if cf then
+					cf:close()
+					cache_valid = true
+				end
+			end
+		end
+		if not cache_valid then
+			local init_pipe = io.popen('"' .. car_bin .. '" _carapace cmd-clink 2>nul', "r")
 			if init_pipe then
 				local chunk_src = init_pipe:read("*a")
 				init_pipe:close()
 				if chunk_src and chunk_src ~= "" then
-					local fn = load(chunk_src)
-					if fn then pcall(fn) end
+					if os.mkdir then os.mkdir(cache_root) end
+					local wf = io.open(car_cache, "w")
+					if wf then
+						wf:write(chunk_src)
+						wf:close()
+						local ws = io.open(car_stamp, "w")
+						if ws then
+							ws:write(expected_stamp)
+							ws:close()
+						end
+						cache_valid = true
+					else
+						local fn = load(chunk_src)
+						if fn then pcall(fn) end
+					end
 				end
 			end
+		end
+		if cache_valid then
+			local fn = loadfile(car_cache)
+			if fn then pcall(fn) end
 		end
 	end
 	if not has_carapace then

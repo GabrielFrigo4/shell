@@ -3,24 +3,47 @@
 # ----------------------------------------------------------------
 
 ### ================================
-### HYPERVISOR SUBMODULE LOADER
+### LAZY HYPERVISOR MODULE
 ### ================================
-_hypervisor_lib_base="${SHELL_REPO_DIR:-}"
-if [ -z "${_hypervisor_lib_base}" ] || [ ! -d "${_hypervisor_lib_base}/library/hypervisor" ]; then
-	if [ -d "./library/hypervisor" ]; then
-		_hypervisor_lib_base="."
-	elif [ -d "/usr/local/share/shell/library/hypervisor" ]; then
-		_hypervisor_lib_base="/usr/local/share/shell"
-	elif [ -d "${HOME}/.local/share/shell/library/hypervisor" ]; then
-		_hypervisor_lib_base="${HOME}/.local/share/shell"
-	elif [ -d "${HOME}/.config/shell/library/hypervisor" ]; then
-		_hypervisor_lib_base="${HOME}/.config/shell"
-	elif [ -d "${HOME}/.shell/library/hypervisor" ]; then
-		_hypervisor_lib_base="${HOME}/.shell"
-	fi
-fi
+unset _SHELL_HYPERVISOR_LOADED 2> "/dev/null" || true
 
-for _hypervisor_part in common.sh backends.sh managers.sh containers.sh; do
-	[ -f "${_hypervisor_lib_base}/library/hypervisor/${_hypervisor_part}" ] && . "${_hypervisor_lib_base}/library/hypervisor/${_hypervisor_part}"
-done
-unset _hypervisor_lib_base _hypervisor_part
+_shell_load_hypervisor() {
+	[ -n "${_SHELL_HYPERVISOR_LOADED:-}" ] && return 0
+	_hyp_base="${SHELL_REPO_DIR:-}"
+	if [ -z "${_hyp_base}" ] || [ ! -d "${_hyp_base}/library/hypervisor" ]; then
+		if [ -d "./library/hypervisor" ]; then
+			_hyp_base="."
+		elif [ -d "/usr/local/share/shell/library/hypervisor" ]; then
+			_hyp_base="/usr/local/share/shell"
+		elif [ -d "${HOME}/.local/share/shell/library/hypervisor" ]; then
+			_hyp_base="${HOME}/.local/share/shell"
+		elif [ -d "${HOME}/.config/shell/library/hypervisor" ]; then
+			_hyp_base="${HOME}/.config/shell"
+		elif [ -d "${HOME}/.shell/library/hypervisor" ]; then
+			_hyp_base="${HOME}/.shell"
+		fi
+	fi
+	for _hyp_part in common.sh backends.sh managers.sh containers.sh; do
+		[ -f "${_hyp_base}/library/hypervisor/${_hyp_part}" ] && . "${_hyp_base}/library/hypervisor/${_hyp_part}"
+	done
+	_SHELL_HYPERVISOR_LOADED=1
+	unset _hyp_base _hyp_part
+}
+
+unalias lx fb ob nb vms fbc lxc container cntr 2> "/dev/null" || true
+
+linux()             { _shell_load_hypervisor && linux "$@"; }
+lx()                { _shell_load_hypervisor && lx "$@"; }
+freebsd()           { _shell_load_hypervisor && freebsd "$@"; }
+fb()                { _shell_load_hypervisor && fb "$@"; }
+openbsd()           { _shell_load_hypervisor && openbsd "$@"; }
+ob()                { _shell_load_hypervisor && ob "$@"; }
+netbsd()            { _shell_load_hypervisor && netbsd "$@"; }
+nb()                { _shell_load_hypervisor && nb "$@"; }
+vms()               { _shell_load_hypervisor && vms "$@"; }
+freebsd-container() { _shell_load_hypervisor && freebsd-container "$@"; }
+fbc()               { _shell_load_hypervisor && fbc "$@"; }
+linux-container()   { _shell_load_hypervisor && linux-container "$@"; }
+lxc()               { _shell_load_hypervisor && lxc "$@"; }
+container()         { _shell_load_hypervisor && container "$@"; }
+cntr()              { _shell_load_hypervisor && cntr "$@"; }

@@ -828,11 +828,32 @@ local function cmd_reinstall_shell()
 end
 
 local function cmd_bench_shell()
-	_ui_step("Medindo tempo de inicialização do Shell...")
-	local start_clock = os.clock()
-	os.execute([[cmd.exe /c exit]])
-	local elapsed_ms = math.floor((os.clock() - start_clock) * 1000)
-	_ui_ok("Latência de boot limpo: " .. tostring(elapsed_ms) .. " ms")
+	local iters = 5
+	_ui_step("Medindo latência do CMD / Clink (" .. tostring(iters) .. " iterações)...")
+	local function measure_ms(command_str)
+		local total, min_v, max_v = 0, nil, nil
+		for _ = 1, iters do
+			local t0 = os.clock()
+			os.execute(command_str)
+			local ms = (os.clock() - t0) * 1000
+			total = total + ms
+			if not min_v or ms < min_v then min_v = ms end
+			if not max_v or ms > max_v then max_v = ms end
+		end
+		return total / iters, min_v or 0, max_v or 0
+	end
+	local clean_avg, clean_min, clean_max = measure_ms([[cmd.exe /d /c exit]])
+	local full_avg, full_min, full_max = measure_ms([[cmd.exe /c exit]])
+	local overhead = full_avg - clean_avg
+	if overhead < 0 then overhead = 0 end
+	print("")
+	print("MODE                 AVG        MIN        MAX")
+	print("-----------------------------------------------------")
+	print(string.format("%-20s %6.1fms   %6.1fms   %6.1fms", "CMD limpo (/d)", clean_avg, clean_min, clean_max))
+	print(string.format("%-20s %6.1fms   %6.1fms   %6.1fms", "CMD + AutoRun/Clink", full_avg, full_min, full_max))
+	print(string.format("%-20s %6.1fms", "Overhead do perfil", overhead))
+	print("")
+	_ui_ok(string.format("Benchmark CMD concluído (média: %.1f ms)", full_avg))
 end
 
 local function cmd_clean_cache()
@@ -840,6 +861,19 @@ local function cmd_clean_cache()
 	local cache_file = get_win_cache_path()
 	if cache_file and is_file(cache_file) then
 		os.remove(cache_file)
+	end
+	local cache_root = os.getenv("LOCALAPPDATA")
+	if cache_root and cache_root ~= "" then
+		cache_root = cache_root .. [[\shell]]
+	else
+		local home = get_home_dir()
+		cache_root = (home ~= "") and (home .. [[\.cache\shell]]) or ""
+	end
+	if cache_root ~= "" then
+		for _, fname in ipairs({ "carapace_clink.lua", "carapace_clink.lua.stamp", "ssh_keys_sig" }) do
+			local fp = cache_root .. [[\]] .. fname
+			if is_file(fp) then os.remove(fp) end
+		end
 	end
 	_ui_ok("Cache do Universal Shell limpo com sucesso!")
 end

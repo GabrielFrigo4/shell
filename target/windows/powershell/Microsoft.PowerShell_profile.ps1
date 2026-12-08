@@ -107,7 +107,7 @@ function prompt {
 
 	$osIcon = $script:winIcon
 	$osName = $script:winName
-	$shellName = if ($IsCoreCLR) { "pwsh" } else { "powershell" }
+	$shellName = "pwsh"
 
 	$time = (Get-Date).ToString("HH:mm:ss")
 	$date = (Get-Date).ToString("dd/MM/yy")

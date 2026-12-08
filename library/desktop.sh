@@ -26,7 +26,7 @@ done
 unset _desktop_lib_base _desktop_part
 
 _shell_load_desktop_module() {
-	local _submod="${1:-}"
+	_submod="${1:-}"
 	[ -n "${_submod}" ] || return 1
 	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/library/desktop/${_submod}" ]; then
 		. "${SHELL_REPO_DIR}/library/desktop/${_submod}"

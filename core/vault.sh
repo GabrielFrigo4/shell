@@ -72,16 +72,27 @@ _ssh_sig_file="${_ssh_cache_dir}/ssh_keys_sig"
 _ssh_keys_dir="${VAULT_DIR}/keys/ssh"
 [ -d "${_ssh_keys_dir}" ] || _ssh_keys_dir="${VAULT_DIR}/keys"
 if [ -d "${_ssh_keys_dir}" ]; then
-	_ssh_sig="${SSH_AUTH_SOCK:-}|$(ls -ln "${_ssh_keys_dir}" 2> "/dev/null" | awk '{print $5,$6,$7,$8,$9}' | tr '\n' ';')"
+	_ssh_changed=0
+	_ssh_sig="${SSH_AUTH_SOCK:-}|"
+	if [ ! -r "${_ssh_sig_file}" ] || [ "${_ssh_keys_dir}" -nt "${_ssh_sig_file}" ]; then
+		_ssh_changed=1
+	fi
+	for _ssh_k in "${_ssh_keys_dir}"/*; do
+		[ -f "${_ssh_k}" ] || continue
+		_ssh_sig="${_ssh_sig}${_ssh_k##*/};"
+		if [ "${_ssh_changed}" -eq 0 ] && [ "${_ssh_k}" -nt "${_ssh_sig_file}" ]; then
+			_ssh_changed=1
+		fi
+	done
 	_ssh_prev=""
 	[ -r "${_ssh_sig_file}" ] && IFS= read -r _ssh_prev < "${_ssh_sig_file}" 2> "/dev/null" || _ssh_prev=""
-	if [ "${_ssh_sig}" != "${_ssh_prev}" ]; then
+	if [ "${_ssh_changed}" -ne 0 ] || [ "${_ssh_sig}" != "${_ssh_prev}" ]; then
 		command -v vault-keys > "/dev/null" 2>&1 && vault-keys --quiet > "/dev/null" 2>&1 || true
 		[ -d "${_ssh_cache_dir}" ] || mkdir -p "${_ssh_cache_dir}" 2> "/dev/null" || true
 		printf '%s\n' "${_ssh_sig}" >| "${_ssh_sig_file}" 2> "/dev/null" || true
 	fi
 fi
-unset _ssh_cache_dir _ssh_sig_file _ssh_keys_dir _ssh_sig _ssh_prev
+unset _ssh_cache_dir _ssh_sig_file _ssh_keys_dir _ssh_sig _ssh_prev _ssh_changed _ssh_k
 
 
 ### --------------------------------

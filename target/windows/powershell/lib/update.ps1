@@ -41,7 +41,7 @@ function Update-Choco {
 function Update-Windows {
 	_ui_step "Executando Windows Update com reinicialização automática se necessário..."
 	$cmd = "Get-WindowsUpdate -AcceptAll -Install -AutoReboot"
-	$pw = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+	$pw = "pwsh"
 	$process = Start-Process -FilePath $pw -ArgumentList "-Command $cmd" -Verb RunAs -PassThru -WindowStyle Normal
 	Wait-Process -InputObject $process
 	_ui_ok "Windows Update finalizado!"
@@ -1073,12 +1073,34 @@ function Reinstall-Shell {
 }
 
 function Bench-Shell {
-	_ui_step "Medindo tempo de inicialização do PowerShell..."
-	$pwshExe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
-	$sw = [System.Diagnostics.Stopwatch]::StartNew()
-	& $pwshExe -NoProfile -Command "exit"
-	$sw.Stop()
-	_ui_ok "Latência de boot limpo: $($sw.ElapsedMilliseconds) ms"
+	$iters = 5
+	_ui_step "Medindo latência do PowerShell ($iters iterações)..."
+	$pwshExe = "pwsh"
+	$cleanTimes = @()
+	$fullTimes = @()
+	for ($i = 0; $i -lt $iters; $i++) {
+		$sw = [System.Diagnostics.Stopwatch]::StartNew()
+		& $pwshExe -NoLogo -NoProfile -Command "exit"
+		$sw.Stop()
+		$cleanTimes += $sw.Elapsed.TotalMilliseconds
+	}
+	for ($i = 0; $i -lt $iters; $i++) {
+		$sw = [System.Diagnostics.Stopwatch]::StartNew()
+		& $pwshExe -NoLogo -Command "exit"
+		$sw.Stop()
+		$fullTimes += $sw.Elapsed.TotalMilliseconds
+	}
+	$cleanStats = $cleanTimes | Measure-Object -Average -Minimum -Maximum
+	$fullStats = $fullTimes | Measure-Object -Average -Minimum -Maximum
+	$overhead = [Math]::Max(0, $fullStats.Average - $cleanStats.Average)
+	Write-Host ""
+	Write-Host "MODE                 AVG        MIN        MAX"
+	Write-Host "-----------------------------------------------------"
+	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms" -f "pwsh limpo", $cleanStats.Average, $cleanStats.Minimum, $cleanStats.Maximum)
+	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms" -f "pwsh + perfil", $fullStats.Average, $fullStats.Minimum, $fullStats.Maximum)
+	Write-Host ("{0,-20} {1,6:F1}ms" -f "Overhead do perfil", $overhead)
+	Write-Host ""
+	_ui_ok ("Benchmark PowerShell concluído (média com perfil: {0:F1} ms)" -f $fullStats.Average)
 }
 
 function Clean-Cache {
@@ -1090,7 +1112,9 @@ function Clean-Cache {
 		}
 		$shellCacheDir = [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell')
 		if ([System.IO.Directory]::Exists($shellCacheDir)) {
-			Get-ChildItem -Path $shellCacheDir -Filter "zoxide_init.ps1*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+			foreach ($pat in @("zoxide_init.ps1*", "carapace_init.ps1*", "ssh_keys_sig")) {
+				Get-ChildItem -Path $shellCacheDir -Filter $pat -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+			}
 		}
 	}
 	_ui_ok "Cache do Universal Shell limpo com sucesso!"
@@ -1257,7 +1281,7 @@ Limpeza de caches de pacotes e dependências obsoletas no Windows.
 	}
 	if (Get-Command choco -ErrorAction SilentlyContinue) {
 		_ui_sub "Limpando cache temporário do Chocolatey..."
-		powershell -NoProfile -Command "Start-Process choco -ArgumentList 'cache remove' -Verb RunAs -Wait" 2>$null
+		pwsh -NoProfile -Command "Start-Process choco -ArgumentList 'cache remove' -Verb RunAs -Wait" 2>$null
 	}
 	_ui_ok "Limpeza do sistema concluída!"
 }

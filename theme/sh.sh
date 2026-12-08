@@ -228,7 +228,7 @@ _update_prompt() {
 
 _create_trigger() {
 	local _command
-	local _zoxide_block
+	_zoxide_block=""
 	if [ -z "${_DETECTED_ZOXIDE+x}" ] && command -v _detect_zoxide > "/dev/null" 2>&1; then
 		_detect_zoxide > "/dev/null" 2>&1 || true
 	fi

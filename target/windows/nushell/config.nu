@@ -2686,11 +2686,41 @@ def reinstall-shell [] {
 alias resh = reinstall-shell;
 
 def bench-shell [] {
-	_ui_step "Medindo tempo de inicialização do NuShell..."
-	let start = (date now)
-	^$nu.current-exe -n -c "exit"
-	let elapsed = ((date now) - $start)
-	_ui_ok $"Latência de boot limpo: ($elapsed)"
+	let iters = 5
+	_ui_step $"Medindo latência do Nushell (($iters) iterações)..."
+	let clean_ms = (1..$iters | each { |_|
+		let t0 = (date now)
+		^$nu.current-exe -n -c "exit"
+		(((date now) - $t0) / 1ms)
+	})
+	let env_file = ($nu.env-path)
+	let cfg_file = ($nu.config-path)
+	let full_ms = (1..$iters | each { |_|
+		let t0 = (date now)
+		if (($env_file | path exists) and ($cfg_file | path exists)) {
+			^$nu.current-exe --env-config $env_file --config $cfg_file -c "exit"
+		} else if ($cfg_file | path exists) {
+			^$nu.current-exe --config $cfg_file -c "exit"
+		} else {
+			^$nu.current-exe -c "exit"
+		}
+		(((date now) - $t0) / 1ms)
+	})
+	let c_avg = ($clean_ms | math avg | math round --precision 1)
+	let c_min = ($clean_ms | math min | math round --precision 1)
+	let c_max = ($clean_ms | math max | math round --precision 1)
+	let f_avg = ($full_ms | math avg | math round --precision 1)
+	let f_min = ($full_ms | math min | math round --precision 1)
+	let f_max = ($full_ms | math max | math round --precision 1)
+	let overhead = ([0.0, ($f_avg - $c_avg)] | math max | math round --precision 1)
+	print ""
+	print "MODE                 AVG        MIN        MAX"
+	print "-----------------------------------------------------"
+	print $"nu limpo             ($c_avg)ms    ($c_min)ms    ($c_max)ms"
+	print $"nu + perfil          ($f_avg)ms    ($f_min)ms    ($f_max)ms"
+	print $"Overhead do perfil   ($overhead)ms"
+	print ""
+	_ui_ok $"Benchmark Nushell concluído (média com perfil: ($f_avg) ms)"
 }
 alias bsh = bench-shell;
 alias shell-bench = bench-shell;

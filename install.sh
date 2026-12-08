@@ -208,7 +208,7 @@ else
 	esac
 
 	command -v fish > "/dev/null" 2>&1 && TARGET_SHELLS="${TARGET_SHELLS} fish"
-	if command -v pwsh > "/dev/null" 2>&1 || command -v powershell > "/dev/null" 2>&1; then
+	if command -v pwsh > "/dev/null" 2>&1; then
 		TARGET_SHELLS="${TARGET_SHELLS} pwsh"
 	fi
 	if [ "${OS_NAME}" = "windows" ]; then
