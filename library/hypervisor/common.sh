@@ -69,6 +69,17 @@ _hyp_find_setup_vm_tool() {
 			return 0
 		fi
 	done
+	if [ "${HYP_NO_AUTO_CLONE:-0}" != "1" ] && command -v git > "/dev/null" 2>&1; then
+		local _auto_setup="${HOME}/.local/share/setup"
+		if [ ! -d "${_auto_setup}/.git" ]; then
+			mkdir -p "${HOME}/.local/share" 2> "/dev/null" || true
+			git clone --depth 1 "https://github.com/GabrielFrigo4/setup.git" "${_auto_setup}" > "/dev/null" 2>&1 || true
+		fi
+		if [ -f "${_auto_setup}/common/vm/${_script_name}" ]; then
+			printf '%s\n' "${_auto_setup}/common/vm/${_script_name}"
+			return 0
+		fi
+	fi
 	return 1
 }
 
@@ -89,16 +100,18 @@ _hyp_default_vm_name() {
 		fb) printf '%s\n' "${FREEBSD_VM_NAME:-FreeBSD}" ;;
 		ob) printf '%s\n' "${OPENBSD_VM_NAME:-OpenBSD}" ;;
 		nb) printf '%s\n' "${NETBSD_VM_NAME:-NetBSD}" ;;
+		il) printf '%s\n' "${ILLUMOS_VM_NAME:-OmniOS}" ;;
 		*)  printf '%s\n' "$1" ;;
 	esac
 }
 
 _hyp_default_vm_user() {
 	case "$1" in
-		lx) printf '%s\n' "${LINUX_HOST_USER:-${USER:-debian}}" ;;
+		lx) printf '%s\n' "${LINUX_HOST_USER:-debian}" ;;
 		fb) printf '%s\n' "${FREEBSD_HOST_USER:-${FREEBSD_USER:-freebsd}}" ;;
 		ob) printf '%s\n' "${OPENBSD_HOST_USER:-${OPENBSD_USER:-openbsd}}" ;;
 		nb) printf '%s\n' "${NETBSD_HOST_USER:-${NETBSD_USER:-netbsd}}" ;;
+		il) printf '%s\n' "${ILLUMOS_HOST_USER:-${OMNIOS_USER:-omnios}}" ;;
 		*)  printf '%s\n' "${USER:-root}" ;;
 	esac
 }
@@ -127,7 +140,13 @@ _hyp_default_vm_ip() {
 			;;
 		nb)
 			if [ -n "${NETBSD_HOST_IP:-${NETBSD_IP:-}}" ]; then printf '%s\n' "${NETBSD_HOST_IP:-${NETBSD_IP:-}}"
-			elif [ "${_host_os}" = "freebsd" ]; then printf '%s\n' "192.168.8.5"
+			elif [ "${_host_os}" = "freebsd" ] || [ "${_host_os}" = "illumos" ]; then printf '%s\n' "192.168.8.5"
+			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
+			fi
+			;;
+		il)
+			if [ -n "${ILLUMOS_HOST_IP:-${OMNIOS_IP:-}}" ]; then printf '%s\n' "${ILLUMOS_HOST_IP:-${OMNIOS_IP:-}}"
+			elif [ "${_host_os}" = "freebsd" ] || [ "${_host_os}" = "illumos" ]; then printf '%s\n' "192.168.8.6"
 			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
 			fi
 			;;
@@ -350,6 +369,14 @@ _hyp_vm_exists() {
 	local _d="" _ps_exe="" _ps_script="" _win_script=""
 
 	case "${_host_os}" in
+		illumos)
+			if command -v zadm > "/dev/null" 2>&1; then
+				_as_root zadm list 2> "/dev/null" | awk -v v="${_vm_name}" 'NR>1 && $1==v && $3=="bhyve" { ok=1 } END { exit !ok }' && return 0
+			elif command -v zoneadm > "/dev/null" 2>&1; then
+				zoneadm list -cp 2> "/dev/null" | awk -F: -v v="${_vm_name}" '$2==v && $6=="bhyve" { ok=1 } END { exit !ok }' && return 0
+			fi
+			return 1
+			;;
 		freebsd)
 			[ -f "/zroot/vm/${_vm_name}/${_vm_name}.conf" ] && return 0
 			if command -v vm > "/dev/null" 2>&1; then
@@ -433,6 +460,19 @@ _hyp_vm_require_existing() {
 ### ================================
 ### PROVISIONAMENTO MODULAR
 ### ================================
+_hyp_validate_share_dir() {
+	local _sdir="${1:-}"
+	local _smode="${2:-rw}"
+	[ -n "${_sdir}" ] || _sdir="${HOME:-}"
+	_sdir="${_sdir%/}"
+	[ -z "${_sdir}" ] && _sdir="/"
+	if [ "${_sdir}" = "/" ] && [ "${_smode}" != "ro" ]; then
+		_ui_err "Montagem em escrita da raiz '/' do host bloqueada por segurança. Use --share <dir> ou --share-ro <dir>."
+		return 1
+	fi
+	printf '%s\n' "${_sdir}"
+}
+
 _hyp_prov_reset() {
 	_hyp_prov_preset="env"
 	_hyp_prov_explicit=0
@@ -441,6 +481,9 @@ _hyp_prov_reset() {
 	_hyp_prov_setup_clone=1
 	_hyp_prov_setup_run=""
 	_hyp_prov_vault=0
+	_hyp_prov_share=0
+	_hyp_prov_share_mode="rw"
+	_hyp_prov_share_dir=""
 }
 
 _hyp_prov_valid_setup() {
@@ -594,7 +637,29 @@ _hyp_prov_parse_args() {
 				;;
 			--with=*)                       _hyp_prov_apply_with "${1#*=}" || return 1; _hyp_prov_explicit=1; shift ;;
 			--vault)                        _hyp_prov_vault=1; shift ;;
-			--nfs|--share|--no-nfs|--no-share) shift ;;
+			--nfs|--share)
+				_hyp_prov_share=1
+				_hyp_prov_share_mode="rw"
+				if [ "$#" -ge 2 ] && [ "${2#-}" = "$2" ]; then
+					_hyp_prov_share_dir="$(_hyp_validate_share_dir "$2" "rw")" || return 1
+					shift 2
+				else
+					_hyp_prov_share_dir="$(_hyp_validate_share_dir "${HOME:-}" "rw")" || return 1
+					shift
+				fi
+				;;
+			--share-ro)
+				_hyp_prov_share=1
+				_hyp_prov_share_mode="ro"
+				if [ "$#" -ge 2 ] && [ "${2#-}" = "$2" ]; then
+					_hyp_prov_share_dir="$(_hyp_validate_share_dir "$2" "ro")" || return 1
+					shift 2
+				else
+					_hyp_prov_share_dir="$(_hyp_validate_share_dir "${HOME:-}" "ro")" || return 1
+					shift
+				fi
+				;;
+			--no-nfs|--no-share)            _hyp_prov_share=0; _hyp_prov_share_dir=""; shift ;;
 			-*)
 				_ui_err "Opção desconhecida: $1"
 				return 1
@@ -694,13 +759,29 @@ _hyp_prov_container_vault_push() {
 	[ -n "${_tmp_bare}" ] && rm -rf "${_tmp_bare}"
 	_ui_sub "Transferindo clone isolado do Vault para '${_target}' (${_dst})..."
 	local _cmd='set -eu; umask 077; _d="$1"; mkdir -p "${_d%/*}" /tmp; chmod 0700 "${_d%/*}" 2>"/dev/null" || true; cat > /tmp/.vault.bundle; chmod 0600 /tmp/.vault.bundle; rm -rf "${_d}"; git clone /tmp/.vault.bundle "${_d}" >"/dev/null" 2>&1; chmod 0700 "${_d}"; git -C "${_d}" remote set-url origin git@github.com:GabrielFrigo4/vault.git; rm -f /tmp/.vault.bundle'
-	if [ "${_engine}" = "bastille" ]; then
-		_as_root bastille cmd "${_target}" /bin/sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}"
-	else
-		incus exec "${_target}" -- /usr/bin/env sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}"
-	fi
+	case "${_engine}" in
+		bastille)    _as_root bastille cmd "${_target}" /bin/sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}" ;;
+		linuxulator) _as_root jexec "${_target}" /bin/sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}" ;;
+		zone|lxzone) _as_root zlogin "${_target}" /bin/sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}" ;;
+		*)           incus exec "${_target}" -- /usr/bin/env sh -c "${_cmd}" _ "${_dst}" < "${_tmp_b}" ;;
+	esac
 	rm -f "${_tmp_b}"
-	_ui_info "Vault clonado em '${_dst}' (protegido). Use 'vlt' quando precisar destravar segredos."
+	local _vkey=""
+	for _vkey in "${VAULT_KEY_PATH:-}" "${HOME}/.config/vault/vault.key" "${HOME}/.local/share/vault.key" "${HOME}/.ssh/vault.key" "${HOME}/vault.key"; do
+		if [ -n "${_vkey}" ] && [ -r "${_vkey}" ]; then
+			_ui_sub "Transferindo vault.key (0700/0600) e destravando Vault em '${_target}'..."
+			local _kcmd='set -eu; umask 077; _d="$1"; mkdir -p /root/.config/vault; chmod 0700 /root/.config/vault; cat > /root/.config/vault/vault.key; chmod 0600 /root/.config/vault/vault.key; if [ -d "${_d}/.git" ] && command -v git-crypt > "/dev/null" 2>&1; then (cd "${_d}" && git-crypt unlock /root/.config/vault/vault.key) > "/dev/null" 2>&1 || true; fi'
+			case "${_engine}" in
+				bastille)    _as_root bastille cmd "${_target}" /bin/sh -c "${_kcmd}" _ "${_dst}" < "${_vkey}" ;;
+				linuxulator) _as_root jexec "${_target}" /bin/sh -c "${_kcmd}" _ "${_dst}" < "${_vkey}" ;;
+				zone|lxzone) _as_root zlogin "${_target}" /bin/sh -c "${_kcmd}" _ "${_dst}" < "${_vkey}" ;;
+				*)           incus exec "${_target}" -- /usr/bin/env sh -c "${_kcmd}" _ "${_dst}" < "${_vkey}" ;;
+			esac
+			_ui_ok "Vault clonado e destravado em '${_dst}'!"
+			return 0
+		fi
+	done
+	_ui_info "Vault clonado em '${_dst}' (protegido). Copie vault.key ou use 'vlt' para destravar segredos."
 	return 0
 }
 
@@ -718,12 +799,14 @@ _hyp_guess_vm_type() {
 	if [ "${_raw}" = "$(_hyp_default_vm_name fb)" ]; then printf '%s\n' "fb"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name ob)" ]; then printf '%s\n' "ob"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name nb)" ]; then printf '%s\n' "nb"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name il)" ]; then printf '%s\n' "il"; return 0; fi
 	local _low="$(printf '%s' "${_raw}" | tr '[:upper:]' '[:lower:]')"
 	case "${_low}" in
 		*debian*|*ubuntu*|*linux*|*arch*|*fedora*|lx|lx[-_]*) printf '%s\n' "lx" ;;
 		*freebsd*|fb|fb[-_]*)                                 printf '%s\n' "fb" ;;
 		*openbsd*|ob|ob[-_]*)                                 printf '%s\n' "ob" ;;
 		*netbsd*|nb|nb[-_]*)                                  printf '%s\n' "nb" ;;
+		*omnios*|*illumos*|il|il[-_]*)                        printf '%s\n' "il" ;;
 		*)                                                    printf '%s\n' "vm" ;;
 	esac
 }
@@ -733,6 +816,17 @@ _hyp_list_vms_rows() {
 	local _filter="${2:-all}"
 	local _name="" _state="" _cpu="" _mem="" _type="" _ip="" _info="" _d="" _line=""
 	case "${_host_os}" in
+		illumos)
+			if command -v zoneadm > "/dev/null" 2>&1; then
+				zoneadm list -cp 2> "/dev/null" | awk -F: '$6=="bhyve" { print $2 "|" $3 }' | while IFS='|' read -r _name _state; do
+					_type="$(_hyp_guess_vm_type "${_name}")"
+					[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
+					_ip="-"
+					[ "${_name}" = "$(_hyp_default_vm_name "${_type}")" ] && _ip="$(_hyp_default_vm_ip "${_type}" || echo "-")"
+					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "bhyve" "${_state}" "${_ip:-"-"}" "zone-bhyve"
+				done
+			fi
+			;;
 		freebsd)
 			command -v vm > "/dev/null" 2>&1 || return 0
 			{ _as_root vm list 2> "/dev/null" || vm list 2> "/dev/null" || true; } | awk 'NR>1 && $1 != "" { print $1 "|" $4 "|" $5 "|" $NF }' | while IFS='|' read -r _name _cpu _mem _state; do
@@ -801,11 +895,29 @@ _hyp_list_containers_rows() {
 	local _name="" _state="" _ip="" _rel="" _path="" _jid=""
 	case "${_host_os}" in
 		freebsd)
-			[ "${_filter}" != "all" ] && [ "${_filter}" != "fbc" ] && return 0
-			command -v bastille > "/dev/null" 2>&1 || return 0
-			{ _as_root bastille list all 2> "/dev/null" || bastille list all 2> "/dev/null" || true; } | awk 'NR>1 && $1 != "" { print $4 "|" $5 "|" $(NF-1) "|" $NF }' | while IFS='|' read -r _state _ip _rel _path; do
-				_name="${_path##*/}"
-				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "fbc" "bastille" "${_state}" "${_ip:-"-"}" "${_rel}"
+			if { [ "${_filter}" = "all" ] || [ "${_filter}" = "fbc" ]; } && command -v bastille > "/dev/null" 2>&1; then
+				{ _as_root bastille list all 2> "/dev/null" || bastille list all 2> "/dev/null" || true; } | awk 'NR>1 && $1 != "" { print $4 "|" $5 "|" $(NF-1) "|" $NF }' | while IFS='|' read -r _state _ip _rel _path; do
+					_name="${_path##*/}"
+					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "fbc" "bastille" "${_state}" "${_ip:-"-"}" "${_rel}"
+				done
+			fi
+			if [ "${_filter}" = "all" ] || [ "${_filter}" = "lxc" ]; then
+				for _d in /compat/linux-jails/*; do
+					[ -d "${_d}" ] || continue
+					_name="${_d##*/}"
+					_state="stopped"
+					command -v jls > "/dev/null" 2>&1 && jls -j "${_name}" > "/dev/null" 2>&1 && _state="running"
+					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "linuxul" "${_state}" "-" "devuan-openrc"
+				done
+			fi
+			;;
+		illumos)
+			command -v zoneadm > "/dev/null" 2>&1 || return 0
+			zoneadm list -cp 2> "/dev/null" | awk -F: '$2 != "global" && $6 != "bhyve" { print $2 "|" $3 "|" $6 }' | while IFS='|' read -r _name _state _rel; do
+				_jid="ilc"
+				[ "${_rel}" = "lx" ] && _jid="lxc"
+				[ "${_filter}" != "all" ] && [ "${_filter}" != "${_jid}" ] && continue
+				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_jid}" "zone" "${_state}" "-" "${_rel}"
 			done
 			;;
 		linux)

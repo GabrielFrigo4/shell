@@ -13,6 +13,7 @@ _hyp_print_vm_help() {
 	  • FreeBSD: Bhyve (vm-bhyve)     • Linux: KVM/QEMU (virsh)
 	  • Windows: Hyper-V              • macOS: QEMU (-accel hvf)
 	  • OpenBSD: vmm(4) (vmctl)       • NetBSD: QEMU (-accel nvmm)
+	  • OmniOS/illumos: Bhyve (zadm)
 
 	Subcomandos:
 	  create [opções]            Baixa imagem oficial, cria VM e aplica perfil selecionado
@@ -31,7 +32,8 @@ _hyp_print_vm_help() {
 
 	Perfis (create/bootstrap):
 	  --virgin | --shell | --env (padrão) | --server | --dev
-	  --setup [perfil] | --with <camadas> | --vault | --no-nfs | --no-bootstrap
+	  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
+	  --share [dir] (padrão ON: $HOME) | --share-ro [dir] | --no-share (alias: --no-nfs)
 	EOF
 }
 
@@ -144,6 +146,29 @@ netbsd() {
 }
 unalias nb > "/dev/null" 2>&1 || true
 nb() { netbsd "$@"; }
+
+### ================================
+### ILLUMOS OMNIOS VM
+### ================================
+illumos() {
+	if [ "$#" -gt 0 ]; then
+		case "$1" in
+			-h|--help|help)
+				_hyp_print_vm_help "il" "illumos" "OmniOS (illumos)"
+				return 0
+				;;
+		esac
+	fi
+
+	_hyp_require_bare_metal "il" || return 1
+
+	local _vm_name="$(_hyp_default_vm_name il)"
+	local _il_user="$(_hyp_default_vm_user il)"
+	local _il_ip="$(_hyp_default_vm_ip il)"
+	_hyp_vm_dispatch "il" "OmniOS" "${_vm_name}" "${_il_user}" "${_il_ip}" "$@"
+}
+unalias il > "/dev/null" 2>&1 || true
+il() { illumos "$@"; }
 
 ### ================================
 ### VISAO GERAL DE VMS E CONTAINERS

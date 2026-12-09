@@ -1,6 +1,60 @@
 # ----------------------------------------------------------------
-# Library: Native System Container Orchestrators
+# Library: Native & Cross-OS System Container Orchestrators
 # ----------------------------------------------------------------
+
+_hyp_container_attach_share() {
+	local _engine="$1" _target="$2" _share_dir="$3" _share_mode="${4:-rw}"
+	[ -n "${_share_dir}" ] || return 0
+	_share_dir="$(_hyp_validate_share_dir "${_share_dir}" "${_share_mode}")" || return 1
+	_ui_sub "Anexando host share '${_share_dir}' (${_share_mode}) em '${_target}' (${_engine})..."
+	case "${_engine}" in
+		bastille)
+			_as_root bastille cmd "${_target}" mkdir -p "${_share_dir}" > "/dev/null" 2>&1 || true
+			_as_root bastille mount "${_target}" "${_share_dir}" "${_share_dir}" nullfs "${_share_mode}" 0 0 || return 1
+			;;
+		incus)
+			local _ro_arg=""
+			[ "${_share_mode}" = "ro" ] && _ro_arg="readonly=true"
+			incus config device remove "${_target}" hostshare > "/dev/null" 2>&1 || true
+			if [ -n "${_ro_arg}" ]; then
+				incus config device add "${_target}" hostshare disk "source=${_share_dir}" "path=${_share_dir}" "${_ro_arg}" || return 1
+			else
+				incus config device add "${_target}" hostshare disk "source=${_share_dir}" "path=${_share_dir}" || return 1
+			fi
+			;;
+		linuxulator)
+			local _jroot="/compat/linux-jails/${_target}"
+			_as_root mkdir -p "${_jroot}${_share_dir}" > "/dev/null" 2>&1 || true
+			_as_root mount_nullfs -o "${_share_mode}" "${_share_dir}" "${_jroot}${_share_dir}" || return 1
+			;;
+		zone|lxzone)
+			local _opts="rw"
+			[ "${_share_mode}" = "ro" ] && _opts="ro"
+			_as_root zonecfg -z "${_target}" "add fs; set dir=${_share_dir}; set special=${_share_dir}; set type=lofs; add options ${_opts}; end" > "/dev/null" 2>&1 || true
+			;;
+	esac
+	local _meta_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers"
+	mkdir -p "${_meta_dir}" 2> "/dev/null" || true
+	printf '%s\n' "${_share_dir}" >| "${_meta_dir}/${_engine}-${_target}.share" 2> "/dev/null" || true
+}
+
+_hyp_container_pwd_cd() {
+	local _engine="$1" _target="$2"
+	local _meta="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/${_engine}-${_target}.share"
+	[ -r "${_meta}" ] || return 0
+	local _sdir=""
+	_sdir="$(head -n 1 "${_meta}" 2> "/dev/null" || true)"
+	[ -n "${_sdir}" ] || return 0
+	case "${PWD}" in
+		"${_sdir}"|"${_sdir}/"*)
+			local _esc="${PWD}"
+			case "${_esc}" in
+				*"'"*) _esc="$(printf '%s' "${_esc}" | sed "s/'/'\\\\''/g")" ;;
+			esac
+			printf "cd -- '%s' 2> \"/dev/null\" || true; " "${_esc}"
+			;;
+	esac
+}
 
 _hyp_container_apply() {
 	local _engine="$1" _target="$2" _preset="$3"
@@ -17,10 +71,13 @@ _hyp_container_apply() {
 		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ] || [ "${_va}" -eq 1 ]; then _pkgs="git"; fi
 		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }curl"; fi
 		if [ "${_sh}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }zsh"; fi
+		if [ "${_va}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }git-crypt"; fi
 		if [ -n "${_pkgs}" ]; then
 			if [ "${_eng}" = "bastille" ]; then
 				env ASSUME_ALWAYS_YES=yes pkg bootstrap -f || true
 				env ASSUME_ALWAYS_YES=yes pkg install -y ${_pkgs}
+			elif [ "${_eng}" = "zone" ]; then
+				pkg install ${_pkgs} || true
 			elif command -v apt-get > "/dev/null" 2>&1; then
 				apt-get update && apt-get install -y ${_pkgs}
 			elif command -v dnf > "/dev/null" 2>&1; then
@@ -84,11 +141,12 @@ _hyp_container_apply() {
 			fi
 		fi
 	'
-	if [ "${_engine}" = "bastille" ]; then
-		_as_root bastille cmd "${_target}" /bin/sh -c "${_payload}" _ "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1
-	else
-		incus exec "${_target}" -- /usr/bin/env sh -c "${_payload}" _ "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1
-	fi
+	case "${_engine}" in
+		bastille)    _as_root bastille cmd "${_target}" /bin/sh -c "${_payload}" _ "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1 ;;
+		linuxulator) _as_root jexec "${_target}" /bin/sh -c "${_payload}" _ "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1 ;;
+		zone|lxzone) _as_root zlogin "${_target}" /bin/sh -c "${_payload}" _ "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1 ;;
+		*)           incus exec "${_target}" -- /usr/bin/env sh -c "${_payload}" _ "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1 ;;
+	esac
 	if [ "${_p_va}" -eq 1 ]; then
 		_hyp_prov_container_vault_push "${_engine}" "${_target}" "/root/.local/share/vault" || return 1
 	fi
@@ -120,9 +178,10 @@ freebsd-container() {
 				  ssh [...]                              Conecta via SSH na Jail
 				  [cmd...]                               Sem args abre console; com args executa
 
-				Perfis (create/bootstrap):
+				Perfis e Compartilhamento (opt-in em containers):
 				  --virgin | --shell | --env (padrão) | --server | --dev
 				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
+				  --share [dir] (nullfs RW) | --share-ro [dir] (nullfs RO) | --no-share
 				EOF
 				return 0
 				;;
@@ -137,8 +196,11 @@ freebsd-container() {
 	_hyp_require_not_container "fbc" || return 1
 
 	if ! command -v bastille > "/dev/null" 2>&1; then
-		_ui_err "BastilleBSD não encontrado. Instale com 'pkg install bastille' ou via Setup."
-		return 1
+		_ui_step "BastilleBSD ausente: instalando automaticamente via pkg (out-of-the-box)..."
+		_as_root env ASSUME_ALWAYS_YES=yes pkg install -y bastille || {
+			_ui_err "Falha ao instalar BastilleBSD automaticamente."
+			return 1
+		}
 	fi
 
 	local _jail_name="${FREEBSD_JAIL_NAME:-freebsd}"
@@ -148,7 +210,7 @@ freebsd-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
 			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || echo "15.1-RELEASE")}"
@@ -166,6 +228,7 @@ freebsd-container() {
 			fi
 			_as_root bastille create "${_target_jail}" "${_rel}" "${_jip}" || return 1
 			_as_root bastille start "${_target_jail}" || return 1
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "bastille" "${_target_jail}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
 			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
 				_ui_info "Modo virgin: Jail '${_target_jail}' criada sem alterações adicionais."
 			else
@@ -175,10 +238,11 @@ freebsd-container() {
 			;;
 		bootstrap)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
 			_hyp_bastille_ensure_up "${_target_jail}"
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "bastille" "${_target_jail}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
 			_hyp_container_apply "bastille" "${_target_jail}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
@@ -186,44 +250,38 @@ freebsd-container() {
 			_ui_step "Removendo Jail FreeBSD '${_target_jail}'..."
 			_as_root bastille stop "${_target_jail}" > "/dev/null" 2>&1 || true
 			_as_root bastille destroy -ayf "${_target_jail}" 2> "/dev/null" || _as_root bastille destroy -y "${_target_jail}"
+			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/bastille-${_target_jail}.share" 2> "/dev/null" || true
 			if [ -n "${FREEBSD_JAIL_IP:-}" ] && [ -f "${HOME}/.ssh/known_hosts" ] && command -v ssh-keygen > "/dev/null" 2>&1; then
 				ssh-keygen -R "${FREEBSD_JAIL_IP}" > "/dev/null" 2>&1 || true
 			fi
 			;;
-		--start|-s|start|up)
-			_ui_step "Iniciando Jail FreeBSD (${_jail_name})..."
-			_as_root bastille start "${_jail_name}"
-			;;
-		--stop|--close|-c|-k|stop|down|poweroff)
-			_ui_step "Parando Jail FreeBSD (${_jail_name})..."
-			_as_root bastille stop "${_jail_name}"
-			;;
-		--restart|-r|restart|reboot)
-			_ui_step "Reiniciando Jail FreeBSD (${_jail_name})..."
-			_as_root bastille restart "${_jail_name}"
-			;;
-		--list|-l|list|ps|-ps|--ps)
-			_hyp_list_containers_table "freebsd" "fbc"
-			;;
-		--status|status|info)
-			_as_root bastille list
-			;;
-		--console|console)
+		--start|-s|start|up) _ui_step "Iniciando Jail FreeBSD (${_jail_name})..."; _as_root bastille start "${_jail_name}" ;;
+		--stop|--close|-c|-k|stop|down|poweroff) _ui_step "Parando Jail FreeBSD (${_jail_name})..."; _as_root bastille stop "${_jail_name}" ;;
+		--restart|-r|restart|reboot) _ui_step "Reiniciando Jail FreeBSD (${_jail_name})..."; _as_root bastille restart "${_jail_name}" ;;
+		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "fbc" ;;
+		--status|status|info) _as_root bastille list ;;
+		--console|console|"")
 			_hyp_bastille_ensure_up "${_jail_name}"
-			_as_root bastille console "${_jail_name}"
+			local _cd="$(_hyp_container_pwd_cd "bastille" "${_jail_name}")"
+			if [ -n "${_cd}" ]; then
+				_as_root jexec "${_jail_name}" /bin/sh -c "${_cd}exec \${SHELL:-/bin/sh} -l"
+			else
+				_as_root bastille console "${_jail_name}"
+			fi
 			;;
 		ssh)
 			local _fb_ip="${FREEBSD_JAIL_IP:-${FREEBSD_HOST_IP:-}}"
 			[ -n "${_fb_ip}" ] || { _ui_err "FREEBSD_JAIL_IP/FREEBSD_HOST_IP não configurado."; return 1; }
-			_hyp_ssh_connect "${FREEBSD_HOST_USER:-${USER:-freebsd}}" "${_fb_ip}" "$@"
-			;;
-		"")
-			_hyp_bastille_ensure_up "${_jail_name}"
-			_as_root bastille console "${_jail_name}"
+			_hyp_ssh_connect "${FREEBSD_HOST_USER:-freebsd}" "${_fb_ip}" "$@"
 			;;
 		*)
 			_hyp_bastille_ensure_up "${_jail_name}"
-			_as_root bastille cmd "${_jail_name}" "${_action}" "$@"
+			local _cd="$(_hyp_container_pwd_cd "bastille" "${_jail_name}")"
+			if [ -n "${_cd}" ]; then
+				_as_root jexec "${_jail_name}" /bin/sh -c "${_cd}$*"
+			else
+				_as_root bastille cmd "${_jail_name}" "${_action}" "$@"
+			fi
 			;;
 	esac
 }
@@ -231,8 +289,151 @@ unalias fbc > "/dev/null" 2>&1 || true
 fbc() { freebsd-container "$@"; }
 
 ### ================================
-### LINUX CONTAINER INCUS
+### LINUX CONTAINER CROSS-OS
 ### ================================
+_hyp_lxc_freebsd_linuxulator() {
+	local _ct_name="${LINUX_CONTAINER_NAME:-debian}"
+	local _action="${1:-}"
+	[ "$#" -ge 1 ] && shift 1
+	local _jroot="/compat/linux-jails/${_ct_name}"
+
+	case "${_action}" in
+		create|init)
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			_hyp_prov_parse_args "$@" || return 1
+			local _target="${_hyp_pos_1:-${_ct_name}}"
+			local _suite="${_hyp_pos_2:-daedalus}"
+			_jroot="/compat/linux-jails/${_target}"
+			_hyp_prov_prompt "${_target} (lxc/devuan-openrc)"
+			_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Devuan ${_suite} + OpenRC out-of-the-box)..."
+			if ! command -v debootstrap > "/dev/null" 2>&1; then
+				_ui_sub "debootstrap ausente: instalando automaticamente via pkg..."
+				_as_root env ASSUME_ALWAYS_YES=yes pkg install -y debootstrap || return 1
+			fi
+			_as_root kldload linux64 > "/dev/null" 2>&1 || true
+			_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
+			_as_root service linux start > "/dev/null" 2>&1 || true
+			_as_root mkdir -p "${_jroot}"
+			_as_root debootstrap --variant=minbase --include=openrc,ca-certificates,gnupg --exclude=systemd,systemd-sysv "${_suite}" "${_jroot}" https://deb.devuan.org/merged || return 1
+			_as_root mkdir -p "${_jroot}/dev" "${_jroot}/proc" "${_jroot}/sys" "${_jroot}/dev/fd" "${_jroot}/dev/shm" "${_jroot}/etc/apt/preferences.d"
+			_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
+			printf 'deb https://deb.devuan.org/merged %s main contrib non-free non-free-firmware\ndeb https://deb.devuan.org/merged %s-updates main contrib non-free non-free-firmware\ndeb https://deb.devuan.org/merged %s-security main contrib non-free non-free-firmware\n' "${_suite}" "${_suite}" "${_suite}" | _as_root tee "${_jroot}/etc/apt/sources.list" > "/dev/null"
+			printf 'Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n' | _as_root tee "${_jroot}/etc/apt/preferences.d/no-systemd" > "/dev/null"
+			printf 'rc_sys="lxc"\nrc_provide="loopback net"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
+			_as_root mount -t devfs devfs "${_jroot}/dev" 2> "/dev/null" || true
+			_as_root mount -t linprocfs linprocfs "${_jroot}/proc" 2> "/dev/null" || true
+			_as_root mount -t linsysfs linsysfs "${_jroot}/sys" 2> "/dev/null" || true
+			_as_root mount -t fdescfs fdescfs "${_jroot}/dev/fd" 2> "/dev/null" || true
+			_as_root mount -t tmpfs tmpfs "${_jroot}/dev/shm" 2> "/dev/null" || true
+			_as_root jail -c "name=${_target}" "path=${_jroot}" "host.hostname=${_target}" "ip4=inherit" "ip6=inherit" "allow.raw_sockets" "persist" || return 1
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "linuxulator" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
+			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
+				_ui_info "Modo virgin: Linux Jail '${_target}' criada sem alterações adicionais."
+			else
+				_hyp_container_apply "linuxulator" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" || return 1
+			fi
+			_ui_ok "Linux Jail '${_target}' (Linuxulator) pronta!"
+			;;
+		bootstrap)
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			_hyp_prov_parse_args "$@" || return 1
+			local _target="${_hyp_pos_1:-${_ct_name}}"
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "linuxulator" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
+			_hyp_container_apply "linuxulator" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
+			;;
+		destroy|rm|delete)
+			local _target="${1:-${_ct_name}}"
+			_jroot="/compat/linux-jails/${_target}"
+			_ui_step "Removendo Linux Jail '${_target}'..."
+			_as_root jail -r "${_target}" 2> "/dev/null" || true
+			for _mp in "${_jroot}/dev/fd" "${_jroot}/sys" "${_jroot}/proc" "${_jroot}/dev"; do
+				_as_root umount -f "${_mp}" 2> "/dev/null" || true
+			done
+			_as_root rm -rf "${_jroot}"
+			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/linuxulator-${_target}.share" 2> "/dev/null" || true
+			;;
+		--start|-s|start|up)
+			_as_root mount -t devfs devfs "${_jroot}/dev" 2> "/dev/null" || true
+			_as_root mount -t linprocfs linprocfs "${_jroot}/proc" 2> "/dev/null" || true
+			_as_root mount -t linsysfs linsysfs "${_jroot}/sys" 2> "/dev/null" || true
+			_as_root jail -c "name=${_ct_name}" "path=${_jroot}" "host.hostname=${_ct_name}" "ip4=inherit" "ip6=inherit" "allow.raw_sockets" "persist"
+			;;
+		--stop|--close|-c|-k|stop|down|poweroff) _as_root jail -r "${_ct_name}" ;;
+		--restart|-r|restart|reboot) _as_root jail -r "${_ct_name}" 2> "/dev/null" || true; _as_root jail -c "name=${_ct_name}" "path=${_jroot}" "host.hostname=${_ct_name}" "ip4=inherit" "ip6=inherit" "persist" ;;
+		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "lxc" ;;
+		--status|status|info) jls -j "${_ct_name}" 2> "/dev/null" || _ui_info "Linux Jail '${_ct_name}' parada." ;;
+		--console|console|"")
+			local _cd="$(_hyp_container_pwd_cd "linuxulator" "${_ct_name}")"
+			_as_root jexec "${_ct_name}" /bin/sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
+			;;
+		*)
+			local _cd="$(_hyp_container_pwd_cd "linuxulator" "${_ct_name}")"
+			_as_root jexec "${_ct_name}" /bin/sh -c "${_cd}${_action} $*"
+			;;
+	esac
+}
+
+_hyp_lxc_illumos_lxzone() {
+	local _ct_name="${LINUX_CONTAINER_NAME:-debian}"
+	local _action="${1:-}"
+	[ "$#" -ge 1 ] && shift 1
+
+	case "${_action}" in
+		create|init)
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			_hyp_prov_parse_args "$@" || return 1
+			local _target="${_hyp_pos_1:-${_ct_name}}"
+			local _img="${_hyp_pos_2:-devuan}"
+			_hyp_prov_prompt "${_target} (lxc/devuan-openrc)"
+			_ui_step "Provisionando LX-branded Zone '${_target}' (Devuan + OpenRC out-of-the-box) no OmniOS..."
+			if ! command -v zadm > "/dev/null" 2>&1; then
+				_ui_sub "zadm ausente: instalando automaticamente via pkg..."
+				_as_root pkg install zadm || { _ui_err "Falha ao instalar zadm no OmniOS."; return 1; }
+			fi
+			_as_root zadm create -b lx -i "${_img}" "${_target}" || return 1
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "lxzone" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
+			_as_root zadm start "${_target}" || return 1
+			_as_root zlogin "${_target}" /bin/sh -c 'mkdir -p /etc/apt/preferences.d; printf "Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n" > /etc/apt/preferences.d/no-systemd; grep -q "rc_sys=" /etc/rc.conf 2> "/dev/null" || printf "rc_sys=\"lxc\"\nrc_provide=\"loopback net\"\n" >> /etc/rc.conf; if ! command -v rc-service > "/dev/null" 2>&1 && command -v apt-get > "/dev/null" 2>&1; then apt-get update && apt-get install -y openrc; fi' > "/dev/null" 2>&1 || true
+			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
+				_ui_info "Modo virgin: LX Zone '${_target}' criada sem alterações adicionais."
+			else
+				_hyp_container_apply "lxzone" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" || return 1
+			fi
+			_ui_ok "LX-branded Zone '${_target}' pronta!"
+			;;
+		bootstrap)
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			_hyp_prov_parse_args "$@" || return 1
+			local _target="${_hyp_pos_1:-${_ct_name}}"
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "lxzone" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
+			_hyp_container_apply "lxzone" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
+			;;
+		destroy|rm|delete)
+			local _target="${1:-${_ct_name}}"
+			_ui_step "Removendo LX Zone '${_target}'..."
+			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
+			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/lxzone-${_target}.share" 2> "/dev/null" || true
+			;;
+		--start|-s|start|up) _as_root zoneadm -z "${_ct_name}" boot ;;
+		--stop|--close|-c|-k|stop|down|poweroff) _as_root zoneadm -z "${_ct_name}" shutdown || _as_root zoneadm -z "${_ct_name}" halt ;;
+		--restart|-r|restart|reboot) _as_root zoneadm -z "${_ct_name}" reboot ;;
+		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "illumos" "lxc" ;;
+		--status|status|info) zoneadm -z "${_ct_name}" list -v 2> "/dev/null" || zoneadm list -cv ;;
+		--console|console|"")
+			local _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
+			_as_root zlogin "${_ct_name}" /bin/sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
+			;;
+		*)
+			local _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
+			_as_root zlogin "${_ct_name}" /bin/sh -c "${_cd}${_action} $*"
+			;;
+	esac
+}
+
 linux-container() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
@@ -240,24 +441,28 @@ linux-container() {
 				cat <<- 'EOF'
 				Uso: lxc [subcomando] [argumentos...] (alias: linux-container)
 
-				Orquestrador nativo de containers de sistema Linux via Incus (exclusivo Linux):
+				Orquestrador cross-OS de containers Linux (out-of-the-box):
+				  • Linux:   Incus (images:debian/13)
+				  • FreeBSD: Linux Jail via Linuxulator (Devuan + OpenRC, zero systemd)
+				  • OmniOS:  LX-branded Zone (brand=lx, Devuan + OpenRC, zero systemd)
 
 				Subcomandos:
-				  create [nome] [imagem] [opções]  Cria container Incus (padrão: images:debian/13)
+				  create [nome] [imagem] [opções]  Cria container Linux
 				  bootstrap [nome] [opções]        Aplica perfil (shell/profile/setup/vault)
-				  destroy [nome]                   Remove container Incus
-				  --start, -s, start, up           Inicia o container Incus
-				  --stop, -c, stop, down           Para o container Incus
-				  --restart, -r, restart           Reinicia o container Incus
+				  destroy [nome]                   Remove container
+				  --start, -s, start, up           Inicia o container
+				  --stop, -c, stop, down           Para o container
+				  --restart, -r, restart           Reinicia o container
 				  ps, -ps, --list [-l]             Lista containers em tabela padronizada
-				  --status, status, info           Status nativo completo do Incus
+				  --status, status, info           Status nativo completo
 				  --console, console               Abre console interativo do container
 				  ssh [...]                        Conecta via SSH no container
 				  [cmd...]                         Sem args abre shell; com args executa
 
-				Perfis (create/bootstrap):
+				Perfis e Compartilhamento (opt-in em containers):
 				  --virgin | --shell | --env (padrão) | --server | --dev
 				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
+				  --share [dir] (RW) | --share-ro [dir] (RO) | --no-share
 				EOF
 				return 0
 				;;
@@ -265,15 +470,31 @@ linux-container() {
 	fi
 
 	local _host_os="$(_hyp_get_os)"
-	if [ "${_host_os}" != "linux" ]; then
-		_ui_err "lxc (Incus) é exclusivo do Linux (SO atual: '${_host_os}')."
-		return 1
-	fi
 	_hyp_require_not_container "lxc" || return 1
 
+	case "${_host_os}" in
+		freebsd) _hyp_lxc_freebsd_linuxulator "$@"; return $? ;;
+		illumos) _hyp_lxc_illumos_lxzone "$@"; return $? ;;
+		linux)   ;;
+		*)
+			_ui_err "lxc está disponível no Linux (Incus), FreeBSD (Linuxulator) e OmniOS/illumos (LX Zone) (SO atual: '${_host_os}')."
+			return 1
+			;;
+	esac
+
 	if ! command -v incus > "/dev/null" 2>&1; then
-		_ui_err "Incus não encontrado. Instale o Incus ou execute Setup linux/container/incus.sh."
-		return 1
+		_ui_step "Incus ausente: tentando instalar automaticamente (out-of-the-box)..."
+		if command -v apt-get > "/dev/null" 2>&1; then
+			_as_root apt-get update && _as_root apt-get install -y incus || true
+		elif command -v dnf > "/dev/null" 2>&1; then
+			_as_root dnf install -y incus || true
+		elif command -v pacman > "/dev/null" 2>&1; then
+			_as_root pacman -Sy --noconfirm incus || true
+		fi
+		if ! command -v incus > "/dev/null" 2>&1; then
+			_ui_err "Incus não encontrado. Instale o Incus ou execute Setup linux/container/incus.sh."
+			return 1
+		fi
 	fi
 
 	local _container_name="${LINUX_CONTAINER_NAME:-debian}"
@@ -283,13 +504,14 @@ linux-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_ct="${_hyp_pos_1:-${_container_name}}"
 			local _image="${_hyp_pos_2:-images:debian/13}"
 			_hyp_prov_prompt "${_target_ct} (lxc)"
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."
 			incus launch "${_image}" "${_target_ct}" || return 1
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "incus" "${_target_ct}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
 			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
 				_ui_info "Modo virgin: container '${_target_ct}' criado sem alterações adicionais."
 			else
@@ -299,10 +521,11 @@ linux-container() {
 			;;
 		bootstrap)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_ct="${_hyp_pos_1:-${_container_name}}"
 			_hyp_incus_ensure_up "${_target_ct}"
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "incus" "${_target_ct}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
 			_hyp_container_apply "incus" "${_target_ct}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
@@ -311,32 +534,23 @@ linux-container() {
 			_ct_ip="$(incus list "${_target_ct}" -c 4 --format csv 2> "/dev/null" | awk '{print $1; exit}' || true)"
 			_ui_step "Removendo container Incus '${_target_ct}'..."
 			incus delete --force "${_target_ct}"
+			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/incus-${_target_ct}.share" 2> "/dev/null" || true
 			if [ -n "${_ct_ip}" ] && [ -f "${HOME}/.ssh/known_hosts" ] && command -v ssh-keygen > "/dev/null" 2>&1; then
 				ssh-keygen -R "${_ct_ip}" > "/dev/null" 2>&1 || true
 			fi
 			;;
-		--start|-s|start|up)
-			_ui_step "Iniciando container Linux Incus (${_container_name})..."
-			incus start "${_container_name}"
-			;;
-		--stop|--close|-c|-k|stop|down|poweroff)
-			_ui_step "Parando container Linux Incus (${_container_name})..."
-			incus stop "${_container_name}"
-			;;
-		--restart|-r|restart|reboot)
-			_ui_step "Reiniciando container Linux Incus (${_container_name})..."
-			incus restart "${_container_name}"
-			;;
-		--list|-l|list|ps|-ps|--ps)
-			_hyp_list_containers_table "linux" "lxc"
-			;;
-		--status|status|info)
-			incus list
-			;;
+		--start|-s|start|up) _ui_step "Iniciando container Linux Incus (${_container_name})..."; incus start "${_container_name}" ;;
+		--stop|--close|-c|-k|stop|down|poweroff) _ui_step "Parando container Linux Incus (${_container_name})..."; incus stop "${_container_name}" ;;
+		--restart|-r|restart|reboot) _ui_step "Reiniciando container Linux Incus (${_container_name})..."; incus restart "${_container_name}" ;;
+		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "linux" "lxc" ;;
+		--status|status|info) incus list ;;
 		--console|console)
 			_hyp_incus_ensure_up "${_container_name}"
+			local _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
 			if [ "$#" -gt 0 ]; then
-				incus exec "${_container_name}" -- "$@"
+				incus exec "${_container_name}" -- /usr/bin/env sh -c "${_cd}$*"
+			elif [ -n "${_cd}" ]; then
+				incus exec "${_container_name}" -- /usr/bin/env sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo sh)\"; exec \"\${s}\" -l"
 			else
 				_hyp_incus_login_shell "${_container_name}"
 			fi
@@ -345,20 +559,144 @@ linux-container() {
 			local _ct_ip="${LINUX_CONTAINER_IP:-${LINUX_HOST_IP:-}}"
 			[ -n "${_ct_ip}" ] || _ct_ip="$(incus list "${_container_name}" -c 4 --format csv 2> "/dev/null" | awk '{print $1; exit}' || true)"
 			[ -n "${_ct_ip}" ] || { _ui_err "IP do container '${_container_name}' não resolvido."; return 1; }
-			_hyp_ssh_connect "${LINUX_HOST_USER:-${USER:-debian}}" "${_ct_ip}" "$@"
+			_hyp_ssh_connect "${LINUX_HOST_USER:-debian}" "${_ct_ip}" "$@"
 			;;
 		"")
 			_hyp_incus_ensure_up "${_container_name}"
-			_hyp_incus_login_shell "${_container_name}"
+			local _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
+			if [ -n "${_cd}" ]; then
+				incus exec "${_container_name}" -- /usr/bin/env sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo sh)\"; exec \"\${s}\" -l"
+			else
+				_hyp_incus_login_shell "${_container_name}"
+			fi
 			;;
 		*)
 			_hyp_incus_ensure_up "${_container_name}"
-			incus exec "${_container_name}" -- "${_action}" "$@"
+			local _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
+			if [ -n "${_cd}" ]; then
+				incus exec "${_container_name}" -- /usr/bin/env sh -c "${_cd}${_action} $*"
+			else
+				incus exec "${_container_name}" -- "${_action}" "$@"
+			fi
 			;;
 	esac
 }
 unalias lxc > "/dev/null" 2>&1 || true
 lxc() { linux-container "$@"; }
+
+### ================================
+### ILLUMOS CONTAINER ZONES
+### ================================
+illumos-container() {
+	if [ "$#" -gt 0 ]; then
+		case "$1" in
+			-h|--help|help)
+				cat <<- 'EOF'
+				Uso: ilc [subcomando] [argumentos...] (alias: illumos-container)
+
+				Orquestrador nativo de illumos Zones (exclusivo OmniOS/illumos):
+
+				Subcomandos:
+				  create [nome] [brand] [opções]  Cria Zone nativa (padrão: sparse/lipkg)
+				  bootstrap [nome] [opções]       Aplica perfil (shell/profile/setup/vault) na Zone
+				  destroy [nome]                  Remove a Zone
+				  --start, -s, start, up          Inicia a Zone
+				  --stop, -c, stop, down          Para a Zone
+				  --restart, -r, restart          Reinicia a Zone
+				  ps, -ps, --list [-l]            Lista Zones em tabela padronizada
+				  --status, status, info          Status nativo completo (zoneadm/zadm)
+				  --console, console              Abre login interativo na Zone (zlogin)
+				  [cmd...]                        Sem args abre login; com args executa
+
+				Perfis e Compartilhamento (opt-in em containers):
+				  --virgin | --shell | --env (padrão) | --server | --dev
+				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
+				  --share [dir] (lofs RW) | --share-ro [dir] (lofs RO) | --no-share
+				EOF
+				return 0
+				;;
+		esac
+	fi
+
+	local _host_os="$(_hyp_get_os)"
+	if [ "${_host_os}" != "illumos" ]; then
+		_ui_err "ilc (illumos Zones) é exclusivo de OmniOS/illumos (SO atual: '${_host_os}')."
+		return 1
+	fi
+	_hyp_require_not_container "ilc" || return 1
+
+	local _zone_name="${ILLUMOS_ZONE_NAME:-omnios}"
+	local _action="${1:-}"
+	[ "$#" -ge 1 ] && shift 1
+
+	case "${_action}" in
+		create|init)
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			_hyp_prov_parse_args "$@" || return 1
+			local _target="${_hyp_pos_1:-${_zone_name}}"
+			local _brand="${_hyp_pos_2:-sparse}"
+			_hyp_prov_prompt "${_target} (ilc)"
+			_ui_step "Provisionando illumos Zone '${_target}' (brand=${_brand})..."
+			if ! command -v zadm > "/dev/null" 2>&1 && command -v pkg > "/dev/null" 2>&1; then
+				_ui_sub "zadm ausente: instalando automaticamente via pkg..."
+				_as_root pkg install zadm > "/dev/null" 2>&1 || true
+			fi
+			if command -v zadm > "/dev/null" 2>&1; then
+				_as_root zadm create -b "${_brand}" "${_target}" || return 1
+				[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "zone" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
+				_as_root zadm start "${_target}" || return 1
+			elif command -v zoneadm > "/dev/null" 2>&1; then
+				_as_root zonecfg -z "${_target}" "create -b; set brand=${_brand}; set zonepath=/zones/${_target}; set autoboot=false; set ip-type=exclusive; verify; commit" || return 1
+				[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "zone" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
+				_as_root zoneadm -z "${_target}" install || return 1
+				_as_root zoneadm -z "${_target}" boot || return 1
+			else
+				_ui_err "Nem zadm nem zoneadm encontrados neste host illumos."
+				return 1
+			fi
+			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
+				_ui_info "Modo virgin: Zone '${_target}' criada sem alterações adicionais."
+			else
+				_hyp_container_apply "zone" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" || return 1
+			fi
+			_ui_ok "Zone '${_target}' pronta!"
+			;;
+		bootstrap)
+			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			_hyp_prov_parse_args "$@" || return 1
+			local _target="${_hyp_pos_1:-${_zone_name}}"
+			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "zone" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
+			_hyp_container_apply "zone" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
+			;;
+		destroy|rm|delete)
+			local _target="${1:-${_zone_name}}"
+			_ui_step "Removendo illumos Zone '${_target}'..."
+			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
+			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/zone-${_target}.share" 2> "/dev/null" || true
+			;;
+		--start|-s|start|up) _ui_step "Iniciando Zone (${_zone_name})..."; _as_root zoneadm -z "${_zone_name}" boot ;;
+		--stop|--close|-c|-k|stop|down|poweroff) _ui_step "Parando Zone (${_zone_name})..."; _as_root zoneadm -z "${_zone_name}" shutdown || _as_root zoneadm -z "${_zone_name}" halt ;;
+		--restart|-r|restart|reboot) _ui_step "Reiniciando Zone (${_zone_name})..."; _as_root zoneadm -z "${_zone_name}" reboot ;;
+		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "illumos" "ilc" ;;
+		--status|status|info) zoneadm list -cv ;;
+		--console|console|"")
+			local _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
+			if [ -n "${_cd}" ]; then
+				_as_root zlogin "${_zone_name}" /bin/sh -c "${_cd}exec \${SHELL:-/bin/sh} -l"
+			else
+				_as_root zlogin "${_zone_name}"
+			fi
+			;;
+		*)
+			local _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
+			_as_root zlogin "${_zone_name}" /bin/sh -c "${_cd}${_action} $*"
+			;;
+	esac
+}
+unalias ilc > "/dev/null" 2>&1 || true
+ilc() { illumos-container "$@"; }
 
 ### ================================
 ### UNIVERSAL CONTAINER DISPATCHER
@@ -380,11 +718,12 @@ container() {
 				Uso: container [subcomando] [argumentos...] (alias: cntr)
 
 				Despachante unificado de containers de sistema:
-				  • No Linux:   Incus (lxc)
-				  • No FreeBSD: BastilleBSD (fbc)
-				  • No macOS:   Apple container CLI (quando presente)
+				  • No Linux:          Incus (lxc)
+				  • No FreeBSD:        BastilleBSD (fbc) e Linuxulator (lxc)
+				  • No OmniOS/illumos: Zones nativas (ilc) e LX-branded Zones (lxc)
+				  • No macOS:          Apple container CLI (quando presente)
 
-				Execute 'lxc --help' ou 'fbc --help' para opções detalhadas.
+				Execute 'lxc --help', 'fbc --help' ou 'ilc --help' para opções detalhadas.
 				EOF
 				return 0
 				;;
@@ -394,8 +733,9 @@ container() {
 	case "${_host_os}" in
 		linux)   linux-container "$@" ;;
 		freebsd) freebsd-container "$@" ;;
+		illumos) illumos-container "$@" ;;
 		*)
-			_ui_err "Containers de sistema (fbc/lxc) estão disponíveis no FreeBSD (Bastille) e Linux (Incus)."
+			_ui_err "Containers de sistema (fbc/lxc/ilc) estão disponíveis no FreeBSD, Linux e OmniOS/illumos."
 			return 1
 			;;
 	esac

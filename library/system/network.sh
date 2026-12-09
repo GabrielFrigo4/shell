@@ -495,6 +495,7 @@ update-ports() {
 	fi
 	_ports_quarter="$(date +%Y)Q$(date +%m | awk '{print int(($1-1)/3)+1}')"
 
+	[ "${_ZFS_CP_DONE_SYSTEM:-0}" -eq 0 ] && command -v zfs-checkpoint > "/dev/null" 2>&1 && zfs-checkpoint system || true
 	if [ ! -d "${_ports_dir}/.git" ]; then
 		_ui_step "Clonagem rasa inicial da árvore de Ports..."
 		_as_root git clone --branch main --single-branch --depth 1 https://git.FreeBSD.org/ports.git "${_ports_dir}" || return 1

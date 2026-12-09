@@ -303,7 +303,15 @@ update-system() {
 		*)
 			case "$(_detect_os)" in
 				freebsd)
-					if command -v pkg > "/dev/null" 2>&1; then update-pkg "$@" || _ret=$?; else _handled=0; fi
+					if command -v pkg > "/dev/null" 2>&1; then
+						local _cp_need=1 _a=""
+						for _a in "$@"; do case "${_a}" in --status|-s|--dry-run|-n) _cp_need=0 ;; esac; done
+						[ "${_ZFS_CP_DONE_SYSTEM:-0}" -eq 1 ] && _cp_need=0
+						[ "${_cp_need}" -eq 1 ] && command -v zfs-checkpoint > "/dev/null" 2>&1 && zfs-checkpoint system || true
+						update-pkg "$@" || _ret=$?
+					else
+						_handled=0
+					fi
 					;;
 				openbsd)
 					if command -v pkg_add > "/dev/null" 2>&1; then update-pkg-add "$@" || _ret=$?; else _handled=0; fi

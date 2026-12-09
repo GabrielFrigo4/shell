@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# ----------------------------------------------------------------
+# Test: OmniOS/illumos VM/Zones, Cross-OS LXC, Host Share & Vault
+# ----------------------------------------------------------------
+set -eu
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export SHELL_REPO_DIR="${REPO_ROOT}"
+
+_ui_step() { :; }
+_ui_sub()  { :; }
+_ui_ok()   { :; }
+_ui_info() { :; }
+_ui_warn() { :; }
+_ui_err()  { printf 'ERR: %s\n' "$*" >&2; }
+_as_root() { "$@"; }
+
+. "${REPO_ROOT}/library/hypervisor.sh"
+_shell_load_hypervisor
+
+assert_eq() {
+	if [ "$1" != "$2" ]; then
+		printf 'FAIL: expected [%s], got [%s] (%s)\n' "$2" "$1" "$3" >&2
+		exit 1
+	fi
+}
+
+### ================================
+### 1. CANONICAL VM USERS & IPS
+### ================================
+unset LINUX_HOST_USER FREEBSD_HOST_USER FREEBSD_USER OPENBSD_HOST_USER OPENBSD_USER NETBSD_HOST_USER NETBSD_USER ILLUMOS_HOST_USER OMNIOS_USER
+assert_eq "$(_hyp_default_vm_user lx)" "debian"  "lx default user"
+assert_eq "$(_hyp_default_vm_user fb)" "freebsd" "fb default user"
+assert_eq "$(_hyp_default_vm_user ob)" "openbsd" "ob default user"
+assert_eq "$(_hyp_default_vm_user nb)" "netbsd"  "nb default user"
+assert_eq "$(_hyp_default_vm_user il)" "omnios"  "il default user"
+
+assert_eq "$(_hyp_default_vm_name il)" "OmniOS"  "il default vm name"
+assert_eq "$(_hyp_guess_vm_type OmniOS)" "il"    "guess OmniOS type"
+
+### ================================
+### 2. HOST SHARE GUARD
+### ================================
+if _hyp_validate_share_dir "/" "rw" > "/dev/null" 2>&1; then
+	printf 'FAIL: / rw should have been blocked\n' >&2
+	exit 1
+fi
+assert_eq "$(_hyp_validate_share_dir "/" "ro")" "/" "root ro allowed"
+assert_eq "$(_hyp_validate_share_dir "/home/tester/" "rw")" "/home/tester" "home rw normalized"
+
+### ================================
+### 3. PARSE SHARE FLAGS
+### ================================
+_hyp_prov_parse_args myct --share /home/tester --vault
+assert_eq "${_hyp_pos_1}" "myct" "positional ct name"
+assert_eq "${_hyp_prov_share}" "1" "share enabled"
+assert_eq "${_hyp_prov_share_mode}" "rw" "share mode rw"
+assert_eq "${_hyp_prov_share_dir}" "/home/tester" "share dir parsed"
+assert_eq "${_hyp_prov_vault}" "1" "vault flag parsed"
+
+_hyp_prov_parse_args myct --share-ro /etc
+assert_eq "${_hyp_prov_share}" "1" "share-ro enabled"
+assert_eq "${_hyp_prov_share_mode}" "ro" "share mode ro"
+assert_eq "${_hyp_prov_share_dir}" "/etc" "share-ro dir parsed"
+
+### ================================
+### 4. HELP & CROSS-OS DISPATCH
+### ================================
+il --help | grep -q "OmniOS (illumos)"
+il --help | grep -q "OmniOS/illumos: Bhyve"
+ilc --help | grep -q "illumos Zones"
+lxc --help | grep -q "Devuan + OpenRC"
+lxc --help | grep -q "Linuxulator"
+lxc --help | grep -q "LX-branded Zone"
+
+printf 'OK: test-hypervisor-omnios.sh\n'

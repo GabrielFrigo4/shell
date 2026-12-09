@@ -513,6 +513,96 @@ _hyp_hyperv_dispatch() {
 }
 
 ### ================================
+### BACKEND ILLUMOS OMNIOS BHYVE
+### ================================
+_hyp_illumos_bhyve_dispatch() {
+	local _guest_id="$1"
+	local _label="$2"
+	local _vm_name="$3"
+	local _vm_user="$4"
+	local _vm_ip="$5"
+	local _action="${6:-}"
+	local _hyp_bhyve_sync_pwd=1
+	local _tool=""
+	[ "$#" -ge 6 ] && shift 6
+
+	case "${_action}" in
+		create|init)
+			_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
+			;;
+		bootstrap)
+			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: IP não configurado."; return 1; }
+			_hyp_vm_require_or_prompt "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_vm_ip}" "$@"
+			;;
+		destroy|rm|delete)
+			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_tool="$(_hyp_find_setup_vm_tool "backend-illumos-bhyve.sh" || true)"
+			if [ -n "${_tool}" ]; then
+				sh "${_tool}" destroy "${_vm_name}" "$@"
+			elif command -v zadm > "/dev/null" 2>&1; then
+				_as_root zadm poweroff "${_vm_name}" 2> "/dev/null" || true
+				_as_root zadm delete -f "${_vm_name}"
+			else
+				_as_root zoneadm -z "${_vm_name}" halt 2> "/dev/null" || true
+				_as_root zoneadm -z "${_vm_name}" uninstall -F 2> "/dev/null" || true
+				_as_root zonecfg -z "${_vm_name}" delete -F
+			fi
+			;;
+		snapshot|snap)
+			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_tool="$(_hyp_find_setup_vm_tool "backend-illumos-bhyve.sh" || true)"
+			[ -n "${_tool}" ] && sh "${_tool}" snapshot "${_vm_name}" "$@" || { _ui_err "Backend OmniOS bhyve não encontrado no Setup."; return 1; }
+			;;
+		ip)
+			printf '%s\n' "${_vm_ip:-desconhecido}"
+			;;
+		--start|-s|start|up)
+			_hyp_vm_require_or_prompt "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_ui_step "Iniciando VM ${_label} no OmniOS bhyve (${_vm_name})..."
+			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm start "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" boot; fi
+			;;
+		--stop|--close|-c|-k|stop|down|poweroff)
+			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_ui_step "Desligando VM ${_label} no OmniOS bhyve (${_vm_name})..."
+			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm stop "${_vm_name}" || _as_root zadm poweroff "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" shutdown || _as_root zoneadm -z "${_vm_name}" halt; fi
+			;;
+		--restart|-r|restart|reboot)
+			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_ui_step "Reiniciando VM ${_label} no OmniOS bhyve (${_vm_name})..."
+			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm reboot "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" reboot; fi
+			;;
+		--list|-l|list|ps|-ps|--ps)
+			local _flt="${_guest_id}"
+			[ "${1:-}" = "-a" ] || [ "${1:-}" = "--all" ] && _flt="all"
+			_hyp_list_vms_table "illumos" "${_flt}"
+			;;
+		--status|status|info)
+			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm list; else zoneadm list -cv; fi
+			;;
+		--console|console)
+			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm console "${_vm_name}"; else _as_root zlogin -C "${_vm_name}"; fi
+			;;
+		ssh)
+			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado."; return 1; }
+			_hyp_vm_require_or_prompt "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "$@"
+			;;
+		"")
+			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado."; return 1; }
+			_hyp_vm_require_or_prompt "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}"
+			;;
+		*)
+			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado."; return 1; }
+			_hyp_vm_require_or_prompt "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "${_action}" "$@"
+			;;
+	esac
+}
+
+### ================================
 ### ROTEADOR UNIFICADO DE VMS
 ### ================================
 _hyp_vm_dispatch() {
@@ -528,6 +618,7 @@ _hyp_vm_dispatch() {
 	local _host_os="$(_hyp_get_os)"
 	case "${_host_os}" in
 		freebsd)       _hyp_bhyve_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
+		illumos)       _hyp_illumos_bhyve_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		linux)         _hyp_kvm_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		macos|netbsd)  _hyp_qemu_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		openbsd)       _hyp_vmm_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;

@@ -114,12 +114,12 @@ _prov_reset
 
 _prov_apply_preset "virgin"
 _prov_is_virgin
-[ "$(_prov_to_boot_flags)" = "--with none --no-nfs" ]
+[ "$(_prov_to_boot_flags)" = "--with none --no-share" ]
 
 _prov_reset
 _prov_apply_preset "shell"
 [ "${_prov_shell}" -eq 1 ] && [ "${_prov_profile}" -eq 0 ] && [ "${_prov_setup_clone}" -eq 0 ] && [ "${_prov_vault}" -eq 0 ]
-[ "$(_prov_to_boot_flags)" = "--with shell --no-nfs" ]
+[ "$(_prov_to_boot_flags)" = "--with shell --no-share" ]
 
 _prov_reset
 _prov_apply_preset "server"
@@ -132,7 +132,7 @@ _prov_apply_preset "dev"
 _prov_reset
 _prov_apply_with "shell,vault"
 [ "${_prov_shell}" -eq 1 ] && [ "${_prov_profile}" -eq 0 ] && [ "${_prov_vault}" -eq 1 ]
-[ "$(_prov_to_boot_flags)" = "--with shell,vault --no-nfs" ]
+[ "$(_prov_to_boot_flags)" = "--with shell,vault --no-share" ]
 
 _prov_reset
 _prov_apply_with "shell,profile,setup:server"

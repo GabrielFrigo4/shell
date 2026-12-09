@@ -30,7 +30,7 @@ _shell_load_hypervisor() {
 	unset _hyp_base _hyp_part
 }
 
-unalias lx fb ob nb vms fbc lxc container cntr 2> "/dev/null" || true
+unalias lx fb ob nb il vms fbc lxc ilc container cntr 2> "/dev/null" || true
 
 linux()             { _shell_load_hypervisor && linux "$@"; }
 lx()                { _shell_load_hypervisor && lx "$@"; }
@@ -40,10 +40,14 @@ openbsd()           { _shell_load_hypervisor && openbsd "$@"; }
 ob()                { _shell_load_hypervisor && ob "$@"; }
 netbsd()            { _shell_load_hypervisor && netbsd "$@"; }
 nb()                { _shell_load_hypervisor && nb "$@"; }
+illumos()           { _shell_load_hypervisor && illumos "$@"; }
+il()                { _shell_load_hypervisor && il "$@"; }
 vms()               { _shell_load_hypervisor && vms "$@"; }
 freebsd-container() { _shell_load_hypervisor && freebsd-container "$@"; }
 fbc()               { _shell_load_hypervisor && fbc "$@"; }
 linux-container()   { _shell_load_hypervisor && linux-container "$@"; }
 lxc()               { _shell_load_hypervisor && lxc "$@"; }
+illumos-container() { _shell_load_hypervisor && illumos-container "$@"; }
+ilc()               { _shell_load_hypervisor && ilc "$@"; }
 container()         { _shell_load_hypervisor && container "$@"; }
 cntr()              { _shell_load_hypervisor && cntr "$@"; }

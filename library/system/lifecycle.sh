@@ -240,6 +240,10 @@ update-all() {
 		_ui_banner "Diagnóstico & Auditoria Global do Ecossistema"
 	else
 		_ui_banner "Iniciando Atualização Geral do Ecossistema"
+		local _ZFS_CP_DONE_SYSTEM=0
+		if command -v zfs-checkpoint > "/dev/null" 2>&1 && zfs-checkpoint system; then
+			_ZFS_CP_DONE_SYSTEM=1
+		fi
 		update-system "$@"
 
 		if command -v paru > "/dev/null" 2>&1 || command -v yay > "/dev/null" 2>&1; then

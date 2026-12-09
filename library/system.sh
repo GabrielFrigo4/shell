@@ -5,7 +5,7 @@
 ### ================================
 ### SYSTEM SUBMODULE LOADER
 ### ================================
-unset _SHELL_SYSTEM_PACKAGES_LOADED _SHELL_SYSTEM_NETWORK_LOADED _SHELL_SYSTEM_FIREWALL_LOADED _SHELL_SYSTEM_LIFECYCLE_LOADED 2> "/dev/null" || true
+unset _SHELL_SYSTEM_PACKAGES_LOADED _SHELL_SYSTEM_NETWORK_LOADED _SHELL_SYSTEM_FIREWALL_LOADED _SHELL_SYSTEM_LIFECYCLE_LOADED _SHELL_SYSTEM_RESTORE_LOADED 2> "/dev/null" || true
 
 _shell_load_system_module() {
 	_smod="${1:-}"
@@ -115,3 +115,16 @@ alias clearsys="clean-system"
 alias sysclean="clean-system"
 alias syscls="clean-system"
 alias clear-system="clean-system"
+
+### ================================
+### LAZY RESTORE MODULE
+### ================================
+_shell_load_system_restore() {
+	[ -n "${_SHELL_SYSTEM_RESTORE_LOADED:-}" ] && return 0
+	_shell_load_system_module "restore.sh" && _SHELL_SYSTEM_RESTORE_LOADED=1
+}
+
+zfs-checkpoint() { _shell_load_system_restore && zfs-checkpoint "$@"; }
+
+alias be-save="zfs-checkpoint"
+alias checkpoint="zfs-checkpoint"

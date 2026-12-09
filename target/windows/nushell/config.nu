@@ -2780,10 +2780,20 @@ def update-network [] {
 alias upnet = update-network;
 
 def --wrapped net-switch [...args: string] {
+	let mode = (if ($args | is-empty) { "status" } else { ($args | first | str downcase) })
 	let pw = (_win_pwsh)
-	let joined = ($args | each { |a| _ps_quote $a } | str join " ")
-	let boot = "if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Switch-Network -ErrorAction SilentlyContinue) -and $env:SHELL_REPO_DIR -and (Test-Path -LiteralPath (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1'))) { . (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1') }"
-	^$pw -NoProfile -ExecutionPolicy Bypass -Command $"($boot); Switch-Network ($joined)"
+	if $mode in ["status", "list", "-h", "--help"] {
+		^$pw -NoProfile -Command "Get-NetAdapter | Select-Object Name,InterfaceDescription,Status,LinkSpeed | Format-Table -AutoSize"
+		return
+	}
+	let pat = (match $mode {
+		"wifi" => "*Wi-Fi*|*Wireless*|*WLAN*",
+		"eth"  => "*Ethernet*",
+		"usb"  => "*RNDIS*|*USB*|*Android*|*Apple Mobile*",
+		"auto" => "*",
+		_      => $"*($mode)*"
+	})
+	^$pw -NoProfile -Command $"Get-NetAdapter | Where-Object { \$_.Name -like '($pat)' -or \$_.InterfaceDescription -like '($pat)' } | Enable-NetAdapter -Confirm:\$false -ErrorAction SilentlyContinue; Get-NetAdapter | Select-Object Name,Status,LinkSpeed | Format-Table -AutoSize"
 }
 alias net-use = net-switch;
 alias nsw = net-switch;
@@ -2800,9 +2810,65 @@ alias sw-auto = net-switch auto;
 
 def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 	let pw = (_win_pwsh)
-	let joined = ($args | each { |a| _ps_quote $a } | str join " ")
-	let boot = "if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Invoke-GuestVm -ErrorAction SilentlyContinue) -and $env:SHELL_REPO_DIR -and (Test-Path -LiteralPath (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1'))) { . (Join-Path $env:SHELL_REPO_DIR 'target\\windows\\powershell\\profile.ps1') }"
-	^$pw -NoProfile -ExecutionPolicy Bypass -Command $"($boot); Invoke-GuestVm ($guest) ($joined)"
+	let vm_name = (match $guest {
+		"lx" => ($env.LINUX_VM_NAME? | default "debian"),
+		"fb" => ($env.FREEBSD_VM_NAME? | default "FreeBSD"),
+		"ob" => ($env.OPENBSD_VM_NAME? | default "OpenBSD"),
+		"nb" => ($env.NETBSD_VM_NAME? | default "NetBSD"),
+		"il" => ($env.ILLUMOS_VM_NAME? | default "OmniOS"),
+		_    => $guest
+	})
+	let vm_user = (match $guest {
+		"lx" => ($env.LINUX_HOST_USER? | default "debian"),
+		"fb" => ($env.FREEBSD_HOST_USER? | default "freebsd"),
+		"ob" => ($env.OPENBSD_HOST_USER? | default "openbsd"),
+		"nb" => ($env.NETBSD_HOST_USER? | default "netbsd"),
+		"il" => ($env.ILLUMOS_HOST_USER? | default "omnios"),
+		_    => "root"
+	})
+	let action = (if ($args | is-empty) { "" } else { ($args | first) })
+	let rest = (if ($args | length) > 1 { ($args | skip 1) } else { [] })
+	let setup_candidates = [
+		($env.SETUP_DIR? | default ""),
+		([$env.USERPROFILE? | default "", ".local", "share", "setup"] | path join),
+		([$env.USERPROFILE? | default "", "Workspace", "Environment", "Setup"] | path join)
+	]
+	let hv_script = ($setup_candidates | each { |d| if ($d | is-not-empty) { ([$d, "common", "vm", "backend-hyperv.ps1"] | path join) } else { "" } } | where { |p| ($p | is-not-empty) and ($p | path exists) } | first | default "")
+	if ($hv_script | is-empty) {
+		_ui_err "Backend Hyper-V 'common/vm/backend-hyperv.ps1' não encontrado no Setup."
+		return
+	}
+	if $action in ["start", "--start", "-s", "up", "stop", "--stop", "-c", "down", "restart", "--restart", "-r", "status", "--status", "info", "console", "--console", "destroy", "rm", "snapshot", "snap", "ip"] {
+		let norm = (match $action {
+			"start" | "--start" | "-s" | "up"       => "start",
+			"stop" | "--stop" | "-c" | "down"       => "stop",
+			"restart" | "--restart" | "-r"          => "restart",
+			"status" | "--status" | "info"          => "status",
+			"console" | "--console"                 => "console",
+			"destroy" | "rm"                        => "destroy",
+			"snapshot" | "snap"                     => "snapshot",
+			_                                       => "ip"
+		})
+		^$pw -NoProfile -ExecutionPolicy Bypass -File $hv_script $norm $vm_name ...$rest
+		return
+	}
+	if $action in ["ps", "-ps", "--list", "-l", "list"] {
+		^$pw -NoProfile -Command "Get-VM | Select-Object Name,State,ProcessorCount,MemoryAssigned | Format-Table -AutoSize"
+		return
+	}
+	^$pw -NoProfile -ExecutionPolicy Bypass -File $hv_script "ensure" $vm_name | ignore
+	let ip = (^$pw -NoProfile -ExecutionPolicy Bypass -File $hv_script "ip" $vm_name | str trim)
+	if ($ip | is-empty) {
+		_ui_err $"IP da VM '($vm_name)' não resolvido no Hyper-V."
+		return
+	}
+	if ($action | is-empty) {
+		^ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -t $"($vm_user)@($ip)"
+	} else if $action == "ssh" {
+		^ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $"($vm_user)@($ip)" ...$rest
+	} else {
+		^ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $"($vm_user)@($ip)" $action ...$rest
+	}
 }
 
 def --wrapped linux [...args: string] { _win_vm_dispatch "lx" ...$args }
@@ -2813,5 +2879,7 @@ def --wrapped openbsd [...args: string] { _win_vm_dispatch "ob" ...$args }
 def --wrapped ob [...args: string] { _win_vm_dispatch "ob" ...$args }
 def --wrapped netbsd [...args: string] { _win_vm_dispatch "nb" ...$args }
 def --wrapped nb [...args: string] { _win_vm_dispatch "nb" ...$args }
+def --wrapped illumos [...args: string] { _win_vm_dispatch "il" ...$args }
+def --wrapped il [...args: string] { _win_vm_dispatch "il" ...$args }
 
 # EOF

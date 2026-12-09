@@ -756,7 +756,7 @@ local function cmd_upsh(args)
 			.. ";if($h){s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $h 'profile.cmd');s(Join-Path $cmdSrc 'autorun.cmd')(Join-Path $h 'autorun.cmd')}"
 			.. ";if($env:APPDATA){$nu=Join-Path $env:APPDATA 'nushell';$nuSrc=Join-Path $r 'target\\windows\\nushell';if(Test-Path $nu){s(Join-Path $nuSrc 'config.nu')(Join-Path $nu 'config.nu');s(Join-Path $nuSrc 'env.nu')(Join-Path $nu 'env.nu')}}"
 			.. ";$psSrc=Join-Path $r 'target\\windows\\powershell'"
-			.. ";foreach($d in @((Join-Path $h 'OneDrive\\Documentos'),(Join-Path $h 'OneDrive\\Documents'),(Join-Path $h 'Documentos'),(Join-Path $h 'Documents'))){foreach($sub in @('PowerShell','WindowsPowerShell')){$pd=Join-Path $d $sub;if(Test-Path $pd){s(Join-Path $psSrc 'profile.ps1')(Join-Path $pd 'profile.ps1');s(Join-Path $psSrc 'Microsoft.PowerShell_profile.ps1')(Join-Path $pd 'Microsoft.PowerShell_profile.ps1')}}}"
+			.. ";foreach($d in @((Join-Path $h 'OneDrive\\Documentos'),(Join-Path $h 'OneDrive\\Documents'),(Join-Path $h 'Documentos'),(Join-Path $h 'Documents'))){foreach($sub in @('PowerShell')){$pd=Join-Path $d $sub;if(Test-Path $pd){s(Join-Path $psSrc 'profile.ps1')(Join-Path $pd 'profile.ps1');s(Join-Path $psSrc 'Microsoft.PowerShell_profile.ps1')(Join-Path $pd 'Microsoft.PowerShell_profile.ps1')}}}"
 		os.execute(get_pwsh_exe() .. [[ -NoProfile -NonInteractive -Command "& { ]] .. sync_script .. [[ }" >nul 2>nul]])
 		if clink and clink.reload then
 			clink.reload()
@@ -925,13 +925,18 @@ local function cmd_update_network()
 end
 
 local function cmd_net_switch(args)
-	local arg_str = trim(args or "")
-	local boot = [[if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Switch-Network -ErrorAction SilentlyContinue) -and $env:SHELL_REPO_DIR -and (Test-Path -LiteralPath (Join-Path $env:SHELL_REPO_DIR 'target\windows\powershell\profile.ps1'))) { . (Join-Path $env:SHELL_REPO_DIR 'target\windows\powershell\profile.ps1') }; ]]
-	local parts = { "Switch-Network" }
-	for _, tok in ipairs(split_cmd_args(arg_str)) do
-		parts[#parts + 1] = ps_single_quote(tok)
+	local arg_str = trim(args or ""):lower()
+	local ps_cmd = "Get-NetAdapter | Select-Object Name,InterfaceDescription,Status,LinkSpeed | Format-Table -AutoSize"
+	if arg_str ~= "" and arg_str ~= "status" and arg_str ~= "list" and arg_str ~= "-h" and arg_str ~= "--help" then
+		local pat = "*" .. arg_str .. "*"
+		if arg_str == "wifi" then pat = "*Wi-Fi*|*Wireless*|*WLAN*"
+		elseif arg_str == "eth" then pat = "*Ethernet*"
+		elseif arg_str == "usb" then pat = "*RNDIS*|*USB*|*Android*|*Apple Mobile*"
+		elseif arg_str == "auto" then pat = "*"
+		end
+		ps_cmd = "Get-NetAdapter | Where-Object { $_.Name -like '" .. pat .. "' -or $_.InterfaceDescription -like '" .. pat .. "' } | Enable-NetAdapter -Confirm:$false -ErrorAction SilentlyContinue; " .. ps_cmd
 	end
-	os.execute(get_pwsh_exe() .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { ]] .. boot .. table.concat(parts, " ") .. [[ }"]])
+	os.execute(get_pwsh_exe() .. [[ -NoProfile -ExecutionPolicy Bypass -Command "]] .. ps_cmd .. [["]])
 end
 
 local function cmd_clean_system(args)
