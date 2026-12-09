@@ -15,7 +15,7 @@ env:
 
 jobs:
     linux:
-        name: 🐧 Linux (Ubuntu) Matrix
+        name: 🐧 Linux (Ubuntu)
         runs-on: ubuntu-latest
         steps:
             - name: Checkout Code
@@ -79,7 +79,7 @@ jobs:
                   ./benchmark.sh
 
     freebsd:
-        name: 😈 FreeBSD Matrix
+        name: 😈 FreeBSD
         runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
@@ -151,7 +151,7 @@ jobs:
                       ./benchmark.sh
 
     openbsd:
-        name: 🐡 OpenBSD Matrix
+        name: 🐡 OpenBSD
         runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
@@ -220,7 +220,7 @@ jobs:
                       ./benchmark.sh -i 3
 
     netbsd:
-        name: 🚩 NetBSD Matrix
+        name: 🚩 NetBSD
         runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
@@ -304,7 +304,7 @@ jobs:
                       ./benchmark.sh -i 2
 
     illumos:
-        name: ☀️ illumos (OmniOS) Matrix
+        name: ☀️ illumos (OmniOS)
         runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
@@ -332,7 +332,7 @@ jobs:
                       fi
 
     macos:
-        name: 🍎 macOS (Darwin) Matrix
+        name: 🍎 macOS (Darwin)
         runs-on: macos-latest
         steps:
             - name: Checkout Code
@@ -382,7 +382,7 @@ jobs:
                   ./benchmark.sh
 
     windows:
-        name: 🪟 Windows (MSYS2 UCRT64) Matrix
+        name: 🪟 Windows (MSYS2)
         runs-on: windows-latest
         steps:
             - name: Checkout Code

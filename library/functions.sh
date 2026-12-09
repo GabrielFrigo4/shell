@@ -32,7 +32,7 @@ _shell_load_functions_module "utils.sh" || true
 ### ================================
 ### LAZY GIT MODULE
 ### ================================
-unset _SHELL_FUNCTIONS_GIT_LOADED _SHELL_FUNCTIONS_ARCHIVE_LOADED 2> "/dev/null" || true
+unset _SHELL_FUNCTIONS_GIT_LOADED _SHELL_FUNCTIONS_ARCHIVE_LOADED _SHELL_FUNCTIONS_AGY_EXPORT_LOADED 2> "/dev/null" || true
 
 _shell_load_functions_git() {
 	[ -n "${_SHELL_FUNCTIONS_GIT_LOADED:-}" ] && return 0
@@ -72,3 +72,16 @@ _shell_load_functions_archive() {
 
 make-archive()    { _shell_load_functions_archive && make-archive "$@"; }
 extract-archive() { _shell_load_functions_archive && extract-archive "$@"; }
+
+### ================================
+### LAZY ANTIGRAVITY EXPORT
+### ================================
+_shell_load_functions_agy_export() {
+	[ -n "${_SHELL_FUNCTIONS_AGY_EXPORT_LOADED:-}" ] && return 0
+	_shell_load_functions_module "agy-export.sh" && _SHELL_FUNCTIONS_AGY_EXPORT_LOADED=1
+}
+
+agy-export() { _shell_load_functions_agy_export && agy-export "$@"; }
+
+alias agye="agy-export"
+alias agy-exp="agy-export"
