@@ -106,10 +106,11 @@ update-wsl() {
 	fi
 
 	_ui_step "Atualizando WSL (${_wsl_bin} --update)..."
-	local _wsl_out="" _winget_bin="" _wg_ret=0
-	_wsl_out="$("${_wsl_bin}" --update 2>&1 | tr -d '\000')" || _ret=$?
-	[ -n "${_wsl_out}" ] && printf '%s
-' "${_wsl_out}"
+	local _wsl_out="" _wsl_tmp="${TMPDIR:-/tmp}/.upwsl_$$.log" _winget_bin="" _wg_ret=0
+	"${_wsl_bin}" --update >| "${_wsl_tmp}" 2>&1 || _ret=$?
+	_wsl_out="$(tr -d '\000' < "${_wsl_tmp}" 2> "/dev/null" || true)"
+	rm -f "${_wsl_tmp}" 2> "/dev/null" || true
+	[ -n "${_wsl_out}" ] && printf '%s\n' "${_wsl_out}"
 	if [ "${_ret}" -eq 0 ]; then
 		_ui_ok "WSL atualizado com sucesso!"
 		return 0

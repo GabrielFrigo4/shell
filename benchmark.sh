@@ -88,7 +88,7 @@ printf "%b⚡ Shell Startup Latency Benchmark%b (iters: %s, standard: 2^n)\n\n" 
 _measure_cmd() {
 	_cmd="${1}"
 	_raw_ms="$("${_python_bin}" -c "
-import sys, time, subprocess, shlex
+import sys, time, subprocess, shlex, signal
 cmd_str = sys.argv[1]
 iters = max(1, int(sys.argv[2]))
 try:
@@ -99,25 +99,36 @@ try:
 except Exception:
     use_shell = True
     cmd_args = cmd_str
-try:
+def _run_once():
     p = subprocess.Popen(cmd_args, shell=use_shell, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        p.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        p.kill()
-        p.wait()
+    if hasattr(signal, 'SIGALRM'):
+        def _on_alarm(signum, frame):
+            raise subprocess.TimeoutExpired(cmd_args, 10)
+        old_handler = signal.signal(signal.SIGALRM, _on_alarm)
+        signal.alarm(10)
+        try:
+            p.wait()
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, old_handler)
+    else:
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+try:
+    _run_once()
 except Exception:
     pass
 times = []
 for _ in range(iters):
     t0 = time.perf_counter()
     try:
-        p = subprocess.Popen(cmd_args, shell=use_shell, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        try:
-            p.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            p.kill()
-            p.wait()
+        _run_once()
     except Exception:
         pass
     times.append((time.perf_counter() - t0) * 1000)

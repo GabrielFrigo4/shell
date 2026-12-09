@@ -5,8 +5,8 @@
 ### --------------------------------
 ### COMPATIBILITY AND PARSING
 ### --------------------------------
-IFS='
-'
+_ksh_ifs="$(printf '
+_')" && IFS="${_ksh_ifs%_}" && unset _ksh_ifs
 
 ### --------------------------------
 ### LINE EDITING & HISTORY

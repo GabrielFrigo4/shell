@@ -79,7 +79,7 @@ jobs:
                   ./benchmark.sh
 
     freebsd:
-        name: 😈 FreeBSD (15.x) Matrix
+        name: 😈 FreeBSD Matrix
         runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
@@ -88,7 +88,6 @@ jobs:
             - name: Test in FreeBSD Shell (zsh, bash, sh)
               uses: vmactions/freebsd-vm@v1
               with:
-                  release: "15"
                   usesh: true
                   cache-after-prepare: true
                   envs: "CI GITHUB_ACTIONS"
@@ -291,7 +290,7 @@ jobs:
                   ./benchmark.sh
 
     openbsd:
-        name: 🐡 OpenBSD (7.x) Matrix
+        name: 🐡 OpenBSD Matrix
         runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
@@ -355,10 +354,12 @@ jobs:
                       ### --------------------------------
                       ### STARTUP LATENCY BENCHMARK
                       ### --------------------------------
+                      pkill -f '/usr/libexec/reorder_kernel' 2> "/dev/null" || true
+                      pkill -f 'relink/kernel' 2> "/dev/null" || true
                       ./benchmark.sh -i 3
 
     netbsd:
-        name: 🚩 NetBSD (11.x) Matrix
+        name: 🚩 NetBSD Matrix
         runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
