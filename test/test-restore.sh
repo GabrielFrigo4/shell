@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # ----------------------------------------------------------------
-# Test: Atomic 1-to-1 ZFS Boot Environment Checkpoints
+# Test: Universal Multi-OS & Multi-FS Restore Points
 # ----------------------------------------------------------------
 set -eu
 
@@ -10,13 +10,15 @@ export SHELL_REPO_DIR="${_ROOT}"
 . "${_ROOT}/core/detect.sh"
 . "${_ROOT}/library/system.sh"
 
-command -v zfs-checkpoint > "/dev/null" 2>&1 || { printf 'FAIL: missing zfs-checkpoint\n' >&2; exit 1; }
-for _al in be-save checkpoint; do
+for _fn in restore-point zfs-checkpoint; do
+	command -v "${_fn}" > "/dev/null" 2>&1 || { printf 'FAIL: missing %s\n' "${_fn}" >&2; exit 1; }
+done
+for _al in rp be-save checkpoint; do
 	alias "${_al}" > "/dev/null" 2>&1 || { printf 'FAIL: missing alias %s\n' "${_al}" >&2; exit 1; }
 done
-zfs-checkpoint --help > "/dev/null" 2>&1 || exit 1
+restore-point --help > "/dev/null" 2>&1 || exit 1
 
-if zfs-checkpoint invalid_slot > "/dev/null" 2>&1; then
+if restore-point invalid_slot > "/dev/null" 2>&1; then
 	printf 'FAIL: invalid slot should fail\n' >&2
 	exit 1
 fi
@@ -47,6 +49,9 @@ case "\$1" in
 		[ -f "${_state_dir}/fail_create" ] && exit 1
 		printf '%s\t-\t-\t100M\t2026-12-08\n' "\$2" >> "\${_f}"
 		;;
+	activate)
+		echo "\$2" >| "${_state_dir}/activated"
+		;;
 	destroy)
 		_tgt=""; for _x in "\$@"; do _tgt="\${_x}"; done
 		grep -v "^\${_tgt}[[:space:]]" "\${_f}" >| "\${_f}.tmp" && mv "\${_f}.tmp" "\${_f}"
@@ -62,7 +67,9 @@ EOF
 	_as_root() { "$@"; }
 	export SHELL_VIRT_ENV_OVERRIDE="bare-metal"
 
-	zfs-checkpoint agent > "/dev/null"
+	[ "$(restore-point backend)" = "zfs-bectl" ] || { printf 'FAIL: expected zfs-bectl backend\n' >&2; exit 1; }
+
+	restore-point agent > "/dev/null"
 	_c1="$(grep -c '^env-auto-agent-' "${_state_dir}/bes")"
 	[ "${_c1}" -eq 1 ] || { printf 'FAIL: expected 1 agent BE, got %s\n' "${_c1}" >&2; exit 1; }
 
@@ -73,13 +80,16 @@ EOF
 	grep -q '^manual-keep' "${_state_dir}/bes" || { printf 'FAIL: manual BE deleted\n' >&2; exit 1; }
 	grep -q '^default' "${_state_dir}/bes" || { printf 'FAIL: default BE deleted\n' >&2; exit 1; }
 
-	zfs-checkpoint system > "/dev/null"
+	restore-point system > "/dev/null"
 	[ "$(grep -c '^env-auto-system-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: system slot missing\n' >&2; exit 1; }
 	[ "$(grep -c '^env-auto-agent-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: agent slot clobbered by system\n' >&2; exit 1; }
 
 	_prev="$(grep '^env-auto-agent-' "${_state_dir}/bes" | awk '{print $1}')"
+	restore-point restore "${_prev}" > "/dev/null"
+	[ "$(cat "${_state_dir}/activated")" = "${_prev}" ] || { printf 'FAIL: restore did not activate BE\n' >&2; exit 1; }
+
 	: >| "${_state_dir}/fail_create"
-	if zfs-checkpoint agent > "/dev/null" 2>&1; then
+	if restore-point agent > "/dev/null" 2>&1; then
 		printf 'FAIL: expected create failure\n' >&2
 		exit 1
 	fi
@@ -90,12 +100,124 @@ EOF
 env-auto-agent-20261208-000001	NR	/	37G	2026-12-08
 EOF
 	sleep 1
-	zfs-checkpoint agent > "/dev/null" 2>&1
+	restore-point agent > "/dev/null" 2>&1
 	grep -q '^env-auto-agent-20261208-000001' "${_state_dir}/bes" || { printf 'FAIL: active N/R BE was destroyed\n' >&2; exit 1; }
 
 	for _non_bm in container vm wsl; do
-		SHELL_VIRT_ENV_OVERRIDE="${_non_bm}" zfs-checkpoint agent > "/dev/null"
+		[ "$(SHELL_VIRT_ENV_OVERRIDE="${_non_bm}" restore-point backend)" = "none" ] || { printf 'FAIL: non-bare-metal should be none\n' >&2; exit 1; }
+		SHELL_VIRT_ENV_OVERRIDE="${_non_bm}" restore-point agent > "/dev/null"
 	done
+) || exit 1
+
+(
+	_tmp_bin="$(mktemp -d)"
+	_state_dir="$(mktemp -d)"
+	trap 'rm -rf "${_tmp_bin}" "${_state_dir}"' EXIT INT TERM
+	: >| "${_state_dir}/snaps"
+	cat << EOF >| "${_tmp_bin}/uname"
+#!/bin/sh
+echo "Linux"
+EOF
+	cat << EOF >| "${_tmp_bin}/zfs"
+#!/bin/sh
+_f="${_state_dir}/snaps"
+case "\$1" in
+	list)
+		if [ "\${2:-}" = "-H" ] && [ "\${3:-}" = "-o" ]; then echo "rpool/ROOT/linux"; exit 0; fi
+		cat "\${_f}"
+		;;
+	snapshot) echo "\$2" >> "\${_f}" ;;
+	destroy)
+		grep -v "^\$2\$" "\${_f}" >| "\${_f}.tmp" && mv "\${_f}.tmp" "\${_f}"
+		;;
+	rollback) echo "\$3" >| "${_state_dir}/rolled" ;;
+esac
+EOF
+	chmod 0755 "${_tmp_bin}/uname" "${_tmp_bin}/zfs"
+	PATH="${_tmp_bin}:${PATH}"
+	export XDG_RUNTIME_DIR="${_state_dir}/runtime"
+	_SHELL_CACHE_DIR="${_state_dir}/cache"
+	_SHELL_CACHE_FILE="${_SHELL_CACHE_DIR}/cache.env"
+	unset _DETECTED_OS _DETECTED_VIRT_ENV
+	_as_root() { "$@"; }
+	export SHELL_VIRT_ENV_OVERRIDE="bare-metal"
+
+	[ "$(restore-point backend)" = "zfs-snapshot" ] || { printf 'FAIL: expected zfs-snapshot\n' >&2; exit 1; }
+	restore-point agent > "/dev/null"
+	[ "$(grep -c '^rpool/ROOT/linux@env-auto-agent-' "${_state_dir}/snaps")" -eq 1 ] || { printf 'FAIL: zfs snapshot create\n' >&2; exit 1; }
+	_s="$(head -n 1 "${_state_dir}/snaps")"
+	restore-point restore "${_s}" > "/dev/null"
+	[ "$(cat "${_state_dir}/rolled")" = "${_s}" ] || { printf 'FAIL: zfs rollback\n' >&2; exit 1; }
+) || exit 1
+
+(
+	_tmp_bin="$(mktemp -d)"
+	_state_dir="$(mktemp -d)"
+	trap 'rm -rf "${_tmp_bin}" "${_state_dir}"' EXIT INT TERM
+	mkdir -p "${_state_dir}/btrfs-snaps"
+	cat << EOF >| "${_tmp_bin}/btrfs"
+#!/bin/sh
+case "\$2" in
+	snapshot)
+		if [ "\$3" = "-r" ]; then mkdir -p "\$5"; else mkdir -p "\$4"; fi
+		;;
+	delete) rm -rf "\$3" ;;
+	list) ls -1 "\$3" ;;
+esac
+EOF
+	chmod 0755 "${_tmp_bin}/btrfs"
+	PATH="${_tmp_bin}:${PATH}"
+	_as_root() { "$@"; }
+	export SHELL_VIRT_ENV_OVERRIDE="bare-metal"
+	export RESTORE_BACKEND_OVERRIDE="btrfs-subvol"
+	export RESTORE_BTRFS_DIR="${_state_dir}/btrfs-snaps"
+
+	[ "$(restore-point backend)" = "btrfs-subvol" ] || { printf 'FAIL: expected btrfs-subvol\n' >&2; exit 1; }
+	restore-point agent > "/dev/null"
+	_cnt="$(ls -1 "${_state_dir}/btrfs-snaps" | grep -c '^env-auto-agent-')"
+	[ "${_cnt}" -eq 1 ] || { printf 'FAIL: btrfs-subvol create\n' >&2; exit 1; }
+	_bname="$(ls -1 "${_state_dir}/btrfs-snaps" | head -n 1)"
+	restore-point restore "${_bname}" > "/dev/null"
+	[ -d "${_state_dir}/btrfs-snaps/${_bname}-restored" ] || { printf 'FAIL: btrfs-subvol restore clone\n' >&2; exit 1; }
+) || exit 1
+
+(
+	_tmp_bin="$(mktemp -d)"
+	_state_dir="$(mktemp -d)"
+	trap 'rm -rf "${_tmp_bin}" "${_state_dir}"' EXIT INT TERM
+	cat << EOF >| "${_tmp_bin}/powershell.exe"
+#!/bin/sh
+echo "\$*" >> "${_state_dir}/ps.log"
+EOF
+	chmod 0755 "${_tmp_bin}/powershell.exe"
+	PATH="${_tmp_bin}:${PATH}"
+	export SHELL_VIRT_ENV_OVERRIDE="bare-metal"
+	export RESTORE_BACKEND_OVERRIDE="ntfs-vss"
+
+	[ "$(restore-point backend)" = "ntfs-vss" ] || { printf 'FAIL: expected ntfs-vss\n' >&2; exit 1; }
+	restore-point agent > "/dev/null"
+	grep -q 'Checkpoint-Computer' "${_state_dir}/ps.log" || { printf 'FAIL: ntfs-vss create\n' >&2; exit 1; }
+	restore-point restore 42 > "/dev/null"
+	grep -q 'Restore-Computer -RestorePoint 42' "${_state_dir}/ps.log" || { printf 'FAIL: ntfs-vss restore\n' >&2; exit 1; }
+) || exit 1
+
+(
+	_tmp_bin="$(mktemp -d)"
+	_state_dir="$(mktemp -d)"
+	trap 'rm -rf "${_tmp_bin}" "${_state_dir}"' EXIT INT TERM
+	cat << EOF >| "${_tmp_bin}/tmutil"
+#!/bin/sh
+echo "\$*" >> "${_state_dir}/tm.log"
+EOF
+	chmod 0755 "${_tmp_bin}/tmutil"
+	PATH="${_tmp_bin}:${PATH}"
+	_as_root() { "$@"; }
+	export SHELL_VIRT_ENV_OVERRIDE="bare-metal"
+	export RESTORE_BACKEND_OVERRIDE="apfs-tmutil"
+
+	[ "$(restore-point backend)" = "apfs-tmutil" ] || { printf 'FAIL: expected apfs-tmutil\n' >&2; exit 1; }
+	restore-point agent > "/dev/null"
+	grep -q '^localsnapshot$' "${_state_dir}/tm.log" || { printf 'FAIL: apfs-tmutil create\n' >&2; exit 1; }
 ) || exit 1
 
 printf 'OK: test-restore.sh\n'

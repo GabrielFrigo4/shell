@@ -124,7 +124,9 @@ _shell_load_system_restore() {
 	_shell_load_system_module "restore.sh" && _SHELL_SYSTEM_RESTORE_LOADED=1
 }
 
-zfs-checkpoint() { _shell_load_system_restore && zfs-checkpoint "$@"; }
+restore-point()  { _shell_load_system_restore && restore-point "$@"; }
+zfs-checkpoint() { _shell_load_system_restore && restore-point "$@"; }
 
-alias be-save="zfs-checkpoint"
-alias checkpoint="zfs-checkpoint"
+alias rp="restore-point"
+alias be-save="restore-point"
+alias checkpoint="restore-point"
