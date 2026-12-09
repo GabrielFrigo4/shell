@@ -865,9 +865,9 @@ local function cmd_bench_shell()
 		for line in pipe:lines() do
 			local tag, a, mn, mx = line:match("^(%u+)|([%d%.]+);([%d%.]+);([%d%.]+)$")
 			if tag == "CLEAN" then
-				clean_avg, clean_min, clean_max = tonumber(a) or 0, tonumber(mn) or 0, tonumber(mx) or 0
+				clean_avg, clean_min, clean_max = (tonumber(a) or tonumber((a:gsub("%.", ","))) or 0), (tonumber(mn) or tonumber((mn:gsub("%.", ","))) or 0), (tonumber(mx) or tonumber((mx:gsub("%.", ","))) or 0)
 			elseif tag == "FULL" then
-				full_avg, full_min, full_max = tonumber(a) or 0, tonumber(mn) or 0, tonumber(mx) or 0
+				full_avg, full_min, full_max = (tonumber(a) or tonumber((a:gsub("%.", ","))) or 0), (tonumber(mn) or tonumber((mn:gsub("%.", ","))) or 0), (tonumber(mx) or tonumber((mx:gsub("%.", ","))) or 0)
 				ok = true
 			end
 		end
