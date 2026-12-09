@@ -68,7 +68,13 @@ case "${_iterations}" in
 esac
 
 if [ -t 1 ]; then
-	_ui_escape="$(printf '\x1b')"
+	_ui_escape=$'\e'
+	if [ "${#_ui_escape}" -ne 1 ]; then
+		_ui_escape="$(printf '\x1b')"
+	fi
+	if [ "${#_ui_escape}" -ne 1 ]; then
+		_ui_escape="$("${_python_bin}" -c "import sys; sys.stdout.write(chr(27))")"
+	fi
 	_ui_color_reset="${_ui_escape}[0m"
 	_ui_color_bold="${_ui_escape}[1m"
 	_ui_color_green="${_ui_escape}[32m"
