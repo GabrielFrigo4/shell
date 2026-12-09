@@ -150,145 +150,6 @@ jobs:
                       ### --------------------------------
                       ./benchmark.sh
 
-    windows:
-        name: 🪟 Windows (MSYS2) Matrix
-        runs-on: windows-latest
-        steps:
-            - name: Checkout Code
-              uses: actions/checkout@v7
-
-            - name: Setup MSYS2
-              uses: msys2/setup-msys2@v2
-              with:
-                  msystem: UCRT64
-                  update: true
-                  install: zsh bash python lua make git
-
-            - name: Test in MSYS2 Shell (Zsh, Bash & test/ Suites)
-              shell: msys2 {0}
-              run: |
-                  ### ================================
-                  ### MSYS2 ENVIRONMENT
-                  ### ================================
-                  . ./core/detect.sh
-                  OS=$(_detect_os)
-                  echo "Detected OS: ${OS}"
-                  [ "${OS}" = "windows" ] || { echo "Expected windows, got ${OS}"; exit 1; }
-
-                  ### --------------------------------
-                  ### LUAC & MODULAR SHELL TESTS
-                  ### --------------------------------
-                  luac -p target/windows/cmd/profile.lua
-                  for _t_sh in sh bash zsh; do
-                    for _tf in test/test-*.sh; do
-                      "${_t_sh}" "${_tf}" || exit 1
-                    done
-                  done
-
-                  ### --------------------------------
-                  ### RUN UNIVERSAL SHELL INSTALLER
-                  ### --------------------------------
-                  ./install.sh --pure
-
-                  ### --------------------------------
-                  ### WINDOWS TARGET PROMPTS
-                  ### --------------------------------
-                  zsh -n target/windows/zsh/prompt.sh
-                  bash -n target/windows/bash/prompt.sh
-
-                  ### --------------------------------
-                  ### MSYS2 ZSH INTERACTIVE
-                  ### --------------------------------
-                  test -f "${HOME}/.zshrc" || { echo "Missing .zshrc"; exit 1; }
-                  zsh -i -c 'echo "Windows MSYS2 Zsh OK: ${PROMPT}"'
-
-                  ### --------------------------------
-                  ### MSYS2 BASH INTERACTIVE
-                  ### --------------------------------
-                  test -f "${HOME}/.bashrc" || { echo "Missing .bashrc"; exit 1; }
-                  bash -i -c 'echo "Windows MSYS2 Bash OK: ${PS1}"'
-
-                  ### --------------------------------
-                  ### STARTUP LATENCY BENCHMARK
-                  ### --------------------------------
-                  ./benchmark.sh
-
-            - name: Test in PowerShell (pwsh Syntax & E2E Suite)
-              shell: pwsh
-              run: |
-                  $ErrorActionPreference = "Stop"
-                  pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1
-                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-            - name: Test in CMD (Profile Bootstrap & Exit Propagation)
-              shell: cmd
-              run: |
-                  call test\test-windows-cmd.cmd
-                  if errorlevel 1 exit /b 1
-                  exit /b 0
-
-            - name: Install & Test in Nushell (Syntax & E2E Suite)
-              shell: pwsh
-              run: |
-                  $ErrorActionPreference = "Stop"
-                  if (-not (Get-Command nu -ErrorAction SilentlyContinue)) {
-                      choco install nushell -y --no-progress | Out-Null
-                      $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-                  }
-                  nu test/test-windows-nu.nu
-                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                  exit 0
-
-    macos:
-        name: 🍎 macOS (Darwin) Matrix
-        runs-on: macos-latest
-        steps:
-            - name: Checkout Code
-              uses: actions/checkout@v7
-
-            - name: Install Shell Interpreters
-              run: |
-                  HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install bash 2> "/dev/null" || true
-
-            - name: Test in macOS Shell (Zsh & Bash)
-              run: |
-                  ### ================================
-                  ### MACOS ENVIRONMENT
-                  ### ================================
-                  . ./core/detect.sh
-                  OS=$(_detect_os)
-                  echo "Detected OS: ${OS}"
-                  [ "${OS}" = "macos" ] || { echo "Expected macos, got ${OS}"; exit 1; }
-
-                  ### --------------------------------
-                  ### RUN SHELL TEST SUITE & INSTALLER
-                  ### --------------------------------
-                  make test
-                  ./install.sh --pure
-
-                  ### --------------------------------
-                  ### MACOS TARGET PROMPTS
-                  ### --------------------------------
-                  zsh -n target/macos/zsh/prompt.sh
-                  bash -n target/macos/bash/prompt.sh
-
-                  ### --------------------------------
-                  ### MACOS ZSH INTERACTIVE
-                  ### --------------------------------
-                  test -f "${HOME}/.zshrc" || { echo "Missing .zshrc"; exit 1; }
-                  zsh -i -c 'echo "macOS Zsh prompt OK: ${PROMPT}"'
-
-                  ### --------------------------------
-                  ### MACOS BASH INTERACTIVE
-                  ### --------------------------------
-                  test -f "${HOME}/.bashrc" || { echo "Missing .bashrc"; exit 1; }
-                  bash -i -c 'echo "macOS Bash prompt OK: ${PS1}"'
-
-                  ### --------------------------------
-                  ### STARTUP LATENCY BENCHMARK
-                  ### --------------------------------
-                  ./benchmark.sh
-
     openbsd:
         name: 🐡 OpenBSD Matrix
         runs-on: ubuntu-24.04
@@ -443,11 +304,11 @@ jobs:
                       ./benchmark.sh -i 2
 
     illumos:
-        name: ☀️ OmniOS (illumos) Matrix
+        name: ☀️ illumos (OmniOS) Matrix
         runs-on: ubuntu-24.04
         steps:
             - name: Checkout Code
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Test in OmniOS (illumos) Shell (zsh, bash, ksh)
               uses: vmactions/omnios-vm@v1
@@ -469,3 +330,142 @@ jobs:
                       if [ -x "./benchmark.sh" ]; then
                           bash ./benchmark.sh --iters 2 || true
                       fi
+
+    macos:
+        name: 🍎 macOS (Darwin) Matrix
+        runs-on: macos-latest
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v7
+
+            - name: Install Shell Interpreters
+              run: |
+                  HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install bash 2> "/dev/null" || true
+
+            - name: Test in macOS Shell (Zsh & Bash)
+              run: |
+                  ### ================================
+                  ### MACOS ENVIRONMENT
+                  ### ================================
+                  . ./core/detect.sh
+                  OS=$(_detect_os)
+                  echo "Detected OS: ${OS}"
+                  [ "${OS}" = "macos" ] || { echo "Expected macos, got ${OS}"; exit 1; }
+
+                  ### --------------------------------
+                  ### RUN SHELL TEST SUITE & INSTALLER
+                  ### --------------------------------
+                  make test
+                  ./install.sh --pure
+
+                  ### --------------------------------
+                  ### MACOS TARGET PROMPTS
+                  ### --------------------------------
+                  zsh -n target/macos/zsh/prompt.sh
+                  bash -n target/macos/bash/prompt.sh
+
+                  ### --------------------------------
+                  ### MACOS ZSH INTERACTIVE
+                  ### --------------------------------
+                  test -f "${HOME}/.zshrc" || { echo "Missing .zshrc"; exit 1; }
+                  zsh -i -c 'echo "macOS Zsh prompt OK: ${PROMPT}"'
+
+                  ### --------------------------------
+                  ### MACOS BASH INTERACTIVE
+                  ### --------------------------------
+                  test -f "${HOME}/.bashrc" || { echo "Missing .bashrc"; exit 1; }
+                  bash -i -c 'echo "macOS Bash prompt OK: ${PS1}"'
+
+                  ### --------------------------------
+                  ### STARTUP LATENCY BENCHMARK
+                  ### --------------------------------
+                  ./benchmark.sh
+
+    windows:
+        name: 🪟 Windows (MSYS2 UCRT64) Matrix
+        runs-on: windows-latest
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v7
+
+            - name: Setup MSYS2
+              uses: msys2/setup-msys2@v2
+              with:
+                  msystem: UCRT64
+                  update: true
+                  install: zsh bash python lua make git
+
+            - name: Test in MSYS2 Shell (Zsh, Bash & test/ Suites)
+              shell: msys2 {0}
+              run: |
+                  ### ================================
+                  ### MSYS2 ENVIRONMENT
+                  ### ================================
+                  . ./core/detect.sh
+                  OS=$(_detect_os)
+                  echo "Detected OS: ${OS}"
+                  [ "${OS}" = "windows" ] || { echo "Expected windows, got ${OS}"; exit 1; }
+
+                  ### --------------------------------
+                  ### LUAC & MODULAR SHELL TESTS
+                  ### --------------------------------
+                  luac -p target/windows/cmd/profile.lua
+                  for _t_sh in sh bash zsh; do
+                    for _tf in test/test-*.sh; do
+                      "${_t_sh}" "${_tf}" || exit 1
+                    done
+                  done
+
+                  ### --------------------------------
+                  ### RUN UNIVERSAL SHELL INSTALLER
+                  ### --------------------------------
+                  ./install.sh --pure
+
+                  ### --------------------------------
+                  ### WINDOWS TARGET PROMPTS
+                  ### --------------------------------
+                  zsh -n target/windows/zsh/prompt.sh
+                  bash -n target/windows/bash/prompt.sh
+
+                  ### --------------------------------
+                  ### MSYS2 ZSH INTERACTIVE
+                  ### --------------------------------
+                  test -f "${HOME}/.zshrc" || { echo "Missing .zshrc"; exit 1; }
+                  zsh -i -c 'echo "Windows MSYS2 Zsh OK: ${PROMPT}"'
+
+                  ### --------------------------------
+                  ### MSYS2 BASH INTERACTIVE
+                  ### --------------------------------
+                  test -f "${HOME}/.bashrc" || { echo "Missing .bashrc"; exit 1; }
+                  bash -i -c 'echo "Windows MSYS2 Bash OK: ${PS1}"'
+
+                  ### --------------------------------
+                  ### STARTUP LATENCY BENCHMARK
+                  ### --------------------------------
+                  ./benchmark.sh
+
+            - name: Test in PowerShell (pwsh Syntax & E2E Suite)
+              shell: pwsh
+              run: |
+                  $ErrorActionPreference = "Stop"
+                  pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            - name: Test in CMD (Profile Bootstrap & Exit Propagation)
+              shell: cmd
+              run: |
+                  call test\test-windows-cmd.cmd
+                  if errorlevel 1 exit /b 1
+                  exit /b 0
+
+            - name: Install & Test in Nushell (Syntax & E2E Suite)
+              shell: pwsh
+              run: |
+                  $ErrorActionPreference = "Stop"
+                  if (-not (Get-Command nu -ErrorAction SilentlyContinue)) {
+                      choco install nushell -y --no-progress | Out-Null
+                      $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+                  }
+                  nu test/test-windows-nu.nu
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                  exit 0

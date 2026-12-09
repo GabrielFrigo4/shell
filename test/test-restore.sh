@@ -55,7 +55,10 @@ esac
 EOF
 	chmod 0755 "${_tmp_bin}/uname" "${_tmp_bin}/zfs" "${_tmp_bin}/bectl"
 	PATH="${_tmp_bin}:${PATH}"
-	unset _DETECTED_OS
+	export XDG_RUNTIME_DIR="${_state_dir}/runtime"
+	_SHELL_CACHE_DIR="${_state_dir}/cache"
+	_SHELL_CACHE_FILE="${_SHELL_CACHE_DIR}/cache.env"
+	unset _DETECTED_OS _DETECTED_VIRT_ENV
 	_as_root() { "$@"; }
 	export SHELL_VIRT_ENV_OVERRIDE="bare-metal"
 
