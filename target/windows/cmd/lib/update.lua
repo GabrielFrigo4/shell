@@ -819,7 +819,10 @@ local function cmd_update_emacs_modes()
 	_ui_ok("Submódulos Elisp atualizados com sucesso!")
 end
 
+local cmd_clean_cache
+
 local function cmd_reinstall_shell()
+	cmd_clean_cache()
 	_ui_step("Recarregando ambiente do Clink...")
 	if clink and clink.reload then
 		clink.reload()
@@ -849,7 +852,7 @@ local function cmd_bench_shell()
 		"    $times += $sw.Elapsed.TotalMilliseconds;",
 		"  }",
 		"  $st = $times | Measure-Object -Average -Minimum -Maximum;",
-		"  return ('{0:F1},{1:F1},{2:F1}' -f $st.Average, $st.Minimum, $st.Maximum);",
+		"  return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0:F1};{1:F1};{2:F1}', $st.Average, $st.Minimum, $st.Maximum);",
 		"}",
 		"Write-Output ('CLEAN|' + (Measure-Cmd '/d /c exit' $false));",
 		"Write-Output ('FULL|' + (Measure-Cmd '' $true));",
@@ -860,7 +863,7 @@ local function cmd_bench_shell()
 	local ok = false
 	if pipe then
 		for line in pipe:lines() do
-			local tag, a, mn, mx = line:match("^(%u+)|([%d%.]+),([%d%.]+),([%d%.]+)$")
+			local tag, a, mn, mx = line:match("^(%u+)|([%d%.]+);([%d%.]+);([%d%.]+)$")
 			if tag == "CLEAN" then
 				clean_avg, clean_min, clean_max = tonumber(a) or 0, tonumber(mn) or 0, tonumber(mx) or 0
 			elseif tag == "FULL" then
@@ -886,7 +889,7 @@ local function cmd_bench_shell()
 	_ui_ok(string.format("Benchmark CMD concluído (média real: %.1f ms)", full_avg))
 end
 
-local function cmd_clean_cache()
+cmd_clean_cache = function()
 	_ui_step("Limpando caches temporários do Shell...")
 	local cache_file = get_win_cache_path()
 	if cache_file and is_file(cache_file) then

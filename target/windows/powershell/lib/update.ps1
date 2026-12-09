@@ -1034,6 +1034,14 @@ Parâmetros:
 					foreach ($f in @("profile.lua", "profile.cmd")) {
 						if (_Sync-PhysicalFile (Join-Path $cmdSrc $f) (Join-Path $appClink $f)) { $clinkSynced = $true }
 					}
+					$clinkLibSrc = Join-Path $cmdSrc "lib"
+					if (Test-Path -LiteralPath $clinkLibSrc) {
+						$clinkLibDst = Join-Path $appClink "lib"
+						if (-not (Test-Path -LiteralPath $clinkLibDst)) { New-Item -ItemType Directory -Path $clinkLibDst -Force | Out-Null }
+						foreach ($lf in (Get-ChildItem -LiteralPath $clinkLibSrc -Filter "*.lua" -File -ErrorAction SilentlyContinue)) {
+							if (_Sync-PhysicalFile $lf.FullName (Join-Path $clinkLibDst $lf.Name)) { $clinkSynced = $true }
+						}
+					}
 					if ($clinkSynced) {
 						_ui_sub "Sincronizados perfis físicos Clink em: $appClink"
 					}
@@ -1046,6 +1054,7 @@ Parâmetros:
 				}
 			}
 		}
+		Clean-Cache
 		_ui_ok "Universal Shell atualizado com sucesso!"
 	} else {
 		_ui_info "Repositório do Shell não encontrado."
@@ -1053,6 +1062,7 @@ Parâmetros:
 }
 
 function Reinstall-Shell {
+	Clean-Cache
 	_ui_step "Recarregando ambiente do PowerShell..."
 	_Ensure-PowerShellExecutionPolicy
 	if ($PROFILE) {

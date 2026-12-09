@@ -2670,6 +2670,7 @@ def update-emacs-modes [] {
 alias upmodes = update-emacs-modes;
 
 def reinstall-shell [] {
+	clean-cache
 	_ui_step "Recarregando ambiente do NuShell..."
 	let nu_config = ($env.NU_CONFIG_DIR? | default $nu.default-config-dir)
 	let env_file = if ($env.NU_CONFIG_DIR? | is-not-empty) { [$nu_config, "env.nu"] | path join } else { $nu.env-path }
@@ -2720,7 +2721,7 @@ def bench-shell [] {
 	print $"nu + perfil          ($f_avg)ms    ($f_min)ms    ($f_max)ms"
 	print $"Overhead do perfil   ($overhead)ms"
 	print ""
-	_ui_ok $"Benchmark Nushell concluído (média com perfil: ($f_avg) ms)"
+	_ui_ok $"Benchmark Nushell concluído - média com perfil: ($f_avg) ms"
 }
 alias bsh = bench-shell;
 alias shell-bench = bench-shell;
