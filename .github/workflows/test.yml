@@ -217,7 +217,9 @@ jobs:
                       ### --------------------------------
                       pkill -f '/usr/libexec/reorder_kernel' 2> "/dev/null" || true
                       pkill -f 'relink/kernel' 2> "/dev/null" || true
-                      ./benchmark.sh -i 3
+                      pkill -f 'reorder_libs' 2> "/dev/null" || true
+                      zsh -i -c exit > "/dev/null" 2>&1 || true
+                      ./benchmark.sh -i 5
 
     netbsd:
         name: 🚩 NetBSD
