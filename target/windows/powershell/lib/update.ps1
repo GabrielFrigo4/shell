@@ -1376,12 +1376,41 @@ Parâmetros:
 		return
 	}
 	_ui_step "Atualizando WSL ($wslBin --update)..."
-	& $wslBin --update
-	if ($LASTEXITCODE -eq 0) {
-		_ui_ok "WSL atualizado com sucesso!"
-	} else {
-		_ui_err "Falha ao atualizar WSL (código $LASTEXITCODE)."
+	$prevEnc = [Console]::OutputEncoding
+	try {
+		[Console]::OutputEncoding = [System.Text.Encoding]::Unicode
+		$wslLines = & $wslBin --update 2>&1
+		$wslExit = $LASTEXITCODE
+	} finally {
+		[Console]::OutputEncoding = $prevEnc
 	}
+	$wslText = (($wslLines | ForEach-Object { $_.ToString() }) -join "`n").Replace("`0", "").Trim()
+	if ($wslText) { Write-Host $wslText }
+	if ($wslExit -eq 0) {
+		_ui_ok "WSL atualizado com sucesso!"
+		return
+	}
+	if ($wslText -match 'HTTP_E_STATUS_FORBIDDEN|\(403\)|Forbidden') {
+		_ui_warn "Rate limit anônimo da API do GitHub (60 req/h por IP) atingido pelo wsl.exe (HTTP 403)."
+		$wgCmd = Get-Command winget -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+		if ($wgCmd) {
+			_ui_sub "Acionando fallback via Winget (Microsoft.WSL)..."
+			& $wgCmd.Source upgrade --id Microsoft.WSL -e --accept-source-agreements --accept-package-agreements
+			if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189) {
+				_ui_ok "WSL verificado/atualizado via Winget!"
+			} else {
+				_ui_warn "Fallback via Winget não concluiu atualização (código $LASTEXITCODE). Tente mais tarde ou pela Microsoft Store."
+			}
+		} else {
+			_ui_info "Tente novamente mais tarde ou atualize via Microsoft Store / winget upgrade Microsoft.WSL."
+		}
+		return
+	}
+	if ($wslText -match 'INTERNET_NAME_NOT_RESOLVED|TIMEOUT|CANNOT_CONNECT|HTTP_E_STATUS_SERVICE_UNAVAIL') {
+		_ui_warn "Não foi possível contatar o servidor de atualizações do WSL (sem rede ou indisponível)."
+		return
+	}
+	_ui_err "Falha ao atualizar WSL (código $wslExit)."
 }
 
 function Update-Setup {

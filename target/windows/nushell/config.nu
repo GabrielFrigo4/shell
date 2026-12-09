@@ -2471,10 +2471,29 @@ def upwsl [
 	let wsl_err = (if (($wsl_res.stderr | describe) == "binary") { $wsl_res.stderr | decode utf-16le } else { $wsl_res.stderr | into string } | str replace -a "\u{0}" "" | str trim)
 	if ($wsl_out | is-not-empty) { print $wsl_out }
 	if ($wsl_err | is-not-empty) { print -e $wsl_err }
+	let wsl_all = $"($wsl_out)
+($wsl_err)"
 	if $wsl_res.exit_code == 0 {
 		_ui_ok "WSL atualizado com sucesso!"
+	} else if ($wsl_all =~ 'HTTP_E_STATUS_FORBIDDEN|\(403\)|Forbidden') {
+		_ui_warn "Rate limit anônimo da API do GitHub - 60 req/h por IP - atingido pelo wsl.exe - HTTP 403."
+		let wg_cmd = (which winget | where type == external | get -o 0)
+		if ($wg_cmd | is-not-empty) {
+			_ui_sub "Acionando fallback via Winget - Microsoft.WSL..."
+			let wg_res = (do { ^$wg_cmd.path upgrade --id Microsoft.WSL -e --accept-source-agreements --accept-package-agreements } | complete)
+			if ($wg_res.stdout | str trim | is-not-empty) { print ($wg_res.stdout | str trim) }
+			if ($wg_res.exit_code == 0 or $wg_res.exit_code == -1978335189) {
+				_ui_ok "WSL verificado/atualizado via Winget!"
+			} else {
+				_ui_warn $"Fallback via Winget não concluiu atualização - código ($wg_res.exit_code)."
+			}
+		} else {
+			_ui_info "Tente novamente mais tarde ou atualize via Microsoft Store / winget upgrade Microsoft.WSL."
+		}
+	} else if ($wsl_all =~ 'INTERNET_NAME_NOT_RESOLVED|TIMEOUT|CANNOT_CONNECT|HTTP_E_STATUS_SERVICE_UNAVAIL') {
+		_ui_warn "Não foi possível contatar o servidor de atualizações do WSL - sem rede ou indisponível."
 	} else {
-		_ui_err "Falha ao atualizar WSL."
+		_ui_err $"Falha ao atualizar WSL - código ($wsl_res.exit_code)."
 	}
 }
 

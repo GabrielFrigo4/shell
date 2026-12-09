@@ -864,10 +864,11 @@ local function cmd_bench_shell()
 	if pipe then
 		for line in pipe:lines() do
 			local tag, a, mn, mx = line:match("^(%u+)|([%d%.]+);([%d%.]+);([%d%.]+)$")
+			local function pn(v) return tonumber(v) or tonumber((v:gsub("%.", ","))) or 0 end
 			if tag == "CLEAN" then
-				clean_avg, clean_min, clean_max = (tonumber(a) or tonumber((a:gsub("%.", ","))) or 0), (tonumber(mn) or tonumber((mn:gsub("%.", ","))) or 0), (tonumber(mx) or tonumber((mx:gsub("%.", ","))) or 0)
+				clean_avg, clean_min, clean_max = pn(a), pn(mn), pn(mx)
 			elseif tag == "FULL" then
-				full_avg, full_min, full_max = (tonumber(a) or tonumber((a:gsub("%.", ","))) or 0), (tonumber(mn) or tonumber((mn:gsub("%.", ","))) or 0), (tonumber(mx) or tonumber((mx:gsub("%.", ","))) or 0)
+				full_avg, full_min, full_max = pn(a), pn(mn), pn(mx)
 				ok = true
 			end
 		end
@@ -1026,9 +1027,32 @@ local function cmd_upwsl(args)
 		return
 	end
 	_ui_step("Atualizando WSL (" .. wsl_path .. " --update)...")
-	local ok = os.execute([[wsl.exe --update]])
-	if ok == 0 or ok == true then
+	local pipe = io.popen([[wsl.exe --update 2>&1]])
+	local raw_out = pipe and pipe:read("*a") or ""
+	local ok = false
+	if pipe then
+		local r1, _, r3 = pipe:close()
+		ok = (r1 == true or r1 == 0 or r3 == 0)
+	end
+	local clean_out = trim(raw_out:gsub("%z", ""))
+	if clean_out ~= "" then print(clean_out) end
+	if ok then
 		_ui_ok("WSL atualizado com sucesso!")
+	elseif clean_out:find("HTTP_E_STATUS_FORBIDDEN", 1, true) or clean_out:find("(403)", 1, true) or clean_out:find("Forbidden", 1, true) then
+		_ui_warn("Rate limit anônimo da API do GitHub (60 req/h por IP) atingido pelo wsl.exe (HTTP 403).")
+		if has_cmd("winget") then
+			_ui_sub("Acionando fallback via Winget (Microsoft.WSL)...")
+			local wg_ok = os.execute([[winget upgrade --id Microsoft.WSL -e --accept-source-agreements --accept-package-agreements]])
+			if wg_ok == 0 or wg_ok == true or wg_ok == -1978335189 then
+				_ui_ok("WSL verificado/atualizado via Winget!")
+			else
+				_ui_warn("Fallback via Winget não concluiu atualização. Tente mais tarde ou pela Microsoft Store.")
+			end
+		else
+			_ui_info("Tente novamente mais tarde ou atualize via Microsoft Store / winget upgrade Microsoft.WSL.")
+		end
+	elseif clean_out:find("INTERNET_NAME_NOT_RESOLVED", 1, true) or clean_out:find("TIMEOUT", 1, true) or clean_out:find("CANNOT_CONNECT", 1, true) then
+		_ui_warn("Não foi possível contatar o servidor de atualizações do WSL (sem rede ou indisponível).")
 	else
 		_ui_err("Falha ao atualizar WSL.")
 	end

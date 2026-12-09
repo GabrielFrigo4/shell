@@ -106,12 +106,38 @@ update-wsl() {
 	fi
 
 	_ui_step "Atualizando WSL (${_wsl_bin} --update)..."
-	"${_wsl_bin}" --update || _ret=$?
-	if [ "${_ret}" -ne 0 ]; then
-		_ui_err "Falha ao atualizar WSL (código ${_ret})."
-		return "${_ret}"
+	local _wsl_out="" _winget_bin="" _wg_ret=0
+	_wsl_out="$("${_wsl_bin}" --update 2>&1 | tr -d '\000')" || _ret=$?
+	[ -n "${_wsl_out}" ] && printf '%s
+' "${_wsl_out}"
+	if [ "${_ret}" -eq 0 ]; then
+		_ui_ok "WSL atualizado com sucesso!"
+		return 0
 	fi
-	_ui_ok "WSL atualizado com sucesso!"
+	case "${_wsl_out}" in
+		*HTTP_E_STATUS_FORBIDDEN*|*"(403)"*|*" 403"*)
+			_ui_warn "Rate limit anônimo da API do GitHub (60 req/h por IP) atingido pelo wsl.exe (HTTP 403)."
+			_winget_bin="$(command -v winget.exe 2> "/dev/null" || command -v winget 2> "/dev/null" || true)"
+			if [ -n "${_winget_bin}" ]; then
+				_ui_sub "Acionando fallback via Winget (Microsoft.WSL)..."
+				"${_winget_bin}" upgrade --id Microsoft.WSL -e --accept-source-agreements --accept-package-agreements || _wg_ret=$?
+				if [ "${_wg_ret}" -eq 0 ] || [ "${_wg_ret}" -eq 43 ]; then
+					_ui_ok "WSL verificado/atualizado via Winget!"
+					return 0
+				fi
+				_ui_warn "Fallback via Winget não concluiu atualização (código ${_wg_ret}). Tente mais tarde ou pela Microsoft Store."
+				return 0
+			fi
+			_ui_info "Tente novamente mais tarde ou atualize via Microsoft Store / winget upgrade Microsoft.WSL."
+			return 0
+			;;
+		*INTERNET_NAME_NOT_RESOLVED*|*TIMEOUT*|*CANNOT_CONNECT*|*HTTP_E_STATUS_SERVICE_UNAVAIL*)
+			_ui_warn "Não foi possível contatar o servidor de atualizações do WSL (sem rede ou indisponível)."
+			return "${_ret}"
+			;;
+	esac
+	_ui_err "Falha ao atualizar WSL (código ${_ret})."
+	return "${_ret}"
 }
 alias upwsl="update-wsl"
 
