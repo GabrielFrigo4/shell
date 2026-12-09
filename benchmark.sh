@@ -99,22 +99,32 @@ try:
 except Exception:
     use_shell = True
     cmd_args = cmd_str
+try:
+    p = subprocess.Popen(cmd_args, shell=use_shell, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        p.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+except Exception:
+    pass
 times = []
 for _ in range(iters):
     t0 = time.perf_counter()
     try:
         p = subprocess.Popen(cmd_args, shell=use_shell, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        endtime = time.perf_counter() + 10
-        while p.poll() is None:
-            if time.perf_counter() > endtime:
-                p.kill()
-                break
-            time.sleep(0.0002)
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
     except Exception:
         pass
     times.append((time.perf_counter() - t0) * 1000)
-avg = sum(times) / len(times)
-print(f'{avg:.1f}')
+times.sort()
+mid = len(times) // 2
+med = times[mid] if len(times) % 2 == 1 else (times[mid - 1] + times[mid]) / 2.0
+print(f'{med:.1f}')
 " "${_cmd}" "${_iterations}" 2> "/dev/null" || echo "0.0")"
 	printf "%s\n" "${_raw_ms}" | tr -d '\r'
 }
