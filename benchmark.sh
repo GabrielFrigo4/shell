@@ -17,6 +17,11 @@ case ":${PATH}:" in
 	*) PATH="/usr/pkg/bin:${PATH}"; export PATH ;;
 esac
 
+if [ -z "${TERM:-}" ] || [ "${TERM}" = "dumb" ]; then
+	TERM="xterm-256color"
+	export TERM
+fi
+
 _python_bin=""
 if command -v python3 > "/dev/null" 2>&1; then
 	_python_bin="python3"
