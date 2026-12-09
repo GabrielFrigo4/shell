@@ -2687,7 +2687,7 @@ alias resh = reinstall-shell;
 
 def bench-shell [] {
 	let iters = 5
-	_ui_step $"Medindo latência do Nushell (($iters) iterações)..."
+	_ui_step $"Medindo latência do Nushell: ($iters) iterações..."
 	let clean_ms = (1..$iters | each { |_|
 		let t0 = (date now)
 		^$nu.current-exe -n -c "exit"

@@ -5,7 +5,8 @@
 ### --------------------------------
 ### COMPATIBILITY AND PARSING
 ### --------------------------------
-_shell_ifs="$(printf ' \t\n_')" && IFS="${_shell_ifs%_}" && unset _shell_ifs
+IFS='
+'
 
 ### --------------------------------
 ### LINE EDITING & HISTORY
