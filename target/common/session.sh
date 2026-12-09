@@ -22,7 +22,7 @@ elif [ -n "${_ses_raw_de}" ]; then
 			;;
 	esac
 fi
-if [ "${_ses_is_full_de}" -eq 0 ] && [ -z "${_ses_raw_de}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && command -v pgrep > "/dev/null" 2>&1; then
+if [ "${_ses_is_full_de}" -eq 0 ] && [ -z "${_ses_raw_de}" ] && [ -z "${WSL_DISTRO_NAME:-}" ] && [ -z "${WSL_INTEROP:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v pgrep > "/dev/null" 2>&1; then
 	_ses_uid=""
 	_ses_os="${_DETECTED_OS:-}"
 	[ -n "${_ses_os}" ] || _ses_os="$(uname -s 2> "/dev/null")"

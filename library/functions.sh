@@ -39,6 +39,10 @@ _shell_load_functions_git() {
 	_shell_load_functions_module "git.sh" && _SHELL_FUNCTIONS_GIT_LOADED=1
 }
 
+_git_pull_resilient() { _shell_load_functions_git && _git_pull_resilient "$@"; }
+_git_push_resilient() { _shell_load_functions_git && _git_push_resilient "$@"; }
+_got_pull_resilient() { _shell_load_functions_git && _got_pull_resilient "$@"; }
+_got_push_resilient() { _shell_load_functions_git && _got_push_resilient "$@"; }
 update-git() { _shell_load_functions_git && update-git "$@"; }
 push-git()   { _shell_load_functions_git && push-git "$@"; }
 vcs-status() { _shell_load_functions_git && vcs-status "$@"; }

@@ -1173,3 +1173,5 @@ _detect_zoxide() {
 	_detect_cmd_into _DETECTED_ZOXIDE zoxide "${HOME}/.cargo/bin/zoxide" "/usr/local/bin/zoxide"
 	printf '%s\n' "${_DETECTED_ZOXIDE}"
 }
+
+_env_build_scan_path

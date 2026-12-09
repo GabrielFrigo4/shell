@@ -67,7 +67,7 @@ alias umntdev="umount-device"
 alias umdev="umount-device"
 alias unmount-device="umount-device"
 
-if ! command -v udev > "/dev/null" 2>&1; then
+if ! PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v udev > "/dev/null" 2>&1; then
 	alias udev="umount-device"
 fi
 

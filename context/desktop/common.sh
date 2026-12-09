@@ -19,6 +19,6 @@ fi
 ### --------------------------------
 ### LIGHTWEIGHT CLI ALIASES
 ### --------------------------------
-if ! command -v delta > "/dev/null" 2>&1 && command -v git-delta > "/dev/null" 2>&1; then
+if ! PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v delta > "/dev/null" 2>&1 && PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v git-delta > "/dev/null" 2>&1; then
 	alias delta="git-delta"
 fi
