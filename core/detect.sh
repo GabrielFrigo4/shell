@@ -1105,6 +1105,32 @@ _env_build_scan_path() {
 		done
 		[ -n "${_esp_out}" ] && _SHELL_SCAN_PATH="${_esp_out}"
 		unset _esp_out _esp_rest _esp_dir
+	elif [ -n "${MSYSTEM:-}" ]; then
+		_esp_out=""
+		_esp_rest="${PATH:-}"
+		while [ -n "${_esp_rest}" ]; do
+			case "${_esp_rest}" in
+				*:*)
+					_esp_dir="${_esp_rest%%:*}"
+					_esp_rest="${_esp_rest#*:}"
+					;;
+				*)
+					_esp_dir="${_esp_rest}"
+					_esp_rest=""
+					;;
+			esac
+			case "${_esp_dir}" in
+				/[a-z]/[Ww]indows*|/[a-z]/[Pp]rogram\ [Ff]iles*|/[a-z]/[Pp]rogram[Dd]ata*) continue ;;
+			esac
+			[ -n "${_esp_dir}" ] || continue
+			if [ -n "${_esp_out}" ]; then
+				_esp_out="${_esp_out}:${_esp_dir}"
+			else
+				_esp_out="${_esp_dir}"
+			fi
+		done
+		[ -n "${_esp_out}" ] && _SHELL_SCAN_PATH="${_esp_out}"
+		unset _esp_out _esp_rest _esp_dir
 	fi
 }
 

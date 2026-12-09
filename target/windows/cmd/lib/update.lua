@@ -829,21 +829,51 @@ end
 
 local function cmd_bench_shell()
 	local iters = 5
-	_ui_step("Medindo latência do CMD / Clink (" .. tostring(iters) .. " iterações)...")
-	local function measure_ms(command_str)
-		local total, min_v, max_v = 0, nil, nil
-		for _ = 1, iters do
-			local t0 = os.clock()
-			os.execute(command_str)
-			local ms = (os.clock() - t0) * 1000
-			total = total + ms
-			if not min_v or ms < min_v then min_v = ms end
-			if not max_v or ms > max_v then max_v = ms end
+	_ui_step("Medindo latência real (wall-clock) do CMD / Clink (" .. tostring(iters) .. " iterações)...")
+	local ps_script = table.concat({
+		"$iters = " .. tostring(iters) .. ";",
+		"function Measure-Cmd([string]$argsStr, [bool]$feedExit) {",
+		"  $times = @();",
+		"  for ($i = 0; $i -lt $iters; $i++) {",
+		"    $psi = [System.Diagnostics.ProcessStartInfo]::new('cmd.exe', $argsStr);",
+		"    $psi.UseShellExecute = $false;",
+		"    $psi.RedirectStandardOutput = $true;",
+		"    $psi.RedirectStandardError = $true;",
+		"    $psi.RedirectStandardInput = $feedExit;",
+		"    $sw = [System.Diagnostics.Stopwatch]::StartNew();",
+		"    $proc = [System.Diagnostics.Process]::Start($psi);",
+		"    if ($feedExit) { $proc.StandardInput.WriteLine('exit'); $proc.StandardInput.Close(); }",
+		"    $null = $proc.StandardOutput.ReadToEnd();",
+		"    $proc.WaitForExit();",
+		"    $sw.Stop();",
+		"    $times += $sw.Elapsed.TotalMilliseconds;",
+		"  }",
+		"  $st = $times | Measure-Object -Average -Minimum -Maximum;",
+		"  return ('{0:F1},{1:F1},{2:F1}' -f $st.Average, $st.Minimum, $st.Maximum);",
+		"}",
+		"Write-Output ('CLEAN|' + (Measure-Cmd '/d /c exit' $false));",
+		"Write-Output ('FULL|' + (Measure-Cmd '' $true));",
+	}, " ")
+	local pipe = io.popen('pwsh -NoLogo -NoProfile -Command "' .. ps_script .. '" 2>nul')
+	local clean_avg, clean_min, clean_max = 0, 0, 0
+	local full_avg, full_min, full_max = 0, 0, 0
+	local ok = false
+	if pipe then
+		for line in pipe:lines() do
+			local tag, a, mn, mx = line:match("^(%u+)|([%d%.]+),([%d%.]+),([%d%.]+)$")
+			if tag == "CLEAN" then
+				clean_avg, clean_min, clean_max = tonumber(a) or 0, tonumber(mn) or 0, tonumber(mx) or 0
+			elseif tag == "FULL" then
+				full_avg, full_min, full_max = tonumber(a) or 0, tonumber(mn) or 0, tonumber(mx) or 0
+				ok = true
+			end
 		end
-		return total / iters, min_v or 0, max_v or 0
+		pipe:close()
 	end
-	local clean_avg, clean_min, clean_max = measure_ms([[cmd.exe /d /c exit]])
-	local full_avg, full_min, full_max = measure_ms([[cmd.exe /c exit]])
+	if not ok then
+		_ui_warn("pwsh indisponível para medição wall-clock precisa do CMD.")
+		return
+	end
 	local overhead = full_avg - clean_avg
 	if overhead < 0 then overhead = 0 end
 	print("")
@@ -853,7 +883,7 @@ local function cmd_bench_shell()
 	print(string.format("%-20s %6.1fms   %6.1fms   %6.1fms", "CMD + AutoRun/Clink", full_avg, full_min, full_max))
 	print(string.format("%-20s %6.1fms", "Overhead do perfil", overhead))
 	print("")
-	_ui_ok(string.format("Benchmark CMD concluído (média: %.1f ms)", full_avg))
+	_ui_ok(string.format("Benchmark CMD concluído (média real: %.1f ms)", full_avg))
 end
 
 local function cmd_clean_cache()
