@@ -6,21 +6,67 @@
 ### PATH
 ### --------------------------------
 path-front "/usr/bin"
-[ -n "${MINGW_PREFIX}" ] && path-front "${MINGW_PREFIX}/bin"
+[ -n "${MINGW_PREFIX:-}" ] && path-front "${MINGW_PREFIX}/bin"
 path-front "${HOME}/.local/bin"
-path-back "$(cygpath -u "${LOCALAPPDATA}")/Coursier/data/bin"
+if [ -n "${LOCALAPPDATA:-}" ]; then
+	_win_lad="${LOCALAPPDATA}"
+	case "${_win_lad}" in
+		[A-Za-z]:\*|[A-Za-z]:/*)
+			_win_drv="${_win_lad%%:*}"
+			case "${_win_drv}" in
+				A) _win_drv="a" ;; B) _win_drv="b" ;; C) _win_drv="c" ;; D) _win_drv="d" ;;
+				E) _win_drv="e" ;; F) _win_drv="f" ;; G) _win_drv="g" ;; H) _win_drv="h" ;;
+				I) _win_drv="i" ;; J) _win_drv="j" ;; K) _win_drv="k" ;; L) _win_drv="l" ;;
+				M) _win_drv="m" ;; N) _win_drv="n" ;; O) _win_drv="o" ;; P) _win_drv="p" ;;
+				Q) _win_drv="q" ;; R) _win_drv="r" ;; S) _win_drv="s" ;; T) _win_drv="t" ;;
+				U) _win_drv="u" ;; V) _win_drv="v" ;; W) _win_drv="w" ;; X) _win_drv="x" ;;
+				Y) _win_drv="y" ;; Z) _win_drv="z" ;;
+			esac
+			_win_rest="${_win_lad#?:}"
+			_win_posix="/${_win_drv}"
+			_win_bs='\'
+			while :; do
+				case "${_win_rest}" in
+					*"${_win_bs}"*)
+						_win_posix="${_win_posix}${_win_rest%%"${_win_bs}"*}/"
+						_win_rest="${_win_rest#*"${_win_bs}"}"
+						;;
+					*)
+						_win_posix="${_win_posix}${_win_rest}"
+						break
+						;;
+				esac
+			done
+			;;
+		*) _win_posix="${_win_lad}" ;;
+	esac
+	path-back "${_win_posix}/Coursier/data/bin"
+	unset _win_lad _win_drv _win_rest _win_posix _win_bs
+fi
 path-dedup
 
 ### --------------------------------
 ### VARIABLES
 ### --------------------------------
 export CYG_SYS_BASHRC="1"
-_win_inc="$(cygpath -m /usr/local/include)"
+if [ -n "${_DETECTED_WIN_LOCAL_INC:-}" ]; then
+	_win_inc="${_DETECTED_WIN_LOCAL_INC}"
+else
+	_win_inc="$(cygpath -m /usr/local/include 2> "/dev/null" || printf '%s' "/usr/local/include")"
+	command -v _cache_write > "/dev/null" 2>&1 && _cache_write "win_local_inc" "${_win_inc}"
+fi
 export C_INCLUDE_PATH="${_win_inc}"
 export CPLUS_INCLUDE_PATH="${_win_inc}"
 unset -v _win_inc
-export LIBRARY_PATH="$(cygpath -m /usr/local/lib)"
-export PKG_CONFIG_PATH="${PKG_CONFIG_PATH}:/usr/local/lib/pkgconfig"
+if [ -n "${_DETECTED_WIN_LOCAL_LIB:-}" ]; then
+	export LIBRARY_PATH="${_DETECTED_WIN_LOCAL_LIB}"
+else
+	_win_lib="$(cygpath -m /usr/local/lib 2> "/dev/null" || printf '%s' "/usr/local/lib")"
+	command -v _cache_write > "/dev/null" 2>&1 && _cache_write "win_local_lib" "${_win_lib}"
+	export LIBRARY_PATH="${_win_lib}"
+	unset -v _win_lib
+fi
+export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:+${PKG_CONFIG_PATH}:}/usr/local/lib/pkgconfig"
 
 ### --------------------------------
 ### WSL UPDATER

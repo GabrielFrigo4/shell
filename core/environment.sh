@@ -583,7 +583,7 @@ unset _zoxide_bin
 ### --------------------------------
 ### NAVIGATION ALIASES
 ### --------------------------------
-if command -v shopt > "/dev/null" 2>&1; then
+if [ -n "${BASH_VERSION:-}" ]; then
 	shopt -s autocd 2> "/dev/null" || true
 else
 	alias /="cd /" 2> "/dev/null" || true
@@ -653,7 +653,7 @@ alias gcm="vcs-commit -m" gaa="git add --all"
 alias gl="vcs-pull" gp="vcs-push"
 alias glog="vcs-log"
 
-if command -v tog > "/dev/null" 2>&1; then
+if PATH="${_env_scan_path}" command -v tog > "/dev/null" 2>&1; then
 	alias tg="tog" tgl="tog log" tgd="tog diff" tgb="tog blame" tgt="tog tree"
 fi
 

@@ -48,7 +48,7 @@ _detect_desktop_environment() {
 		*)                                                _DETECTED_DESKTOP_ENV="" ;;
 	esac
 
-	if [ -z "${_DETECTED_DESKTOP_ENV}" ] && command -v pgrep > "/dev/null" 2>&1; then
+	if [ -z "${_DETECTED_DESKTOP_ENV}" ] && PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v pgrep > "/dev/null" 2>&1; then
 		if pgrep -x plasmashell > "/dev/null" 2>&1 || pgrep -x kwin_wayland > "/dev/null" 2>&1 || pgrep -x kwin_x11 > "/dev/null" 2>&1; then
 			_DETECTED_DESKTOP_ENV="kde"
 		elif pgrep -x gnome-shell > "/dev/null" 2>&1; then
@@ -128,7 +128,7 @@ _detect_color_scheme() {
 	local _cfg_dir="${XDG_CONFIG_HOME:-${HOME}/.config}"
 	local _c=""
 
-	if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v gdbus > "/dev/null" 2>&1; then
+	if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gdbus > "/dev/null" 2>&1; then
 		local _portal_scheme
 		_portal_scheme="$(gdbus call --session --dest org.freedesktop.portal.Desktop \
 			--object-path /org/freedesktop/portal/desktop \
@@ -142,10 +142,10 @@ _detect_color_scheme() {
 
 	if [ -z "${_scheme}" ] && { [ "${_flavor}" = "kde" ] || [ "${_flavor}" = "lxqt" ] || [ -z "${_flavor}" ]; }; then
 		local _kde_scheme="" _kde_laf=""
-		if command -v kreadconfig6 > "/dev/null" 2>&1; then
+		if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v kreadconfig6 > "/dev/null" 2>&1; then
 			_kde_scheme="$(kreadconfig6 --group General --key ColorScheme 2> "/dev/null" || true)"
 			_kde_laf="$(kreadconfig6 --group KDE --key LookAndFeelPackage 2> "/dev/null" || true)"
-		elif command -v kreadconfig5 > "/dev/null" 2>&1; then
+		elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v kreadconfig5 > "/dev/null" 2>&1; then
 			_kde_scheme="$(kreadconfig5 --group General --key ColorScheme 2> "/dev/null" || true)"
 			_kde_laf="$(kreadconfig5 --group KDE --key LookAndFeelPackage 2> "/dev/null" || true)"
 		fi
@@ -172,7 +172,7 @@ _detect_color_scheme() {
 		esac
 	fi
 
-	if [ -z "${_scheme}" ] && [ "${_flavor}" = "xfce" ] && command -v xfconf-query > "/dev/null" 2>&1; then
+	if [ -z "${_scheme}" ] && [ "${_flavor}" = "xfce" ] && PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v xfconf-query > "/dev/null" 2>&1; then
 		local _xfce_theme
 		_xfce_theme="$(xfconf-query -c xsettings -p /Net/ThemeName 2> "/dev/null" || true)"
 		case "${_xfce_theme}" in
@@ -181,7 +181,7 @@ _detect_color_scheme() {
 		esac
 	fi
 
-	if [ -z "${_scheme}" ] && command -v gsettings > "/dev/null" 2>&1; then
+	if [ -z "${_scheme}" ] && PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 		local _gnome_scheme="" _gnome_gtk=""
 		_gnome_scheme="$(gsettings get org.gnome.desktop.interface color-scheme 2> "/dev/null" || true)"
 		case "${_gnome_scheme}" in
@@ -226,6 +226,9 @@ _detect_desktop_theme() {
 		case "$1" in
 			kde|gnome|mate|cinnamon|xfce|lxqt|lxde|budgie|pantheon|deepin|cosmic|adwaita) echo "$1"; return 0 ;;
 		esac
+	elif [ -n "${_DETECTED_DESKTOP_THEME:-}" ]; then
+		echo "${_DETECTED_DESKTOP_THEME}"
+		return 0
 	fi
 
 	local _desktop="${XDG_CURRENT_DESKTOP:-${DESKTOP_SESSION:-}}"
@@ -245,7 +248,7 @@ _detect_desktop_theme() {
 		esac
 	fi
 
-	if command -v pgrep > "/dev/null" 2>&1; then
+	if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v pgrep > "/dev/null" 2>&1; then
 		if pgrep -x plasmashell > "/dev/null" 2>&1 || pgrep -x kwin_wayland > "/dev/null" 2>&1 || pgrep -x kwin_x11 > "/dev/null" 2>&1; then
 			echo "kde"; return 0
 		elif pgrep -x gnome-shell > "/dev/null" 2>&1; then
@@ -271,27 +274,27 @@ _detect_desktop_theme() {
 		fi
 	fi
 
-	if command -v plasmashell > "/dev/null" 2>&1 || command -v startplasma-wayland > "/dev/null" 2>&1 || command -v startplasma-x11 > "/dev/null" 2>&1 || [ -d "/usr/share/plasma" ] || [ -d "/usr/local/share/plasma" ]; then
+	if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v plasmashell > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v startplasma-wayland > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v startplasma-x11 > "/dev/null" 2>&1 || [ -d "/usr/share/plasma" ] || [ -d "/usr/local/share/plasma" ]; then
 		echo "kde"
-	elif command -v gnome-shell > "/dev/null" 2>&1 || command -v gnome-session > "/dev/null" 2>&1 || [ -d "/usr/share/gnome-shell" ] || [ -d "/usr/local/share/gnome-shell" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gnome-shell > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gnome-session > "/dev/null" 2>&1 || [ -d "/usr/share/gnome-shell" ] || [ -d "/usr/local/share/gnome-shell" ]; then
 		echo "gnome"
-	elif command -v mate-session > "/dev/null" 2>&1 || [ -d "/usr/share/mate" ] || [ -d "/usr/local/share/mate" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v mate-session > "/dev/null" 2>&1 || [ -d "/usr/share/mate" ] || [ -d "/usr/local/share/mate" ]; then
 		echo "mate"
-	elif command -v cinnamon > "/dev/null" 2>&1 || command -v cinnamon-session > "/dev/null" 2>&1 || [ -d "/usr/share/cinnamon" ] || [ -d "/usr/local/share/cinnamon" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v cinnamon > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v cinnamon-session > "/dev/null" 2>&1 || [ -d "/usr/share/cinnamon" ] || [ -d "/usr/local/share/cinnamon" ]; then
 		echo "cinnamon"
-	elif command -v xfce4-session > "/dev/null" 2>&1 || [ -d "/usr/share/xfce4" ] || [ -d "/usr/local/share/xfce4" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v xfce4-session > "/dev/null" 2>&1 || [ -d "/usr/share/xfce4" ] || [ -d "/usr/local/share/xfce4" ]; then
 		echo "xfce"
-	elif command -v lxqt-session > "/dev/null" 2>&1 || [ -d "/usr/share/lxqt" ] || [ -d "/usr/local/share/lxqt" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v lxqt-session > "/dev/null" 2>&1 || [ -d "/usr/share/lxqt" ] || [ -d "/usr/local/share/lxqt" ]; then
 		echo "lxqt"
-	elif command -v lxsession > "/dev/null" 2>&1 || command -v startlxde > "/dev/null" 2>&1 || [ -d "/usr/share/lxde" ] || [ -d "/usr/local/share/lxde" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v lxsession > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v startlxde > "/dev/null" 2>&1 || [ -d "/usr/share/lxde" ] || [ -d "/usr/local/share/lxde" ]; then
 		echo "lxde"
-	elif command -v budgie-desktop > "/dev/null" 2>&1 || command -v budgie-wm > "/dev/null" 2>&1 || [ -d "/usr/share/budgie-desktop" ] || [ -d "/usr/local/share/budgie-desktop" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v budgie-desktop > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v budgie-wm > "/dev/null" 2>&1 || [ -d "/usr/share/budgie-desktop" ] || [ -d "/usr/local/share/budgie-desktop" ]; then
 		echo "budgie"
-	elif command -v gala > "/dev/null" 2>&1 || command -v wingpanel > "/dev/null" 2>&1 || [ -d "/usr/share/pantheon" ] || [ -d "/usr/local/share/pantheon" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gala > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v wingpanel > "/dev/null" 2>&1 || [ -d "/usr/share/pantheon" ] || [ -d "/usr/local/share/pantheon" ]; then
 		echo "pantheon"
-	elif command -v dde-desktop > "/dev/null" 2>&1 || command -v dde-session > "/dev/null" 2>&1 || [ -d "/usr/share/dde" ] || [ -d "/usr/local/share/dde" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v dde-desktop > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v dde-session > "/dev/null" 2>&1 || [ -d "/usr/share/dde" ] || [ -d "/usr/local/share/dde" ]; then
 		echo "deepin"
-	elif command -v cosmic-session > "/dev/null" 2>&1 || command -v cosmic-comp > "/dev/null" 2>&1 || [ -d "/usr/share/cosmic" ] || [ -d "/usr/local/share/cosmic" ]; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v cosmic-session > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v cosmic-comp > "/dev/null" 2>&1 || [ -d "/usr/share/cosmic" ] || [ -d "/usr/local/share/cosmic" ]; then
 		echo "cosmic"
 	else
 		echo "adwaita"
@@ -325,7 +328,7 @@ _resolve_gtk_theme() {
 	local _scheme="${2:-$(_detect_color_scheme "${_flavor}")}"
 
 	if [ "${_flavor}" = "gnome" ] || [ "${_flavor}" = "budgie" ] || [ "${_flavor}" = "pantheon" ] || [ "${_flavor}" = "adwaita" ]; then
-		if command -v gsettings > "/dev/null" 2>&1; then
+		if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 			local _gset_theme=""
 			_gset_theme="$(command gsettings get org.gnome.desktop.interface gtk-theme 2> "/dev/null" | tr -d "'" || true)"
 			if [ -n "${_gset_theme}" ]; then
@@ -464,7 +467,7 @@ _resolve_icon_theme() {
 	local _scheme="${2:-$(_detect_color_scheme "${_flavor}")}"
 
 	if [ "${_flavor}" = "gnome" ] || [ "${_flavor}" = "budgie" ] || [ "${_flavor}" = "pantheon" ] || [ "${_flavor}" = "adwaita" ]; then
-		if command -v gsettings > "/dev/null" 2>&1; then
+		if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 			local _gset_icon=""
 			_gset_icon="$(command gsettings get org.gnome.desktop.interface icon-theme 2> "/dev/null" | tr -d "'" || true)"
 			if [ -n "${_gset_icon}" ] && _icon_dir_exists "${_gset_icon}"; then
@@ -539,9 +542,9 @@ _resolve_cursor_theme() {
 
 	if [ "${_flavor}" = "kde" ] || [ "${_flavor}" = "lxqt" ]; then
 		local _kde_cur=""
-		if command -v kreadconfig6 > "/dev/null" 2>&1; then
+		if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v kreadconfig6 > "/dev/null" 2>&1; then
 			_kde_cur="$(kreadconfig6 --file kcminputrc --group Mouse --key cursorTheme 2> "/dev/null" || true)"
-		elif command -v kreadconfig5 > "/dev/null" 2>&1; then
+		elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v kreadconfig5 > "/dev/null" 2>&1; then
 			_kde_cur="$(kreadconfig5 --file kcminputrc --group Mouse --key cursorTheme 2> "/dev/null" || true)"
 		fi
 		if [ -z "${_kde_cur}" ] && [ -f "${_cfg_dir}/kcminputrc" ]; then
@@ -551,7 +554,7 @@ _resolve_cursor_theme() {
 			echo "${_kde_cur}"
 			return 0
 		fi
-	elif command -v gsettings > "/dev/null" 2>&1; then
+	elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 		local _gset_cur=""
 		_gset_cur="$(command gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'" || true)"
 		if [ -n "${_gset_cur}" ]; then
@@ -625,9 +628,9 @@ _detect_qt_platform_theme() {
 			_DETECTED_QT_PLATFORM_THEME="gtk3"
 			;;
 		*)
-			if command -v qt6ct > "/dev/null" 2>&1; then
+			if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v qt6ct > "/dev/null" 2>&1; then
 				_DETECTED_QT_PLATFORM_THEME="qt6ct"
-			elif command -v qt5ct > "/dev/null" 2>&1; then
+			elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v qt5ct > "/dev/null" 2>&1; then
 				_DETECTED_QT_PLATFORM_THEME="qt5ct"
 			elif [ "${_desktop_env}" = "gnome" ] || [ "${_desktop_env}" = "budgie" ] || [ "${_desktop_env}" = "pantheon" ] || [ "${_desktop_env}" = "cosmic" ]; then
 				_DETECTED_QT_PLATFORM_THEME="xdgdesktopportal"
@@ -685,7 +688,7 @@ _show_wm_pipeline_section() {
 			*)     _wm="${_rest}" ; _rest="" ;;
 		esac
 		[ -n "${_wm}" ] || continue
-		if command -v "${_wm}" > "/dev/null" 2>&1; then
+		if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v "${_wm}" > "/dev/null" 2>&1; then
 			_primary="${_wm}"
 			break
 		fi
@@ -698,8 +701,8 @@ _show_wm_pipeline_section() {
 			*)     _wm="${_rest}" ; _rest="" ;;
 		esac
 		[ -n "${_wm}" ] || continue
-		if command -v "${_wm}" > "/dev/null" 2>&1; then
-			_bin="$(command -v "${_wm}")"
+		if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v "${_wm}" > "/dev/null" 2>&1; then
+			_bin="$(PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v "${_wm}")"
 			if [ "${_wm}" = "${_primary}" ]; then
 				_ui_ok "${_wm} -> ${_bin} [SELECIONADO]"
 			else

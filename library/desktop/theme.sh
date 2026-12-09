@@ -100,7 +100,7 @@ _propagate_session_theme_env() {
 		_upsert_export_in_file "${_rc_file}" "SAL_USE_VCLPLUGIN" "gtk3"
 	done
 
-	if command -v gsettings > "/dev/null" 2>&1; then
+	if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 		case "${_flavor}" in
 			gnome|budgie|pantheon|adwaita)
 				gsettings set org.gnome.desktop.interface gtk-theme "${_gtk_theme}" > "/dev/null" 2>&1 || true
@@ -146,7 +146,7 @@ _desktop_apply_theme_context() {
 					_gui_is_full_de=1
 					;;
 			esac
-		elif command -v pgrep > "/dev/null" 2>&1; then
+		elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v pgrep > "/dev/null" 2>&1; then
 			case "$(uname -s 2> "/dev/null")" in
 				MINGW*|MSYS*|CYGWIN*) _gui_uid="$(id -un 2> "/dev/null" || printf '%s' "${USER:-}")" ;;
 				*) _gui_uid="$(id -u 2> "/dev/null" || id -un 2> "/dev/null" || printf '%s' "${USER:-}")" ;;
@@ -165,6 +165,7 @@ _desktop_apply_theme_context() {
 					export GTK_THEME="${_DETECTED_GTK_THEME}"
 				elif [ -z "${_DETECTED_GTK_THEME+x}" ] && command -v _detect_gtk_theme > "/dev/null" 2>&1; then
 					_gtk_theme="$(_detect_gtk_theme)"
+					command -v _cache_write > "/dev/null" 2>&1 && _cache_write "gtk_theme" "${_gtk_theme}"
 					[ -n "${_gtk_theme}" ] && export GTK_THEME="${_gtk_theme}"
 				fi
 			fi
@@ -174,6 +175,7 @@ _desktop_apply_theme_context() {
 					export QT_STYLE_OVERRIDE="${_DETECTED_QT_THEME}"
 				elif [ -z "${_DETECTED_QT_THEME+x}" ] && command -v _detect_qt_theme > "/dev/null" 2>&1; then
 					_qt_style="$(_detect_qt_theme)"
+					command -v _cache_write > "/dev/null" 2>&1 && _cache_write "qt_theme" "${_qt_style}"
 					[ -n "${_qt_style}" ] && export QT_STYLE_OVERRIDE="${_qt_style}"
 				fi
 			fi
@@ -184,6 +186,7 @@ _desktop_apply_theme_context() {
 				export QT_QPA_PLATFORMTHEME="${_DETECTED_QT_PLATFORM_THEME}"
 			elif [ -z "${_DETECTED_QT_PLATFORM_THEME+x}" ] && command -v _detect_qt_platform_theme > "/dev/null" 2>&1; then
 				_qt_platform="$(_detect_qt_platform_theme)"
+				command -v _cache_write > "/dev/null" 2>&1 && _cache_write "qt_platform_theme" "${_qt_platform}"
 				[ -n "${_qt_platform}" ] && export QT_QPA_PLATFORMTHEME="${_qt_platform}"
 			fi
 		fi
@@ -207,7 +210,7 @@ _desktop_apply_theme_context() {
 				_cursor_size="${XCURSOR_SIZE:-24}"
 
 				_user_id=""
-				if [ -z "${_DETECTED_DESKTOP_ENV:-}" ] && [ -z "${XDG_CURRENT_DESKTOP:-${DESKTOP_SESSION:-}}" ] && command -v pgrep > "/dev/null" 2>&1; then
+				if [ -z "${_DETECTED_DESKTOP_ENV:-}" ] && [ -z "${XDG_CURRENT_DESKTOP:-${DESKTOP_SESSION:-}}" ] && PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v pgrep > "/dev/null" 2>&1; then
 					case "$(uname -s 2> "/dev/null")" in
 						MINGW*|MSYS*|CYGWIN*) _user_id="$(id -un 2> "/dev/null" || printf '%s' "${USER:-}")" ;;
 						*) _user_id="$(id -u 2> "/dev/null" || printf '1000')" ;;
@@ -220,18 +223,18 @@ _desktop_apply_theme_context() {
 					fi
 					[ -z "${_cursor_theme}" ] && _cursor_theme="breeze_cursors"
 				elif [ -n "${_user_id}" ] && pgrep -u "${_user_id}" -x gnome-shell > "/dev/null" 2>&1; then
-					if command -v gsettings > "/dev/null" 2>&1; then
+					if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 						_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
 						_cursor_size="$(gsettings get org.gnome.desktop.interface cursor-size 2> "/dev/null" | tr -d "'\"")"
 					fi
 					[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
 				elif [ -n "${_user_id}" ] && pgrep -u "${_user_id}" -x mate-session > "/dev/null" 2>&1; then
-					if command -v gsettings > "/dev/null" 2>&1; then
+					if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 						_cursor_theme="$(gsettings get org.mate.peripherals-mouse cursor-theme 2> "/dev/null" | tr -d "'\"")"
 					fi
 					[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
 				elif [ -n "${_user_id}" ] && pgrep -u "${_user_id}" -x cinnamon > "/dev/null" 2>&1; then
-					if command -v gsettings > "/dev/null" 2>&1; then
+					if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 						_cursor_theme="$(gsettings get org.cinnamon.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
 					fi
 					[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
@@ -242,13 +245,13 @@ _desktop_apply_theme_context() {
 				elif [ -n "${_user_id}" ] && pgrep -u "${_user_id}" -x lxsession > "/dev/null" 2>&1; then
 					_cursor_theme="Adwaita"
 				elif [ -n "${_user_id}" ] && { pgrep -u "${_user_id}" -x budgie-wm > "/dev/null" 2>&1 || pgrep -u "${_user_id}" -x budgie-panel > "/dev/null" 2>&1; }; then
-					if command -v gsettings > "/dev/null" 2>&1; then
+					if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 						_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
 						_cursor_size="$(gsettings get org.gnome.desktop.interface cursor-size 2> "/dev/null" | tr -d "'\"")"
 					fi
 					[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
 				elif [ -n "${_user_id}" ] && { pgrep -u "${_user_id}" -x gala > "/dev/null" 2>&1 || pgrep -u "${_user_id}" -x wingpanel > "/dev/null" 2>&1; }; then
-					if command -v gsettings > "/dev/null" 2>&1; then
+					if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 						_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
 						_cursor_size="$(gsettings get org.gnome.desktop.interface cursor-size 2> "/dev/null" | tr -d "'\"")"
 					fi
@@ -267,7 +270,7 @@ _desktop_apply_theme_context() {
 							[ -z "${_cursor_theme}" ] && _cursor_theme="breeze_cursors"
 							;;
 						*gnome*)
-							if command -v gsettings > "/dev/null" 2>&1; then
+							if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 								_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
 								_cursor_size="$(gsettings get org.gnome.desktop.interface cursor-size 2> "/dev/null" | tr -d "'\"")"
 							fi
@@ -286,35 +289,35 @@ _desktop_apply_theme_context() {
 				fi
 
 				if [ -z "${_cursor_theme}" ]; then
-					if command -v plasmashell > "/dev/null" 2>&1 || command -v startplasma-wayland > "/dev/null" 2>&1 || command -v startplasma-x11 > "/dev/null" 2>&1 || [ -d "/usr/share/plasma" ] || [ -d "/usr/local/share/plasma" ]; then
+					if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v plasmashell > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v startplasma-wayland > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v startplasma-x11 > "/dev/null" 2>&1 || [ -d "/usr/share/plasma" ] || [ -d "/usr/local/share/plasma" ]; then
 						if [ -f "${HOME}/.config/kcminputrc" ]; then
 							_cursor_theme="$(awk -F= '/^[[:space:]]*cursorTheme[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2}' "${HOME}/.config/kcminputrc" 2> "/dev/null")"
 							_cursor_size="$(awk -F= '/^[[:space:]]*cursorSize[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2}' "${HOME}/.config/kcminputrc" 2> "/dev/null")"
 						fi
 						[ -z "${_cursor_theme}" ] && _cursor_theme="breeze_cursors"
-					elif command -v gnome-shell > "/dev/null" 2>&1 || command -v gnome-session > "/dev/null" 2>&1 || [ -d "/usr/share/gnome-shell" ] || [ -d "/usr/local/share/gnome-shell" ]; then
-						if command -v gsettings > "/dev/null" 2>&1; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gnome-shell > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gnome-session > "/dev/null" 2>&1 || [ -d "/usr/share/gnome-shell" ] || [ -d "/usr/local/share/gnome-shell" ]; then
+						if PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gsettings > "/dev/null" 2>&1; then
 							_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
 							_cursor_size="$(gsettings get org.gnome.desktop.interface cursor-size 2> "/dev/null" | tr -d "'\"")"
 						fi
 						[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
-					elif command -v mate-session > "/dev/null" 2>&1 || [ -d "/usr/share/mate" ] || [ -d "/usr/local/share/mate" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v mate-session > "/dev/null" 2>&1 || [ -d "/usr/share/mate" ] || [ -d "/usr/local/share/mate" ]; then
 						_cursor_theme="Adwaita"
-					elif command -v cinnamon > "/dev/null" 2>&1 || command -v cinnamon-session > "/dev/null" 2>&1 || [ -d "/usr/share/cinnamon" ] || [ -d "/usr/local/share/cinnamon" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v cinnamon > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v cinnamon-session > "/dev/null" 2>&1 || [ -d "/usr/share/cinnamon" ] || [ -d "/usr/local/share/cinnamon" ]; then
 						_cursor_theme="Adwaita"
-					elif command -v xfce4-session > "/dev/null" 2>&1 || [ -d "/usr/share/xfce4" ] || [ -d "/usr/local/share/xfce4" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v xfce4-session > "/dev/null" 2>&1 || [ -d "/usr/share/xfce4" ] || [ -d "/usr/local/share/xfce4" ]; then
 						_cursor_theme="Adwaita"
-					elif command -v lxqt-session > "/dev/null" 2>&1 || [ -d "/usr/share/lxqt" ] || [ -d "/usr/local/share/lxqt" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v lxqt-session > "/dev/null" 2>&1 || [ -d "/usr/share/lxqt" ] || [ -d "/usr/local/share/lxqt" ]; then
 						_cursor_theme="breeze_cursors"
-					elif command -v lxsession > "/dev/null" 2>&1 || command -v startlxde > "/dev/null" 2>&1 || [ -d "/usr/share/lxde" ] || [ -d "/usr/local/share/lxde" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v lxsession > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v startlxde > "/dev/null" 2>&1 || [ -d "/usr/share/lxde" ] || [ -d "/usr/local/share/lxde" ]; then
 						_cursor_theme="Adwaita"
-					elif command -v budgie-desktop > "/dev/null" 2>&1 || command -v budgie-wm > "/dev/null" 2>&1 || [ -d "/usr/share/budgie-desktop" ] || [ -d "/usr/local/share/budgie-desktop" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v budgie-desktop > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v budgie-wm > "/dev/null" 2>&1 || [ -d "/usr/share/budgie-desktop" ] || [ -d "/usr/local/share/budgie-desktop" ]; then
 						_cursor_theme="Adwaita"
-					elif command -v gala > "/dev/null" 2>&1 || command -v wingpanel > "/dev/null" 2>&1 || [ -d "/usr/share/pantheon" ] || [ -d "/usr/local/share/pantheon" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v gala > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v wingpanel > "/dev/null" 2>&1 || [ -d "/usr/share/pantheon" ] || [ -d "/usr/local/share/pantheon" ]; then
 						_cursor_theme="Adwaita"
-					elif command -v dde-desktop > "/dev/null" 2>&1 || command -v dde-session > "/dev/null" 2>&1 || [ -d "/usr/share/dde" ] || [ -d "/usr/local/share/dde" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v dde-desktop > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v dde-session > "/dev/null" 2>&1 || [ -d "/usr/share/dde" ] || [ -d "/usr/local/share/dde" ]; then
 						_cursor_theme="Adwaita"
-					elif command -v cosmic-session > "/dev/null" 2>&1 || command -v cosmic-comp > "/dev/null" 2>&1 || [ -d "/usr/share/cosmic" ] || [ -d "/usr/local/share/cosmic" ]; then
+					elif PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v cosmic-session > "/dev/null" 2>&1 || PATH="${_SHELL_SCAN_PATH:-${PATH}}" command -v cosmic-comp > "/dev/null" 2>&1 || [ -d "/usr/share/cosmic" ] || [ -d "/usr/local/share/cosmic" ]; then
 						_cursor_theme="Adwaita"
 					fi
 				fi
