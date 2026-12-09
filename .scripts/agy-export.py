@@ -136,12 +136,14 @@ def resolve_session(root, sessions, req_id, cwd):
     groot = detect_git_root(cwd)
     if groot and groot not in probes:
         probes.append(groot)
+    non_empty = [s for s in sessions if s["size"] > 0]
+    pool = non_empty or sessions
     for probe in probes:
         uid = ws_map.get(probe)
-        for s in sessions:
+        for s in pool:
             if uid and s["id"] == uid:
                 return s
-    return sessions[0] if sessions else None
+    return pool[0] if pool else None
 
 
 def extract_entry(obj, full_mode):
@@ -252,7 +254,8 @@ def main():
     p = argparse.ArgumentParser(prog="agy-export", description="Exporta sessões do Antigravity CLI em Markdown limpo ou pacote .tar.gz.")
     p.add_argument("session_ref", nargs="?", help="UUID completo ou prefixo único da sessão")
     p.add_argument("--id", dest="session_id", help="UUID completo ou prefixo único da sessão")
-    p.add_argument("-l", "--list", action="store_true", help="Lista sessões disponíveis")
+    p.add_argument("-l", "--list", action="store_true", help="Lista sessões disponíveis (oculta 0B por padrão)")
+    p.add_argument("-a", "--include-empty", action="store_true", help="Inclui sessões 0B (sem transcript) no --list")
     p.add_argument("--full", action="store_true", help="Usa transcript_full.jsonl sem truncamento")
     p.add_argument("--with-artifacts", "--all", dest="with_artifacts", action="store_true", help="Inclui artefatos *.md da sessão")
     p.add_argument("--bundle", "--raw", dest="bundle", action="store_true", help="Gera pacote .tar.gz enxuto (sem scratch/ nem *.pb)")
@@ -268,14 +271,18 @@ def main():
         return 1
     sessions = discover_sessions(root)
     if args.list:
-        if not sessions:
-            sys.stderr.write("ℹ️ Nenhuma sessão encontrada em brain/.\n")
+        shown = sessions if args.include_empty else [s for s in sessions if s["size"] > 0]
+        hidden = len(sessions) - len(shown)
+        if not shown:
+            sys.stderr.write(f"ℹ️ Nenhuma sessão com transcript encontrada ({hidden} sessão(ões) 0B ocultada(s); use --include-empty).\n")
             return 0
         print(f"{'ID':<10} {'DATA':<19} {'TAMANHO':>9}  WORKSPACE")
-        for s in sessions:
+        for s in shown:
             dt = datetime.datetime.fromtimestamp(s["mtime"]).strftime("%Y-%m-%d %H:%M:%S")
             sz = f"{s['size']}B" if s["size"] < 1024 else f"{s['size'] / 1024:.1f}KB"
             print(f"{s['id'][:8]:<10} {dt:<19} {sz:>9}  {s['workspace']}")
+        if hidden > 0:
+            sys.stderr.write(f"ℹ️ {hidden} sessão(ões) 0B ocultada(s) (use -a/--include-empty para exibir todas).\n")
         return 0
     if not sessions:
         sys.stderr.write("❌ Nenhuma sessão disponível para exportar.\n")

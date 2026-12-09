@@ -28,12 +28,14 @@ printf 'SUPER_SECRET_VAULT_LITERAL_KEY_9876543210\n' > "${_vault_key}"
 _id_a="1111aaaa-2222-3333-4444-555555555555"
 _id_b="9999bbbb-2222-3333-4444-666666666666"
 _id_c="1111aaab-2222-3333-4444-777777777777"
+_id_empty="0000eeee-2222-3333-4444-888888888888"
 
 mkdir -p \
 	"${_agy_home}/brain/${_id_a}/.system_generated/logs" \
 	"${_agy_home}/brain/${_id_a}/scratch" \
 	"${_agy_home}/brain/${_id_b}/.system_generated/logs" \
 	"${_agy_home}/brain/${_id_c}/.system_generated/logs" \
+	"${_agy_home}/brain/${_id_empty}" \
 	"${_agy_home}/conversations"
 
 printf 'binary-pb-payload' > "${_agy_home}/conversations/${_id_a}.pb"
@@ -79,10 +81,13 @@ PYEOF
 export AGY_HOME="${_agy_home}"
 export VAULT_KEY_FILE="${_vault_key}"
 
-# 1. --list
-_list_out="$(agy-export --list)"
+# 1. --list oculta 0B por padrão e --include-empty exibe tudo
+_list_out="$(agy-export --list 2> "/dev/null")"
 printf '%s\n' "${_list_out}" | grep -q "1111aaaa"
 printf '%s\n' "${_list_out}" | grep -q "9999bbbb"
+if printf '%s\n' "${_list_out}" | grep -q "0000eeee"; then exit 1; fi
+_list_all="$(agy-export --list --include-empty 2> "/dev/null")"
+printf '%s\n' "${_list_all}" | grep -q "0000eeee"
 
 # 2. Resolução automática por workspace + redação padrão + contagem no stderr
 _err_file="${_tmp}/err.txt"
