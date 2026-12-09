@@ -51,4 +51,82 @@ if extract-archive -q "${_tmp}/missing.tar.gz" > "/dev/null" 2>&1; then
 	exit 1
 fi
 
+if command -v git > "/dev/null" 2>&1 && command -v python3 > "/dev/null" 2>&1; then
+	_ws="${_tmp}/ws_root"
+	_hub="${_ws}/Hub"
+	_priv="${_hub}/Vault"
+	mkdir -p "${_hub}/src" "${_priv}/docs"
+	git -C "${_hub}" init -q
+	printf '/Vault/\n*.ignored\n' > "${_hub}/.gitignore"
+	printf 'int x = 1;\n' > "${_hub}/src/app.c"
+	printf 'secret_ignored\n' > "${_hub}/src/skip.ignored"
+	printf 'mov eax, 1\n' > "${_hub}/src/boot.asm"
+	printf '#!/usr/bin/env sh\necho hi\n' > "${_hub}/src/runner"
+	printf 'noisy log line\n' > "${_hub}/src/debug.log"
+	python3 -c '
+from pathlib import Path
+p = Path("'"${_hub}"'/src")
+(p / "fake_pdf.xyz").write_bytes(b"%PDF-1.7\n" + b"\x00" * 1024)
+(p / "sound.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 1024)
+(p / "raw.bin").write_bytes(b"\x7fELF\x02\x01\x01\x00" + b"\x00" * 2048)
+(p / "big.txt").write_text("a" * 20000, encoding="utf-8")
+'
+
+	git -C "${_priv}" init -q
+	printf '*.tmp\n' > "${_priv}/.gitignore"
+	printf '# Vault Notes\n' > "${_priv}/docs/notes.md"
+	printf 'temp\n' > "${_priv}/docs/scratch.tmp"
+
+	_list_ws="$(make-archive -f zip -n -q "${_ws}")"
+	printf '%s\n' "${_list_ws}" | grep -q 'Hub/src/app.c' || { printf 'FAIL: nested git file missing\n' >&2; exit 1; }
+	if printf '%s\n' "${_list_ws}" | grep -q 'skip.ignored'; then
+		printf 'FAIL: nested git .gitignore must be respected\n' >&2
+		exit 1
+	fi
+	if printf '%s\n' "${_list_ws}" | grep -q 'Vault/docs/notes.md'; then
+		printf 'FAIL: private repo must be excluded by default\n' >&2
+		exit 1
+	fi
+
+	_list_priv="$(make-archive -f zip -n -q --ip "${_hub}")"
+	printf '%s\n' "${_list_priv}" | grep -q 'Hub/Vault/docs/notes.md' || { printf 'FAIL: --ip must include private repo\n' >&2; exit 1; }
+	if printf '%s\n' "${_list_priv}" | grep -q 'scratch.tmp'; then
+		printf 'FAIL: private repo internal .gitignore must be respected\n' >&2
+		exit 1
+	fi
+
+	_list_lean="$(make-archive -f zip -n -q -p lean "${_hub}")"
+	printf '%s\n' "${_list_lean}" | grep -q 'Hub/src/app.c' || { printf 'FAIL: lean must keep code\n' >&2; exit 1; }
+	if printf '%s\n' "${_list_lean}" | grep -qE 'fake_pdf\.xyz|sound\.wav|raw\.bin|debug\.log'; then
+		printf 'FAIL: lean must exclude heavy/media/binary/log families\n' >&2
+		exit 1
+	fi
+
+	_list_code="$(make-archive -f zip -n -q -p code "${_hub}")"
+	printf '%s\n' "${_list_code}" | grep -q 'Hub/src/boot.asm' || { printf 'FAIL: code must keep asm\n' >&2; exit 1; }
+	printf '%s\n' "${_list_code}" | grep -q 'Hub/src/runner' || { printf 'FAIL: code must keep extensionless text script\n' >&2; exit 1; }
+	if printf '%s\n' "${_list_code}" | grep -qE 'fake_pdf\.xyz|sound\.wav|raw\.bin|debug\.log'; then
+		printf 'FAIL: code must exclude binaries and logs\n' >&2
+		exit 1
+	fi
+
+	_list_sz="$(make-archive -f zip -n -q -S 5K "${_hub}")"
+	if printf '%s\n' "${_list_sz}" | grep -q 'big.txt'; then
+		printf 'FAIL: -S 5K must skip 20KB file\n' >&2
+		exit 1
+	fi
+
+	if make-archive -f zip -n -q -B 4K "${_hub}" > "/dev/null" 2>&1; then
+		printf 'FAIL: -B 4K without --fit must abort when budget exceeded\n' >&2
+		exit 1
+	fi
+
+	_list_fit="$(make-archive -f zip -n -q -p code -B 4K --fit "${_hub}")"
+	printf '%s\n' "${_list_fit}" | grep -q 'Hub/src/app.c' || { printf 'FAIL: --fit must keep small code files\n' >&2; exit 1; }
+	if printf '%s\n' "${_list_fit}" | grep -q 'big.txt'; then
+		printf 'FAIL: --fit must drop oversized file to stay in budget\n' >&2
+		exit 1
+	fi
+fi
+
 printf 'OK: test-archive.sh\n'

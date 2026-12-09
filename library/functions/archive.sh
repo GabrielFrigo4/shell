@@ -13,14 +13,22 @@ _mkar_print_help() {
 		     mktlz4 | mktbr | mktlz | mktlzma | mktlzo | mktZ | mktz [opções] [diretório]
 
 		Empacota o estado atual de um diretório ignorando metadados .git e lixo de build.
-		Em repositórios Git respeita .gitignore; fora de Git aplica filtro cirúrgico
-		que preserva documentos, PDFs, imagens, mídias e diretórios de código.
+		Respeita .gitignore tanto na raiz quanto em repositórios Git aninhados.
 
 		Opções:
 		  -f, --format <fmt>     Formato: zip, tar, tgz, txz, tbz2, tzst, tlz4,
 		                         tbr, tlz, tlzma, tlzo, tZ (padrão interativo: menu;
 		                         não-interativo: zip)
 		  -o, --output <caminho> Arquivo ou diretório de saída (padrão: ./<dir><ext>)
+		  -p, --profile <modo>   Perfil de filtragem: default, lean (sem mídia/binários
+		                         pesados/logs/arquivos compactados) ou code (apenas
+		                         texto e código-fonte por inspeção real de conteúdo)
+		  -P, --include-private  Inclui repositórios privados gitignored (com .git)
+		  --ip                   Atalho para --include-private
+		  -S, --max-size <tam>   Ignora arquivos maiores que <tam> (ex.: 500K, 2M)
+		  -B, --max-total <tam>  Orçamento máximo de entrada (ex.: 25M, 50M); sem --fit
+		                         aborta com diagnóstico Pareto/percentual dos culpados
+		  --fit                  Com -B, prioriza código/docs e corta excedentes até caber
 		  -x, --exclude <glob>   Exclusão extra pontual (pode repetir)
 		  -i, --include <glob>   Inclusão extra pontual mesmo se ignorado (pode repetir)
 		  -a, --all              Ignora filtros e inclui tudo exceto .git e auto-inclusão
@@ -197,21 +205,307 @@ _mkar_is_default_ignored() {
 }
 
 _mkar_emit_git_tree() {
-	local _directory="$1" _prefix="$2" _entry="" _full_path=""
+	local _directory="$1" _prefix="$2" _include_private="${3:-0}" _entry="" _full_path="" _ign_dir=""
 	command git -C "${_directory}" -c core.quotePath=false ls-files --cached --others --exclude-standard 2> "/dev/null" | while IFS= read -r _entry || [ -n "${_entry}" ]; do
 		[ -n "${_entry}" ] || continue
 		_full_path="${_directory}/${_entry}"
 		if [ -L "${_full_path}" ] || [ -f "${_full_path}" ]; then
 			printf '%s%s\n' "${_prefix}" "${_entry}"
 		elif [ -d "${_full_path}" ] && [ -e "${_full_path}/.git" ]; then
-			_mkar_emit_git_tree "${_full_path}" "${_prefix}${_entry}/"
+			_mkar_emit_git_tree "${_full_path}" "${_prefix}${_entry}/" "${_include_private}"
 		fi
 	done
+
+	if [ "${_include_private}" -eq 1 ]; then
+		command git -C "${_directory}" -c core.quotePath=false ls-files --others --ignored --exclude-standard --directory 2> "/dev/null" | while IFS= read -r _ign_dir || [ -n "${_ign_dir}" ]; do
+			_ign_dir="${_ign_dir%/}"
+			[ -n "${_ign_dir}" ] || continue
+			_full_path="${_directory}/${_ign_dir}"
+			if [ -d "${_full_path}" ] && [ -e "${_full_path}/.git" ]; then
+				_mkar_emit_git_tree "${_full_path}" "${_prefix}${_ign_dir}/" "${_include_private}"
+			fi
+		done
+	fi
+}
+
+_mkar_walk_nongit_tree() {
+	local _directory="$1" _prefix="$2" _include_private="$3" _include_file="$4"
+	local _entry="" _name="" _rel=""
+	for _entry in "${_directory}"/* "${_directory}"/.[!.]* "${_directory}"/..?*; do
+		[ -e "${_entry}" ] || [ -L "${_entry}" ] || continue
+		_name="${_entry##*/}"
+		[ "${_name}" = ".git" ] && continue
+		_rel="${_prefix}${_name}"
+		if [ -L "${_entry}" ] || [ -f "${_entry}" ]; then
+			if _mkar_matches_pattern_file "${_rel}" "${_include_file}" || ! _mkar_is_default_ignored "${_rel}"; then
+				printf '%s\n' "${_rel}"
+			fi
+		elif [ -d "${_entry}" ]; then
+			if [ -e "${_entry}/.git" ] && command -v git > "/dev/null" 2>&1; then
+				_mkar_emit_git_tree "${_entry}" "${_rel}/" "${_include_private}"
+			elif _mkar_matches_pattern_file "${_rel}" "${_include_file}" || ! _mkar_is_default_ignored "${_rel}/x"; then
+				_mkar_walk_nongit_tree "${_entry}" "${_rel}/" "${_include_private}" "${_include_file}"
+			fi
+		fi
+	done
+}
+
+_mkar_filter_and_budget() {
+	local _target_abs="$1" _target_base="$2" _files_list="$3" _profile="$4"
+	local _max_size="$5" _max_total="$6" _fit_budget="$7" _quiet="$8"
+	if [ "${_profile}" = "default" ] && [ -z "${_max_size}" ] && [ -z "${_max_total}" ]; then
+		return 0
+	fi
+	if ! command -v python3 > "/dev/null" 2>&1; then
+		_ui_warn "python3 indisponível; filtros avançados (-p/-S/-B) ignorados."
+		return 0
+	fi
+	PYTHONDONTWRITEBYTECODE=1 command python3 -c '
+import mimetypes
+import os
+import re
+import sys
+from collections import defaultdict
+
+target_abs, target_base, files_list, profile, max_size_s, max_total_s, fit_flag, quiet_flag = sys.argv[1:9]
+fit_mode = fit_flag == "1"
+quiet = quiet_flag == "1"
+
+def parse_size(raw):
+    if not raw:
+        return None
+    m = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([bkmgt]?)(?:i?b)?\s*$", raw, re.I)
+    if not m:
+        print(f"Erro: tamanho inválido: {raw!r}", file=sys.stderr)
+        sys.exit(2)
+    mult = {"": 1, "b": 1, "k": 1024, "m": 1024**2, "g": 1024**3, "t": 1024**4}[m.group(2).lower()]
+    return int(float(m.group(1)) * mult)
+
+def fmt_size(n):
+    val = float(n)
+    for unit in ("B", "K", "M", "G", "T"):
+        if val < 1024.0 or unit == "T":
+            return f"{int(val)}B" if unit == "B" else f"{val:.1f}{unit}"
+        val /= 1024.0
+    return f"{n}B"
+
+max_size = parse_size(max_size_s)
+max_total = parse_size(max_total_s)
+if profile == "code" and max_size is None:
+    max_size = 2 * 1024 * 1024
+
+NOISE_TEXT_EXTS = {
+    ".log", ".dmp", ".heapsnapshot", ".har", ".trace", ".map",
+}
+LEAN_HEAVY_EXTS = {
+    ".pdf", ".epub", ".djvu", ".mobi", ".azw3", ".ps", ".eps",
+    ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp",
+    ".zip", ".tar", ".gz", ".tgz", ".bz2", ".tbz2", ".xz", ".txz", ".zst", ".tzst",
+    ".lz4", ".br", ".lz", ".lzma", ".lzo", ".7z", ".rar", ".cab", ".iso", ".img",
+    ".dmg", ".ova", ".vmdk", ".qcow2", ".vdi", ".deb", ".rpm", ".apk", ".pkg",
+    ".wav", ".wave", ".aiff", ".aif", ".flac", ".ogg", ".oga", ".opus", ".mp3",
+    ".m4a", ".aac", ".wma", ".mid", ".midi",
+    ".mp4", ".m4v", ".mov", ".avi", ".mkv", ".webm", ".wmv", ".flv", ".mpeg", ".mpg", ".3gp",
+    ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".avif", ".heic", ".heif",
+    ".tif", ".tiff", ".ico", ".icns", ".psd", ".xcf", ".pbm", ".pgm", ".ppm", ".pnm",
+    ".exr", ".hdr", ".qoi", ".jp2", ".jxl", ".raw", ".cr2", ".nef", ".dng",
+    ".woff", ".woff2", ".ttf", ".otf", ".eot",
+    ".sqlite", ".sqlite3", ".db", ".mdb", ".accdb", ".parquet", ".arrow", ".feather",
+    ".h5", ".hdf5", ".npy", ".npz", ".pkl", ".pickle", ".joblib",
+    ".gguf", ".safetensors", ".onnx", ".ckpt", ".pt", ".pth", ".bin", ".pack", ".idx",
+    ".wasm", ".jar", ".war", ".ear", ".pyc", ".pyo", ".so", ".dylib", ".dll", ".exe",
+}
+LEAN_MIME_PREFIXES = ("image/", "audio/", "video/", "font/")
+
+MAGIC_PREFIXES = (
+    b"PK\x03\x04", b"PK\x05\x06", b"\x1f\x8b", b"BZh", b"\xfd7zXZ\x00",
+    b"\x28\xb5\x2f\xfd", b"7z\xbc\xaf\x27\x1c", b"Rar!", b"\x04\"M\x18",
+    b"!<arch>\n", b"MSCF",
+    b"RIFF", b"\x1a\x45\xdf\xa3", b"OggS", b"fLaC", b"ID3", b"FORM", b"MThd",
+    b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a", b"BM",
+    b"II*\x00", b"MM\x00*", b"8BPS", b"\x00\x00\x01\x00", b"v/1\x01", b"qoif",
+    b"%PDF-", b"AT&TFORM", b"\xd0\xcf\x11\xe0",
+    b"\x7fELF", b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf",
+    b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\x00asm",
+    b"SQLite format 3\x00", b"PAR1", b"GGUF", b"\x89HDF\r\n\x1a\n",
+    b"wOFF", b"wOF2", b"OTTO",
+)
+
+def is_noise_text_name(name_lower):
+    if name_lower.endswith((".min.js", ".min.css", ".bundle.js", ".chunk.js")):
+        return True
+    if ".log." in name_lower:
+        return True
+    _, ext = os.path.splitext(name_lower)
+    return ext in NOISE_TEXT_EXTS
+
+def is_binary_chunk(chunk):
+    if not chunk:
+        return False
+    if chunk.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return False
+    if b"\x00" in chunk:
+        return True
+    ctrl = sum(1 for b in chunk if b < 9 or (14 <= b < 32) or b == 127)
+    return (ctrl / len(chunk)) > 0.02
+
+def has_heavy_magic(chunk):
+    if not chunk:
+        return False
+    for sig in MAGIC_PREFIXES:
+        if chunk.startswith(sig):
+            return True
+    if len(chunk) >= 12 and chunk[4:8] == b"ftyp":
+        return True
+    if len(chunk) >= 262 and chunk[257:262] == b"ustar":
+        return True
+    if len(chunk) >= 2 and chunk[:2] in (b"P4", b"P5", b"P6") and chunk[2:3] in (b" ", b"\n", b"\r", b"\t"):
+        return True
+    return False
+
+def classify(full_path, rel_path, size):
+    name_lower = os.path.basename(rel_path).lower()
+    _, ext = os.path.splitext(name_lower)
+    mime, _ = mimetypes.guess_type(name_lower)
+    try:
+        with open(full_path, "rb") as fp:
+            chunk = fp.read(8192)
+    except OSError:
+        return "binary", False
+    binary = is_binary_chunk(chunk)
+    heavy = (
+        ext in LEAN_HEAVY_EXTS
+        or (mime is not None and mime.startswith(LEAN_MIME_PREFIXES) and ext != ".svg")
+        or has_heavy_magic(chunk)
+    )
+    if ext == ".svg" and size > 256 * 1024:
+        heavy = True
+    noise = is_noise_text_name(name_lower)
+    if not binary and not heavy and not noise:
+        return "text", True
+    if noise:
+        return "noise", False
+    if heavy:
+        return "heavy", False
+    return ("binary", False) if binary else ("text", True)
+
+with open(files_list, "r", encoding="utf-8", errors="surrogateescape") as fp:
+    entries = [ln.rstrip("\n") for ln in fp if ln.strip()]
+
+prefix = target_base + "/"
+kept = []
+skipped_profile = []
+skipped_size = []
+
+for entry in entries:
+    rel = entry[len(prefix):] if entry.startswith(prefix) else entry
+    full = os.path.join(target_abs, rel)
+    try:
+        st = os.lstat(full)
+        size = 0 if os.path.islink(full) else st.st_size
+    except OSError:
+        size = 0
+
+    if max_size is not None and size > max_size:
+        skipped_size.append((size, rel))
+        continue
+
+    if profile in ("lean", "code"):
+        kind, is_clean_text = classify(full, rel, size)
+        if profile == "lean" and kind in ("heavy", "noise"):
+            skipped_profile.append((size, rel))
+            continue
+        if profile == "code" and not is_clean_text:
+            skipped_profile.append((size, rel))
+            continue
+    else:
+        kind = "any"
+
+    kept.append((size, rel, entry, kind))
+
+total_kept = sum(x[0] for x in kept)
+skipped_budget = []
+
+if max_total is not None and total_kept > max_total:
+    if fit_mode:
+        def priority_key(item):
+            sz, rel, _, kind = item
+            if kind == "any":
+                kind, _ = classify(os.path.join(target_abs, rel), rel, sz)
+            if kind == "text" and sz <= 256 * 1024:
+                tier = 0
+            elif kind == "text":
+                tier = 1
+            elif kind == "binary":
+                tier = 2
+            else:
+                tier = 3
+            return (tier, sz, rel)
+
+        ordered = sorted(kept, key=priority_key)
+        fitted = []
+        acc = 0
+        for item in ordered:
+            if acc + item[0] <= max_total:
+                fitted.append(item)
+                acc += item[0]
+            else:
+                skipped_budget.append((item[0], item[1]))
+        kept = sorted(fitted, key=lambda x: x[2])
+        total_kept = acc
+    else:
+        print(
+            f"[x] Orçamento excedido: {fmt_size(total_kept)} selecionado(s) > limite {fmt_size(max_total)} ({len(kept)} arquivos).",
+            file=sys.stderr,
+        )
+        by_dir = defaultdict(int)
+        for sz, rel, _, _ in kept:
+            segs = rel.split("/")
+            key = "/".join(segs[:2]) if len(segs) > 2 else (segs[0] if len(segs) > 1 else ".")
+            by_dir[key] += sz
+        print("    Diretórios culpados (Pareto >= 80% do volume):", file=sys.stderr)
+        acc_d = 0
+        for idx, (dname, dsz) in enumerate(sorted(by_dir.items(), key=lambda x: -x[1])):
+            acc_d += dsz
+            pct = (dsz / total_kept * 100.0) if total_kept else 0.0
+            print(f"      {fmt_size(dsz):>8} ({pct:4.1f}%)  {dname}", file=sys.stderr)
+            if idx + 1 >= 5 and (acc_d / total_kept >= 0.80 or idx + 1 >= 15):
+                break
+        by_file = sorted(kept, key=lambda x: -x[0])
+        min_show = max(5, int(len(by_file) * 0.10))
+        max_show = min(25, len(by_file))
+        print("    Arquivos culpados (Pareto >= 80% ou top 10% dinâmico):", file=sys.stderr)
+        acc_f = 0
+        for idx, (sz, rel, _, _) in enumerate(by_file[:max_show]):
+            acc_f += sz
+            pct = (sz / total_kept * 100.0) if total_kept else 0.0
+            print(f"      {fmt_size(sz):>8} ({pct:4.1f}%)  {rel}", file=sys.stderr)
+            if idx + 1 >= min_show and (acc_f / total_kept >= 0.80):
+                break
+        print("    Dica: use -p lean, -p code, -S <tam> ou adicione --fit para cortar automaticamente.", file=sys.stderr)
+        sys.exit(3)
+
+with open(files_list, "w", encoding="utf-8", errors="surrogateescape") as fp:
+    for _, _, entry, _ in kept:
+        fp.write(entry + "\n")
+
+if not quiet:
+    notes = []
+    if skipped_profile:
+        notes.append(f"perfil {profile}: -{len(skipped_profile)} arq ({fmt_size(sum(x[0] for x in skipped_profile))})")
+    if skipped_size:
+        notes.append(f"max-size: -{len(skipped_size)} arq ({fmt_size(sum(x[0] for x in skipped_size))})")
+    if skipped_budget:
+        notes.append(f"fit: -{len(skipped_budget)} arq ({fmt_size(sum(x[0] for x in skipped_budget))})")
+    if notes:
+        print(f"[i] Filtro ativo -> {len(kept)} arq ({fmt_size(total_kept)}) | ignorados: " + "; ".join(notes), file=sys.stderr)
+' "${_target_abs}" "${_target_base}" "${_files_list}" "${_profile}" "${_max_size}" "${_max_total}" "${_fit_budget}" "${_quiet}"
 }
 
 _mkar_collect_files() {
 	local _target_abs="$1" _target_base="$2" _self_relative="$3" _include_all="$4"
 	local _exclude_file="$5" _include_file="$6" _raw_list="$7" _final_list="$8"
+	local _include_private="${9:-0}"
 	local _is_git_repo=0 _candidate="" _ignored_entry="" _full_candidate=""
 
 	: > "${_raw_list}"
@@ -224,7 +518,7 @@ _mkar_collect_files() {
 	fi
 
 	if [ "${_is_git_repo}" -eq 1 ]; then
-		_mkar_emit_git_tree "${_target_abs}" "" > "${_raw_list}"
+		_mkar_emit_git_tree "${_target_abs}" "" "${_include_private}" > "${_raw_list}"
 		if [ -s "${_include_file}" ]; then
 			command git -C "${_target_abs}" -c core.quotePath=false ls-files --others --ignored --exclude-standard 2> "/dev/null" | while IFS= read -r _ignored_entry || [ -n "${_ignored_entry}" ]; do
 				[ -n "${_ignored_entry}" ] || continue
@@ -236,41 +530,17 @@ _mkar_collect_files() {
 				fi
 			done >> "${_raw_list}"
 		fi
-	elif [ "${_include_all}" -eq 1 ] || [ -s "${_include_file}" ]; then
+	elif [ "${_include_all}" -eq 1 ]; then
 		(
 			cd -- "${_target_abs}" || exit 1
 			command find . \( -name .git -prune \) -o \( -type f -o -type l \) -print 2> "/dev/null"
 		) | while IFS= read -r _candidate || [ -n "${_candidate}" ]; do
 			_candidate="${_candidate#./}"
 			[ -n "${_candidate}" ] || continue
-			if [ "${_include_all}" -eq 1 ]; then
-				printf '%s\n' "${_candidate}"
-			elif _mkar_matches_pattern_file "${_candidate}" "${_include_file}"; then
-				printf '%s\n' "${_candidate}"
-			elif ! _mkar_is_default_ignored "${_candidate}"; then
-				printf '%s\n' "${_candidate}"
-			fi
+			printf '%s\n' "${_candidate}"
 		done > "${_raw_list}"
 	else
-		(
-			cd -- "${_target_abs}" || exit 1
-			command find . \( \
-				-name .git -o -name .svn -o -name .hg -o -name .bzr -o -name _darcs -o \
-				-name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache -o \
-				-name .tox -o -name .nox -o -name .cache -o -name node_modules -o \
-				-name .venv -o -name venv -o -name .direnv -o -name .build -o \
-				-name CMakeFiles -o -name .gradle -o -name .next -o -name .nuxt -o \
-				-name .turbo -o -name .svelte-kit -o -name .angular -o -name .vite -o \
-				-name .output -o -name zig-cache -o -name .zig-cache -o -name zig-out -o \
-				-name DerivedData -o -name .dart_tool -o -name .vs \
-			\) -prune -o \( -type f -o -type l \) -print 2> "/dev/null"
-		) | while IFS= read -r _candidate || [ -n "${_candidate}" ]; do
-			_candidate="${_candidate#./}"
-			[ -n "${_candidate}" ] || continue
-			if ! _mkar_is_default_ignored "${_candidate}"; then
-				printf '%s\n' "${_candidate}"
-			fi
-		done > "${_raw_list}"
+		_mkar_walk_nongit_tree "${_target_abs}" "" "${_include_private}" "${_include_file}" > "${_raw_list}"
 	fi
 
 	LC_ALL=C command sort -u "${_raw_list}" | while IFS= read -r _candidate || [ -n "${_candidate}" ]; do
@@ -751,6 +1021,11 @@ make-archive() {
 		_format=""
 		_output_arg=""
 		_target_arg=""
+		_profile="${MKAR_PROFILE:-default}"
+		_include_private=0
+		_max_size=""
+		_max_total=""
+		_fit_budget=0
 		_include_all=0
 		_dry_run=0
 		_quiet=0
@@ -823,6 +1098,57 @@ make-archive() {
 					;;
 				--include=*)
 					printf '%s\n' "${1#--include=}" >> "${_include_file}"
+					shift
+					;;
+				-p|--profile)
+					if [ "$#" -lt 2 ]; then
+						_ui_err "A opção '$1' requer um perfil (default, lean ou code)."
+						exit 1
+					fi
+					case "$2" in
+						default|lean|code) _profile="$2" ;;
+						*) _ui_err "Perfil inválido: '$2' (use: default, lean ou code)"; exit 1 ;;
+					esac
+					shift 2
+					;;
+				--profile=*)
+					_profile="${1#--profile=}"
+					case "${_profile}" in
+						default|lean|code) ;;
+						*) _ui_err "Perfil inválido: '${_profile}' (use: default, lean ou code)"; exit 1 ;;
+					esac
+					shift
+					;;
+				-P|--include-private|--ip)
+					_include_private=1
+					shift
+					;;
+				-S|--max-size)
+					if [ "$#" -lt 2 ]; then
+						_ui_err "A opção '$1' requer um tamanho (ex.: 2M, 500K)."
+						exit 1
+					fi
+					_max_size="$2"
+					shift 2
+					;;
+				--max-size=*)
+					_max_size="${1#--max-size=}"
+					shift
+					;;
+				-B|--max-total)
+					if [ "$#" -lt 2 ]; then
+						_ui_err "A opção '$1' requer um orçamento (ex.: 25M, 50M)."
+						exit 1
+					fi
+					_max_total="$2"
+					shift 2
+					;;
+				--max-total=*)
+					_max_total="${1#--max-total=}"
+					shift
+					;;
+				--fit)
+					_fit_budget=1
 					shift
 					;;
 				-a|--all)
@@ -926,7 +1252,18 @@ make-archive() {
 			"${_exclude_file}" \
 			"${_include_file}" \
 			"${_raw_list}" \
-			"${_files_list}"
+			"${_files_list}" \
+			"${_include_private}"
+
+		_mkar_filter_and_budget \
+			"${_target_abs}" \
+			"${_target_base}" \
+			"${_files_list}" \
+			"${_profile}" \
+			"${_max_size}" \
+			"${_max_total}" \
+			"${_fit_budget}" \
+			"${_quiet}" || exit 1
 
 		_file_count="$(command wc -l < "${_files_list}" | command tr -d '[:space:]')"
 		if [ -z "${_file_count}" ] || [ "${_file_count}" -eq 0 ]; then
