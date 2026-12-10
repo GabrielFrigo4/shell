@@ -129,7 +129,32 @@ _hyp_container_require_or_prompt() {
 }
 
 _hyp_lxc_devuan_suite() {
-	printf '%s\n' "${DEVUAN_SUITE:-daedalus}"
+	if [ -n "${DEVUAN_SUITE:-}" ]; then
+		printf '%s\n' "${DEVUAN_SUITE}"
+		return 0
+	fi
+	local _suite="" _m=""
+	for _m in "http://deb.devuan.org/merged" "https://pkgmaster.devuan.org/merged"; do
+		if command -v curl > "/dev/null" 2>&1; then
+			_suite="$(curl -fsSL --connect-timeout 6 --max-time 8 "${_m}/dists/stable/Release" 2> "/dev/null" | awk '/^Codename:/ { print $2; exit }' || true)"
+		elif command -v fetch > "/dev/null" 2>&1; then
+			_suite="$(fetch -q -T 8 -o - "${_m}/dists/stable/Release" 2> "/dev/null" | awk '/^Codename:/ { print $2; exit }' || true)"
+		fi
+		[ -n "${_suite}" ] && break
+	done
+	printf '%s\n' "${_suite:-excalibur}"
+}
+
+_hyp_lxc_debian_stable_image() {
+	if [ -n "${DEBIAN_CONTAINER_IMAGE:-}" ]; then
+		printf '%s\n' "${DEBIAN_CONTAINER_IMAGE}"
+		return 0
+	fi
+	local _maj=""
+	if command -v curl > "/dev/null" 2>&1; then
+		_maj="$(curl -fsSL --connect-timeout 6 --max-time 8 "https://deb.debian.org/debian/dists/stable/Release" 2> "/dev/null" | awk '/^Version:/ { split($2, a, "."); if (a[1] ~ /^[0-9]+$/) { print a[1]; exit } }' || true)"
+	fi
+	printf 'images:debian/%s\n' "${_maj:-13}"
 }
 
 _hyp_lxc_linuxulator_mount_fs() {
@@ -493,7 +518,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			fi
 			_as_root mkdir -p "${_jroot}"
 			local _db_script="" _db_cand=""
-			for _db_cand in 				"/usr/local/share/debootstrap/scripts/${_suite}" 				"/usr/local/share/debootstrap/scripts/sid" 				"/usr/local/share/debootstrap/scripts/bookworm" 				"/usr/local/share/debootstrap/scripts/gutsy" 				"/usr/share/debootstrap/scripts/${_suite}" 				"/usr/share/debootstrap/scripts/sid"; do
+			for _db_cand in 				"/usr/local/share/debootstrap/scripts/${_suite}" 				"/usr/local/share/debootstrap/scripts/sid" 				"/usr/local/share/debootstrap/scripts/trixie" 				"/usr/local/share/debootstrap/scripts/bookworm" 				"/usr/local/share/debootstrap/scripts/gutsy" 				"/usr/share/debootstrap/scripts/${_suite}" 				"/usr/share/debootstrap/scripts/sid"; do
 				[ -f "${_db_cand}" ] && { _db_script="${_db_cand}"; break; }
 			done
 			local _devuan_mirror="" _m_cand=""
@@ -596,7 +621,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
-			_as_root jexec "${_ct_name}" /bin/sh -c "s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
+			_as_root jexec "${_ct_name}" /bin/sh -c "export HOME=/root; cd /root 2> '/dev/null' || true; s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
 			;;
 		--pwd|-C)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
@@ -694,7 +719,7 @@ linux-container() {
 				Uso: lxc [subcomando] [argumentos...] (alias: linux-container)
 
 				Orquestrador cross-OS de containers Linux (out-of-the-box):
-				  • Linux:   Incus (images:debian/13)
+				  • Linux:   Incus (images:debian/<stable>, dinâmico)
 				  • FreeBSD: Linux Jail via Linuxulator (Devuan + OpenRC, zero systemd)
 				  • OmniOS:  LX-branded Zone (brand=lx, Devuan + OpenRC, zero systemd)
 
@@ -763,7 +788,7 @@ linux-container() {
 			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_ct="${_hyp_pos_1:-${_container_name}}"
-			local _image="${_hyp_pos_2:-images:debian/13}"
+			local _image="${_hyp_pos_2:-$(_hyp_lxc_debian_stable_image)}"
 			_hyp_prov_prompt "${_target_ct} (lxc)"
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."
 			incus launch "${_image}" "${_target_ct}" || return 1
