@@ -376,7 +376,8 @@ freebsd-container() {
 			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
-			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || echo "15.1-RELEASE")}"
+			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || uname -r 2> "/dev/null" | cut -d- -f1,2 || true)}"
+			[ -n "${_rel}" ] || { _ui_err "Não foi possível detectar o release do FreeBSD neste host."; return 1; }
 			local _jip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target_jail}")}"
 			_hyp_prov_prompt "${_target_jail} (fbc)"
 			_ui_step "Provisionando Jail FreeBSD '${_target_jail}' (${_rel}, ${_jip})..."

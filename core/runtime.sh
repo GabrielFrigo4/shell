@@ -353,15 +353,40 @@ _runtime_exec_container() {
 	esac
 }
 
+_runtime_bhyve_ip() {
+	if [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
+		printf '%s
+' "${BHYVE_LINUX_IP:-${LINUX_HOST_IP}}"
+		return 0
+	fi
+	local _sdir="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/vms" _sf="" _gid="" _sip=""
+	if [ -d "${_sdir}" ]; then
+		for _sf in "${_sdir}"/*.env; do
+			[ -f "${_sf}" ] || continue
+			_gid="$(awk -F= '$1 == "VM_GUEST_ID" { print $2; exit }' "${_sf}" 2> "/dev/null" || true)"
+			if [ "${_gid}" = "lx" ]; then
+				_sip="$(awk -F= '$1 == "VM_IP" { print $2; exit }' "${_sf}" 2> "/dev/null" || true)"
+				if [ -n "${_sip}" ]; then
+					printf '%s
+' "${_sip}"
+					return 0
+				fi
+			fi
+		done
+	fi
+	return 1
+}
+
 _runtime_exec_bhyve() {
+	local _bip=""
 	if [ "${_RT_OS:-$(_runtime_get_os)}" = "freebsd" ] && command -v linux-host > "/dev/null" 2>&1; then
 		linux-host "$@"
 	elif [ "${_RT_OS:-$(_runtime_get_os)}" = "freebsd" ] && command -v linux > "/dev/null" 2>&1; then
 		linux "$@"
-	elif [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
-		_hyp_ssh_connect "${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-${USER:-debian}}}" "${BHYVE_LINUX_IP:-${LINUX_HOST_IP}}" "$@"
+	elif _bip="$(_runtime_bhyve_ip)" && [ -n "${_bip}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
+		_hyp_ssh_connect "${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-${USER:-debian}}}" "${_bip}" "$@"
 	else
-		_runtime_msg_err "Backend Bhyve indisponível (defina BHYVE_LINUX_IP / LINUX_HOST_IP)."
+		_runtime_msg_err "Backend Bhyve indisponível (crie a VM via 'lx' ou defina BHYVE_LINUX_IP)."
 		return 1
 	fi
 }
@@ -565,7 +590,7 @@ _runtime_agy_target_label() {
 				freebsd)
 					if _agy_has_local_bin && command -v agy-compat > "/dev/null" 2>&1; then
 						printf '%s\n' "agy-compat (linuxulator)"
-					elif [ "${_RT_MODE}" = "auto" ] && command -v agy-bhyve > "/dev/null" 2>&1 && [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
+					elif [ "${_RT_MODE}" = "auto" ] && command -v agy-bhyve > "/dev/null" 2>&1 && _runtime_bhyve_ip > "/dev/null" 2>&1; then
 						printf '%s\n' "agy-bhyve (fallback bhyve)"
 					else
 						printf '%s\n' "agy-native"
@@ -712,7 +737,7 @@ eval 'agy() {
 						agy-compat "$@"
 						return $?
 					fi
-					if [ "${_RT_MODE}" = "auto" ] && command -v agy-bhyve > "/dev/null" 2>&1 && [ -n "${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}" ]; then
+					if [ "${_RT_MODE}" = "auto" ] && command -v agy-bhyve > "/dev/null" 2>&1 && _runtime_bhyve_ip > "/dev/null" 2>&1; then
 						agy-bhyve "$@"
 						return $?
 					fi
