@@ -3,6 +3,13 @@
 # Interface: Universal Shell Component & Runtime Entrypoint
 # ----------------------------------------------------------------
 
+case "${TERM:-}" in
+	dumb|tramp)
+		PS1='$ '
+		return 0 2> "/dev/null" || exit 0
+		;;
+esac
+
 if [ -n "${SHELL_REPO_DIR:-}" ] && [ -d "${SHELL_REPO_DIR}" ]; then
 	_SHELL_ROOT="${SHELL_REPO_DIR}"
 else

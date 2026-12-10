@@ -6,7 +6,7 @@
 ### SHELL ENVIRONMENT
 ### ================================
 
-$env.config.buffer_editor = "notepad++";
+$env.config.buffer_editor = (if $nu.os-info.name == "windows" { "notepad++" } else { $env.EDITOR? | default "vim" });
 $env.config.show_banner = false;
 $env.config.completions.external.enable = true;
 $env.config.completions.external.max_results = 100;
@@ -210,8 +210,11 @@ if ($_active_vault | is-not-empty) {
 ### ================================
 
 def _resolve_known_folder [reg_name: string, fallback: string] {
+	if $nu.os-info.name != "windows" {
+		return $fallback
+	}
 	let home = ($env.USERPROFILE? | default ($env.HOME? | default "~"));
-	let out = (do { ^reg.exe query 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' /v $reg_name } | complete);
+	let out = (try { do { ^reg.exe query 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' /v $reg_name } | complete } catch { { exit_code: 1, stdout: "" } });
 	if $out.exit_code == 0 {
 		let matched = ($out.stdout | lines | where { |l| $l =~ 'REG_' } | get -o 0 | default "");
 		if ($matched | is-not-empty) {
@@ -228,17 +231,17 @@ def _resolve_known_folder [reg_name: string, fallback: string] {
 
 let Home = ($env.USERPROFILE? | default ($env.HOME? | default "~"));
 let System32 = "C:\\Windows\\System32";
-let OneDrive = ($env.OneDrive? | default $"($Home)\\OneDrive");
-let Desktop = (_resolve_known_folder "Desktop" $"($Home)\\Desktop");
-let Documents = (_resolve_known_folder "Personal" $"($Home)\\Documents");
-let Images = (_resolve_known_folder "My Pictures" $"($Home)\\Pictures");
-let Workspace = $"($Home)\\Workspace";
-let Downloads = (_resolve_known_folder "{374DE290-123F-4565-9164-39C4925E467B}" $"($Home)\\Downloads");
-let VIRTUAL_STORE = $"($env.LOCALAPPDATA? | default $"($Home)\\AppData\\Local")\\VirtualStore";
-let FASM_STORE = $"($VIRTUAL_STORE)\\Program Files\\FASM";
-let FASM2_STORE = $"($VIRTUAL_STORE)\\Program Files\\FASM2";
-let FASMG_STORE = $"($VIRTUAL_STORE)\\Program Files\\FASMG";
-let FASMARM_STORE = $"($VIRTUAL_STORE)\\Program Files\\FASMARM";
+let OneDrive = ($env.OneDrive? | default ([$Home, "OneDrive"] | path join));
+let Desktop = (_resolve_known_folder "Desktop" ([$Home, "Desktop"] | path join));
+let Documents = (_resolve_known_folder "Personal" ([$Home, "Documents"] | path join));
+let Images = (_resolve_known_folder "My Pictures" ([$Home, "Pictures"] | path join));
+let Workspace = ([$Home, "Workspace"] | path join);
+let Downloads = (_resolve_known_folder "{374DE290-123F-4565-9164-39C4925E467B}" ([$Home, "Downloads"] | path join));
+let VIRTUAL_STORE = ([($env.LOCALAPPDATA? | default ([$Home, "AppData", "Local"] | path join)), "VirtualStore"] | path join);
+let FASM_STORE = ([$VIRTUAL_STORE, "Program Files", "FASM"] | path join);
+let FASM2_STORE = ([$VIRTUAL_STORE, "Program Files", "FASM2"] | path join);
+let FASMG_STORE = ([$VIRTUAL_STORE, "Program Files", "FASMG"] | path join);
+let FASMARM_STORE = ([$VIRTUAL_STORE, "Program Files", "FASMARM"] | path join);
 
 ### ================================
 ### WINDOWS FUNCTIONS
@@ -2286,6 +2289,7 @@ def upsh [
 		(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "shell"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "shell"] | path join } else { "" }),
 		(if ($user_home | is-not-empty) { [$user_home, ".shell"] | path join } else { "" }),
+		"/usr/local/share/shell",
 		"C:\\Program Files\\Shell",
 		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "shell"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "shell"] | path join } else { "" }),
@@ -2806,7 +2810,7 @@ def update-network [] {
 alias upnet = update-network;
 
 def --wrapped net-switch [...args: string] {
-	let mode = (if ($args | is-empty) { "status" } else { ($args | first | str downcase) })
+	let mode = (if ($args | is-empty) { "status" } else { ($args | first | str lowercase) })
 	let pw = (_win_pwsh)
 	if $mode in ["status", "list", "-h", "--help"] {
 		^$pw -NoProfile -Command "Get-NetAdapter | Select-Object Name,InterfaceDescription,Status,LinkSpeed | Format-Table -AutoSize"

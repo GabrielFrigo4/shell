@@ -73,7 +73,7 @@ $env.MICRO_TRUECOLOR = 1
 $env.PYTHONPYCACHEPREFIX = (if ($env.XDG_CACHE_HOME? | is-not-empty) { [$env.XDG_CACHE_HOME, "pycache"] | path join } else { [$env.HOME, ".cache", "pycache"] | path join })
 
 if not $_is_win and not ($env.ENV? | default "" | is-not-empty) {
-	let _os_lc = ($nu.os-info.name | str downcase)
+	let _os_lc = ($nu.os-info.name | str lowercase)
 	if $_os_lc == "openbsd" and ([$env.HOME, ".kshrc"] | path join | path exists) {
 		$env.ENV = ([$env.HOME, ".kshrc"] | path join)
 	} else if $_os_lc == "freebsd" and ([$env.HOME, ".shrc"] | path join | path exists) {
@@ -186,7 +186,7 @@ if $_is_win {
 	$env.PROMPT_OS_KERNEL = $_win_nt
 	$env.PROMPT_OS_KERNEL_ICON = "󰣆"
 } else {
-	let _os_id = ($nu.os-info.name | str downcase)
+	let _os_id = ($nu.os-info.name | str lowercase)
 	let _host_os_ver = (try { (sys host).os_version | default "" | into string } catch { "" })
 	let _host_kver = (try { (sys host).kernel_version | default "" | into string | split row '-' | get 0 } catch { "" })
 	mut _os_icon = ""
@@ -202,7 +202,7 @@ if $_is_win {
 		mut _vid = ""
 		if ("/etc/os-release" | path exists) {
 			let _rel = (try { open --raw /etc/os-release } catch { "" })
-			$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | get -o 0.capture0 | default "" | str downcase } catch { "" })
+			$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | get -o 0.capture0 | default "" | str lowercase } catch { "" })
 			$_vid = (try { $_rel | parse -r '(?m)^VERSION_ID="?([^"\r\n]+)"?' | get -o 0.capture0 | default "" } catch { "" })
 		}
 		$_os_icon = match $_did {

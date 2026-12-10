@@ -21,6 +21,9 @@ _setup_colors() {
 	if [ -n "${ZSH_VERSION:-}" ]; then
 		_theme_color_open="%{"
 		_theme_color_close="%}"
+	elif [ "${_THEME_NO_BRACKETS:-0}" -eq 1 ]; then
+		_theme_color_open=""
+		_theme_color_close=""
 	fi
 
 	_theme_color_reset="${_theme_color_open}${_escape}[m${_theme_color_close}"

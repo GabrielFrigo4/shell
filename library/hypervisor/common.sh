@@ -539,6 +539,7 @@ _hyp_prov_reset() {
 	_hyp_prov_setup_clone=1
 	_hyp_prov_setup_run=""
 	_hyp_prov_vault=0
+	_hyp_prov_distro=""
 	_hyp_prov_share=0
 	_hyp_prov_share_mode="rw"
 	_hyp_prov_share_dir=""
@@ -546,9 +547,9 @@ _hyp_prov_reset() {
 
 _hyp_prov_valid_setup() {
 	case "${1:-}" in
-		base|server|dev-host|desktop|dev|contest) return 0 ;;
+		base|shells|server|dev-host|desktop|dev|icpc|contest) return 0 ;;
 		*)
-			_ui_err "Perfil de setup inválido: '${1:-}' (use base, server, dev-host, desktop, dev ou contest)."
+			_ui_err "Perfil de setup inválido: '${1:-}' (use base, shells, server, dev-host, desktop, dev, icpc ou contest)."
 			return 1
 			;;
 	esac
@@ -591,6 +592,13 @@ _hyp_prov_apply_preset() {
 			_hyp_prov_setup_clone=1
 			_hyp_prov_setup_run="dev"
 			;;
+		icpc|sbc)
+			_hyp_prov_preset="icpc"
+			_hyp_prov_shell=1
+			_hyp_prov_profile=0
+			_hyp_prov_setup_clone=1
+			_hyp_prov_setup_run="icpc"
+			;;
 		contest)
 			_hyp_prov_preset="contest"
 			_hyp_prov_shell=1
@@ -599,7 +607,7 @@ _hyp_prov_apply_preset() {
 			_hyp_prov_setup_run="contest"
 			;;
 		*)
-			_ui_err "Perfil de provisionamento inválido: '${1:-}' (use virgin, shell, env, server, dev ou contest)."
+			_ui_err "Perfil de provisionamento inválido: '${1:-}' (use virgin, shell, env, server, dev, icpc ou contest)."
 			return 1
 			;;
 	esac
@@ -676,6 +684,7 @@ _hyp_prov_parse_args() {
 			--env)                          _hyp_prov_apply_preset "env" || return 1; _hyp_prov_explicit=1; shift ;;
 			--server)                       _hyp_prov_apply_preset "server" || return 1; _hyp_prov_explicit=1; shift ;;
 			--dev)                          _hyp_prov_apply_preset "dev" || return 1; _hyp_prov_explicit=1; shift ;;
+			--icpc|--sbc)                   _hyp_prov_apply_preset "icpc" || return 1; _hyp_prov_explicit=1; shift ;;
 			--contest)                      _hyp_prov_apply_preset "contest" || return 1; _hyp_prov_explicit=1; shift ;;
 			--preset|--mode)
 				[ "$#" -ge 2 ] || { _ui_err "Faltou valor para $1"; return 1; }
@@ -684,6 +693,10 @@ _hyp_prov_parse_args() {
 				shift 2
 				;;
 			--preset=*|--mode=*)            _hyp_prov_apply_preset "${1#*=}" || return 1; _hyp_prov_explicit=1; shift ;;
+			--distro)
+				[ "$#" -ge 2 ] || { _ui_err "Faltou valor para --distro"; return 1; }
+				_hyp_prov_distro="$2"; shift 2 ;;
+			--distro=*)                     _hyp_prov_distro="${1#*=}"; shift ;;
 			--setup)
 				if [ "$#" -ge 2 ] && [ "${2#-}" = "$2" ]; then
 					_hyp_prov_apply_setup "$2" || return 1
@@ -752,7 +765,7 @@ _hyp_prov_prompt() {
 		return 0
 	fi
 	local _pchoice="" _vchoice=""
-	printf 'Perfil (%s) [1:virgin 2:shell 3:env(padrão) 4:server 5:dev 6:contest]: ' "${1:-container}"
+	printf 'Perfil (%s) [1:virgin 2:shell 3:env(padrão) 4:server 5:dev 6:icpc 7:contest]: ' "${1:-container}"
 	read -r _pchoice || _pchoice="3"
 	case "${_pchoice}" in
 		""|3|env)           _hyp_prov_apply_preset "env" ;;
@@ -760,7 +773,8 @@ _hyp_prov_prompt() {
 		2|shell)            _hyp_prov_apply_preset "shell" ;;
 		4|server)           _hyp_prov_apply_preset "server" ;;
 		5|dev)              _hyp_prov_apply_preset "dev" ;;
-		6|contest)          _hyp_prov_apply_preset "contest" ;;
+		6|icpc|sbc)         _hyp_prov_apply_preset "icpc" ;;
+		7|contest)          _hyp_prov_apply_preset "contest" ;;
 		*)
 			_ui_warn "Opção '${_pchoice}' inválida; usando padrão 'env'."
 			_hyp_prov_apply_preset "env"
@@ -978,7 +992,8 @@ _hyp_list_containers_rows() {
 					command -v jls > "/dev/null" 2>&1 && jls -j "${_name}" > "/dev/null" 2>&1 && _state="running"
 					_ip="-"
 					[ -f "${_d}/.lxc-ip" ] && _ip="$(cat "${_d}/.lxc-ip" 2> "/dev/null" || echo "-")"
-					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "linuxul" "${_state}" "${_ip}" "devuan-openrc"
+					local _ldistro="devuan-openrc"; grep -q "^ID=alpine" "/compat/linux-jails/${_name}/etc/os-release" 2> "/dev/null" && _ldistro="alpine-openrc"
+					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "linuxul" "${_state}" "${_ip}" "${_ldistro}"
 				done
 			fi
 			;;

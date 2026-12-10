@@ -76,7 +76,14 @@
 				["--env", "Instala Shell + Profile + Setup clonado (padrão)"],
 				["--server", "Perfil env + setup.sh server"],
 				["--dev", "Perfil env + setup.sh base e dev-host"],
-				["--contest", "Perfil SBC/ICPC (Shell + GCC/Clang + Python + Vim cru)"],
+				[
+					"--icpc",
+					"Preset oficial SBC/ICPC: Shell + C/C++/Java/Python/PyPy/Kotlin + Vim cru"
+				],
+				[
+					"--contest",
+					"Preset Contest poliglota: SBC/ICPC + Rust/Go/Haskell/Node/TS/Lua"
+				],
 				["--setup", "Executa perfil específico do Setup"],
 				["--with", "Composição livre de camadas"],
 				["--vault", "Inclui Vault privado (opt-in)"],
@@ -89,7 +96,8 @@
 				["--dry-run", "Simula sem criar VM"],
 				["--all", "Inclui todos os tipos de VM (com ps/list)"],
 				["--help", "Exibe ajuda do comando"],
-				["-h", "Atalho para --help"]
+				["-h", "Atalho para --help"],
+				["--distro", "Distro Linux do guest (lx: debian|rocky; lxc: devuan|alpine)"]
 			]
 		},
 		"vms_overview": {
@@ -145,7 +153,14 @@
 				["--env", "Instala Shell + Profile + Setup clonado (padrão)"],
 				["--server", "Perfil env + setup.sh server"],
 				["--dev", "Perfil env + setup.sh base e dev-host"],
-				["--contest", "Perfil SBC/ICPC (Shell + GCC/Clang + Python + Vim cru)"],
+				[
+					"--icpc",
+					"Preset oficial SBC/ICPC: Shell + C/C++/Java/Python/PyPy/Kotlin + Vim cru"
+				],
+				[
+					"--contest",
+					"Preset Contest poliglota: SBC/ICPC + Rust/Go/Haskell/Node/TS/Lua"
+				],
 				["--setup", "Executa perfil específico do Setup"],
 				["--with", "Composição livre de camadas"],
 				["--vault", "Inclui Vault privado (opt-in)"],
@@ -155,7 +170,8 @@
 				["--no-share", "Desabilita compartilhamento do host"],
 				["--force", "Força remoção sem confirmação (com destroy)"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--distro", "Distro Linux do guest (lx: debian|rocky; lxc: devuan|alpine)"]
 			]
 		},
 		"archive_maker": {

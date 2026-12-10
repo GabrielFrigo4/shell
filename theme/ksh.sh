@@ -19,6 +19,11 @@ if [ -z "${_THEME_HOST:-}" ]; then
 fi
 
 _ksh_prompt() {
+	local _shell_name="ksh"
+	local _THEME_NO_BRACKETS=0
+	case "${0#-}" in
+		sh|*/sh) _shell_name="sh"; _THEME_NO_BRACKETS=1 ;;
+	esac
 	_setup_colors
 
 	local _pwd="${PWD:-$(command pwd)}"
@@ -31,7 +36,6 @@ _ksh_prompt() {
 		[ -z "${_pwd}" ] && _pwd="/"
 	fi
 
-	local _shell_name="ksh"
 	local _subsystem="${PROMPT_SHELL_SUBSYSTEM:-}"
 	local _branch _is_dirty
 	_git_branch

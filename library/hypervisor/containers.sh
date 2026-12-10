@@ -525,11 +525,61 @@ _hyp_lxc_freebsd_linuxulator() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
+			local _lxc_distro="${_hyp_prov_distro:-devuan}"
+			if [ "${_lxc_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
+				_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
+			fi
 			local _target="${_hyp_pos_1:-${_ct_name}}"
-			local _suite="${_hyp_pos_2:-$(_hyp_lxc_devuan_suite)}"
 			_jroot="/compat/linux-jails/${_target}"
+			if [ "${_lxc_distro}" = "alpine" ]; then
+				_hyp_prov_prompt "${_target} (lxc/alpine-openrc)"
+				_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Alpine + OpenRC out-of-the-box)..."
+				_hyp_lxc_ensure_kmods
+				_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
+				_as_root service linux start > "/dev/null" 2>&1 || true
+				if [ -d "${_jroot}" ] && [ ! -f "${_jroot}/.lxc-ip" ]; then
+					_hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"
+					_as_root rm -rf "${_jroot}"
+				fi
+				_as_root mkdir -p "${_jroot}"
+				local _alp_arch="x86_64"
+				case "$(uname -m)" in arm64|aarch64) _alp_arch="aarch64" ;; esac
+				local _alp_base="https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/${_alp_arch}"
+				local _alp_tgz="$(curl -fsSL "${_alp_base}/" 2> "/dev/null" | grep -oE "alpine-minirootfs-[0-9.]+-${_alp_arch}\.tar\.gz" | sort -V | tail -n 1 || true)"
+				[ -n "${_alp_tgz}" ] || { _ui_err "Não foi possível resolver alpine-minirootfs em ${_alp_base}."; return 1; }
+				local _alp_tmp="$(mktemp -d)"
+				curl -fsSL "${_alp_base}/${_alp_tgz}" -o "${_alp_tmp}/${_alp_tgz}" || { rm -rf "${_alp_tmp}"; return 1; }
+				curl -fsSL "${_alp_base}/${_alp_tgz}.sha256" -o "${_alp_tmp}/${_alp_tgz}.sha256" || { rm -rf "${_alp_tmp}"; return 1; }
+				local _alp_exp="$(awk '{print $1}' "${_alp_tmp}/${_alp_tgz}.sha256")"
+				local _alp_got="$(sha256 -q "${_alp_tmp}/${_alp_tgz}" 2> "/dev/null" || sha256sum "${_alp_tmp}/${_alp_tgz}" | awk '{print $1}')"
+				if [ "${_alp_exp}" != "${_alp_got}" ]; then rm -rf "${_alp_tmp}"; _ui_err "Checksum SHA256 inválido para ${_alp_tgz}."; return 1; fi
+				_as_root tar -xzf "${_alp_tmp}/${_alp_tgz}" -C "${_jroot}" || { rm -rf "${_alp_tmp}"; return 1; }
+				rm -rf "${_alp_tmp}"
+				_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
+				if [ ! -s "${_jroot}/etc/resolv.conf" ] || grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
+					printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' | _as_root tee "${_jroot}/etc/resolv.conf" > "/dev/null"
+				fi
+				local _lxc_ip="host"
+				if ifconfig bastille0 > "/dev/null" 2>&1; then _lxc_ip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target}")}"; fi
+				printf '%s\n' "${_lxc_ip}" | _as_root tee "${_jroot}/.lxc-ip" > "/dev/null"
+				_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
+				_as_root chroot "${_jroot}" /sbin/apk add --no-cache openrc ca-certificates || true
+				grep -q '^rc_sys=' "${_jroot}/etc/rc.conf" 2> "/dev/null" || printf 'rc_sys="lxc"\nrc_provide="loopback net localmount"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
+				_hyp_lxc_openrc_harden_runlevels "${_jroot}"
+				_hyp_lxc_jail_start "${_target}" "${_jroot}" || return 1
+				_hyp_lxc_openrc_boot "linuxulator" "${_target}"
+				[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "linuxulator" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
+				if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
+					_ui_info "Modo virgin: Linux Jail '${_target}' (Alpine + OpenRC) criada sem alterações adicionais."
+				else
+					_hyp_container_apply "linuxulator" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" || return 1
+				fi
+				_ui_ok "Linux Jail '${_target}' (Alpine + OpenRC) pronta!"
+				return 0
+			fi
+			local _suite="${_hyp_pos_2:-$(_hyp_lxc_devuan_suite)}"
 			_hyp_prov_prompt "${_target} (lxc/devuan-openrc)"
 			_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Devuan ${_suite} + OpenRC out-of-the-box)..."
 			if ! command -v debootstrap > "/dev/null" 2>&1; then
