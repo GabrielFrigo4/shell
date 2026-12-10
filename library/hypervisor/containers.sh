@@ -64,7 +64,7 @@ _hyp_container_exists() {
 			_as_root bastille list -a 2> "/dev/null" | awk -v n="${_target}" '$1 == n || $2 == n { f=1 } END { exit !f }'
 			;;
 		linuxulator)
-			[ -d "/compat/linux-jails/${_target}/etc" ] || jls -j "${_target}" > "/dev/null" 2>&1
+			[ -f "/compat/linux-jails/${_target}/.lxc-ip" ] || jls -j "${_target}" > "/dev/null" 2>&1
 			;;
 		zone|lxzone)
 			zoneadm -z "${_target}" list > "/dev/null" 2>&1
@@ -74,6 +74,35 @@ _hyp_container_exists() {
 			;;
 		*) return 1 ;;
 	esac
+}
+
+_hyp_container_confirm_destroy() {
+	local _engine="$1" _cmd="$2" _label="$3" _default_target="$4"
+	shift 4
+	_hyp_destroy_target="${_default_target}"
+	local _force=0 _arg=""
+	for _arg in "$@"; do
+		case "${_arg}" in
+			-f|--force) _force=1 ;;
+			-*) ;;
+			*) _hyp_destroy_target="${_arg}" ;;
+		esac
+	done
+	if ! _hyp_container_exists "${_engine}" "${_hyp_destroy_target}"; then
+		_ui_warn "Container ${_label} ('${_hyp_destroy_target}') não existe neste host (nada a fazer)."
+		_ui_info "Execute '${_cmd} create' para criar este container."
+		return 2
+	fi
+	if [ "${_force}" -eq 0 ] && [ -t 0 ]; then
+		printf "Remover container %s '%s'? [s/N]: " "${_label}" "${_hyp_destroy_target}"
+		local _ans=""
+		read -r _ans || _ans="n"
+		case "${_ans}" in
+			s|S|y|Y) ;;
+			*) _ui_info "Cancelado."; return 2 ;;
+		esac
+	fi
+	return 0
 }
 
 _hyp_container_require_or_prompt() {
@@ -100,10 +129,7 @@ _hyp_container_require_or_prompt() {
 }
 
 _hyp_lxc_devuan_suite() {
-	local _s=""
-	_s="$(curl -sL --connect-timeout 8 "https://deb.devuan.org/merged/dists/stable/Release" 2> "/dev/null" | awk '/^Codename:/ { print $2; exit }' || true)"
-	printf '%s
-' "${_s:-daedalus}"
+	printf '%s\n' "${DEVUAN_SUITE:-daedalus}"
 }
 
 _hyp_lxc_linuxulator_mount_fs() {
@@ -351,19 +377,17 @@ freebsd-container() {
 			_hyp_container_apply "bastille" "${_target_jail}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
-			local _target_jail="${1:-${_jail_name}}"
-			if ! _hyp_container_exists "bastille" "${_target_jail}"; then
-				_ui_warn "Container FreeBSD Jail ('${_target_jail}') não existe neste host (nada a fazer)."
-				_ui_info "Execute 'fbc create' para criar este container."
-				return 0
-			fi
-			_ui_step "Removendo Jail FreeBSD '${_target_jail}'..."
+			local _hyp_destroy_target=""
+			_hyp_container_confirm_destroy "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" "$@" || return 0
+			local _target_jail="${_hyp_destroy_target}"
+			_ui_step "Removendo container FreeBSD Jail '${_target_jail}'..."
 			_as_root bastille stop "${_target_jail}" > "/dev/null" 2>&1 || true
 			_as_root bastille destroy -ayf "${_target_jail}" 2> "/dev/null" || _as_root bastille destroy -y "${_target_jail}"
 			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/bastille-${_target_jail}.share" 2> "/dev/null" || true
 			if [ -n "${FREEBSD_JAIL_IP:-}" ] && [ -f "${HOME}/.ssh/known_hosts" ] && command -v ssh-keygen > "/dev/null" 2>&1; then
 				ssh-keygen -R "${FREEBSD_JAIL_IP}" > "/dev/null" 2>&1 || true
 			fi
+			_ui_ok "Container FreeBSD Jail '${_target_jail}' removido sem vestígios!"
 			;;
 		--start|-s|start|up) _ui_step "Iniciando Jail FreeBSD (${_jail_name})..."; _as_root bastille start "${_jail_name}" ;;
 		--stop|--close|-c|-k|stop|down|poweroff) _ui_step "Parando Jail FreeBSD (${_jail_name})..."; _as_root bastille stop "${_jail_name}" ;;
@@ -461,6 +485,11 @@ _hyp_lxc_freebsd_linuxulator() {
 			_as_root kldload linux64 > "/dev/null" 2>&1 || true
 			_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
 			_as_root service linux start > "/dev/null" 2>&1 || true
+			if [ -d "${_jroot}" ] && [ ! -f "${_jroot}/.lxc-ip" ]; then
+				_ui_sub "Limpando tentativa anterior incompleta em '${_jroot}'..."
+				_hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"
+				_as_root rm -rf "${_jroot}"
+			fi
 			_as_root mkdir -p "${_jroot}"
 			local _db_script="" _db_cand=""
 			for _db_cand in 				"/usr/local/share/debootstrap/scripts/${_suite}" 				"/usr/local/share/debootstrap/scripts/sid" 				"/usr/local/share/debootstrap/scripts/bookworm" 				"/usr/local/share/debootstrap/scripts/gutsy" 				"/usr/share/debootstrap/scripts/${_suite}" 				"/usr/share/debootstrap/scripts/sid"; do
@@ -477,7 +506,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				fi
 			done
 			[ -n "${_devuan_mirror}" ] || _devuan_mirror="http://deb.devuan.org/merged"
-			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg --exclude=systemd,systemd-sysv "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script} || return 1
+			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg --exclude=systemd,systemd-sysv,sysvinit-core,sysv-rc,bootlogd "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script} || return 1
 			_as_root mkdir -p "${_jroot}/etc/apt/preferences.d"
 			_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
 			if grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
@@ -512,20 +541,17 @@ _hyp_lxc_freebsd_linuxulator() {
 			_hyp_container_apply "linuxulator" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
-			local _target="${1:-${_ct_name}}"
+			local _hyp_destroy_target=""
+			_hyp_container_confirm_destroy "linuxulator" "lxc" "Linux Jail" "${_ct_name}" "$@" || return 0
+			local _target="${_hyp_destroy_target}"
 			_jroot="/compat/linux-jails/${_target}"
-			if ! _hyp_container_exists "linuxulator" "${_target}"; then
-				_ui_warn "Container Linux Jail ('${_target}') não existe neste host (nada a fazer)."
-				_ui_info "Execute 'lxc create' para criar este container."
-				return 0
-			fi
-			_ui_step "Removendo Linux Jail '${_target}'..."
+			_ui_step "Removendo container Linux Jail '${_target}'..."
 			_hyp_lxc_openrc_stop "linuxulator" "${_target}"
 			_as_root jail -r "${_target}" 2> "/dev/null" || true
 			_hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"
 			_as_root rm -rf "${_jroot}"
 			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/linuxulator-${_target}.share" 2> "/dev/null" || true
-			_ui_ok "Linux Jail '${_target}' removida!"
+			_ui_ok "Container Linux Jail '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
@@ -635,10 +661,13 @@ _hyp_lxc_illumos_lxzone() {
 			_hyp_container_apply "lxzone" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
-			local _target="${1:-${_ct_name}}"
-			_ui_step "Removendo LX Zone '${_target}'..."
+			local _hyp_destroy_target=""
+			_hyp_container_confirm_destroy "lxzone" "lxc" "LX Zone" "${_ct_name}" "$@" || return 0
+			local _target="${_hyp_destroy_target}"
+			_ui_step "Removendo container LX Zone '${_target}'..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
 			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/lxzone-${_target}.share" 2> "/dev/null" || true
+			_ui_ok "Container LX Zone '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up) _hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (Devuan+OpenRC)" "${_ct_name}" || return 1; _as_root zoneadm -z "${_ct_name}" boot && _hyp_lxc_openrc_boot "lxzone" "${_ct_name}" ;;
 		--stop|--close|-c|-k|stop|down|poweroff) _hyp_lxc_openrc_stop "lxzone" "${_ct_name}"; _as_root zoneadm -z "${_ct_name}" shutdown || _as_root zoneadm -z "${_ct_name}" halt ;;
@@ -755,15 +784,18 @@ linux-container() {
 			_hyp_container_apply "incus" "${_target_ct}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
-			local _target_ct="${1:-${_container_name}}"
+			local _hyp_destroy_target=""
+			_hyp_container_confirm_destroy "incus" "lxc" "Linux Incus" "${_container_name}" "$@" || return 0
+			local _target_ct="${_hyp_destroy_target}"
 			local _ct_ip=""
 			_ct_ip="$(incus list "${_target_ct}" -c 4 --format csv 2> "/dev/null" | awk '{print $1; exit}' || true)"
-			_ui_step "Removendo container Incus '${_target_ct}'..."
+			_ui_step "Removendo container Linux Incus '${_target_ct}'..."
 			incus delete --force "${_target_ct}"
 			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/incus-${_target_ct}.share" 2> "/dev/null" || true
 			if [ -n "${_ct_ip}" ] && [ -f "${HOME}/.ssh/known_hosts" ] && command -v ssh-keygen > "/dev/null" 2>&1; then
 				ssh-keygen -R "${_ct_ip}" > "/dev/null" 2>&1 || true
 			fi
+			_ui_ok "Container Linux Incus '${_target_ct}' removido sem vestígios!"
 			;;
 		--start|-s|start|up) _ui_step "Iniciando container Linux Incus (${_container_name})..."; incus start "${_container_name}" ;;
 		--stop|--close|-c|-k|stop|down|poweroff) _ui_step "Parando container Linux Incus (${_container_name})..."; incus stop "${_container_name}" ;;
@@ -906,10 +938,13 @@ illumos-container() {
 			_hyp_container_apply "zone" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
 		destroy|rm|delete)
-			local _target="${1:-${_zone_name}}"
-			_ui_step "Removendo illumos Zone '${_target}'..."
+			local _hyp_destroy_target=""
+			_hyp_container_confirm_destroy "zone" "ilc" "illumos Zone" "${_zone_name}" "$@" || return 0
+			local _target="${_hyp_destroy_target}"
+			_ui_step "Removendo container illumos Zone '${_target}'..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
 			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/zone-${_target}.share" 2> "/dev/null" || true
+			_ui_ok "Container illumos Zone '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up) _ui_step "Iniciando Zone (${_zone_name})..."; _as_root zoneadm -z "${_zone_name}" boot ;;
 		--stop|--close|-c|-k|stop|down|poweroff) _ui_step "Parando Zone (${_zone_name})..."; _as_root zoneadm -z "${_zone_name}" shutdown || _as_root zoneadm -z "${_zone_name}" halt ;;
