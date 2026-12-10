@@ -343,7 +343,7 @@ freebsd-container() {
 				  [cmd...]                               Sem args abre console; com args executa
 
 				Perfis e Compartilhamento (opt-in em containers):
-				  --virgin | --shell | --env (padrão) | --server | --dev
+				  --virgin | --shell | --env (padrão) | --server | --dev | --contest
 				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				  --share [dir] (nullfs RW) | --share-ro [dir] (nullfs RO) | --no-share
 				EOF
@@ -755,7 +755,7 @@ linux-container() {
 				  [cmd...]                         Sem args abre shell; com args executa
 
 				Perfis e Compartilhamento (opt-in em containers):
-				  --virgin | --shell | --env (padrão) | --server | --dev
+				  --virgin | --shell | --env (padrão) | --server | --dev | --contest
 				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				  --share [dir] (RW) | --share-ro [dir] (RO) | --no-share
 				EOF
@@ -916,7 +916,7 @@ illumos-container() {
 				  [cmd...]                        Sem args abre login; com args executa
 
 				Perfis e Compartilhamento (opt-in em containers):
-				  --virgin | --shell | --env (padrão) | --server | --dev
+				  --virgin | --shell | --env (padrão) | --server | --dev | --contest
 				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				  --share [dir] (lofs RW) | --share-ro [dir] (lofs RO) | --no-share
 				EOF

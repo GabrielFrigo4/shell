@@ -546,9 +546,9 @@ _hyp_prov_reset() {
 
 _hyp_prov_valid_setup() {
 	case "${1:-}" in
-		base|server|dev-host|desktop|dev) return 0 ;;
+		base|server|dev-host|desktop|dev|contest) return 0 ;;
 		*)
-			_ui_err "Perfil de setup inválido: '${1:-}' (use base, server, dev-host, desktop ou dev)."
+			_ui_err "Perfil de setup inválido: '${1:-}' (use base, server, dev-host, desktop, dev ou contest)."
 			return 1
 			;;
 	esac
@@ -591,8 +591,15 @@ _hyp_prov_apply_preset() {
 			_hyp_prov_setup_clone=1
 			_hyp_prov_setup_run="dev"
 			;;
+		contest)
+			_hyp_prov_preset="contest"
+			_hyp_prov_shell=1
+			_hyp_prov_profile=0
+			_hyp_prov_setup_clone=1
+			_hyp_prov_setup_run="contest"
+			;;
 		*)
-			_ui_err "Perfil de provisionamento inválido: '${1:-}' (use virgin, shell, env, server ou dev)."
+			_ui_err "Perfil de provisionamento inválido: '${1:-}' (use virgin, shell, env, server, dev ou contest)."
 			return 1
 			;;
 	esac
@@ -669,6 +676,7 @@ _hyp_prov_parse_args() {
 			--env)                          _hyp_prov_apply_preset "env" || return 1; _hyp_prov_explicit=1; shift ;;
 			--server)                       _hyp_prov_apply_preset "server" || return 1; _hyp_prov_explicit=1; shift ;;
 			--dev)                          _hyp_prov_apply_preset "dev" || return 1; _hyp_prov_explicit=1; shift ;;
+			--contest)                      _hyp_prov_apply_preset "contest" || return 1; _hyp_prov_explicit=1; shift ;;
 			--preset|--mode)
 				[ "$#" -ge 2 ] || { _ui_err "Faltou valor para $1"; return 1; }
 				_hyp_prov_apply_preset "$2" || return 1
@@ -744,7 +752,7 @@ _hyp_prov_prompt() {
 		return 0
 	fi
 	local _pchoice="" _vchoice=""
-	printf 'Perfil (%s) [1:virgin 2:shell 3:env(padrão) 4:server 5:dev]: ' "${1:-container}"
+	printf 'Perfil (%s) [1:virgin 2:shell 3:env(padrão) 4:server 5:dev 6:contest]: ' "${1:-container}"
 	read -r _pchoice || _pchoice="3"
 	case "${_pchoice}" in
 		""|3|env)           _hyp_prov_apply_preset "env" ;;
@@ -752,6 +760,7 @@ _hyp_prov_prompt() {
 		2|shell)            _hyp_prov_apply_preset "shell" ;;
 		4|server)           _hyp_prov_apply_preset "server" ;;
 		5|dev)              _hyp_prov_apply_preset "dev" ;;
+		6|contest)          _hyp_prov_apply_preset "contest" ;;
 		*)
 			_ui_warn "Opção '${_pchoice}' inválida; usando padrão 'env'."
 			_hyp_prov_apply_preset "env"
