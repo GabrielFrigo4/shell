@@ -160,33 +160,39 @@ _hyp_lxc_debian_stable_image() {
 _hyp_lxc_linuxulator_mount_fs() {
 	local _target="$1" _jroot="$2"
 	_as_root mkdir -p "${_jroot}/dev" "${_jroot}/proc" "${_jroot}/sys" "${_jroot}/dev/fd" "${_jroot}/dev/shm" "${_jroot}/run" 2> "/dev/null" || true
-	_as_root mount -t devfs devfs "${_jroot}/dev" 2> "/dev/null" || true
-	_as_root mount -t linprocfs linprocfs "${_jroot}/proc" 2> "/dev/null" || true
-	_as_root mount -t linsysfs linsysfs "${_jroot}/sys" 2> "/dev/null" || true
-	_as_root mount -t fdescfs fdescfs "${_jroot}/dev/fd" 2> "/dev/null" || true
-	_as_root mount -t tmpfs tmpfs "${_jroot}/dev/shm" 2> "/dev/null" || true
-	_as_root mount -t tmpfs tmpfs "${_jroot}/run" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/dev " || _as_root mount -t devfs devfs "${_jroot}/dev" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/proc " || _as_root mount -t linprocfs linprocfs "${_jroot}/proc" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/sys " || _as_root mount -t linsysfs linsysfs "${_jroot}/sys" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/dev/fd " || _as_root mount -t fdescfs fdescfs "${_jroot}/dev/fd" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/dev/shm " || _as_root mount -t tmpfs tmpfs "${_jroot}/dev/shm" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/run " || _as_root mount -t tmpfs tmpfs "${_jroot}/run" 2> "/dev/null" || true
 	local _meta="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/linuxulator-${_target}.share"
 	if [ -r "${_meta}" ]; then
 		local _sdir=""
 		_sdir="$(head -n 1 "${_meta}" 2> "/dev/null" || true)"
 		if [ -n "${_sdir}" ] && [ -d "${_sdir}" ]; then
 			_as_root mkdir -p "${_jroot}${_sdir}" 2> "/dev/null" || true
-			_as_root mount_nullfs "${_sdir}" "${_jroot}${_sdir}" 2> "/dev/null" || true
+			mount | grep -q " on ${_jroot}${_sdir} " || _as_root mount_nullfs "${_sdir}" "${_jroot}${_sdir}" 2> "/dev/null" || true
 		fi
 	fi
 }
 
 _hyp_lxc_linuxulator_umount_fs() {
-	local _target="$1" _jroot="$2"
+	local _target="$1" _jroot="$2" _try=0 _mp="" _mps=""
 	local _meta="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/linuxulator-${_target}.share"
 	if [ -r "${_meta}" ]; then
 		local _sdir=""
 		_sdir="$(head -n 1 "${_meta}" 2> "/dev/null" || true)"
 		[ -n "${_sdir}" ] && _as_root umount -f "${_jroot}${_sdir}" 2> "/dev/null" || true
 	fi
-	for _mp in "${_jroot}/run" "${_jroot}/dev/shm" "${_jroot}/dev/fd" "${_jroot}/sys" "${_jroot}/proc" "${_jroot}/dev"; do
-		_as_root umount -f "${_mp}" 2> "/dev/null" || true
+	while [ "${_try}" -lt 4 ]; do
+		_mps="$(mount 2> "/dev/null" | awk -v p="${_jroot}/" '$3 ~ ("^" p) { print $3 }' | sort -r || true)"
+		[ -n "${_mps}" ] || break
+		for _mp in ${_mps}; do
+			_as_root umount -f "${_mp}" 2> "/dev/null" || true
+		done
+		_try=$(( _try + 1 ))
+		sleep 0.3
 	done
 }
 
@@ -575,6 +581,10 @@ _hyp_lxc_freebsd_linuxulator() {
 			_hyp_lxc_openrc_stop "linuxulator" "${_target}"
 			_as_root jail -r "${_target}" 2> "/dev/null" || true
 			_hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"
+			if mount 2> "/dev/null" | grep -q " on ${_jroot}/"; then
+				_ui_err "Ainda há pontos de montagem ativos sob '${_jroot}'; abortando rm -rf por segurança."
+				return 1
+			fi
 			_as_root rm -rf "${_jroot}"
 			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/linuxulator-${_target}.share" 2> "/dev/null" || true
 			_ui_ok "Container Linux Jail '${_target}' removido sem vestígios!"
