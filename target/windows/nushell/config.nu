@@ -26,6 +26,24 @@ $env.config.completions.external.completer = {|place|
 		})
 		if ($items | is-not-empty) { return $items }
 	}
+	let spec_path = if ($env.SHELL_REPO_DIR? | is-not-empty) {
+		[$env.SHELL_REPO_DIR, ".scripts", "completions-spec.json"] | path join
+	} else {
+		[$nu.home-path, ".local", "share", "shell", ".scripts", "completions-spec.json"] | path join
+	}
+	if ($spec_path | path exists) {
+		let spec = (try { open $spec_path } catch { null })
+		if ($spec != null) {
+			let cur = if (($spans | length) > 1) { $spans | last } else { "" }
+			for grp in ($spec.groups | values) {
+				if ($cmd_name in $grp.commands) {
+					let subs = ($grp.subcommands? | default [] | each {|it| { value: ($it | get 0), description: ($it | get 1? | default ($it | get 0)) } })
+					let flgs = ($grp.flags? | default [] | each {|it| { value: ($it | get 0), description: ($it | get 1? | default ($it | get 0)) } })
+					return ($subs | append $flgs | where {|x| $x.value | str starts-with $cur })
+				}
+			}
+		}
+	}
 	null
 };
 
@@ -2873,6 +2891,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 
 def --wrapped linux [...args: string] { _win_vm_dispatch "lx" ...$args }
 def --wrapped lx [...args: string] { _win_vm_dispatch "lx" ...$args }
+def --wrapped virt [...args: string] { _win_vm_dispatch "lx" ...$args }
 def --wrapped freebsd [...args: string] { _win_vm_dispatch "fb" ...$args }
 def --wrapped fb [...args: string] { _win_vm_dispatch "fb" ...$args }
 def --wrapped openbsd [...args: string] { _win_vm_dispatch "ob" ...$args }

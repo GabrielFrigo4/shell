@@ -141,4 +141,7 @@ if ! shopt -oq posix; then
 		}
 		complete -D -F _load_bash_completion 2> "/dev/null" || true
 	fi
+	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -r "${SHELL_REPO_DIR}/completions/bash/universal-shell.bash" ]; then
+		. "${SHELL_REPO_DIR}/completions/bash/universal-shell.bash"
+	fi
 fi

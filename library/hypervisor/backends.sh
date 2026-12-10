@@ -41,7 +41,7 @@ _hyp_bhyve_dispatch() {
 	local _vm_user="$4"
 	local _vm_ip="$5"
 	local _action="${6:-}"
-	local _hyp_bhyve_sync_pwd=1
+	local _hyp_bhyve_sync_pwd=0
 	local _tool=""
 	[ "$#" -ge 6 ] && shift 6
 
@@ -89,7 +89,7 @@ _hyp_bhyve_dispatch() {
 			else
 				sudo vm start "${_vm_name}" > "/dev/null" 2>&1 || true
 			fi
-			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
+			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}" || return 1
 			if [ "$#" -gt 0 ]; then
 				_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "$@"
 			else
@@ -121,19 +121,19 @@ _hyp_bhyve_dispatch() {
 		ssh)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
 			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
+			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}" || return 1
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "$@"
 			;;
 		"")
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
 			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
+			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}" || return 1
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}"
 			;;
 		*)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
 			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
+			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}" || return 1
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "${_action}" "$@"
 			;;
 	esac
@@ -150,7 +150,7 @@ _hyp_kvm_dispatch() {
 	local _vm_ip="$5"
 	local _action="${6:-}"
 	local _target_ip="" _tool=""
-	local _hyp_bhyve_sync_pwd=1
+	local _hyp_bhyve_sync_pwd=0
 	[ "$#" -ge 6 ] && shift 6
 
 	case "${_action}" in
@@ -522,7 +522,7 @@ _hyp_illumos_bhyve_dispatch() {
 	local _vm_user="$4"
 	local _vm_ip="$5"
 	local _action="${6:-}"
-	local _hyp_bhyve_sync_pwd=1
+	local _hyp_bhyve_sync_pwd=0
 	local _tool=""
 	[ "$#" -ge 6 ] && shift 6
 

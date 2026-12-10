@@ -297,3 +297,15 @@ Diferente do paradigma tradicional onde um Display Manager pesado (GDM, SDDM, Li
 - **Detecção e Sobrescrita de Temas de Desktop:**
     - O despachante inspeciona `$XDG_CURRENT_DESKTOP` e a hierarquia de ambientes instalados (GNOME > KDE > Cinnamon > MATE > XFCE > Adwaita).
     - Flags explícitas (`-g`, `-k`, `-x`, `-m`, `-c`) permitem forçar temas GTK, estilos Qt e cursores específicos para a aplicação em tempo de execução.
+
+## 🎯 Pipeline Universal de Autocompletion (`completions/`)
+
+Todos os comandos, aliases e funções do ecossistema (`Shell`, `Setup`, `Profile`, `Vault` e `Editor`) compartilham uma fonte única de verdade em `.scripts/completions-spec.json`. O gerador determinístico `.scripts/gen-completions.py` (`make completions` / `make completions-check`) compila definições nativas para 7 ambientes sem duplicação manual:
+
+- **Zsh:** `completions/zsh/_universal-shell` (carregado após `_lazy_compinit` em `target/common/zsh/zsh.sh`).
+- **Bash:** `completions/bash/universal-shell.bash` (carregado em `target/common/bash/bash.sh`).
+- **Fish:** `completions/fish/universal-shell.fish` (carregado em `target/common/fish/config.fish`).
+- **PowerShell:** `completions/pwsh/universal-shell.ps1` (`Register-ArgumentCompleter`, carregado em `target/windows/powershell/profile.ps1`).
+- **Nushell:** `completions/nu/universal-shell.nu` e integração direta no `external.completer` de `target/windows/nushell/config.nu`.
+- **CMD / Clink:** `completions/cmd/universal-shell.lua` (`clink.argmatcher`, carregado em `target/windows/cmd/profile.lua`).
+- **Emacs Aweshell / Eshell:** `completions/emacs/aweshell-completions.el` (sincronizado em `Editor/Emacs/usr/local/aweshell/aweshell-completions.el` via `pcomplete`).

@@ -132,6 +132,13 @@ _rp_detect_backend() {
 ### --------------------------------
 ### BACKEND OPERATIONS
 ### --------------------------------
+_rp_valid_slot() {
+	case "${1:-}" in
+		""|-*|*[!a-zA-Z0-9._-]*) return 1 ;;
+		*) return 0 ;;
+	esac
+}
+
 _rp_prune_slot() {
 	local _backend="$1" _slot="$2" _keep="${3:-}" _name="" _active="" _rest="" _tab="" _root_ds="" _bdir="" _id="" _desc=""
 	_tab="$(printf '\t')"
@@ -139,7 +146,10 @@ _rp_prune_slot() {
 		zfs-bectl)
 			_rp_elev bectl list -H 2> "/dev/null" | while IFS="${_tab}" read -r _name _active _rest; do
 				case "${_name}" in
-					"env-auto-${_slot}-"*)
+					env-auto-*)
+						if [ "${_slot}" != "*" ]; then
+							case "${_name}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac
+						fi
 						[ -n "${_keep}" ] && [ "${_name}" = "${_keep}" ] && continue
 						case "${_active}" in
 							*N*|*R*) _ui_warn "BE anterior '${_name}' (${_active}) está ativo/bootado e foi preservado." ;;
@@ -152,7 +162,10 @@ _rp_prune_slot() {
 		zfs-beadm)
 			_rp_elev beadm list -H 2> "/dev/null" | while IFS=';' read -r _name _rest _active _rest; do
 				case "${_name}" in
-					"env-auto-${_slot}-"*)
+					env-auto-*)
+						if [ "${_slot}" != "*" ]; then
+							case "${_name}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac
+						fi
 						[ -n "${_keep}" ] && [ "${_name}" = "${_keep}" ] && continue
 						case "${_active}" in
 							*N*|*R*) _ui_warn "BE anterior '${_name}' (${_active}) está ativo/bootado e foi preservado." ;;
@@ -167,7 +180,10 @@ _rp_prune_slot() {
 			[ -n "${_root_ds}" ] || return 0
 			_rp_elev zfs list -H -t snapshot -o name "${_root_ds}" 2> "/dev/null" | while IFS= read -r _name; do
 				case "${_name}" in
-					"${_root_ds}@env-auto-${_slot}-"*)
+					"${_root_ds}@env-auto-"*)
+						if [ "${_slot}" != "*" ]; then
+							case "${_name}" in "${_root_ds}@env-auto-${_slot}-"*) ;; *) continue ;; esac
+						fi
 						[ -n "${_keep}" ] && [ "${_name}" = "${_root_ds}@${_keep}" ] && continue
 						_rp_elev zfs destroy "${_name}" > "/dev/null" 2>&1 || true
 						;;
@@ -177,7 +193,10 @@ _rp_prune_slot() {
 		btrfs-snapper)
 			_rp_elev snapper -c root --csvout list --columns number,description 2> "/dev/null" | while IFS=',' read -r _id _desc; do
 				case "${_desc}" in
-					"env-auto-${_slot}-"*)
+					env-auto-*)
+						if [ "${_slot}" != "*" ]; then
+							case "${_desc}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac
+						fi
 						[ -n "${_keep}" ] && [ "${_desc}" = "${_keep}" ] && continue
 						_rp_elev snapper -c root delete "${_id}" > "/dev/null" 2>&1 || true
 						;;
@@ -187,7 +206,8 @@ _rp_prune_slot() {
 		btrfs-subvol)
 			_bdir="${RESTORE_BTRFS_DIR:-/.snapshots}"
 			[ -d "${_bdir}" ] || return 0
-			for _name in "${_bdir}/env-auto-${_slot}-"*; do
+			if [ "${_slot}" = "*" ]; then _pat="${_bdir}/env-auto-*"; else _pat="${_bdir}/env-auto-${_slot}-*"; fi
+			for _name in ${_pat}; do
 				[ -e "${_name}" ] || continue
 				[ -n "${_keep}" ] && [ "${_name}" = "${_bdir}/${_keep}" ] && continue
 				_rp_elev btrfs subvolume delete "${_name}" > "/dev/null" 2>&1 || true
@@ -325,7 +345,7 @@ restore-point() {
 	case "${_cmd}" in
 		-h|--help|help)
 			cat <<- 'EOF'
-			Uso: restore-point [system|agent|status|restore <alvo>|clean|backend]
+			Uso: restore-point [slot|status|restore <alvo>|clean [slot|--all]|backend]
 			Aliases: rp, checkpoint, be-save, zfs-checkpoint
 
 			Interface unificada de pontos de restauração nativos por SO/FS (1-para-1):
@@ -335,9 +355,10 @@ restore-point() {
 			Comandos:
 			  system             Cria checkpoint no slot de atualizações do sistema
 			  agent              Cria checkpoint no slot de Setup/agente IA (padrão)
+			  <nome> / save <n>  Cria checkpoint em slot livre customizado (ex.: devtest)
 			  status, list       Mostra o backend detectado e lista pontos existentes
 			  restore, activate  Restaura ou ativa um ponto específico (<alvo>)
-			  clean [slot]       Remove checkpoints automáticos antigos (preserva ativos)
+			  clean [slot|--all] Remove checkpoints inativos (sem args: system e agent)
 			  backend            Imprime o backend nativo detectado (ou 'none')
 			EOF
 			return 0
@@ -372,8 +393,11 @@ restore-point() {
 			[ "$#" -ge 1 ] && shift 1
 			if [ -n "${1:-}" ]; then
 				case "$1" in
-					system|agent) _rp_prune_slot "${_backend}" "$1" "" ;;
-					*) _ui_err "Slot inválido '$1' (use system ou agent)."; return 1 ;;
+					--all|-a) _rp_prune_slot "${_backend}" "*" "" ;;
+					*)
+						_rp_valid_slot "$1" || { _ui_err "Slot inválido '$1' (use [a-zA-Z0-9._-]+ ou --all)."; return 1; }
+						_rp_prune_slot "${_backend}" "$1" ""
+						;;
 				esac
 			else
 				_rp_prune_slot "${_backend}" "system" ""
@@ -388,10 +412,7 @@ restore-point() {
 			;;
 	esac
 
-	case "${_cmd}" in
-		system|agent) ;;
-		*) _ui_err "Slot inválido '${_cmd}' (use system ou agent)."; return 1 ;;
-	esac
+	_rp_valid_slot "${_cmd}" || { _ui_err "Slot inválido '${_cmd}' (use apenas letras, números, '.', '_' ou '-')."; return 1; }
 
 	_backend="$(_rp_detect_backend || true)"
 	[ -n "${_backend}" ] || return 0

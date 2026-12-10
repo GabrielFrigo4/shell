@@ -211,7 +211,7 @@ _hyp_ssh_connect() {
 	[ "${_host_os_name}" = "unknown" ] && _host_os_name="$(uname -s 2> "/dev/null" || echo "unix")"
 
 	local _tty_env="export HOST_OS=\"${_host_os_name}\"; "
-	local _ssh_opts="-p ${_ssh_port} -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
+	local _ssh_opts="-x -p ${_ssh_port} -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
 	local _is_raw=0
 	case "${RAW_TTY:-}${LC_RAW_TTY:-}${UNIVERSAL_RAW_TTY:-}" in
 		*1*|*true*|*yes*) _is_raw=1 ;;
@@ -223,17 +223,16 @@ _hyp_ssh_connect() {
 		_ssh_opts="${_ssh_opts} -o SendEnv=LC_RAW_TTY -o SetEnv=LC_RAW_TTY=1"
 	fi
 
-	local _skip_pwd=0
+	local _want_pwd="${_hyp_bhyve_sync_pwd:-0}"
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
-			-|--login) _skip_pwd=1; [ "$#" -ge 1 ] && shift 1 ;;
+			--pwd|-C) _want_pwd=1; [ "$#" -ge 1 ] && shift 1 ;;
+			-|--login) _want_pwd=0; [ "$#" -ge 1 ] && shift 1 ;;
 		esac
 	fi
 
 	local _cd_prefix=""
-	if [ "${_skip_pwd}" -eq 1 ]; then
-		_cd_prefix="cd ~ 2> \"/dev/null\" || true; "
-	elif [ "${_hyp_bhyve_sync_pwd:-0}" = "1" ]; then
+	if [ "${_want_pwd}" = "1" ]; then
 		_cd_prefix="$(_hyp_bhyve_cd_prefix)"
 	fi
 
@@ -260,11 +259,9 @@ _hyp_bhyve_ensure_up() {
 
 	if command -v nc > "/dev/null" 2>&1; then
 		if nc -z -w 1 "${_vm_ip}" 22 > "/dev/null" 2>&1; then
-			_probe="$(ssh -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_vm_user}@${_vm_ip}" true 2>&1 || true)"
-			case "${_probe}" in
-				*nologin*|*"booting up"*) ;;
-				*) return 0 ;;
-			esac
+			if ssh -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_vm_user}@${_vm_ip}" true > "/dev/null" 2>&1; then
+				return 0
+			fi
 		fi
 	fi
 
@@ -290,19 +287,19 @@ _hyp_bhyve_ensure_up() {
 	fi
 
 	_wait_count=0
-	while [ "${_wait_count}" -lt 30 ]; do
+	while [ "${_wait_count}" -lt 60 ]; do
 		if command -v nc > "/dev/null" 2>&1; then
 			if nc -z -w 1 "${_vm_ip}" 22 > "/dev/null" 2>&1; then
-				_probe="$(ssh -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_vm_user}@${_vm_ip}" true 2>&1 || true)"
-				case "${_probe}" in
-					*nologin*|*"booting up"*) ;;
-					*) return 0 ;;
-				esac
+				if ssh -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_vm_user}@${_vm_ip}" true > "/dev/null" 2>&1; then
+					return 0
+				fi
 			fi
 		fi
 		sleep 1
 		_wait_count=$(( _wait_count + 1 ))
 	done
+	_ui_err "Timeout aguardando SSH em ${_vm_user}@${_vm_ip} (${_label})."
+	return 1
 }
 
 _hyp_kvm_ensure_up() {

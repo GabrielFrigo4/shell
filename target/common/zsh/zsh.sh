@@ -257,6 +257,9 @@ _lazy_compinit() {
 	if [ -f "${HOME}/.zcompdump" ] && { [ ! -f "${HOME}/.zcompdump.zwc" ] || [ "${HOME}/.zcompdump" -nt "${HOME}/.zcompdump.zwc" ]; }; then
 		(zcompile "${HOME}/.zcompdump" 2> "/dev/null" &)
 	fi
+	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -r "${SHELL_REPO_DIR}/completions/zsh/_universal-shell" ]; then
+		. "${SHELL_REPO_DIR}/completions/zsh/_universal-shell"
+	fi
 	zle _zsh_expand_or_complete
 }
 zle -N _lazy_compinit

@@ -1,0 +1,543 @@
+{
+	"version": 1,
+	"groups": {
+		"restore_point": {
+			"commands": ["restore-point", "rp", "checkpoint", "be-save", "zfs-checkpoint"],
+			"subcommands": [
+				["system", "Cria checkpoint no slot de atualizações do sistema"],
+				["agent", "Cria checkpoint no slot de Setup/agente IA (padrão)"],
+				["save", "Cria checkpoint em um slot nomeado"],
+				["status", "Mostra backend detectado e lista checkpoints"],
+				["list", "Lista pontos de restauração existentes"],
+				["restore", "Restaura ou ativa um ponto específico"],
+				["activate", "Ativa Boot Environment para o próximo reboot"],
+				["clean", "Remove checkpoints inativos (sem args: system e agent)"],
+				["backend", "Imprime o backend nativo detectado (ou none)"]
+			],
+			"flags": [
+				["--all", "Limpa todos os slots env-auto-* inativos (com clean)"],
+				["-a", "Atalho para --all"],
+				["--help", "Exibe ajuda do comando"],
+				["-h", "Atalho para --help"]
+			]
+		},
+		"vm_manager": {
+			"commands": [
+				"linux",
+				"lx",
+				"freebsd",
+				"fb",
+				"openbsd",
+				"ob",
+				"netbsd",
+				"nb",
+				"illumos",
+				"il",
+				"virt"
+			],
+			"subcommands": [
+				["create", "Baixa imagem oficial, cria VM e aplica perfil"],
+				["init", "Alias de create"],
+				["bootstrap", "Aplica perfil modular na VM existente"],
+				["destroy", "Remove a VM e seu disco"],
+				["start", "Inicia a VM sob demanda"],
+				["stop", "Desliga a VM"],
+				["restart", "Reinicia a VM"],
+				["status", "Exibe status detalhado do backend nativo"],
+				["ps", "Lista VMs em tabela padronizada"],
+				["list", "Lista VMs em tabela padronizada"],
+				["console", "Abre console serial direto da VM"],
+				["ip", "Exibe o IP resolvido da VM"],
+				["snapshot", "Cria snapshot/checkpoint da VM"],
+				["ssh", "Conecta via SSH ou executa comando remoto"]
+			],
+			"flags": [
+				["--pwd", "Sincroniza $PWD do host ao abrir a VM (opt-in)"],
+				["-C", "Atalho para --pwd"],
+				["--login", "Abre diretamente na $HOME da VM"],
+				["--start", "Inicia a VM sob demanda"],
+				["--stop", "Desliga a VM"],
+				["--restart", "Reinicia a VM"],
+				["--status", "Status do backend"],
+				["--list", "Lista VMs"],
+				["--console", "Abre console serial"],
+				["--name", "Define o nome da VM"],
+				["--ram", "Define memória RAM (ex.: 4G)"],
+				["--cpus", "Define número de vCPUs"],
+				["--disk", "Define tamanho do disco (ex.: 40G)"],
+				["--user", "Define usuário da VM"],
+				["--ip", "Define IP estático"],
+				["--version", "Define versão específica da imagem"],
+				["--fs", "Define filesystem da imagem (ufs ou zfs no fb)"],
+				["--no-verify", "Ignora verificação de checksum"],
+				["--virgin", "Sistema puro sem camadas extras"],
+				["--shell", "Instala apenas Zsh + Universal Shell"],
+				["--env", "Instala Shell + Profile + Setup clonado (padrão)"],
+				["--server", "Perfil env + setup.sh server"],
+				["--dev", "Perfil env + setup.sh base e dev-host"],
+				["--setup", "Executa perfil específico do Setup"],
+				["--with", "Composição livre de camadas"],
+				["--vault", "Inclui Vault privado (opt-in)"],
+				["--share", "Compartilha diretório do host em RW"],
+				["--share-ro", "Compartilha diretório do host em RO"],
+				["--no-share", "Desabilita compartilhamento do host"],
+				["--keep-image", "Mantém imagem base em cache"],
+				["--no-bootstrap", "Alias de --virgin"],
+				["--force", "Força remoção sem confirmação"],
+				["--dry-run", "Simula sem criar VM"],
+				["--all", "Inclui todos os tipos de VM (com ps/list)"],
+				["--help", "Exibe ajuda do comando"],
+				["-h", "Atalho para --help"]
+			]
+		},
+		"vms_overview": {
+			"commands": ["vms"],
+			"subcommands": [
+				["ps", "Lista VMs e containers do host"],
+				["--list", "Lista VMs e containers do host"]
+			],
+			"flags": [
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"container_manager": {
+			"commands": [
+				"freebsd-container",
+				"fbc",
+				"linux-container",
+				"lxc",
+				"illumos-container",
+				"ilc",
+				"container",
+				"cntr"
+			],
+			"subcommands": [
+				["create", "Cria e provisiona container (Devuan+OpenRC no lxc)"],
+				["init", "Alias de create"],
+				["bootstrap", "Aplica perfil modular no container"],
+				["destroy", "Remove o container"],
+				["start", "Inicia o container (e OpenRC no lxc)"],
+				["stop", "Para o container (com OpenRC shutdown no lxc)"],
+				["restart", "Reinicia o container"],
+				["status", "Exibe status nativo do container"],
+				["ps", "Lista containers em tabela padronizada"],
+				["list", "Lista containers em tabela padronizada"],
+				["console", "Abre console interativo do container"],
+				["ssh", "Conecta via SSH no container"]
+			],
+			"flags": [
+				["--pwd", "Sincroniza $PWD do host ao entrar (opt-in)"],
+				["-C", "Atalho para --pwd"],
+				["--start", "Inicia o container"],
+				["--stop", "Para o container"],
+				["--restart", "Reinicia o container"],
+				["--status", "Exibe status"],
+				["--list", "Lista containers"],
+				["--console", "Abre console"],
+				["--virgin", "Container puro sem camadas extras"],
+				["--shell", "Instala apenas Zsh + Universal Shell"],
+				["--env", "Instala Shell + Profile + Setup clonado (padrão)"],
+				["--server", "Perfil env + setup.sh server"],
+				["--dev", "Perfil env + setup.sh base e dev-host"],
+				["--setup", "Executa perfil específico do Setup"],
+				["--with", "Composição livre de camadas"],
+				["--vault", "Inclui Vault privado (opt-in)"],
+				["--no-bootstrap", "Alias de --virgin"],
+				["--share", "Anexa diretório do host em RW"],
+				["--share-ro", "Anexa diretório do host em RO"],
+				["--no-share", "Desabilita compartilhamento do host"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"archive_maker": {
+			"commands": [
+				"make-archive",
+				"mkar",
+				"mkzip",
+				"mktar",
+				"mktgz",
+				"mktxz",
+				"mktbz2",
+				"mktzst",
+				"mktlz4",
+				"mktbr",
+				"mktlz",
+				"mktlzma",
+				"mktlzo",
+				"mktZ"
+			],
+			"subcommands": [],
+			"flags": [
+				["-f", "Formato de saída (zip, tar, tgz, txz, tbz2, tzst)"],
+				["--format", "Formato de saída"],
+				["-o", "Caminho do arquivo de saída"],
+				["--output", "Caminho do arquivo de saída"],
+				["-p", "Perfil de filtragem (default, lean, code)"],
+				["--profile", "Perfil de filtragem (default, lean, code)"],
+				["-P", "Inclui repositórios privados gitignorados (ex.: Vault)"],
+				["--include-private", "Inclui repositórios privados gitignorados"],
+				["--ip", "Atalho para --include-private"],
+				["-S", "Tamanho máximo por arquivo (ex.: 20M)"],
+				["--max-size", "Tamanho máximo por arquivo"],
+				["-B", "Orçamento máximo total (ex.: 50M)"],
+				["--max-total", "Orçamento máximo total"],
+				["--fit", "Recorta automaticamente excedentes para caber no orçamento"],
+				["-x", "Padrão extra para excluir"],
+				["--exclude", "Padrão extra para excluir"],
+				["-i", "Padrão extra para incluir"],
+				["--include", "Padrão extra para incluir"],
+				["-a", "Inclui arquivos ignorados (sem .git)"],
+				["--all", "Inclui arquivos ignorados"],
+				["-n", "Simula listagem sem criar arquivo"],
+				["--dry-run", "Simula listagem sem criar arquivo"],
+				["-q", "Modo silencioso"],
+				["--quiet", "Modo silencioso"],
+				["-h", "Exibe ajuda"],
+				["--help", "Exibe ajuda"]
+			]
+		},
+		"userland": {
+			"commands": ["userland"],
+			"subcommands": [
+				["gnu", "Prioriza ferramentas GNU no PATH"],
+				["bsd", "Prioriza ferramentas BSD nativas no PATH"],
+				["default", "Restaura precedência padrão"],
+				["status", "Exibe modo de userland ativo"]
+			],
+			"flags": [
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"runtime": {
+			"commands": ["runtime"],
+			"subcommands": [
+				["auto", "Seleção automática de camada de execução"],
+				["native", "Execução nativa no host"],
+				["compat", "Camada de compatibilidade (Linuxulator)"],
+				["container", "Execução em container nativo"],
+				["vm", "Execução em VM gerenciada"],
+				["status", "Exibe modo SHELL_RUNTIME ativo"],
+				["exec", "Executa comando no modo ativo"]
+			],
+			"flags": [
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"runtime_exec": {
+			"commands": ["runtime-exec", "rt"],
+			"subcommands": [],
+			"flags": [
+				["-m", "Força modo (native, compat, container, vm, kvm, vz, wsl)"],
+				["--mode", "Força modo de execução"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"setup_ecosystem": {
+			"commands": [
+				"setup",
+				"update-setup",
+				"upstp",
+				"upsetup",
+				"Invoke-Setup",
+				"Update-Setup"
+			],
+			"subcommands": [
+				["base", "Pacotes essenciais e ferramentas base"],
+				["server", "Perfil servidor enxuto"],
+				["dev-host", "Stack completo de desenvolvimento"],
+				["desktop", "Ambiente gráfico e desktop"],
+				["virtualization", "Stack de virtualização e containers"]
+			],
+			"flags": [
+				["--dry-run", "Simula execução sem alterar sistema"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"vault_ecosystem": {
+			"commands": [
+				"vault",
+				"vlt",
+				"update-vault",
+				"upvt",
+				"Update-Vault",
+				"vault-status",
+				"vault-lock",
+				"vault-unlock",
+				"vault-perms",
+				"vault-keys",
+				"vault-ssh-config",
+				"vault-audit",
+				"vault-backup"
+			],
+			"subcommands": [
+				["status", "Status do git-crypt e chave mestra"],
+				["lock", "Tranca o cofre com segurança"],
+				["unlock", "Destranca o cofre usando vault.key"],
+				["perms", "Reaplica permissões estritas 0700/0600"],
+				["keys", "Carrega chaves SSH no ssh-agent"],
+				["ssh-config", "Atualiza ~/.ssh/config.d/vault.conf"],
+				["audit", "Executa auditoria de segurança do cofre"],
+				["backup", "Gera backup criptografado do cofre"]
+			],
+			"flags": [
+				["--force", "Força operação sem validação extra"],
+				["-f", "Atalho para --force"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"profile_ecosystem": {
+			"commands": [
+				"update-profile",
+				"uprc",
+				"upprofile",
+				"sync-profile",
+				"Update-Profile",
+				"sync-extensions",
+				"upext",
+				"update-extensions",
+				"Sync-Extensions"
+			],
+			"subcommands": [
+				["sync", "Sincroniza dotfiles, regras e extensões"],
+				["export", "Exporta lista atual de extensões"],
+				["import", "Instala extensões declaradas"]
+			],
+			"flags": [
+				["--dry-run", "Simula sincronização"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"system_updates": {
+			"commands": [
+				"update-all",
+				"upall",
+				"u",
+				"Update-All",
+				"update-system",
+				"upsys",
+				"Update-System",
+				"update-windows",
+				"upwin",
+				"Update-Windows",
+				"clean-system",
+				"cleansys",
+				"clearsys",
+				"sysclean",
+				"syscls",
+				"clear-system",
+				"update-shell",
+				"upsh",
+				"Update-Shell",
+				"reinstall-shell",
+				"resh",
+				"bench-shell",
+				"bsh",
+				"shell-bench",
+				"update-editors",
+				"uped",
+				"Update-Editors",
+				"update-emacs-modes",
+				"upmodes",
+				"Update-EmacsModes",
+				"update-agy",
+				"upagy",
+				"Update-Agy",
+				"update-pkg",
+				"uppkg",
+				"update-apt",
+				"upapt",
+				"update-dnf",
+				"updnf",
+				"update-pacman",
+				"upman",
+				"update-aur",
+				"upaur",
+				"update-flatpak",
+				"update-snap",
+				"update-brew",
+				"update-ports",
+				"upp",
+				"upport",
+				"update-wifi",
+				"update-network",
+				"update-linux"
+			],
+			"subcommands": [],
+			"flags": [
+				["--dry-run", "Simula operação"],
+				["--force", "Força atualização/reinstalação"],
+				["--yes", "Confirma automaticamente"],
+				["-y", "Confirma automaticamente"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"agy_export": {
+			"commands": ["agy-export", "agy-exp", "agye"],
+			"subcommands": [],
+			"flags": [
+				["--list", "Lista sessões disponíveis"],
+				["--full", "Inclui transcrição completa"],
+				["--with-artifacts", "Inclui artefatos gerados"],
+				["--bundle", "Empacota em .tar.gz"],
+				["--clip", "Copia saída para área de transferência"],
+				["--no-redact", "Desativa redação automática de segredos"],
+				["--include-empty", "Mostra sessões vazias em --list"],
+				["--output", "Define arquivo de saída"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"agy_cli": {
+			"commands": [
+				"agy",
+				"agy-native",
+				"agy-compat",
+				"agy-cp",
+				"agy-bhyve",
+				"agy-lx",
+				"agy-container",
+				"agy-ct",
+				"agy-kvm",
+				"agy-vz",
+				"agy-wsl",
+				"agy-continue",
+				"agyc",
+				"agy-auto",
+				"agy-danger",
+				"agya",
+				"agyd",
+				"agy-continue-auto",
+				"agyca",
+				"agycd"
+			],
+			"subcommands": ["update"],
+			"flags": [
+				["-c", "Retoma última conversa"],
+				["--dangerously-skip-permissions", "Auto-aprova ferramentas"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"firewall_and_net": {
+			"commands": [
+				"net-switch",
+				"net-use",
+				"nsw",
+				"netsw",
+				"net-heal",
+				"pf-status",
+				"pf-open",
+				"pf-close",
+				"pf-log",
+				"pf-unban"
+			],
+			"subcommands": ["wifi", "eth", "status", "auto"],
+			"flags": [
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"display_and_editors": {
+			"commands": [
+				"window-manager",
+				"wm",
+				"win",
+				"win-man",
+				"window",
+				"window-manager-wayland",
+				"wwm",
+				"way",
+				"wayland",
+				"window-manager-x11",
+				"xwm",
+				"xorg",
+				"x11",
+				"graphical-launcher",
+				"gui",
+				"graphical-launcher-wayland",
+				"wgui",
+				"graphical-launcher-x11",
+				"xgui",
+				"emacs-window-manager",
+				"ewm",
+				"ew",
+				"emacs-window-manager-wayland",
+				"wewm",
+				"wew",
+				"emacs-window-manager-x11",
+				"xewm",
+				"xew",
+				"exwm",
+				"exw"
+			],
+			"subcommands": [
+				"sway",
+				"labwc",
+				"river",
+				"hyprland",
+				"niri",
+				"openbox",
+				"cwm",
+				"fvwm3",
+				"fluxbox",
+				"dwm"
+			],
+			"flags": [
+				["-g", "Tema GTK/GNOME"],
+				["-k", "Tema KDE/Qt"],
+				["-x", "Tema XFCE"],
+				["-m", "Tema MATE"],
+				["-c", "Tema Cinnamon"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		},
+		"vcs_helpers": {
+			"commands": [
+				"vcs-status",
+				"gs",
+				"vcs-diff",
+				"gd",
+				"vcs-commit",
+				"gcm",
+				"vcs-pull",
+				"gl",
+				"vcs-push",
+				"gp",
+				"vcs-switch",
+				"gsw",
+				"vcs-branch",
+				"gbr",
+				"vcs-add",
+				"vcs-revert",
+				"vcs-log",
+				"glog",
+				"update-git",
+				"upgit",
+				"plgit",
+				"pull-git",
+				"Update-Git",
+				"push-git",
+				"psgit",
+				"Push-Git"
+			],
+			"subcommands": [],
+			"flags": [
+				["-n", "Modo dry-run"],
+				["--dry-run", "Modo dry-run"],
+				["--all", "Aplica em todos os repositórios"],
+				["--help", "Exibe ajuda"],
+				["-h", "Exibe ajuda"]
+			]
+		}
+	}
+}

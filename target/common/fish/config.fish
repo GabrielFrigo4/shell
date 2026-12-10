@@ -76,6 +76,9 @@ if test -n "$fish_dir"
     test -f "$fish_dir/prompt.fish"; and source "$fish_dir/prompt.fish"
     test -f "$fish_dir/aliases.fish"; and source "$fish_dir/aliases.fish"
 end
+if set -q SHELL_REPO_DIR; and test -r "$SHELL_REPO_DIR/completions/fish/universal-shell.fish"
+    source "$SHELL_REPO_DIR/completions/fish/universal-shell.fish"
+end
 
 ### --------------------------------
 ### VAULT & SSH AUTO-SYNC

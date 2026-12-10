@@ -1866,6 +1866,15 @@ if clink and clink.argmatcher then
 		end
 		clink.argmatcher("gh"):addarg({ fromhistory = false, nosort = true, gh_complete_cb }):loop(1)
 	end
+	local _ushell_lua_repo = os.getenv("SHELL_REPO_DIR") or ""
+	if _ushell_lua_repo ~= "" then
+		local _ushell_comp = _ushell_lua_repo .. "\\completions\\cmd\\universal-shell.lua"
+		local _fh = io.open(_ushell_comp, "r")
+		if _fh then
+			_fh:close()
+			pcall(dofile, _ushell_comp)
+		end
+	end
 end
 
 if settings and settings.set then

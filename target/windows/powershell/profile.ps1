@@ -1659,4 +1659,8 @@ if ($carapaceCmd) {
 			}
 		}
 	}
+	$ushellCompFile = if ($env:SHELL_REPO_DIR) { Join-Path $env:SHELL_REPO_DIR "completions\pwsh\universal-shell.ps1" } else { "" }
+	if ($ushellCompFile -and [System.IO.File]::Exists($ushellCompFile)) {
+		. $ushellCompFile
+	}
 }

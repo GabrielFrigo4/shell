@@ -7,7 +7,7 @@ MAKEFLAGS += --no-print-directory -s
 # Makefile: Shell Runtime Engine
 # ----------------------------------------------------------------
 
-.PHONY: actions actions-audit actions-logs actions-logs-all actions-rerun actions-cancel help hooks bench audit test format prettier install ci clean
+.PHONY: actions actions-audit actions-logs actions-logs-all actions-rerun actions-cancel completions completions-check help hooks bench audit test format prettier install ci clean
 
 ACTIONS_REPOS = .
 
@@ -30,6 +30,8 @@ help:
 	cmd "bench"          "Mede latência de boot e módulos (alvo binário <64ms)"; \
 	sec "Qualidade & Testes:"; \
 	cmd "audit"          "Alias para test (auditoria sintática e invariantes do Shell)"; \
+	cmd "completions"    "Gera completions multi-shell a partir de completions-spec.json"; \
+	cmd "completions-check" "Verifica se todos os completions estão sincronizados"; \
 	cmd "test"           "Valida sintaxe Zsh, Bash, POSIX sh e ksh em todos os módulos"; \
 	cmd "format"         "Formata arquivos Markdown com Prettier"; \
 	cmd "prettier"       "Formata arquivos Markdown com Prettier"; \
@@ -274,6 +276,12 @@ test:
 			;; \
 	esac
 	echo "✅ Sintaxe e invariantes do Shell validadas com sucesso!"
+
+completions:
+	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/gen-completions.py
+
+completions-check:
+	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/gen-completions.py --check
 
 audit: test
 

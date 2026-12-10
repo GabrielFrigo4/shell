@@ -18,8 +18,12 @@ for _al in rp be-save checkpoint; do
 done
 restore-point --help > "/dev/null" 2>&1 || exit 1
 
-if restore-point invalid_slot > "/dev/null" 2>&1; then
-	printf 'FAIL: invalid slot should fail\n' >&2
+if restore-point "bad/slot" > "/dev/null" 2>&1; then
+	printf 'FAIL: bad/slot should fail\n' >&2
+	exit 1
+fi
+if restore-point "--invalid" > "/dev/null" 2>&1; then
+	printf 'FAIL: --invalid slot should fail\n' >&2
 	exit 1
 fi
 
@@ -84,6 +88,19 @@ EOF
 	[ "$(grep -c '^env-auto-system-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: system slot missing\n' >&2; exit 1; }
 	[ "$(grep -c '^env-auto-agent-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: agent slot clobbered by system\n' >&2; exit 1; }
 
+	restore-point devtest > "/dev/null"
+	[ "$(grep -c '^env-auto-devtest-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: custom slot devtest missing\n' >&2; exit 1; }
+
+	restore-point clean > "/dev/null"
+	[ "$(grep -c '^env-auto-system-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean did not remove system\n' >&2; exit 1; }
+	[ "$(grep -c '^env-auto-agent-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean did not remove agent\n' >&2; exit 1; }
+	[ "$(grep -c '^env-auto-devtest-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: clean removed custom slot devtest\n' >&2; exit 1; }
+
+	restore-point clean --all > "/dev/null"
+	[ "$(grep -c '^env-auto-devtest-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean --all did not remove devtest\n' >&2; exit 1; }
+	grep -q '^manual-keep' "${_state_dir}/bes" || { printf 'FAIL: clean --all removed manual-keep\n' >&2; exit 1; }
+
+	restore-point agent > "/dev/null"
 	_prev="$(grep '^env-auto-agent-' "${_state_dir}/bes" | awk '{print $1}')"
 	restore-point restore "${_prev}" > "/dev/null"
 	[ "$(cat "${_state_dir}/activated")" = "${_prev}" ] || { printf 'FAIL: restore did not activate BE\n' >&2; exit 1; }

@@ -28,12 +28,14 @@ _hyp_print_vm_help() {
 	  ip                         Exibe o IP resolvido da VM
 	  snapshot [nome]            Cria snapshot/checkpoint da VM
 	  ssh [...]                  Conecta via SSH ou executa comando remoto
+  --pwd, -C [cmd...]         Abre sincronizado no $PWD do host (opt-in; padrão: $HOME)
 	  [cmd...]                   Sem argumentos abre shell; com argumentos executa
 
 	Perfis (create/bootstrap):
 	  --virgin | --shell | --env (padrão) | --server | --dev
 	  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
-	  --share [dir] (padrão ON: $HOME) | --share-ro [dir] | --no-share (alias: --no-nfs)
+	  --version <ver> | --fs <ufs|zfs> (fb) | --no-verify
+  --share [dir] | --share-ro [dir] | --no-share (alias: --no-nfs)
 	EOF
 }
 
@@ -187,4 +189,32 @@ vms() {
 	esac
 	_hyp_require_not_container "vms" || return 1
 	_hyp_list_all_table
+}
+
+### ================================
+### DESPACHANTE UNIFICADO DE VM
+### ================================
+unalias virt > "/dev/null" 2>&1 || true
+virt() {
+	case "${1:-}" in
+		-h|--help|help)
+			cat <<- 'EOF'
+			Uso: virt [subcomando] [argumentos...]
+
+			Despachante unificado da VM nativa do SO atual (bare-metal):
+			  • FreeBSD -> fb    • Linux -> lx    • OpenBSD -> ob
+			  • NetBSD  -> nb    • OmniOS/illumos -> il    • macOS -> lx
+			EOF
+			return 0
+			;;
+	esac
+	local _host_os="$(_hyp_get_os)"
+	case "${_host_os}" in
+		freebsd) freebsd "$@" ;;
+		linux|macos|windows) linux "$@" ;;
+		openbsd) openbsd "$@" ;;
+		netbsd)  netbsd "$@" ;;
+		illumos) illumos "$@" ;;
+		*) _ui_err "Despachante virt indisponível para '${_host_os}'."; return 1 ;;
+	esac
 }
