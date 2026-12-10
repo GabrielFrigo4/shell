@@ -12,10 +12,10 @@ Este diretório provê scripts de inicialização, tema sincronizado (`multi`, `
 
 ## 📂 Catálogo de Arquivos & Arquitetura Nativa
 
-| Arquivo                  | Tipo                 | Descrição                                                                                                         |
-| :----------------------- | :------------------- | :---------------------------------------------------------------------------------------------------------------- |
+| Arquivo                  | Tipo                 | Descrição                                                                                                                                                |
+| :----------------------- | :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`env.nu`](env.nu)       | NuScript Declarativo | Prompt multiplataforma (`PROMPT_STYLE` 2×2 + ícones/cores por SO), `ENV_CONVERSIONS`, `ENV` para `ksh`/`sh`, `PYTHONPYCACHEPREFIX` e `EMACS_SOCKET_NAME` |
-| [`config.nu`](config.nu) | NuScript Declarativo | Prompt de 3 linhas, atalhos, carregamento do Vault (`PERSONAL_SERVER_*`/`VENTURE_SERVER_*`) e `up*`               |
+| [`config.nu`](config.nu) | NuScript Declarativo | Prompt de 3 linhas, atalhos, carregamento do Vault (`PERSONAL_SERVER_*`/`VENTURE_SERVER_*`) e `up*`                                                      |
 
 ### ⚡ Otimizações & Paridade Win32
 

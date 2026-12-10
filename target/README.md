@@ -24,16 +24,16 @@ flowchart TD
 
 ## 📁 Catálogo de Plataformas Suportadas
 
-| Plataforma  | `uname -s`        | Shells Suportados                             | Módulos e Especializações                                                                     |
-| :---------- | :---------------- | :-------------------------------------------- | :-------------------------------------------------------------------------------------------- |
-| **FreeBSD** | `FreeBSD`         | `zsh`, `bash`, `sh`, `fish`, `nu`             | Baseline POSIX `sh` (`editrc`, `terminal.sh`, `behavior.sh`), Bhyve (`bhyve.sh`), `compat.sh` |
-| **Linux**   | `Linux`           | `zsh`, `bash`, `fish`, `nu`                   | GNU Coreutils, systemd/OpenRC, D-Bus (`dash` roteado para `zsh`/`bash`)                       |
-| **macOS**   | `Darwin`          | `zsh`, `bash`, `fish`, `nu`                   | Homebrew (`/opt/homebrew` Apple Silicon vs `/usr/local` Intel), `pbcopy`/`pbpaste`            |
-| **Windows** | `MINGW*`, `MSYS*` | `pwsh`, `nu`, `cmd`, `zsh`, `bash`, `fish`    | PowerShell 7+, NuShell nativo, CMD via Clink (`%LOCALAPPDATA%\clink`), MSYS2 UCRT64           |
-| **OpenBSD** | `OpenBSD`         | `ksh` (`oksh`), `zsh`, `bash`, `fish`, `nu`   | Korn Shell canônico (`target/openbsd/ksh/` com hex `\x1b` e `\x01\r`), `doas`                 |
-| **NetBSD**  | `NetBSD`          | `zsh`, `bash`, `fish`, `nu`                   | Ecossistema `pkgsrc`/`pkgin` (`/bin/sh` `ash` não interativo roteado para `zsh`/`bash`)       |
-| **illumos** | `SunOS`           | `zsh`, `bash`, `fish`, `nu` (sistema `ksh93`) | `--userland=default\|bsd\|gnu` (`/usr/gnu/bin` + `MANPATH`), ZFS e SMF                        |
-| **Comum**   | `*` (Universal)   | `sh`, `bash`, `zsh`, `fish`, `ksh`, `nu`      | Diretório `common/` (`0644` `sourced`) com `session.sh` e subpastas modulares                 |
+| Plataforma  | `uname -s`        | Shells Suportados                             | Módulos e Especializações                                                                     |      |                                            |
+| :---------- | :---------------- | :-------------------------------------------- | :-------------------------------------------------------------------------------------------- | ---- | ------------------------------------------ |
+| **FreeBSD** | `FreeBSD`         | `zsh`, `bash`, `sh`, `fish`, `nu`             | Baseline POSIX `sh` (`editrc`, `terminal.sh`, `behavior.sh`), Bhyve (`bhyve.sh`), `compat.sh` |      |                                            |
+| **Linux**   | `Linux`           | `zsh`, `bash`, `fish`, `nu`                   | GNU Coreutils, systemd/OpenRC, D-Bus (`dash` roteado para `zsh`/`bash`)                       |      |                                            |
+| **macOS**   | `Darwin`          | `zsh`, `bash`, `fish`, `nu`                   | Homebrew (`/opt/homebrew` Apple Silicon vs `/usr/local` Intel), `pbcopy`/`pbpaste`            |      |                                            |
+| **Windows** | `MINGW*`, `MSYS*` | `pwsh`, `nu`, `cmd`, `zsh`, `bash`, `fish`    | PowerShell 7+, NuShell nativo, CMD via Clink (`%LOCALAPPDATA%\clink`), MSYS2 UCRT64           |      |                                            |
+| **OpenBSD** | `OpenBSD`         | `ksh` (`oksh`), `zsh`, `bash`, `fish`, `nu`   | Korn Shell canônico (`target/openbsd/ksh/` com hex `\x1b` e `\x01\r`), `doas`                 |      |                                            |
+| **NetBSD**  | `NetBSD`          | `zsh`, `bash`, `fish`, `nu`                   | Ecossistema `pkgsrc`/`pkgin` (`/bin/sh` `ash` não interativo roteado para `zsh`/`bash`)       |      |                                            |
+| **illumos** | `SunOS`           | `zsh`, `bash`, `fish`, `nu` (sistema `ksh93`) | `--userland=default\                                                                          | bsd\ | gnu` (`/usr/gnu/bin`+`MANPATH`), ZFS e SMF |
+| **Comum**   | `*` (Universal)   | `sh`, `bash`, `zsh`, `fish`, `ksh`, `nu`      | Diretório `common/` (`0644` `sourced`) com `session.sh` e subpastas modulares                 |      |                                            |
 
 > [!NOTE]
 > Todas as bibliotecas em `target/` mantêm permissão `0644` (carregadas via `source`/`.`). No FreeBSD, `bhyve.sh` integra a VM Linux utilizando `BHYVE_LINUX_IP` / `BHYVE_LINUX_USER` / `BHYVE_LINUX_VM` / `BHYVE_LINUX_WORKDIR` (sem IPs ou nomes de usuário fixos). No illumos, `environment.sh` move `/usr/gnu/bin` para o final de `$PATH` e reordena `MANPATH` em `default`/`bsd`, priorizando GNU apenas em `--userland=gnu`.
