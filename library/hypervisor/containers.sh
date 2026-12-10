@@ -248,7 +248,6 @@ _hyp_container_apply() {
 		_pkgs=""
 		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ] || [ "${_va}" -eq 1 ]; then _pkgs="git"; fi
 		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }curl"; fi
-		if [ "${_sh}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }zsh"; fi
 		if [ "${_va}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }git-crypt"; fi
 		if [ -n "${_pkgs}" ]; then
 			if [ "${_eng}" = "bastille" ]; then
@@ -270,17 +269,6 @@ _hyp_container_apply() {
 				pacman -Syu --noconfirm ${_pkgs}
 			fi
 		fi
-		if [ "${_sh}" -eq 1 ]; then
-			_z="$(command -v zsh 2> "/dev/null" || true)"
-			if [ -n "${_z}" ]; then
-				grep -qx "${_z}" /etc/shells 2> "/dev/null" || echo "${_z}" >> /etc/shells
-				if [ "${_eng}" = "bastille" ]; then
-					pw usermod root -s "${_z}" > "/dev/null" 2>&1 || true
-				else
-					chsh -s "${_z}" "$(id -un)" > "/dev/null" 2>&1 || usermod -s "${_z}" "$(id -un)" > "/dev/null" 2>&1 || true
-				fi
-			fi
-		fi
 		_sh_dir="${HOME}/.local/share/shell"
 		[ "${_eng}" = "bastille" ] && _sh_dir="/usr/local/share/shell"
 		if [ "${_sh}" -eq 1 ]; then
@@ -298,6 +286,15 @@ _hyp_container_apply() {
 			done
 		fi
 		if [ "${_sh}" -eq 1 ]; then
+			if [ -f "${HOME}/.local/share/setup/setup.sh" ]; then
+				SHELL_CONTEXT=container sh "${HOME}/.local/share/setup/setup.sh" shells || true
+			else
+				_tmp_setup="$(mktemp -d)"
+				if git clone --depth 1 "https://github.com/GabrielFrigo4/setup.git" "${_tmp_setup}"; then
+					SHELL_CONTEXT=container sh "${_tmp_setup}/setup.sh" shells || true
+				fi
+				rm -rf "${_tmp_setup}"
+			fi
 			SHELL_CONTEXT=container sh "${_sh_dir}/install.sh"
 		fi
 		if [ "${_pr}" -eq 1 ] && [ -f "${HOME}/.local/share/profile/profile.sh" ]; then

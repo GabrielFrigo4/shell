@@ -1,5 +1,5 @@
-source ../target/windows/nushell/env.nu
-source ../target/windows/nushell/config.nu
+source ../target/common/nushell/env.nu
+source ../target/common/nushell/config.nu
 
 def assert-true [cond: bool, msg: string] {
 	if not $cond {

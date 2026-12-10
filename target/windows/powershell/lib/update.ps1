@@ -1015,7 +1015,7 @@ Parâmetros:
 
 			if ($env:APPDATA) {
 				$appNu = Join-Path $env:APPDATA "nushell"
-				$nuSrc = Join-Path $target "target\windows\nushell"
+				$nuSrc = Join-Path $target "target\common\nushell"
 				if ((Test-Path $appNu) -and (Test-Path $nuSrc)) {
 					$nuSynced = $false
 					foreach ($f in @("config.nu", "env.nu")) {

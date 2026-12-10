@@ -161,7 +161,7 @@ function _fish_prompt_init_os
             end
             set -l krel (uname -r 2>/dev/null | string replace -r '[-+~_].*' '')
             test -z "$os_name"; and set os_name "$krel"
-            test -n "$krel"; and set kernel_rel " "(set_color -o brblue)" "(set_color -o brmagenta)"$krel"
+            test -n "$krel"; and set kernel_rel " "(set_color brblue)" "(set_color brmagenta)"$krel"
 
         case 'FreeBSD'
             set os_icon ""
@@ -298,7 +298,7 @@ function _fish_prompt_init_os
             else
                 set os_name "Windows"
             end
-            test -n "$nt_ver"; and set kernel_rel " "(set_color -o brblue)"󰣆 "(set_color -o brmagenta)"$nt_ver"
+            test -n "$nt_ver"; and set kernel_rel " "(set_color brblue)"󰣆 "(set_color brmagenta)"$nt_ver"
 
         case '*'
             set os_name "$os_sys"
@@ -325,25 +325,40 @@ function fish_prompt
     test -z "$user"; and set user "$LOGNAME"
     test -z "$user"; and set user (id -un 2>/dev/null; or echo "user")
 
+    set -l is_root 0
     set -l user_color brgreen
     set -l user_icon_color brblue
     set -l terminal_color brblue
     if fish_is_root_user
+        set is_root 1
         set user "root"
         set user_color brmagenta
         set user_icon_color brred
         set terminal_color brred
     end
 
-    set -l pwd_segment (prompt_pwd)
+    set -l pwd_segment ""
+    if test "$PWD" = "$HOME"
+        set pwd_segment "~"
+    else if test "$PWD" = "/"
+        set pwd_segment "/"
+    else
+        set pwd_segment (basename "$PWD")
+        test -z "$pwd_segment"; and set pwd_segment "/"
+    end
 
-    set -l git_info ""
-    set -l branch (git symbolic-ref --short HEAD 2>/dev/null; or git rev-parse --short HEAD 2>/dev/null)
+    set -l branch ""
+    set -l dirty ""
+    set -l b (git symbolic-ref --short HEAD 2>/dev/null)
+    if test -n "$b"
+        set branch "$b"
+    else
+        set -l sha (git rev-parse --short HEAD 2>/dev/null)
+        test -n "$sha"; and set branch "HEAD@$sha"
+    end
     if test -n "$branch"
-        set -l dirty ""
         set -l st (git status --porcelain=v1 -uno --ignore-submodules=dirty 2>/dev/null)
         test -n "$st"; and set dirty "*"
-        set git_info " "(set_color -o brblack)""(set_color -o brred)"󰊢 "(set_color -o brmagenta)"$branch"(set_color -o bryellow)"$dirty"(set_color -o brblack)""
     else
         set -l got_dir "$PWD"
         set -l got_root ""
@@ -365,11 +380,10 @@ function fish_prompt
                 set got_branch (got info 2>/dev/null | awk '/work tree branch( reference)?:/ {sub(/^refs\/heads\//, "", $NF); print $NF; exit}')
             end
             if test -n "$got_branch"
-                set -l dirty ""
+                set branch "$got_branch"
                 if type -q got; and got status 2>/dev/null | grep -Eq '^[MADRC!~]'
                     set dirty "*"
                 end
-                set git_info " "(set_color -o brblack)""(set_color -o brred)"󰊢 "(set_color -o brmagenta)"$got_branch"(set_color -o bryellow)"$dirty"(set_color -o brblack)""
             end
         end
     end
@@ -386,7 +400,7 @@ function fish_prompt
         else
             set win_sub (string replace -r '[_-].*' '' -- "$_fish_prompt_os_sys")
         end
-        test -n "$win_sub"; and set sub_rel " "(set_color -o brblue)" "(set_color -o brmagenta)"$win_sub"
+        test -n "$win_sub"; and set sub_rel " "(set_color brblue)" "(set_color brmagenta)"$win_sub"
     end
 
     if set -q PROMPT_OS_ICON; and test -n "$PROMPT_OS_ICON"
@@ -401,9 +415,9 @@ function fish_prompt
     if set -q PROMPT_KERNEL_VERSION
         if test -n "$PROMPT_KERNEL_VERSION"
             if test "$_fish_prompt_is_win" = "1"
-                set kernel_rel " "(set_color -o brblue)"󰣆 "(set_color -o brmagenta)"$PROMPT_KERNEL_VERSION"
+                set kernel_rel " "(set_color brblue)"󰣆 "(set_color brmagenta)"$PROMPT_KERNEL_VERSION"
             else
-                set kernel_rel " "(set_color -o brblue)" "(set_color -o brmagenta)"$PROMPT_KERNEL_VERSION"
+                set kernel_rel " "(set_color brblue)" "(set_color brmagenta)"$PROMPT_KERNEL_VERSION"
             end
         else
             set kernel_rel ""
@@ -421,10 +435,51 @@ function fish_prompt
         case 'white';   set os_color brwhite
     end
 
-    set -l sep (set_color -o brblack)
-    set -l l1 "$sep"(set_color -o $os_color)"$os_icon "(set_color -o brmagenta)"$os_name"$kernel_rel$sub_rel" "(set_color -o brblue)" "(set_color -o brmagenta)"fish"$sep""
-    set -l l2 "$sep┌──"(set_color -o brblue)" "(set_color -o brgreen)"$time"$sep"─"(set_color -o brblue)" "(set_color -o brgreen)"$c_date"$sep"─"(set_color -o bryellow)" "(set_color -o brcyan)"$pwd_segment"$sep"─ "(set_color -o $user_icon_color)" "(set_color -o $user_color)"$user"$sep"$git_info"
-    set -l l3 "$sep└─"(set_color -o $terminal_color)""(set_color normal)" "
+    set -l style "multi"
+    if set -q PROMPT_STYLE; and test -n "$PROMPT_STYLE"
+        set style "$PROMPT_STYLE"
+    end
+    switch "$style"
+        case 'multi' 'multi-mini' 'single' 'single-mini'
+        case '*'
+            set style "single"
+    end
+
+    set -l sep (set_color brblack)
+    set -l rst (set_color normal)
+    set -l dirty_str ""
+    test -n "$dirty"; and set dirty_str (set_color bryellow)"*"
+
+    if test "$style" = "single-mini"
+        set -l git_single ""
+        test -n "$branch"; and set git_single " "(set_color brred)"󰊢 "(set_color brmagenta)"$branch"$dirty_str
+        echo -n (set_color brblue)" "(set_color brmagenta)"fish "(set_color bryellow)" "(set_color brcyan)"$pwd_segment"$git_single" "(set_color $terminal_color)""$rst" "
+        return
+    end
+
+    if test "$style" = "single"
+        set -l git_single ""
+        test -n "$branch"; and set git_single " "(set_color brred)"󰊢 "(set_color brmagenta)"$branch"$dirty_str
+        echo -n "$sep"(set_color $os_color)"$os_icon "(set_color brmagenta)"$os_name"$kernel_rel$sub_rel" "(set_color brblue)" "(set_color brmagenta)"fish"$sep" "(set_color bryellow)" "(set_color brcyan)"$pwd_segment"$git_single" "(set_color $terminal_color)""$rst" "
+        return
+    end
+
+    if test "$style" = "multi-mini"
+        set -l root_info ""
+        test "$is_root" = "1"; and set root_info "─$sep"(set_color $user_icon_color)" "(set_color $user_color)"$user"$sep""
+        set -l git_mini ""
+        test -n "$branch"; and set git_mini "─$sep"(set_color brred)"󰊢 "(set_color brmagenta)"$branch"$dirty_str$sep""
+        echo ""
+        echo "$sep┌─"(set_color $os_color)"$os_icon "(set_color brmagenta)"$os_name"$sub_rel" "(set_color brblue)" "(set_color brmagenta)"fish"$sep"─"(set_color bryellow)" "(set_color brcyan)"$pwd_segment"$sep"$root_info$git_mini"
+        echo -n "$sep└─"(set_color $terminal_color)""$rst" "
+        return
+    end
+
+    set -l git_info ""
+    test -n "$branch"; and set git_info " $sep"(set_color brred)"󰊢 "(set_color brmagenta)"$branch"$dirty_str$sep""
+    set -l l1 "$sep"(set_color $os_color)"$os_icon "(set_color brmagenta)"$os_name"$kernel_rel$sub_rel" "(set_color brblue)" "(set_color brmagenta)"fish"$sep""
+    set -l l2 "$sep┌──"(set_color brblue)" "(set_color brgreen)"$time"$sep"─"(set_color brblue)" "(set_color brgreen)"$c_date"$sep"─"(set_color bryellow)" "(set_color brcyan)"$pwd_segment"$sep"─ "(set_color $user_icon_color)" "(set_color $user_color)"$user"$sep"$git_info"
+    set -l l3 "$sep└─"(set_color $terminal_color)""$rst" "
 
     echo ""
     echo $l1

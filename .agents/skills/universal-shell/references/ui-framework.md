@@ -18,7 +18,7 @@ Proibido usar `echo` ad-hoc com emojis em orquestradores, instaladores ou biblio
 | **`_ui_info`**   | `\e[1;35m  ℹ️ \e[0m ` (Magenta)        | ` INFO`               | Notas contextuais e recargas de estado            |
 | **`_ui_banner`** | Régua de 64 `=` em Ciano               | Régua plana de 64 `=` | Abertura/fechamento de seções amplas de relatório |
 
-- **Paridade Multi-Shell:** Fish (`target/common/fish/ui.fish`), PowerShell (`target/windows/powershell/profile.ps1`), NuShell (`target/windows/nushell/config.nu`) e CMD/Clink (`target/windows/cmd/profile.lua`) mantêm a mesma API `_ui_*`.
+- **Paridade Multi-Shell:** Fish (`target/common/fish/ui.fish`), PowerShell (`target/windows/powershell/profile.ps1`), NuShell (`target/common/nushell/config.nu`) e CMD/Clink (`target/windows/cmd/profile.lua`) mantêm a mesma API `_ui_*`.
 - Nunca prefixe o argumento de `_ui_sub` com ` ↳` manual para evitar seta dupla.
 
 ---

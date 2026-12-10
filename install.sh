@@ -208,10 +208,8 @@ else
 	esac
 
 	command -v fish > "/dev/null" 2>&1 && TARGET_SHELLS="${TARGET_SHELLS} fish"
-	if command -v pwsh > "/dev/null" 2>&1; then
-		TARGET_SHELLS="${TARGET_SHELLS} pwsh"
-	fi
 	if [ "${OS_NAME}" = "windows" ]; then
+		command -v pwsh > "/dev/null" 2>&1 && TARGET_SHELLS="${TARGET_SHELLS} pwsh"
 		TARGET_SHELLS="${TARGET_SHELLS} nu cmd"
 	else
 		command -v nu > "/dev/null" 2>&1 && TARGET_SHELLS="${TARGET_SHELLS} nu"
@@ -385,6 +383,13 @@ _install_shell_target() {
 					unsetopt GLOBAL_RCS
 				EOF
 			fi
+			if [ "${OS_NAME}" = "openbsd" ]; then
+				_set_profile_var "${_zshenv}" "ENV" "\${HOME}/.kshrc" 0
+				_set_profile_var "${_root_zshenv}" "ENV" "/root/.kshrc" 1
+			elif [ "${OS_NAME}" = "freebsd" ]; then
+				_set_profile_var "${_zshenv}" "ENV" "\${HOME}/.shrc" 0
+				_set_profile_var "${_root_zshenv}" "ENV" "/root/.shrc" 1
+			fi
 		else
 			if [ -f "${_zshenv}" ] && grep -qF "unsetopt GLOBAL_RCS" "${_zshenv}" 2> "/dev/null"; then
 				sed '/unsetopt GLOBAL_RCS/s/^/# /' "${_zshenv}" >| "${_zshenv}.tmp" && mv -f "${_zshenv}.tmp" "${_zshenv}"
@@ -405,15 +410,11 @@ _install_shell_target() {
 		local _profile="${HOME}/.profile"
 		local _root_profile="/root/.profile"
 		local _rc_name=".${_target_shell}rc"
-		if [ ! -f "${_profile}" ] || ! grep -qF "export ENV=" "${_profile}" 2> "/dev/null"; then
-			printf '%s\n' "export ENV=\"\${HOME}/${_rc_name}\"" >> "${_profile}"
-		fi
+		_set_profile_var "${_profile}" "ENV" "\${HOME}/${_rc_name}" 0
 		_set_profile_var "${_profile}" "SHELL_USERLAND" "${SHELL_USERLAND}" 0
 		_set_profile_var "${_profile}" "SHELL_RUNTIME" "${SHELL_RUNTIME}" 0
 		if [ "${OS_NAME}" != "windows" ]; then
-			if ! _as_root test -f "${_root_profile}" 2> "/dev/null" || ! _as_root grep -qF "export ENV=" "${_root_profile}" 2> "/dev/null"; then
-				printf '%s\n' "export ENV=\"/root/${_rc_name}\"" | _as_root tee -a "${_root_profile}" > "/dev/null" 2>&1 || true
-			fi
+			_set_profile_var "${_root_profile}" "ENV" "/root/${_rc_name}" 1
 			_set_profile_var "${_root_profile}" "SHELL_USERLAND" "${SHELL_USERLAND}" 1
 			_set_profile_var "${_root_profile}" "SHELL_RUNTIME" "${SHELL_RUNTIME}" 1
 		fi
@@ -527,6 +528,12 @@ _install_shell_target() {
 	local _context_line="export SHELL_CONTEXT=\"${SHELL_CONTEXT}\""
 	local _userland_line="export SHELL_USERLAND=\"${SHELL_USERLAND}\""
 	local _runtime_line="export SHELL_RUNTIME=\"${SHELL_RUNTIME}\""
+	local _env_line=""
+	if [ "${OS_NAME}" = "openbsd" ]; then
+		_env_line='export ENV="${HOME}/.kshrc"'
+	elif [ "${OS_NAME}" = "freebsd" ]; then
+		_env_line='export ENV="${HOME}/.shrc"'
+	fi
 	local _source_line="${_source_cmd} \"\${SHELL_REPO_DIR}/target/${OS_NAME}/${_target_shell}/prompt.sh\""
 	local _setup_block
 
@@ -539,6 +546,7 @@ _install_shell_target() {
 		${_context_line}
 		${_userland_line}
 		${_runtime_line}
+		${_env_line}
 		export SHELL_FRAMEWORK=${SHELL_FRAMEWORK}
 		unset _SHELL_TARGET_ENV_LOADED _SHELL_CONTEXT_LOADED
 
@@ -597,7 +605,12 @@ for _target in ${TARGET_SHELLS}; do
 				mkdir -p "${_fish_conf_d}"
 				printf 'set -gx SHELL_USERLAND "%s"\n' "${SHELL_USERLAND}" >| "${_fish_conf_d}/00-shell-userland.fish"
 				printf 'set -gx SHELL_RUNTIME "%s"\n' "${SHELL_RUNTIME}" >| "${_fish_conf_d}/00-shell-runtime.fish"
-				chmod 0644 "${_fish_conf_d}/00-shell-userland.fish" "${_fish_conf_d}/00-shell-runtime.fish" 2> "/dev/null" || true
+				if [ "${OS_NAME}" = "openbsd" ]; then
+					printf 'set -gx ENV "$HOME/.kshrc"\n' >| "${_fish_conf_d}/00-shell-env.fish"
+				elif [ "${OS_NAME}" = "freebsd" ]; then
+					printf 'set -gx ENV "$HOME/.shrc"\n' >| "${_fish_conf_d}/00-shell-env.fish"
+				fi
+				chmod 0644 "${_fish_conf_d}/00-shell-"*.fish 2> "/dev/null" || true
 				unset _fish_conf_d
 			fi
 			;;

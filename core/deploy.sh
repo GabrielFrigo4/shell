@@ -162,7 +162,7 @@ _install_extended_shell() {
 			;;
 		nu|nushell)
 			_ui_step "Implantando perfil NuShell..."
-			_nu_dir="${SHELL_REPO_DIR}/target/windows/nushell"
+			_nu_dir="${SHELL_REPO_DIR}/target/common/nushell"
 			if [ "${_is_win}" -eq 1 ]; then
 				_deploy_item "${_nu_dir}/config.nu" "${_win_app}/nushell/config.nu"
 				_deploy_item "${_nu_dir}/env.nu" "${_win_app}/nushell/env.nu"

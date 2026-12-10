@@ -306,6 +306,6 @@ Todos os comandos, aliases e funções do ecossistema (`Shell`, `Setup`, `Profil
 - **Bash:** `completions/bash/universal-shell.bash` (carregado em `target/common/bash/bash.sh`).
 - **Fish:** `completions/fish/universal-shell.fish` (carregado em `target/common/fish/config.fish`).
 - **PowerShell:** `completions/pwsh/universal-shell.ps1` (`Register-ArgumentCompleter`, carregado em `target/windows/powershell/profile.ps1`).
-- **Nushell:** `completions/nu/universal-shell.nu` e integração direta no `external.completer` de `target/windows/nushell/config.nu`.
+- **Nushell:** `completions/nu/universal-shell.nu` e integração direta no `external.completer` de `target/common/nushell/config.nu`.
 - **CMD / Clink:** `completions/cmd/universal-shell.lua` (`clink.argmatcher`, carregado em `target/windows/cmd/profile.lua`).
 - **Emacs Aweshell / Eshell:** `completions/emacs/aweshell-completions.el` (sincronizado em `Editor/Emacs/usr/local/aweshell/aweshell-completions.el` via `pcomplete`).

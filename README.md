@@ -40,7 +40,7 @@
 ![Sh](https://img.shields.io/badge/sh-FreeBSD_Exclusivo-red?logo=freebsd&logoColor=white)
 ![Ksh](https://img.shields.io/badge/ksh-OpenBSD_Exclusivo-yellow?logo=openbsd&logoColor=white)
 ![PowerShell](https://img.shields.io/badge/pwsh-Windows_Nativo-blue?logo=powershell&logoColor=white)
-![NuShell](https://img.shields.io/badge/nushell-Windows_Nativo-teal)
+![NuShell](https://img.shields.io/badge/nushell-Multiplataforma-teal)
 ![Clink](https://img.shields.io/badge/cmd_%28Clink%29-Windows_Nativo-darkgrey?logo=windowsterminal&logoColor=white)
 
 **Shells Não Suportados para Uso Interativo (Roteamento Automático):**<br>
@@ -87,7 +87,8 @@ flowchart TD
 | **Fish (`fish`)**              |      🟢 100%      | Suporte modular completo em `target/common/fish/` (`config.fish`, `prompt.fish`, `ui.fish`, `aliases.fish`), instalado via `install.sh -s fish` com `PYTHONPYCACHEPREFIX`.                                                                            |
 | **FreeBSD `sh`**               |      🟢 100%      | Shell POSIX fundamental (**exclusivo do FreeBSD `/bin/sh`**). Suporte estritamente 1 linha na `libedit`: `single` (padrão no PTY e TTY em 192B e degradação de `multi`/`multi-mini`), `single-mini` (ultra-compacto opt-in e auto-fallback `< 192B`). |
 | **OpenBSD `ksh`**              |      🟢 100%      | Shell nativo auditado (**exclusivo do OpenBSD `/bin/ksh`** `pdksh`). Delimitadores `\[...\]` compatíveis com multilinha (`multi` padrão no PTY, `single` no TTY), escapes hex `\x1b` e bindings Emacs canônicos.                                      |
-| **PowerShell / NuShell / CMD** |      🟢 100%      | Targets nativos Windows (`target/windows/`): `.NET` lazy Chocolatey no `pwsh`, `ENV_CONVERSIONS` dual no `nu`, `autorun.cmd` + Clink zero-`io.popen` no `cmd`.                                                                                        |
+| **NuShell (`nu`)**             |      🟢 100%      | Multiplataforma (`target/common/nushell/`): Unix (`~/.config/nushell`) e Windows (`%APPDATA%\nushell`), `PROMPT_STYLE` 2×2 e `ENV_CONVERSIONS` dual.                                                                                                  |
+| **PowerShell / CMD (Windows)** |      🟢 100%      | Targets nativos Windows (`target/windows/`): `.NET` lazy Chocolatey no `pwsh` e `autorun.cmd` + Clink zero-`io.popen` no `cmd` (`pwsh` não auto-ativado no Unix).                                                                                     |
 | **Dash (`dash`)**              | ⛔ Não Interativo | BNF estrita proíbe funções `kebab-case` (`-`) e sintaxe `$'\e'`. `_detect_enabled_shell` ignora `dash` e `install.sh` promove/roteia para `zsh`/`bash`.                                                                                               |
 | **NetBSD `/bin/sh` (`ash`)**   | ⛔ Não Interativo | Shell mínimo de base sem suporte ao conjunto interativo completo. Guardas de compatibilidade e `install.sh` promovem/roteiam sessões interativas para `zsh`/`bash`.                                                                                   |
 
@@ -264,7 +265,7 @@ flowchart TD
 - 📚 **[library/](library/README.md)**: Biblioteca padrão (`0644`) organizada em 5 dispatchers de domínio com subpastas especializadas (`desktop/`, `system/`, `functions/`, `ecosystem/`, `hypervisor/`).
 - 🎯 **[context/](context/README.md)**: Orquestrador de perfis operacionais (`desktop`, `server`, `container`).
 - 🖌️ **[theme/](theme/README.md)**: Motores de renderização de prompts (`zsh.sh`, `bash.sh`, `sh.sh`, `ksh.sh`) e paleta `common/`.
-- 🎨 **[target/](target/README.md)**: Configurações por sistema operacional (`linux`, `freebsd`, `openbsd`, `netbsd`, `illumos`, `macos`, `windows`) e runtimes comuns em [target/common/](target/common/README.md) (incluindo `fish/` e perfis nativos Windows `powershell`, `nushell`, `cmd`).
+- 🎨 **[target/](target/README.md)**: Configurações por sistema operacional (`linux`, `freebsd`, `openbsd`, `netbsd`, `illumos`, `macos`, `windows`) e runtimes comuns em [target/common/](target/common/README.md) (incluindo `fish/`, `nushell/` e perfis nativos Windows `powershell`, `cmd`).
 
 ---
 

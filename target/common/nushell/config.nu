@@ -2307,9 +2307,15 @@ def upsh [
 		}
 		_ui_step $"Atualizando Universal Shell em: ($target)..."
 		_git_pull_resilient $target --clean-prod | ignore
-		let nu_dir = ([$target, "target", "windows", "nushell"] | path join)
-		if ($nu_dir | path exists) and ($env.APPDATA? | is-not-empty) {
-			let app_nu = ([$env.APPDATA, "nushell"] | path join)
+		let nu_dir = ([$target, "target", "common", "nushell"] | path join)
+		let app_nu = if ($env.APPDATA? | is-not-empty) {
+			([$env.APPDATA, "nushell"] | path join)
+		} else if ($env.XDG_CONFIG_HOME? | is-not-empty) {
+			([$env.XDG_CONFIG_HOME, "nushell"] | path join)
+		} else if ($env.HOME? | is-not-empty) {
+			([$env.HOME, ".config", "nushell"] | path join)
+		} else { "" }
+		if ($nu_dir | path exists) and ($app_nu | is-not-empty) {
 			if ($app_nu | path exists) {
 				mut nu_synced = false
 				for f in ["config.nu", "env.nu"] {

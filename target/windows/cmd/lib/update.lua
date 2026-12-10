@@ -754,7 +754,7 @@ local function cmd_upsh(args)
 			.. ";$cmdSrc=Join-Path $r 'target\\windows\\cmd'"
 			.. ";if($env:LOCALAPPDATA){$cl=Join-Path $env:LOCALAPPDATA 'clink';if(Test-Path $cl){s(Join-Path $cmdSrc 'profile.lua')(Join-Path $cl 'profile.lua');s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $cl 'profile.cmd')}}"
 			.. ";if($h){s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $h 'profile.cmd');s(Join-Path $cmdSrc 'autorun.cmd')(Join-Path $h 'autorun.cmd')}"
-			.. ";if($env:APPDATA){$nu=Join-Path $env:APPDATA 'nushell';$nuSrc=Join-Path $r 'target\\windows\\nushell';if(Test-Path $nu){s(Join-Path $nuSrc 'config.nu')(Join-Path $nu 'config.nu');s(Join-Path $nuSrc 'env.nu')(Join-Path $nu 'env.nu')}}"
+			.. ";if($env:APPDATA){$nu=Join-Path $env:APPDATA 'nushell';$nuSrc=Join-Path $r 'target\\common\\nushell';if(Test-Path $nu){s(Join-Path $nuSrc 'config.nu')(Join-Path $nu 'config.nu');s(Join-Path $nuSrc 'env.nu')(Join-Path $nu 'env.nu')}}"
 			.. ";$psSrc=Join-Path $r 'target\\windows\\powershell'"
 			.. ";foreach($d in @((Join-Path $h 'OneDrive\\Documentos'),(Join-Path $h 'OneDrive\\Documents'),(Join-Path $h 'Documentos'),(Join-Path $h 'Documents'))){foreach($sub in @('PowerShell')){$pd=Join-Path $d $sub;if(Test-Path $pd){s(Join-Path $psSrc 'profile.ps1')(Join-Path $pd 'profile.ps1');s(Join-Path $psSrc 'Microsoft.PowerShell_profile.ps1')(Join-Path $pd 'Microsoft.PowerShell_profile.ps1')}}}"
 		os.execute(get_pwsh_exe() .. [[ -NoProfile -NonInteractive -Command "& { ]] .. sync_script .. [[ }" >nul 2>nul]])

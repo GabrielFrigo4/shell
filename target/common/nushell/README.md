@@ -6,7 +6,7 @@
 
 ## 🎯 Finalidade
 
-Este diretório provê scripts de inicialização, atalhos, funções auxiliares e integração de variáveis de ambiente para o **NuShell** em Windows, Linux e macOS.
+Este diretório provê scripts de inicialização, tema sincronizado (`multi`, `multi-mini`, `single`, `single-mini`), atalhos e variáveis de ambiente para o **NuShell** em Unix (FreeBSD, Linux, OpenBSD, NetBSD, illumos, macOS) e Windows.
 
 ---
 
@@ -14,7 +14,7 @@ Este diretório provê scripts de inicialização, atalhos, funções auxiliares
 
 | Arquivo                  | Tipo                 | Descrição                                                                                                         |
 | :----------------------- | :------------------- | :---------------------------------------------------------------------------------------------------------------- |
-| [`env.nu`](env.nu)       | NuScript Declarativo | `$env.ENV_CONVERSIONS` dual (`PATH`/`Path`), `registry query --hklm`, `PYTHONPYCACHEPREFIX` e `EMACS_SOCKET_NAME` |
+| [`env.nu`](env.nu)       | NuScript Declarativo | Prompt multiplataforma (`PROMPT_STYLE` 2×2 + ícones/cores por SO), `ENV_CONVERSIONS`, `ENV` para `ksh`/`sh`, `PYTHONPYCACHEPREFIX` e `EMACS_SOCKET_NAME` |
 | [`config.nu`](config.nu) | NuScript Declarativo | Prompt de 3 linhas, atalhos, carregamento do Vault (`PERSONAL_SERVER_*`/`VENTURE_SERVER_*`) e `up*`               |
 
 ### ⚡ Otimizações & Paridade Win32

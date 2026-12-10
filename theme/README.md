@@ -1,6 +1,6 @@
 # 🖌️ theme/ — Temas de Prompt & Identidade Visual
 
-Esta pasta gerencia a arquitetura modular de renderização de prompt e estilos visuais (`0644`, carregados via `source`) do **Universal Shell Environment**, com suporte a **Zsh**, **Bash**, **POSIX Sh** e **KornShell (`ksh`)** nos modos **PTY** (gráfico / Nerd Fonts) e **TTY** (console puro ASCII), em paridade visual com o tema nativo do **Fish** (`target/common/fish/prompt.fish`).
+Esta pasta gerencia a arquitetura modular de renderização de prompt e estilos visuais (`0644`, carregados via `source`) do **Universal Shell Environment**, com suporte a **Zsh**, **Bash**, **POSIX Sh** e **KornShell (`ksh`)** nos modos **PTY** (gráfico / Nerd Fonts) e **TTY** (console puro ASCII), em paridade visual total com **Fish** (`target/common/fish/prompt.fish`), **NuShell** (`target/common/nushell/env.nu`), **PowerShell** e **CMD/Clink**.
 
 ---
 
@@ -57,7 +57,7 @@ O Universal Shell oferece **4 estilos no PTY** (`multi`, `multi-mini`, `single`,
     └─
     ```
 - **Descrição:** Prompt completo de 3 linhas com relógio, calendário, kernel, pasta, usuário e controle de versão.
-- **Suporte:** Padrão no PTY de Zsh, Bash e Ksh (e Fish via `target/common/fish/prompt.fish`); degrada automaticamente para `single` (ou `single-mini` se `< 192B`) no PTY do FreeBSD `sh` por limitação estrutural da `libedit`.
+- **Suporte:** Padrão no PTY de Zsh, Bash, Ksh, Fish, NuShell, PowerShell e CMD/Clink; degrada automaticamente para `single` (ou `single-mini` se `< 192B`) no PTY do FreeBSD `sh` por limitação estrutural da `libedit`.
 
 ### 4. PTY — `multi-mini` (Multilinha Mini — 2 Linhas em Árvore)
 
@@ -67,7 +67,7 @@ O Universal Shell oferece **4 estilos no PTY** (`multi`, `multi-mini`, `single`,
     └─
     ```
 - **Descrição:** Prompt multilinha compacto de 2 linhas em árvore, mantendo as cápsulas fechadas de OS, shell, diretório e branch (exibindo ` root` apenas sob privilégios elevados).
-- **Suporte:** Zsh, Bash e Ksh (degrada automaticamente para `single` ou `single-mini` no PTY do FreeBSD `sh` por limitação estrutural da `libedit`).
+- **Suporte:** Zsh, Bash, Ksh, Fish, NuShell, PowerShell e CMD/Clink (degrada automaticamente para `single` ou `single-mini` no PTY do FreeBSD `sh` por limitação estrutural da `libedit`).
 
 ### 5. TTY — `single` (ASCII Estruturado de 1 Linha)
 
