@@ -318,7 +318,7 @@ _hyp_container_apply() {
 				apt-get clean > "/dev/null" 2>&1 || true
 				rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* > "/dev/null" 2>&1 || true
 			elif command -v dnf > "/dev/null" 2>&1; then
-				dnf clean all > "/dev/null" 2>&1 || true
+				dnf clean packages > "/dev/null" 2>&1 || true
 			elif command -v pacman > "/dev/null" 2>&1; then
 				pacman -Scc --noconfirm > "/dev/null" 2>&1 || true
 			fi
