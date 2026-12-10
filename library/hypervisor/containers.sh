@@ -157,15 +157,26 @@ _hyp_lxc_debian_stable_image() {
 	printf 'images:debian/%s\n' "${_maj:-13}"
 }
 
+_hyp_lxc_ensure_kmods() {
+	local _mod=""
+	for _mod in linux64 linux linprocfs linsysfs fdescfs tmpfs; do
+		kldstat -q -m "${_mod}" 2> "/dev/null" || _as_root kldload "${_mod}" > "/dev/null" 2>&1 || true
+	done
+}
+
 _hyp_lxc_linuxulator_mount_fs() {
 	local _target="$1" _jroot="$2"
+	_hyp_lxc_ensure_kmods
 	_as_root mkdir -p "${_jroot}/dev" "${_jroot}/proc" "${_jroot}/sys" "${_jroot}/dev/fd" "${_jroot}/dev/shm" "${_jroot}/run" 2> "/dev/null" || true
-	mount | grep -q " on ${_jroot}/dev " || _as_root mount -t devfs devfs "${_jroot}/dev" 2> "/dev/null" || true
+	if ! mount | grep -q " on ${_jroot}/dev "; then
+		_as_root mount -t devfs devfs "${_jroot}/dev" 2> "/dev/null" || true
+	fi
+	_as_root devfs -m "${_jroot}/dev" rule -s 4 applyset 2> "/dev/null" || true
 	mount | grep -q " on ${_jroot}/proc " || _as_root mount -t linprocfs linprocfs "${_jroot}/proc" 2> "/dev/null" || true
 	mount | grep -q " on ${_jroot}/sys " || _as_root mount -t linsysfs linsysfs "${_jroot}/sys" 2> "/dev/null" || true
-	mount | grep -q " on ${_jroot}/dev/fd " || _as_root mount -t fdescfs fdescfs "${_jroot}/dev/fd" 2> "/dev/null" || true
-	mount | grep -q " on ${_jroot}/dev/shm " || _as_root mount -t tmpfs tmpfs "${_jroot}/dev/shm" 2> "/dev/null" || true
-	mount | grep -q " on ${_jroot}/run " || _as_root mount -t tmpfs tmpfs "${_jroot}/run" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/dev/fd " || _as_root mount -t fdescfs -o linrdlnk fdescfs "${_jroot}/dev/fd" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/dev/shm " || _as_root mount -t tmpfs -o mode=1777,size=512m tmpfs "${_jroot}/dev/shm" 2> "/dev/null" || true
+	mount | grep -q " on ${_jroot}/run " || _as_root mount -t tmpfs -o mode=0755,size=64m tmpfs "${_jroot}/run" 2> "/dev/null" || true
 	local _meta="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/linuxulator-${_target}.share"
 	if [ -r "${_meta}" ]; then
 		local _sdir=""
@@ -193,6 +204,15 @@ _hyp_lxc_linuxulator_umount_fs() {
 		done
 		_try=$(( _try + 1 ))
 		sleep 0.3
+	done
+}
+
+_hyp_lxc_openrc_harden_runlevels() {
+	local _jroot="$1" _rl="" _svc=""
+	for _rl in sysinit boot default; do
+		for _svc in hwclock swclock udev eudev udev-trigger udev-settle kmod-static-nodes modules sysctl mount-ro localmount mountall mountkernfs mountdevsubfs checkroot checkfs root swap dmesg devfs mdev cgroups hostname networking fsck mtab procfs sysfs; do
+			_as_root rm -f "${_jroot}/etc/runlevels/${_rl}/${_svc}" 2> "/dev/null" || true
+		done
 	done
 }
 
@@ -519,7 +539,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				_ui_sub "debootstrap ausente: instalando automaticamente via pkg..."
 				_as_root env ASSUME_ALWAYS_YES=yes pkg install -y debootstrap || return 1
 			fi
-			_as_root kldload linux64 > "/dev/null" 2>&1 || true
+			_hyp_lxc_ensure_kmods
 			_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
 			_as_root service linux start > "/dev/null" 2>&1 || true
 			if [ -d "${_jroot}" ] && [ ! -f "${_jroot}/.lxc-ip" ]; then
@@ -546,7 +566,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg,devuan-keyring --exclude=systemd,systemd-sysv,sysvinit-core,sysv-rc,bootlogd "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script} || return 1
 			_as_root mkdir -p "${_jroot}/etc/apt/preferences.d"
 			_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
-			if grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
+			if [ ! -s "${_jroot}/etc/resolv.conf" ] || grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
 				printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' | _as_root tee "${_jroot}/etc/resolv.conf" > "/dev/null"
 			fi
 			local _lxc_ip="host"
@@ -555,8 +575,9 @@ _hyp_lxc_freebsd_linuxulator() {
 			fi
 			printf '%s\n' "${_lxc_ip}" | _as_root tee "${_jroot}/.lxc-ip" > "/dev/null"
 			printf 'deb %s %s main contrib non-free non-free-firmware\ndeb %s %s-updates main contrib non-free non-free-firmware\ndeb %s %s-security main contrib non-free non-free-firmware\n' "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" | _as_root tee "${_jroot}/etc/apt/sources.list" > "/dev/null"
-			printf 'Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n' | _as_root tee "${_jroot}/etc/apt/preferences.d/no-systemd" > "/dev/null"
-			printf 'rc_sys="lxc"\nrc_provide="loopback net"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
+			printf 'Package: systemd systemd-sysv systemd-timesyncd systemd-resolved libpam-systemd\nPin: release *\nPin-Priority: -1\n' | _as_root tee "${_jroot}/etc/apt/preferences.d/no-systemd" > "/dev/null"
+			grep -q '^rc_sys=' "${_jroot}/etc/rc.conf" 2> "/dev/null" || printf 'rc_sys="lxc"\nrc_provide="loopback net localmount"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
+			_hyp_lxc_openrc_harden_runlevels "${_jroot}"
 			_as_root mkdir -p "${_jroot}/etc/default"
 			printf 'LANG=C.UTF-8\nLC_ALL=C.UTF-8\n' | _as_root tee "${_jroot}/etc/default/locale" > "/dev/null"
 			_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
