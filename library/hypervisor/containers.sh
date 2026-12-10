@@ -233,16 +233,21 @@ _hyp_container_apply() {
 		if [ -n "${_pkgs}" ]; then
 			if [ "${_eng}" = "bastille" ]; then
 				env ASSUME_ALWAYS_YES=yes pkg bootstrap -f || true
+				env ASSUME_ALWAYS_YES=yes pkg update || true
+				env ASSUME_ALWAYS_YES=yes pkg upgrade -y || true
 				env ASSUME_ALWAYS_YES=yes pkg install -y ${_pkgs}
 			elif [ "${_eng}" = "zone" ]; then
+				pkg update || true
 				pkg install ${_pkgs} || true
 			elif command -v apt-get > "/dev/null" 2>&1; then
 				apt-get update
+				DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
 				DEBIAN_FRONTEND=noninteractive apt-get install -y ${_pkgs}
 			elif command -v dnf > "/dev/null" 2>&1; then
+				dnf upgrade -y || true
 				dnf install -y ${_pkgs}
 			elif command -v pacman > "/dev/null" 2>&1; then
-				pacman -Sy --noconfirm ${_pkgs}
+				pacman -Syu --noconfirm ${_pkgs}
 			fi
 		fi
 		if [ "${_sh}" -eq 1 ]; then
@@ -292,7 +297,6 @@ _hyp_container_apply() {
 			elif command -v apt-get > "/dev/null" 2>&1; then
 				apt-get clean > "/dev/null" 2>&1 || true
 				rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* > "/dev/null" 2>&1 || true
-				rm -rf /var/lib/apt/lists/* > "/dev/null" 2>&1 || true
 			elif command -v dnf > "/dev/null" 2>&1; then
 				dnf clean all > "/dev/null" 2>&1 || true
 			elif command -v pacman > "/dev/null" 2>&1; then
@@ -553,6 +557,8 @@ _hyp_lxc_freebsd_linuxulator() {
 			printf 'deb %s %s main contrib non-free non-free-firmware\ndeb %s %s-updates main contrib non-free non-free-firmware\ndeb %s %s-security main contrib non-free non-free-firmware\n' "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" | _as_root tee "${_jroot}/etc/apt/sources.list" > "/dev/null"
 			printf 'Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n' | _as_root tee "${_jroot}/etc/apt/preferences.d/no-systemd" > "/dev/null"
 			printf 'rc_sys="lxc"\nrc_provide="loopback net"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
+			_as_root mkdir -p "${_jroot}/etc/default"
+			printf 'LANG=C.UTF-8\nLC_ALL=C.UTF-8\n' | _as_root tee "${_jroot}/etc/default/locale" > "/dev/null"
 			_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
 			_hyp_lxc_jail_start "${_target}" "${_jroot}" || return 1
 			_hyp_lxc_openrc_boot "linuxulator" "${_target}"
@@ -632,7 +638,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
-			_as_root jexec "${_ct_name}" /bin/sh -c "export HOME=/root; cd /root 2> '/dev/null' || true; s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
+			_as_root jexec "${_ct_name}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; cd /root 2> '/dev/null' || true; s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
 			;;
 		--pwd|-C)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
