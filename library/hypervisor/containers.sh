@@ -206,7 +206,8 @@ _hyp_container_apply() {
 			elif [ "${_eng}" = "zone" ]; then
 				pkg install ${_pkgs} || true
 			elif command -v apt-get > "/dev/null" 2>&1; then
-				apt-get update && apt-get install -y ${_pkgs}
+				apt-get update
+				DEBIAN_FRONTEND=noninteractive apt-get install -y ${_pkgs}
 			elif command -v dnf > "/dev/null" 2>&1; then
 				dnf install -y ${_pkgs}
 			elif command -v pacman > "/dev/null" 2>&1; then
@@ -506,7 +507,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				fi
 			done
 			[ -n "${_devuan_mirror}" ] || _devuan_mirror="http://deb.devuan.org/merged"
-			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg --exclude=systemd,systemd-sysv,sysvinit-core,sysv-rc,bootlogd "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script} || return 1
+			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg,devuan-keyring --exclude=systemd,systemd-sysv,sysvinit-core,sysv-rc,bootlogd "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script} || return 1
 			_as_root mkdir -p "${_jroot}/etc/apt/preferences.d"
 			_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
 			if grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
