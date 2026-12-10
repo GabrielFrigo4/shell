@@ -1716,3 +1716,10 @@ function linux-container -d "Orquestrador de containers Linux (Incus)"; _hypervi
 function lxc -d "Orquestrador de containers Linux (Incus)"; _hypervisor_posix_dispatch lxc $argv; end
 function container -d "Despachante unificado de containers (Incus/Bastille)"; _hypervisor_posix_dispatch container $argv; end
 function cntr -d "Despachante unificado de containers (Incus/Bastille)"; _hypervisor_posix_dispatch cntr $argv; end
+function virt -d "Despachante unificado de VM nativa do SO do host"; _hypervisor_posix_dispatch virt $argv; end
+function il -d "Orquestrador da VM illumos/OmniOS (bare-metal)"; _hypervisor_posix_dispatch il $argv; end
+function illumos -d "Orquestrador da VM illumos/OmniOS (bare-metal)"; _hypervisor_posix_dispatch il $argv; end
+function ilc -d "Orquestrador de Zones illumos/OmniOS"; _hypervisor_posix_dispatch ilc $argv; end
+function restore-point -d "Pontos de restauração multi-SO/FS (1-para-1)"; _hypervisor_posix_dispatch restore-point $argv; end
+function rp -d "Atalho para restore-point"; _hypervisor_posix_dispatch restore-point $argv; end
+function checkpoint -d "Atalho para restore-point"; _hypervisor_posix_dispatch restore-point $argv; end

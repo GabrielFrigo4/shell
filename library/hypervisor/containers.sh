@@ -304,7 +304,10 @@ freebsd-container() {
 		}
 	fi
 
-	local _jail_name="${FREEBSD_JAIL_NAME:-freebsd}"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _jail_name="${_hyp_custom_name:-${FREEBSD_JAIL_NAME:-freebsd}}"
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 
@@ -315,7 +318,7 @@ freebsd-container() {
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
 			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || echo "15.1-RELEASE")}"
-			local _jip="${_hyp_pos_3:-192.168.10.10}"
+			local _jip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target_jail}")}"
 			_hyp_prov_prompt "${_target_jail} (fbc)"
 			_ui_step "Provisionando Jail FreeBSD '${_target_jail}' (${_rel}, ${_jip})..."
 			if [ -f "/usr/local/etc/bastille/bastille.conf" ] && [ "$(sysrc -qn zfs_enable 2> "/dev/null" || true)" = "YES" ]; then
@@ -348,6 +351,11 @@ freebsd-container() {
 			;;
 		destroy|rm|delete)
 			local _target_jail="${1:-${_jail_name}}"
+			if ! _hyp_container_exists "bastille" "${_target_jail}"; then
+				_ui_warn "Container FreeBSD Jail ('${_target_jail}') não existe neste host (nada a fazer)."
+				_ui_info "Execute 'fbc create' para criar este container."
+				return 0
+			fi
 			_ui_step "Removendo Jail FreeBSD '${_target_jail}'..."
 			_as_root bastille stop "${_target_jail}" > "/dev/null" 2>&1 || true
 			_as_root bastille destroy -ayf "${_target_jail}" 2> "/dev/null" || _as_root bastille destroy -y "${_target_jail}"
@@ -395,8 +403,27 @@ fbc() { freebsd-container "$@"; }
 ### ================================
 ### LINUX CONTAINER CROSS-OS
 ### ================================
+_hyp_lxc_jail_start() {
+	local _target="$1"
+	local _jroot="$2"
+	local _jip="host"
+	[ -f "${_jroot}/.lxc-ip" ] && _jip="$(cat "${_jroot}/.lxc-ip" 2> "/dev/null" || echo "host")"
+	case "${_jip}" in
+		192.168.10.*)
+			if ifconfig bastille0 > "/dev/null" 2>&1; then
+				_as_root jail -c "name=${_target}" "path=${_jroot}" "host.hostname=${_target}" "interface=bastille0" "ip4.addr=${_jip}" "allow.raw_sockets" "persist" || return 1
+				return 0
+			fi
+			;;
+	esac
+	_as_root jail -c "name=${_target}" "path=${_jroot}" "host.hostname=${_target}" "ip4=inherit" "ip6=inherit" "allow.raw_sockets" "persist" || return 1
+}
+
 _hyp_lxc_freebsd_linuxulator() {
-	local _ct_name="${LINUX_CONTAINER_NAME:-devuan}"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _ct_name="${_hyp_custom_name:-${LINUX_CONTAINER_NAME:-devuan}}"
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	local _jroot="/compat/linux-jails/${_ct_name}"
@@ -419,14 +446,26 @@ _hyp_lxc_freebsd_linuxulator() {
 			_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
 			_as_root service linux start > "/dev/null" 2>&1 || true
 			_as_root mkdir -p "${_jroot}"
-			_as_root debootstrap --variant=minbase --include=openrc,ca-certificates,gnupg --exclude=systemd,systemd-sysv "${_suite}" "${_jroot}" https://deb.devuan.org/merged || return 1
+			local _db_script="" _db_cand=""
+			for _db_cand in 				"/usr/local/share/debootstrap/scripts/${_suite}" 				"/usr/local/share/debootstrap/scripts/sid" 				"/usr/local/share/debootstrap/scripts/bookworm" 				"/usr/local/share/debootstrap/scripts/gutsy" 				"/usr/share/debootstrap/scripts/${_suite}" 				"/usr/share/debootstrap/scripts/sid"; do
+				[ -f "${_db_cand}" ] && { _db_script="${_db_cand}"; break; }
+			done
+			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg --exclude=systemd,systemd-sysv "${_suite}" "${_jroot}" https://deb.devuan.org/merged ${_db_script} || return 1
 			_as_root mkdir -p "${_jroot}/etc/apt/preferences.d"
 			_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
+			if grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
+				printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' | _as_root tee "${_jroot}/etc/resolv.conf" > "/dev/null"
+			fi
+			local _lxc_ip="host"
+			if ifconfig bastille0 > "/dev/null" 2>&1; then
+				_lxc_ip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target}")}"
+			fi
+			printf '%s\n' "${_lxc_ip}" | _as_root tee "${_jroot}/.lxc-ip" > "/dev/null"
 			printf 'deb https://deb.devuan.org/merged %s main contrib non-free non-free-firmware\ndeb https://deb.devuan.org/merged %s-updates main contrib non-free non-free-firmware\ndeb https://deb.devuan.org/merged %s-security main contrib non-free non-free-firmware\n' "${_suite}" "${_suite}" "${_suite}" | _as_root tee "${_jroot}/etc/apt/sources.list" > "/dev/null"
 			printf 'Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n' | _as_root tee "${_jroot}/etc/apt/preferences.d/no-systemd" > "/dev/null"
 			printf 'rc_sys="lxc"\nrc_provide="loopback net"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
 			_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
-			_as_root jail -c "name=${_target}" "path=${_jroot}" "host.hostname=${_target}" "ip4=inherit" "ip6=inherit" "allow.raw_sockets" "persist" || return 1
+			_hyp_lxc_jail_start "${_target}" "${_jroot}" || return 1
 			_hyp_lxc_openrc_boot "linuxulator" "${_target}"
 			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "linuxulator" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
 			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
@@ -448,6 +487,11 @@ _hyp_lxc_freebsd_linuxulator() {
 		destroy|rm|delete)
 			local _target="${1:-${_ct_name}}"
 			_jroot="/compat/linux-jails/${_target}"
+			if ! _hyp_container_exists "linuxulator" "${_target}"; then
+				_ui_warn "Container Linux Jail ('${_target}') não existe neste host (nada a fazer)."
+				_ui_info "Execute 'lxc create' para criar este container."
+				return 0
+			fi
 			_ui_step "Removendo Linux Jail '${_target}'..."
 			_hyp_lxc_openrc_stop "linuxulator" "${_target}"
 			_as_root jail -r "${_target}" 2> "/dev/null" || true
@@ -460,7 +504,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
 			_ui_step "Iniciando Linux Jail '${_ct_name}' (Devuan + OpenRC)..."
 			_hyp_lxc_linuxulator_mount_fs "${_ct_name}" "${_jroot}"
-			_as_root jail -c "name=${_ct_name}" "path=${_jroot}" "host.hostname=${_ct_name}" "ip4=inherit" "ip6=inherit" "allow.raw_sockets" "persist" || return 1
+			_hyp_lxc_jail_start "${_ct_name}" "${_jroot}" || return 1
 			_hyp_lxc_openrc_boot "linuxulator" "${_ct_name}"
 			_ui_ok "Linux Jail '${_ct_name}' iniciada (OpenRC ativo)!"
 			;;
@@ -478,7 +522,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_as_root jail -r "${_ct_name}" 2> "/dev/null" || true
 			_hyp_lxc_linuxulator_umount_fs "${_ct_name}" "${_jroot}"
 			_hyp_lxc_linuxulator_mount_fs "${_ct_name}" "${_jroot}"
-			_as_root jail -c "name=${_ct_name}" "path=${_jroot}" "host.hostname=${_ct_name}" "ip4=inherit" "ip6=inherit" "allow.raw_sockets" "persist" || return 1
+			_hyp_lxc_jail_start "${_ct_name}" "${_jroot}" || return 1
 			_hyp_lxc_openrc_boot "linuxulator" "${_ct_name}"
 			_ui_ok "Linux Jail '${_ct_name}' reiniciada!"
 			;;
@@ -487,14 +531,14 @@ _hyp_lxc_freebsd_linuxulator() {
 		--console|console|"")
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
-				_hyp_lxc_freebsd_linuxulator --start || return 1
+				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
 			_as_root jexec "${_ct_name}" /bin/sh -c "s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
 			;;
 		--pwd|-C)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
-				_hyp_lxc_freebsd_linuxulator --start || return 1
+				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
 			local _cd="$(_hyp_container_pwd_cd "linuxulator" "${_ct_name}")"
 			if [ "$#" -gt 0 ]; then
@@ -506,7 +550,7 @@ _hyp_lxc_freebsd_linuxulator() {
 		*)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
-				_hyp_lxc_freebsd_linuxulator --start || return 1
+				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
 			_as_root jexec "${_ct_name}" /bin/sh -c "${_action} $*"
 			;;
@@ -514,7 +558,10 @@ _hyp_lxc_freebsd_linuxulator() {
 }
 
 _hyp_lxc_illumos_lxzone() {
-	local _ct_name="${LINUX_CONTAINER_NAME:-devuan}"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _ct_name="${_hyp_custom_name:-${LINUX_CONTAINER_NAME:-devuan}}"
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 

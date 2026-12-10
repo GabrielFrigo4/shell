@@ -100,7 +100,7 @@ flowchart TD
 
 Todo componente deste ecossistema (`Shell`, `Setup`, `Profile`, `Vault`, `Template` e a suíte de editores) nasce para funcionar **out-of-the-box**, sem micro-configurações manuais:
 
-- **Provisionamento completo em um comando:** `virt` (despachante nativo), `lx`, `fb`, `ob`, `nb`, `il` (VMs) e `cntr`, `fbc`, `lxc`, `ilc` (containers) auto-instalam dependências de host ausentes, baixam imagens oficiais verificadas, abrem por padrão em `$HOME` (`--pwd`/`-C` opt-in), aplicam o perfil escolhido (`--env`, `--server`, `--dev`) e transferem/destravam `vault.key` automaticamente quando `--vault` é solicitado.
+- **Provisionamento completo e multi-instância (`-n <nome>`):** `virt` (despachante nativo), `lx`, `fb`, `ob`, `nb`, `il` (VMs com IP dinâmico em `192.168.8.10..250`) e `cntr`, `fbc`, `lxc`, `ilc` (containers com IP isolado em `bastille0` `192.168.10.10..250`) (containers) auto-instalam dependências de host ausentes, baixam imagens oficiais verificadas, abrem por padrão em `$HOME` (`--pwd`/`-C` opt-in), aplicam o perfil escolhido (`--env`, `--server`, `--dev`) e transferem/destravam `vault.key` automaticamente quando `--vault` é solicitado.
 - **Autocompletion universal multi-shell:** pipeline único (`completions-spec.json` + `make completions`) gerando completions de subcomandos e flags para Zsh, Bash, Fish, PowerShell, Nushell, CMD/Clink e Emacs Aweshell (`pcomplete`).
 - **Compatibilidade Linux pronta para daemons:** no FreeBSD (Linuxulator) e no OmniOS (LX-branded Zones), `lxc` provisiona **Devuan + OpenRC** com bloqueio preventivo contra `systemd`, garantindo que bancos de dados e serviços (`postgresql`, `mariadb`, `mongodb`, `nginx`) subam redondos de primeira via `rc-service`.
 

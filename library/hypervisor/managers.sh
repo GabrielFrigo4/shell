@@ -1,3 +1,20 @@
+_hyp_extract_name_flag() {
+	_hyp_custom_name=""
+	_hyp_name_shift=0
+	case "${1:-}" in
+		-n|--name)
+			[ "$#" -ge 2 ] || { _ui_err "Flag '$1' exige o nome da instância."; return 1; }
+			_hyp_custom_name="$2"
+			_hyp_name_shift=2
+			;;
+		--name=*)
+			_hyp_custom_name="${1#--name=}"
+			[ -n "${_hyp_custom_name}" ] || { _ui_err "Flag '--name=' exige o nome da instância."; return 1; }
+			_hyp_name_shift=1
+			;;
+	esac
+}
+
 # ----------------------------------------------------------------
 # Library: Cross-Platform Guest VM Orchestrators
 # ----------------------------------------------------------------
@@ -54,13 +71,17 @@ linux() {
 
 	_hyp_require_bare_metal "lx" || return 1
 
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+
 	local _host_os="$(_hyp_get_os)"
-	local _vm_name="$(_hyp_default_vm_name lx)"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name lx)}"
 	local _lx_user="$(_hyp_default_vm_user lx)"
-	local _lx_ip="$(_hyp_default_vm_ip lx)"
+	local _lx_ip="$(_hyp_resolve_vm_ip lx "${_vm_name}")"
 	local _action="${1:-}"
 
-	if [ "${_host_os}" = "freebsd" ] && command -v linux-host > "/dev/null" 2>&1; then
+	if [ -z "${_hyp_custom_name}" ] && [ "${_host_os}" = "freebsd" ] && command -v linux-host > "/dev/null" 2>&1; then
 		case "${_action}" in
 			create|init|bootstrap|destroy|rm|delete|snapshot|snap|ip|--start|-s|start|up|--stop|--close|-c|-k|stop|down|poweroff|--restart|-r|restart|reboot|--status|--list|-l|status|list|info|ps|-ps|--ps|--console|console)
 				_hyp_vm_dispatch "lx" "Linux" "${_vm_name}" "${_lx_user}" "${_lx_ip}" "$@"
@@ -95,9 +116,12 @@ freebsd() {
 
 	_hyp_require_bare_metal "fb" || return 1
 
-	local _vm_name="$(_hyp_default_vm_name fb)"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name fb)}"
 	local _fb_user="$(_hyp_default_vm_user fb)"
-	local _fb_ip="$(_hyp_default_vm_ip fb)"
+	local _fb_ip="$(_hyp_resolve_vm_ip fb "${_vm_name}")"
 	_hyp_vm_dispatch "fb" "FreeBSD" "${_vm_name}" "${_fb_user}" "${_fb_ip}" "$@"
 }
 unalias fb > "/dev/null" 2>&1 || true
@@ -118,9 +142,12 @@ openbsd() {
 
 	_hyp_require_bare_metal "ob" || return 1
 
-	local _vm_name="$(_hyp_default_vm_name ob)"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name ob)}"
 	local _ob_user="$(_hyp_default_vm_user ob)"
-	local _ob_ip="$(_hyp_default_vm_ip ob)"
+	local _ob_ip="$(_hyp_resolve_vm_ip ob "${_vm_name}")"
 	_hyp_vm_dispatch "ob" "OpenBSD" "${_vm_name}" "${_ob_user}" "${_ob_ip}" "$@"
 }
 unalias ob > "/dev/null" 2>&1 || true
@@ -141,9 +168,12 @@ netbsd() {
 
 	_hyp_require_bare_metal "nb" || return 1
 
-	local _vm_name="$(_hyp_default_vm_name nb)"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name nb)}"
 	local _nb_user="$(_hyp_default_vm_user nb)"
-	local _nb_ip="$(_hyp_default_vm_ip nb)"
+	local _nb_ip="$(_hyp_resolve_vm_ip nb "${_vm_name}")"
 	_hyp_vm_dispatch "nb" "NetBSD" "${_vm_name}" "${_nb_user}" "${_nb_ip}" "$@"
 }
 unalias nb > "/dev/null" 2>&1 || true
@@ -164,9 +194,12 @@ illumos() {
 
 	_hyp_require_bare_metal "il" || return 1
 
-	local _vm_name="$(_hyp_default_vm_name il)"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name il)}"
 	local _il_user="$(_hyp_default_vm_user il)"
-	local _il_ip="$(_hyp_default_vm_ip il)"
+	local _il_ip="$(_hyp_resolve_vm_ip il "${_vm_name}")"
 	_hyp_vm_dispatch "il" "OmniOS" "${_vm_name}" "${_il_user}" "${_il_ip}" "$@"
 }
 unalias il > "/dev/null" 2>&1 || true

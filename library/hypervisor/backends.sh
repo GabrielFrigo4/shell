@@ -52,6 +52,7 @@ _hyp_bhyve_dispatch() {
 		bootstrap)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: IP não configurado."; return 1; }
 			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_vm_ip="$(_hyp_resolve_vm_ip "${_guest_id}" "${_vm_name}")"
 			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}"
 			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_vm_ip}" "$@"
 			;;
@@ -83,6 +84,7 @@ _hyp_bhyve_dispatch() {
 			;;
 		--start|-s|start|up)
 			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_vm_ip="$(_hyp_resolve_vm_ip "${_guest_id}" "${_vm_name}")"
 			_ui_step "Iniciando VM ${_label} no Bhyve (${_vm_name})..."
 			if command -v _as_root > "/dev/null" 2>&1; then
 				_as_root vm start "${_vm_name}" > "/dev/null" 2>&1 || true
@@ -121,18 +123,21 @@ _hyp_bhyve_dispatch() {
 		ssh)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
 			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_vm_ip="$(_hyp_resolve_vm_ip "${_guest_id}" "${_vm_name}")"
 			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}" || return 1
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "$@"
 			;;
 		"")
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
 			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_vm_ip="$(_hyp_resolve_vm_ip "${_guest_id}" "${_vm_name}")"
 			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}" || return 1
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}"
 			;;
 		*)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: host IP não configurado (defina via Vault ou variável de ambiente)."; return 1; }
 			_hyp_vm_require_or_prompt "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_vm_ip="$(_hyp_resolve_vm_ip "${_guest_id}" "${_vm_name}")"
 			_hyp_bhyve_ensure_up "${_label}" "${_vm_name}" "${_vm_ip}" "${_vm_user}" || return 1
 			_hyp_ssh_connect "${_vm_user}" "${_vm_ip}" "${_action}" "$@"
 			;;

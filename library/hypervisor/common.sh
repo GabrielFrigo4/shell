@@ -153,6 +153,67 @@ _hyp_default_vm_ip() {
 	esac
 }
 
+_hyp_vm_state_read() {
+	local _st_name="$1"
+	local _st_key="$2"
+	local _st_file="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/vms/${_st_name}.env"
+	[ -f "${_st_file}" ] || return 0
+	awk -F= -v k="${_st_key}" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "${_st_file}"
+}
+
+_hyp_resolve_vm_ip() {
+	local _guest_id="$1"
+	local _vm_name="${2:-}"
+	local _saved_ip=""
+	if [ -n "${_vm_name}" ]; then
+		_saved_ip="$(_hyp_vm_state_read "${_vm_name}" "VM_IP")"
+		if [ -n "${_saved_ip}" ]; then
+			printf '%s\n' "${_saved_ip}"
+			return 0
+		fi
+	fi
+	_hyp_default_vm_ip "${_guest_id}"
+}
+
+_hyp_alloc_jail_ip() {
+	local _target_name="${1:-}"
+	local _used=" " _f="" _ip="" _oct=10 _cand=""
+	for _f in /usr/local/bastille/jails/*/jail.conf; do
+		[ -f "${_f}" ] || continue
+		_ip="$(awk -F= '/ip4\.addr/ { gsub(/[^0-9.]/, "", $2); print $2; exit }' "${_f}" 2> "/dev/null" || true)"
+		[ -n "${_ip}" ] && _used="${_used}${_ip} "
+	done
+	for _f in /compat/linux-jails/*/.lxc-ip; do
+		[ -f "${_f}" ] || continue
+		_ip="$(cat "${_f}" 2> "/dev/null" || true)"
+		case "${_ip}" in
+			192.168.10.*) _used="${_used}${_ip} " ;;
+		esac
+	done
+	if command -v jls > "/dev/null" 2>&1; then
+		for _ip in $(jls ip4.addr 2> "/dev/null" || true); do
+			case "${_ip}" in
+				192.168.10.*) _used="${_used}${_ip} " ;;
+			esac
+		done
+	fi
+	if [ "${_target_name}" = "${FREEBSD_JAIL_NAME:-freebsd}" ]; then
+		case "${_used}" in
+			*" 192.168.10.10 "*) ;;
+			*) printf '%s\n' "192.168.10.10"; return 0 ;;
+		esac
+	fi
+	while [ "${_oct}" -le 250 ]; do
+		_cand="192.168.10.${_oct}"
+		case "${_used}" in
+			*" ${_cand} "*) ;;
+			*) printf '%s\n' "${_cand}"; return 0 ;;
+		esac
+		_oct=$(( _oct + 1 ))
+	done
+	printf '%s\n' "192.168.10.10"
+}
+
 ### ================================
 ### HELPERS DE TRANSPORTE SSH
 ### ================================
@@ -792,6 +853,8 @@ _hyp_print_table_header() {
 
 _hyp_guess_vm_type() {
 	local _raw="${1:-}"
+	local _st_type="$(_hyp_vm_state_read "${_raw}" "VM_GUEST_ID")"
+	if [ -n "${_st_type}" ]; then printf '%s\n' "${_st_type}"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name lx)" ]; then printf '%s\n' "lx"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name fb)" ]; then printf '%s\n' "fb"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name ob)" ]; then printf '%s\n' "ob"; return 0; fi
@@ -819,7 +882,7 @@ _hyp_list_vms_rows() {
 					_type="$(_hyp_guess_vm_type "${_name}")"
 					[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
 					_ip="-"
-					[ "${_name}" = "$(_hyp_default_vm_name "${_type}")" ] && _ip="$(_hyp_default_vm_ip "${_type}" || echo "-")"
+					_ip="$(_hyp_resolve_vm_ip "${_type}" "${_name}" || echo "-")"
 					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "bhyve" "${_state}" "${_ip:-"-"}" "zone-bhyve"
 				done
 			fi
@@ -830,7 +893,7 @@ _hyp_list_vms_rows() {
 				_type="$(_hyp_guess_vm_type "${_name}")"
 				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
 				_ip="-"
-				[ "${_name}" = "$(_hyp_default_vm_name "${_type}")" ] && _ip="$(_hyp_default_vm_ip "${_type}" || echo "-")"
+				_ip="$(_hyp_resolve_vm_ip "${_type}" "${_name}" || echo "-")"
 				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "bhyve" "${_state}" "${_ip:-"-"}" "${_cpu}vCPU/${_mem}"
 			done
 			;;
@@ -849,7 +912,7 @@ _hyp_list_vms_rows() {
 				_type="$(_hyp_guess_vm_type "${_name}")"
 				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
 				_ip="-"
-				[ "${_name}" = "$(_hyp_default_vm_name "${_type}")" ] && _ip="$(_hyp_default_vm_ip "${_type}" || echo "-")"
+				_ip="$(_hyp_resolve_vm_ip "${_type}" "${_name}" || echo "-")"
 				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "vmm" "${_state}" "${_ip:-"-"}" "${_cpu}vCPU/${_mem}"
 			done
 			;;
@@ -904,7 +967,9 @@ _hyp_list_containers_rows() {
 					_name="${_d##*/}"
 					_state="stopped"
 					command -v jls > "/dev/null" 2>&1 && jls -j "${_name}" > "/dev/null" 2>&1 && _state="running"
-					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "linuxul" "${_state}" "-" "devuan-openrc"
+					_ip="-"
+					[ -f "${_d}/.lxc-ip" ] && _ip="$(cat "${_d}/.lxc-ip" 2> "/dev/null" || echo "-")"
+					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "linuxul" "${_state}" "${_ip}" "devuan-openrc"
 				done
 			fi
 			;;

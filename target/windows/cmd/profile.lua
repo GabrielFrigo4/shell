@@ -1867,6 +1867,12 @@ if clink and clink.argmatcher then
 		clink.argmatcher("gh"):addarg({ fromhistory = false, nosort = true, gh_complete_cb }):loop(1)
 	end
 	local _ushell_lua_repo = os.getenv("SHELL_REPO_DIR") or ""
+	if _ushell_lua_repo == "" then
+		local _i = debug and debug.getinfo and debug.getinfo(1, "S")
+		local _sp = (_i and _i.source and _i.source:gsub("^@", "")) or ""
+		local _sd = _sp:match("^(.*)[\\/][^\\/]+$")
+		if _sd then _ushell_lua_repo = _sd .. "\\..\\..\\.." end
+	end
 	if _ushell_lua_repo ~= "" then
 		local _ushell_comp = _ushell_lua_repo .. "\\completions\\cmd\\universal-shell.lua"
 		local _fh = io.open(_ushell_comp, "r")

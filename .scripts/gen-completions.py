@@ -172,12 +172,16 @@ def gen_pwsh(spec):
     lines.append("}")
     lines.append("")
     lines.append("$script:_UShellCommandGroup = @{")
+    seen_ps_ci = set()
     for gname, gdata in spec["groups"].items():
         for cmd in gdata["commands"]:
+            if cmd.lower() in seen_ps_ci:
+                continue
+            seen_ps_ci.add(cmd.lower())
             lines.append(f"    '{cmd}' = '{gname}'")
     lines.append("}")
     lines.append("")
-    lines.append("Register-ArgumentCompleter -Native -CommandName @($script:_UShellCommandGroup.Keys) -ScriptBlock {")
+    lines.append("$script:_UShellCompleterBlock = {")
     lines.append("    param($wordToComplete, $commandAst, $cursorPosition)")
     lines.append("    $cmdName = $commandAst.GetCommandName()")
     lines.append("    $grp = $script:_UShellCommandGroup[$cmdName]")
@@ -188,6 +192,11 @@ def gen_pwsh(spec):
     lines.append("            [System.Management.Automation.CompletionResult]::new($item.Text, $item.Text, 'ParameterValue', $tip)")
     lines.append("        }")
     lines.append("    }")
+    lines.append("}")
+    lines.append("Register-ArgumentCompleter -Native -CommandName @($script:_UShellCommandGroup.Keys) -ScriptBlock $script:_UShellCompleterBlock")
+    lines.append("Register-ArgumentCompleter -CommandName @($script:_UShellCommandGroup.Keys) -ScriptBlock {")
+    lines.append("    param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)")
+    lines.append("    & $script:_UShellCompleterBlock $wordToComplete $commandAst 0")
     lines.append("}")
     lines.append("")
     return "\n".join(lines)
@@ -306,7 +315,7 @@ def main():
     stale = []
     for path, content in targets.items():
         if args.check:
-            if not path.is_file() or path.read_text(encoding="utf-8") != content:
+            if not path.is_file() or path.read_text(encoding="utf-8").replace("\r\n", "\n") != content.replace("\r\n", "\n"):
                 stale.append(str(path))
         else:
             path.parent.mkdir(parents=True, exist_ok=True)

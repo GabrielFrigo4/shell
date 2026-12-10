@@ -22,11 +22,11 @@ _ushell_bash_vm_manager() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h" -- "${cur}") )
   elif [[ ${COMP_CWORD} -eq 1 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot ssh --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos il virt
@@ -48,11 +48,11 @@ _ushell_bash_container_manager() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") )
   elif [[ ${COMP_CWORD} -eq 1 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ssh --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ssh -n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_container_manager freebsd-container fbc linux-container lxc illumos-container ilc container cntr

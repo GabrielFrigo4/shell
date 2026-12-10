@@ -37,8 +37,10 @@ $env.config.completions.external.completer = {|place|
 			let cur = if (($spans | length) > 1) { $spans | last } else { "" }
 			for grp in ($spec.groups | values) {
 				if ($cmd_name in $grp.commands) {
-					let subs = ($grp.subcommands? | default [] | each {|it| { value: ($it | get 0), description: ($it | get 1? | default ($it | get 0)) } })
-					let flgs = ($grp.flags? | default [] | each {|it| { value: ($it | get 0), description: ($it | get 1? | default ($it | get 0)) } })
+					let raw_subs = if ("subcommands" in $grp) { $grp.subcommands } else { [] }
+					let raw_flgs = if ("flags" in $grp) { $grp.flags } else { [] }
+					let subs = ($raw_subs | each {|it| { value: ($it | get 0), description: (if (($it | length) > 1) { $it | get 1 } else { $it | get 0 }) } })
+					let flgs = ($raw_flgs | each {|it| { value: ($it | get 0), description: (if (($it | length) > 1) { $it | get 1 } else { $it | get 0 }) } })
 					return ($subs | append $flgs | where {|x| $x.value | str starts-with $cur })
 				}
 			}
@@ -2900,5 +2902,28 @@ def --wrapped netbsd [...args: string] { _win_vm_dispatch "nb" ...$args }
 def --wrapped nb [...args: string] { _win_vm_dispatch "nb" ...$args }
 def --wrapped illumos [...args: string] { _win_vm_dispatch "il" ...$args }
 def --wrapped il [...args: string] { _win_vm_dispatch "il" ...$args }
+
+
+def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "ssh", "snapshot", "--pwd", "-C", "--env", "--server", "--dev", "--virgin", "--share", "--no-share", "--vault", "--version", "--fs", "--help"] }
+def ushell-complete-rp [] { ["system", "agent", "save", "status", "list", "restore", "clean", "backend", "--all", "--help"] }
+def --wrapped restore-point [...args: string@ushell-complete-rp] {
+	let pw = if (which pwsh | is-not-empty) { "pwsh" } else { "powershell.exe" }
+	let sub = if ($args | is-empty) { "agent" } else { $args | get 0 }
+	match $sub {
+		"backend" => { print "ntfs-vss" }
+		"status" | "list" => { ^$pw -NoProfile -Command "Get-ComputerRestorePoint | Format-Table -AutoSize" }
+		"restore" => {
+			let id = if (($args | length) > 1) { $args | get 1 } else { "" }
+			if ($id | is-empty) { print "Uso: rp restore <SequenceNumber>" } else { ^$pw -NoProfile -Command $"Restore-Computer -RestorePoint ($id)" }
+		}
+		_ => {
+			let slot = if $sub == "save" and (($args | length) > 1) { $args | get 1 } else { $sub }
+			let ts = (date now | format date "%Y%m%d-%H%M%S")
+			^$pw -NoProfile -Command $"Checkpoint-Computer -Description 'env-auto-($slot)-($ts)' -RestorePointType MODIFY_SETTINGS"
+		}
+	}
+}
+def --wrapped rp [...args: string@ushell-complete-rp] { restore-point ...$args }
+def --wrapped checkpoint [...args: string@ushell-complete-rp] { restore-point ...$args }
 
 # EOF

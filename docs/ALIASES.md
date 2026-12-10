@@ -304,7 +304,7 @@ flowchart TD
 ## 10. 📦 Virtualização, Hipervisores & Containers
 
 > [!IMPORTANT]
-> **Invariante Anti-Nesting:** Os comandos de VM (`lx`, `fb`, `ob`, `nb`) operam exclusivamente em hosts **bare-metal** (sendo bloqueados dentro de VMs, WSL e Containers). Já `fbc` (FreeBSD), `ilc` (illumos/OmniOS) e `lxc` (Linux/Devuan+OpenRC via Linuxulator no FreeBSD, LX-zone no OmniOS ou Incus no Linux) são dedicados a containers de sistema.
+> **Invariante Anti-Nesting & Multi-Instância:** Os comandos de VM (`virt`, `lx`, `fb`, `ob`, `nb`, `il`) operam exclusivamente em hosts **bare-metal** e aceitam `-n <nome>` / `--name <nome>` para múltiplas instâncias simultâneas (cada uma com IP único em `~/.local/state/shell/vms/<nome>.env`) (sendo bloqueados dentro de VMs, WSL e Containers). Já `fbc` (FreeBSD), `ilc` (illumos/OmniOS) e `lxc` (Linux/Devuan+OpenRC via Linuxulator no FreeBSD, LX-zone no OmniOS ou Incus no Linux) são dedicados a containers de sistema.
 
 | Comando Canônico / Alias                            | Descrição                                                                                           | Ferramenta Alvo / Comportamento                                                           |
 | :-------------------------------------------------- | :-------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |

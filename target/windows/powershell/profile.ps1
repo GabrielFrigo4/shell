@@ -1607,6 +1607,21 @@ function openbsd { Invoke-GuestVm "ob" @args }
 function ob { Invoke-GuestVm "ob" @args }
 function netbsd { Invoke-GuestVm "nb" @args }
 function nb { Invoke-GuestVm "nb" @args }
+function illumos { Invoke-GuestVm "il" @args }
+function il { Invoke-GuestVm "il" @args }
+function virt { Invoke-GuestVm "lx" @args }
+function restore-point {
+	param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)
+	$sub = if ($Rest -and $Rest.Count -gt 0) { $Rest[0] } else { "agent" }
+	switch ($sub) {
+		"backend" { Write-Output "ntfs-vss" }
+		{ $_ -in @("status","list") } { Get-ComputerRestorePoint | Format-Table -AutoSize }
+		"restore" { if ($Rest.Count -gt 1) { Restore-Computer -RestorePoint $Rest[1] } else { Write-Warning "Uso: rp restore <SequenceNumber>" } }
+		default { $slot = if ($sub -eq "save" -and $Rest.Count -gt 1) { $Rest[1] } else { $sub }; $ts = Get-Date -Format "yyyyMMdd-HHmmss"; Checkpoint-Computer -Description "env-auto-$slot-$ts" -RestorePointType MODIFY_SETTINGS }
+	}
+}
+Set-Alias -Name rp -Value restore-point -Force -Option AllScope
+Set-Alias -Name checkpoint -Value restore-point -Force -Option AllScope
 
 $carapaceCmd = Get-Command "carapace" -ErrorAction SilentlyContinue
 if ($carapaceCmd) {

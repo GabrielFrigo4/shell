@@ -351,6 +351,11 @@ doskey openbsd=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOO
 doskey ob=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm ob $*"
 doskey netbsd=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm nb $*"
 doskey nb=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm nb $*"
+doskey il=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm il $*"
+doskey virt=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm lx $*"
+doskey restore-point=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; restore-point $*"
+doskey rp=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; restore-point $*"
+doskey checkpoint=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; restore-point $*"
 
 set "_SHELL_CMD_PROFILE_ACTIVE="
 exit /b 0

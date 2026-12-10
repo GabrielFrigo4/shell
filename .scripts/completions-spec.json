@@ -52,6 +52,7 @@
 				["ssh", "Conecta via SSH ou executa comando remoto"]
 			],
 			"flags": [
+				["-n", "Seleciona instância específica por nome"],
 				["--pwd", "Sincroniza $PWD do host ao abrir a VM (opt-in)"],
 				["-C", "Atalho para --pwd"],
 				["--login", "Abre diretamente na $HOME da VM"],
@@ -127,6 +128,8 @@
 				["ssh", "Conecta via SSH no container"]
 			],
 			"flags": [
+				["-n", "Seleciona instância específica por nome"],
+				["--name", "Seleciona instância específica por nome"],
 				["--pwd", "Sincroniza $PWD do host ao entrar (opt-in)"],
 				["-C", "Atalho para --pwd"],
 				["--start", "Inicia o container"],
