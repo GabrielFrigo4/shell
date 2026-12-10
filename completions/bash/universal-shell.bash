@@ -50,7 +50,7 @@ _ushell_bash_container_manager() {
   if [[ "${cur}" == -* ]]; then
     COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") )
   elif [[ ${COMP_CWORD} -eq 1 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ssh -n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip ssh -n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") )
   else
     COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --setup --with --vault --no-bootstrap --share --share-ro --no-share --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
   fi

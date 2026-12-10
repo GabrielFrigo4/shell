@@ -125,6 +125,7 @@
 				["ps", "Lista containers em tabela padronizada"],
 				["list", "Lista containers em tabela padronizada"],
 				["console", "Abre console interativo do container"],
+				["ip", "Exibe o IP resolvido do container"],
 				["ssh", "Conecta via SSH no container"]
 			],
 			"flags": [

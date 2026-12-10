@@ -15,7 +15,7 @@ p_vms_overview:addarg("ps", "--list")
 p_vms_overview:addflags("--help", "-h")
 
 local p_container_manager = clink.argmatcher("freebsd-container", "fbc", "linux-container", "lxc", "illumos-container", "ilc", "container", "cntr")
-p_container_manager:addarg("create", "init", "bootstrap", "destroy", "start", "stop", "restart", "status", "ps", "list", "console", "ssh")
+p_container_manager:addarg("create", "init", "bootstrap", "destroy", "start", "stop", "restart", "status", "ps", "list", "console", "ip", "ssh")
 p_container_manager:addflags("-n", "--name", "--pwd", "-C", "--start", "--stop", "--restart", "--status", "--list", "--console", "--virgin", "--shell", "--env", "--server", "--dev", "--setup", "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--help", "-h")
 
 local p_archive_maker = clink.argmatcher("make-archive", "mkar", "mkzip", "mktar", "mktgz", "mktxz", "mktbz2", "mktzst", "mktlz4", "mktbr", "mktlz", "mktlzma", "mktlzo", "mktZ")

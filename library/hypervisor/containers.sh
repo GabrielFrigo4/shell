@@ -276,6 +276,7 @@ freebsd-container() {
 				  ps, -ps, --list [-l]                   Lista Jails em tabela padronizada
 				  --status, status, info                 Status nativo completo do Bastille
 				  --console, console                     Abre console da Jail
+				  ip, --ip                               Exibe o IP resolvido da Jail
 				  ssh [...]                              Conecta via SSH na Jail
 				  [cmd...]                               Sem args abre console; com args executa
 
@@ -369,6 +370,17 @@ freebsd-container() {
 		--restart|-r|restart|reboot) _ui_step "Reiniciando Jail FreeBSD (${_jail_name})..."; _as_root bastille restart "${_jail_name}" ;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "fbc" ;;
 		--status|status|info) _as_root bastille list ;;
+		ip|--ip)
+			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
+			local _fb_ip=""
+			if [ -f "/usr/local/bastille/jails/${_jail_name}/jail.conf" ]; then
+				_fb_ip="$(awk -F= '/ip4\.addr/ { gsub(/[^0-9.]/, "", $2); print $2; exit }' "/usr/local/bastille/jails/${_jail_name}/jail.conf" 2> "/dev/null" || true)"
+			fi
+			[ -n "${_fb_ip}" ] || _fb_ip="$(jls -j "${_jail_name}" ip4.addr 2> "/dev/null" | head -n 1 || true)"
+			[ -n "${_fb_ip}" ] || _fb_ip="${FREEBSD_JAIL_IP:-}"
+			[ -n "${_fb_ip}" ] || { _ui_err "IP da Jail '${_jail_name}' não resolvido."; return 1; }
+			printf '%s\n' "${_fb_ip}"
+			;;
 		--console|console|"")
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			_hyp_bastille_ensure_up "${_jail_name}"
@@ -386,8 +398,12 @@ freebsd-container() {
 			;;
 		ssh)
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
-			local _fb_ip="${FREEBSD_JAIL_IP:-${FREEBSD_HOST_IP:-}}"
-			[ -n "${_fb_ip}" ] || { _ui_err "FREEBSD_JAIL_IP/FREEBSD_HOST_IP não configurado."; return 1; }
+			local _fb_ip=""
+			if [ -f "/usr/local/bastille/jails/${_jail_name}/jail.conf" ]; then
+				_fb_ip="$(awk -F= '/ip4\.addr/ { gsub(/[^0-9.]/, "", $2); print $2; exit }' "/usr/local/bastille/jails/${_jail_name}/jail.conf" 2> "/dev/null" || true)"
+			fi
+			[ -n "${_fb_ip}" ] || _fb_ip="${FREEBSD_JAIL_IP:-${FREEBSD_HOST_IP:-}}"
+			[ -n "${_fb_ip}" ] || { _ui_err "IP da Jail '${_jail_name}' não resolvido."; return 1; }
 			_hyp_ssh_connect "${FREEBSD_HOST_USER:-freebsd}" "${_fb_ip}" "$@"
 			;;
 		*)
@@ -450,7 +466,18 @@ _hyp_lxc_freebsd_linuxulator() {
 			for _db_cand in 				"/usr/local/share/debootstrap/scripts/${_suite}" 				"/usr/local/share/debootstrap/scripts/sid" 				"/usr/local/share/debootstrap/scripts/bookworm" 				"/usr/local/share/debootstrap/scripts/gutsy" 				"/usr/share/debootstrap/scripts/${_suite}" 				"/usr/share/debootstrap/scripts/sid"; do
 				[ -f "${_db_cand}" ] && { _db_script="${_db_cand}"; break; }
 			done
-			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg --exclude=systemd,systemd-sysv "${_suite}" "${_jroot}" https://deb.devuan.org/merged ${_db_script} || return 1
+			local _devuan_mirror="" _m_cand=""
+			for _m_cand in "http://deb.devuan.org/merged" "https://pkgmaster.devuan.org/merged" "http://pkgmaster.devuan.org/merged"; do
+				if command -v curl > "/dev/null" 2>&1; then
+					curl -fsSLI --max-time 6 "${_m_cand}/dists/${_suite}/Release" > "/dev/null" 2>&1 && { _devuan_mirror="${_m_cand}"; break; }
+				elif command -v fetch > "/dev/null" 2>&1; then
+					fetch -q -T 6 -o /dev/null "${_m_cand}/dists/${_suite}/Release" > "/dev/null" 2>&1 && { _devuan_mirror="${_m_cand}"; break; }
+				else
+					_devuan_mirror="${_m_cand}"; break
+				fi
+			done
+			[ -n "${_devuan_mirror}" ] || _devuan_mirror="http://deb.devuan.org/merged"
+			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg --exclude=systemd,systemd-sysv "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script} || return 1
 			_as_root mkdir -p "${_jroot}/etc/apt/preferences.d"
 			_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
 			if grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
@@ -461,7 +488,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				_lxc_ip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target}")}"
 			fi
 			printf '%s\n' "${_lxc_ip}" | _as_root tee "${_jroot}/.lxc-ip" > "/dev/null"
-			printf 'deb https://deb.devuan.org/merged %s main contrib non-free non-free-firmware\ndeb https://deb.devuan.org/merged %s-updates main contrib non-free non-free-firmware\ndeb https://deb.devuan.org/merged %s-security main contrib non-free non-free-firmware\n' "${_suite}" "${_suite}" "${_suite}" | _as_root tee "${_jroot}/etc/apt/sources.list" > "/dev/null"
+			printf 'deb %s %s main contrib non-free non-free-firmware\ndeb %s %s-updates main contrib non-free non-free-firmware\ndeb %s %s-security main contrib non-free non-free-firmware\n' "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" | _as_root tee "${_jroot}/etc/apt/sources.list" > "/dev/null"
 			printf 'Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n' | _as_root tee "${_jroot}/etc/apt/preferences.d/no-systemd" > "/dev/null"
 			printf 'rc_sys="lxc"\nrc_provide="loopback net"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
 			_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
@@ -528,6 +555,15 @@ _hyp_lxc_freebsd_linuxulator() {
 			;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "lxc" ;;
 		--status|status|info) jls -j "${_ct_name}" 2> "/dev/null" || _ui_info "Linux Jail '${_ct_name}' (Devuan + OpenRC) parada." ;;
+		ip|--ip)
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
+			local _lxc_ip=""
+			[ -f "${_jroot}/.lxc-ip" ] && _lxc_ip="$(cat "${_jroot}/.lxc-ip" 2> "/dev/null" || true)"
+			[ -n "${_lxc_ip}" ] || _lxc_ip="$(jls -j "${_ct_name}" ip4.addr 2> "/dev/null" | head -n 1 || true)"
+			[ "${_lxc_ip}" = "host" ] && _lxc_ip="127.0.0.1"
+			[ -n "${_lxc_ip}" ] || _lxc_ip="127.0.0.1"
+			printf '%s\n' "${_lxc_ip}"
+			;;
 		--console|console|"")
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
@@ -642,6 +678,7 @@ linux-container() {
 				  ps, -ps, --list [-l]             Lista containers em tabela padronizada
 				  --status, status, info           Status nativo completo
 				  --console, console               Abre console interativo do container
+				  ip, --ip                         Exibe o IP resolvido do container
 				  ssh [...]                        Conecta via SSH no container
 				  [cmd...]                         Sem args abre shell; com args executa
 
@@ -683,7 +720,10 @@ linux-container() {
 		fi
 	fi
 
-	local _container_name="${LINUX_CONTAINER_NAME:-debian}"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _container_name="${_hyp_custom_name:-${LINUX_CONTAINER_NAME:-debian}}"
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 
@@ -730,6 +770,12 @@ linux-container() {
 		--restart|-r|restart|reboot) _ui_step "Reiniciando container Linux Incus (${_container_name})..."; incus restart "${_container_name}" ;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "linux" "lxc" ;;
 		--status|status|info) incus list ;;
+		ip|--ip)
+			local _ct_ip=""
+			_ct_ip="$(incus list "${_container_name}" -c 4 --format csv 2> "/dev/null" | awk '{print $1; exit}' || true)"
+			[ -n "${_ct_ip}" ] || { _ui_err "IP do container '${_container_name}' não resolvido."; return 1; }
+			printf '%s\n' "${_ct_ip}"
+			;;
 		--console|console)
 			_hyp_incus_ensure_up "${_container_name}"
 			local _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
@@ -811,7 +857,10 @@ illumos-container() {
 	fi
 	_hyp_require_not_container "ilc" || return 1
 
-	local _zone_name="${ILLUMOS_ZONE_NAME:-omnios}"
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _zone_name="${_hyp_custom_name:-${ILLUMOS_ZONE_NAME:-omnios}}"
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 
