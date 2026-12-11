@@ -164,7 +164,7 @@ printf '5\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null
 EOF
 
 	if [ "$(_detect_virt_env)" = "bare-metal" ]; then
-		for _flag in "--virgin" "--shell" "--env" "--server" "--dev" "--with=shell,vault" "--setup=base"; do
+		for _flag in "--virgin" "--shell" "--env" "--server" "--dev" "--icpc" "--contest" "--with=shell,vault" "--setup=base"; do
 			_dry="$(sh "${_SETUP_DIR}/common/vm/vm-create.sh" lx --dry-run "${_flag}")"
 			case "${_dry}" in
 				*"Dry-run vm-create"*) ;;

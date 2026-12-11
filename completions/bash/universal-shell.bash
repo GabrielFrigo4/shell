@@ -21,6 +21,16 @@ complete -o default -F _ushell_bash_restore_point restore-point rp checkpoint be
 _ushell_bash_vm_manager() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
+  case "${prev}" in
+    --distro)
+      COMPREPLY=( $(compgen -W "debian rocky" -- "${cur}") )
+      return 0
+      ;;
+    --setup)
+      COMPREPLY=( $(compgen -W "base shells server dev-host desktop dev icpc contest" -- "${cur}") )
+      return 0
+      ;;
+  esac
   if [[ "${cur}" == -* ]]; then
     COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") )
   elif [[ ${COMP_CWORD} -eq 1 ]]; then
@@ -47,6 +57,16 @@ complete -o default -F _ushell_bash_vms_overview vms
 _ushell_bash_container_manager() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
+  case "${prev}" in
+    --distro)
+      COMPREPLY=( $(compgen -W "devuan alpine" -- "${cur}") )
+      return 0
+      ;;
+    --setup)
+      COMPREPLY=( $(compgen -W "base shells server dev-host desktop dev icpc contest" -- "${cur}") )
+      return 0
+      ;;
+  esac
   if [[ "${cur}" == -* ]]; then
     COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro" -- "${cur}") )
   elif [[ ${COMP_CWORD} -eq 1 ]]; then

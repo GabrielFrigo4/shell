@@ -399,7 +399,7 @@ update-linux() {
 		_ensure_debian_running
 	elif ! nc -z -w 1 "${_lx_ip}" 22 > "/dev/null" 2>&1; then
 		if ! pgrep -f "bhyve.*debian" > "/dev/null" 2>&1; then
-			_ui_step "Iniciando máquina virtual Debian no Bhyve..."
+			_ui_step "Iniciando máquina virtual Linux no Bhyve..."
 			if command -v _as_root > "/dev/null" 2>&1; then
 				_as_root vm start debian > "/dev/null" 2>&1 || true
 			else

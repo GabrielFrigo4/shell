@@ -360,7 +360,7 @@ freebsd-container() {
 				  [cmd...]                               Sem args abre console; com args executa
 
 				Perfis e Compartilhamento (opt-in em containers):
-				  --virgin | --shell | --env (padrão) | --server | --dev | --contest
+				  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest
 				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				  --share [dir] (nullfs RW) | --share-ro [dir] (nullfs RO) | --no-share
 				EOF
@@ -643,7 +643,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target="${_hyp_pos_1:-${_ct_name}}"
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_target}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_target}" || return 1
 			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "linuxulator" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
 			_hyp_container_apply "linuxulator" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
 			;;
@@ -665,8 +665,8 @@ _hyp_lxc_freebsd_linuxulator() {
 			_ui_ok "Container Linux Jail '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
-			_ui_step "Iniciando Linux Jail '${_ct_name}' (Devuan + OpenRC)..."
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_ui_step "Iniciando Linux Jail '${_ct_name}' (OpenRC)..."
 			_hyp_lxc_linuxulator_mount_fs "${_ct_name}" "${_jroot}"
 			_hyp_lxc_jail_start "${_ct_name}" "${_jroot}" || return 1
 			_hyp_lxc_openrc_boot "linuxulator" "${_ct_name}"
@@ -680,7 +680,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_ui_ok "Linux Jail '${_ct_name}' parada!"
 			;;
 		--restart|-r|restart|reboot)
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			_ui_step "Reiniciando Linux Jail '${_ct_name}'..."
 			_hyp_lxc_openrc_stop "linuxulator" "${_ct_name}"
 			_as_root jail -r "${_ct_name}" 2> "/dev/null" || true
@@ -691,9 +691,9 @@ _hyp_lxc_freebsd_linuxulator() {
 			_ui_ok "Linux Jail '${_ct_name}' reiniciada!"
 			;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "lxc" ;;
-		--status|status|info) jls -j "${_ct_name}" 2> "/dev/null" || _ui_info "Linux Jail '${_ct_name}' (Devuan + OpenRC) parada." ;;
+		--status|status|info) jls -j "${_ct_name}" 2> "/dev/null" || _ui_info "Linux Jail '${_ct_name}' (OpenRC) parada." ;;
 		ip|--ip)
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			local _lxc_ip=""
 			[ -f "${_jroot}/.lxc-ip" ] && _lxc_ip="$(cat "${_jroot}/.lxc-ip" 2> "/dev/null" || true)"
 			[ -n "${_lxc_ip}" ] || _lxc_ip="$(jls -j "${_ct_name}" ip4.addr 2> "/dev/null" | head -n 1 || true)"
@@ -702,14 +702,14 @@ _hyp_lxc_freebsd_linuxulator() {
 			printf '%s\n' "${_lxc_ip}"
 			;;
 		--console|console|"")
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
 			_as_root jexec "${_ct_name}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; cd /root 2> '/dev/null' || true; s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
 			;;
 		--pwd|-C)
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
@@ -721,7 +721,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			fi
 			;;
 		*)
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (Devuan+OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
@@ -805,7 +805,7 @@ linux-container() {
 
 				Orquestrador cross-OS de containers Linux (out-of-the-box):
 				  • Linux:   Incus (images:debian/<stable>, dinâmico)
-				  • FreeBSD: Linux Jail via Linuxulator (Devuan + OpenRC, zero systemd)
+				  • FreeBSD: Linux Jail via Linuxulator (Devuan ou Alpine + OpenRC, zero systemd)
 				  • OmniOS:  LX-branded Zone (brand=lx, Devuan + OpenRC, zero systemd)
 
 				Subcomandos:
@@ -823,8 +823,8 @@ linux-container() {
 				  [cmd...]                         Sem args abre shell; com args executa
 
 				Perfis e Compartilhamento (opt-in em containers):
-				  --virgin | --shell | --env (padrão) | --server | --dev | --contest
-				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
+				  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest
+				  --distro <devuan|alpine> | --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				  --share [dir] (RW) | --share-ro [dir] (RO) | --no-share
 				EOF
 				return 0
@@ -984,7 +984,7 @@ illumos-container() {
 				  [cmd...]                        Sem args abre login; com args executa
 
 				Perfis e Compartilhamento (opt-in em containers):
-				  --virgin | --shell | --env (padrão) | --server | --dev | --contest
+				  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest
 				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				  --share [dir] (lofs RW) | --share-ro [dir] (lofs RO) | --no-share
 				EOF

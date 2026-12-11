@@ -45,14 +45,14 @@ _hyp_print_vm_help() {
 	  ip                         Exibe o IP resolvido da VM
 	  snapshot [nome]            Cria snapshot/checkpoint da VM
 	  ssh [...]                  Conecta via SSH ou executa comando remoto
-  --pwd, -C [cmd...]         Abre sincronizado no $PWD do host (opt-in; padrão: $HOME)
+	  --pwd, -C [cmd...]         Abre sincronizado no \$PWD do host (opt-in; padrão: \$HOME)
 	  [cmd...]                   Sem argumentos abre shell; com argumentos executa
 
 	Perfis (create/bootstrap):
-	  --virgin | --shell | --env (padrão) | --server | --dev
+	  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest
 	  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
-	  --version <ver> | --fs <ufs|zfs> (fb) | --no-verify
-  --share [dir] | --share-ro [dir] | --no-share (alias: --no-nfs)
+	  --distro <debian|rocky> (lx) | --version <ver> | --fs <ufs|zfs> (fb) | --no-verify
+	  --share [dir] | --share-ro [dir] | --no-share (alias: --no-nfs)
 	EOF
 }
 
@@ -63,7 +63,7 @@ linux() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			-h|--help|help)
-				_hyp_print_vm_help "lx" "linux" "Linux (Debian)"
+				_hyp_print_vm_help "lx" "linux" "Linux (Debian | Rocky Linux)"
 				return 0
 				;;
 		esac

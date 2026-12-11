@@ -1750,8 +1750,8 @@ function _hypervisor_posix_dispatch
     ' _ "$repo" "$entry_func" $forward_args
 end
 
-function linux -d "Orquestrador da VM Linux (bare-metal)"; _hypervisor_posix_dispatch linux $argv; end
-function lx -d "Orquestrador da VM Linux (bare-metal)"; _hypervisor_posix_dispatch lx $argv; end
+function linux -d "Orquestrador da VM Linux Debian/Rocky (bare-metal)"; _hypervisor_posix_dispatch linux $argv; end
+function lx -d "Orquestrador da VM Linux Debian/Rocky (bare-metal)"; _hypervisor_posix_dispatch lx $argv; end
 function freebsd -d "Orquestrador da VM FreeBSD (bare-metal)"; _hypervisor_posix_dispatch freebsd $argv; end
 function fb -d "Orquestrador da VM FreeBSD (bare-metal)"; _hypervisor_posix_dispatch fb $argv; end
 function openbsd -d "Orquestrador da VM OpenBSD (bare-metal)"; _hypervisor_posix_dispatch openbsd $argv; end
@@ -1760,8 +1760,8 @@ function netbsd -d "Orquestrador da VM NetBSD (bare-metal)"; _hypervisor_posix_d
 function nb -d "Orquestrador da VM NetBSD (bare-metal)"; _hypervisor_posix_dispatch nb $argv; end
 function freebsd-container -d "Orquestrador de Jails FreeBSD (Bastille)"; _hypervisor_posix_dispatch freebsd-container $argv; end
 function fbc -d "Orquestrador de Jails FreeBSD (Bastille)"; _hypervisor_posix_dispatch fbc $argv; end
-function linux-container -d "Orquestrador de containers Linux (Incus)"; _hypervisor_posix_dispatch linux-container $argv; end
-function lxc -d "Orquestrador de containers Linux (Incus)"; _hypervisor_posix_dispatch lxc $argv; end
+function linux-container -d "Orquestrador de containers Linux (Linuxulator / LX-Zone / Incus)"; _hypervisor_posix_dispatch linux-container $argv; end
+function lxc -d "Orquestrador de containers Linux (Linuxulator / LX-Zone / Incus)"; _hypervisor_posix_dispatch lxc $argv; end
 function container -d "Despachante unificado de containers (Incus/Bastille)"; _hypervisor_posix_dispatch container $argv; end
 function cntr -d "Despachante unificado de containers (Incus/Bastille)"; _hypervisor_posix_dispatch cntr $argv; end
 function virt -d "Despachante unificado de VM nativa do SO do host"; _hypervisor_posix_dispatch virt $argv; end

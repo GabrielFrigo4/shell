@@ -2914,7 +2914,7 @@ def --wrapped illumos [...args: string] { _win_vm_dispatch "il" ...$args }
 def --wrapped il [...args: string] { _win_vm_dispatch "il" ...$args }
 
 
-def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "ssh", "snapshot", "--pwd", "-C", "--env", "--server", "--dev", "--virgin", "--share", "--no-share", "--vault", "--version", "--fs", "--help"] }
+def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "ssh", "snapshot", "--pwd", "-C", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--distro", "--setup", "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--version", "--fs", "--name", "-n", "--force", "--help"] }
 def ushell-complete-rp [] { ["system", "agent", "save", "status", "list", "restore", "clean", "backend", "--all", "--help"] }
 def --wrapped restore-point [...args: string@ushell-complete-rp] {
 	let pw = if (which pwsh | is-not-empty) { "pwsh" } else { "powershell.exe" }

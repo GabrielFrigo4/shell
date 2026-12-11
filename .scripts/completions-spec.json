@@ -82,7 +82,7 @@
 				],
 				[
 					"--contest",
-					"Preset Contest poliglota: SBC/ICPC + Rust/Go/Haskell/Node/TS/Lua"
+					"Preset Contest poliglota: SBC/ICPC (sem Vim) + Rust/Go/Haskell/Node/TS/Lua"
 				],
 				["--setup", "Executa perfil específico do Setup"],
 				["--with", "Composição livre de camadas"],
@@ -97,8 +97,24 @@
 				["--all", "Inclui todos os tipos de VM (com ps/list)"],
 				["--help", "Exibe ajuda do comando"],
 				["-h", "Atalho para --help"],
-				["--distro", "Distro Linux do guest (lx: debian|rocky; lxc: devuan|alpine)"]
-			]
+				["--distro", "Distro Linux da VM lx (debian|rocky)"]
+			],
+			"flag_values": {
+				"--distro": [
+					["debian", "Debian + systemd (padrão no lx)"],
+					["rocky", "Rocky Linux + systemd (no lx)"]
+				],
+				"--setup": [
+					["base", "Perfil base"],
+					["shells", "Apenas shells"],
+					["server", "Perfil servidor"],
+					["dev-host", "Stack dev-host"],
+					["desktop", "Perfil desktop"],
+					["dev", "base + dev-host"],
+					["icpc", "Oficial SBC/ICPC"],
+					["contest", "Contest poliglota"]
+				]
+			}
 		},
 		"vms_overview": {
 			"commands": ["vms"],
@@ -159,7 +175,7 @@
 				],
 				[
 					"--contest",
-					"Preset Contest poliglota: SBC/ICPC + Rust/Go/Haskell/Node/TS/Lua"
+					"Preset Contest poliglota: SBC/ICPC (sem Vim) + Rust/Go/Haskell/Node/TS/Lua"
 				],
 				["--setup", "Executa perfil específico do Setup"],
 				["--with", "Composição livre de camadas"],
@@ -171,8 +187,24 @@
 				["--force", "Força remoção sem confirmação (com destroy)"],
 				["--help", "Exibe ajuda"],
 				["-h", "Exibe ajuda"],
-				["--distro", "Distro Linux do guest (lx: debian|rocky; lxc: devuan|alpine)"]
-			]
+				["--distro", "Distro Linux do container lxc (devuan|alpine)"]
+			],
+			"flag_values": {
+				"--distro": [
+					["devuan", "Devuan + OpenRC (padrão no lxc)"],
+					["alpine", "Alpine Linux + OpenRC (no lxc)"]
+				],
+				"--setup": [
+					["base", "Perfil base"],
+					["shells", "Apenas shells"],
+					["server", "Perfil servidor"],
+					["dev-host", "Stack dev-host"],
+					["desktop", "Perfil desktop"],
+					["dev", "base + dev-host"],
+					["icpc", "Oficial SBC/ICPC"],
+					["contest", "Contest poliglota"]
+				]
+			}
 		},
 		"archive_maker": {
 			"commands": [

@@ -218,9 +218,41 @@ export def ushell-completions-map [] {
     }
 }
 
+export def ushell-flag-values-map [] {
+    {
+        "linux": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "lx": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "freebsd": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "fb": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "openbsd": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "ob": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "netbsd": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "nb": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "illumos": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "il": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "virt": {"--distro": ["debian", "rocky"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "freebsd-container": {"--distro": ["devuan", "alpine"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "fbc": {"--distro": ["devuan", "alpine"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "linux-container": {"--distro": ["devuan", "alpine"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "lxc": {"--distro": ["devuan", "alpine"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "illumos-container": {"--distro": ["devuan", "alpine"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "ilc": {"--distro": ["devuan", "alpine"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "container": {"--distro": ["devuan", "alpine"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+        "cntr": {"--distro": ["devuan", "alpine"], "--setup": ["base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"]}
+    }
+}
+
 export def ushell-complete [spans: list<string>] {
     let cmd = ($spans | get 0)
     let cur = ($spans | last)
+    let fval_map = (ushell-flag-values-map)
+    if (($spans | length) >= 2) and ($cmd in $fval_map) {
+        let prev = ($spans | get (($spans | length) - 2))
+        let cmd_fvals = ($fval_map | get $cmd)
+        if ($prev in $cmd_fvals) {
+            return ($cmd_fvals | get $prev | where { |it| $it | str starts-with $cur })
+        }
+    }
     let map = (ushell-completions-map)
     if ($cmd in $map) {
         $map | get $cmd | where { |it| $it | str starts-with $cur }

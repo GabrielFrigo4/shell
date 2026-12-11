@@ -1567,6 +1567,13 @@ function Invoke-GuestVm {
 	if (-not $hvScript) { _ui_err "Script Setup\common\vm\backend-hyperv.ps1 não encontrado."; $global:LASTEXITCODE = 1; return }
 
 	switch ($action) {
+		{ $_ -in @("-h", "--help", "help") } {
+			Write-Output "Uso: $GuestId [subcomando] [argumentos...]"
+			Write-Output "Subcomandos: create | bootstrap | destroy | start | stop | restart | status | console | ip | snapshot | ssh"
+			Write-Output "Perfis: --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest"
+			Write-Output "Opções: --distro <debian|rocky> (lx) | --setup [perfil] | --with <camadas> | --vault | --share | --share-ro | --no-share"
+			return
+		}
 		{ $_ -in @("--start", "-s", "start", "up") }      { & $hvScript start $meta.Name; return }
 		{ $_ -in @("--stop", "--close", "-c", "-k", "stop", "down", "poweroff") } { & $hvScript stop $meta.Name; return }
 		{ $_ -in @("--restart", "-r", "restart", "reboot") } { & $hvScript restart $meta.Name; return }

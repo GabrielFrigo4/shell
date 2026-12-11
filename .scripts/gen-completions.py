@@ -66,6 +66,19 @@ def gen_zsh(spec):
             lines.append("    _universal_shell_rp_targets")
             lines.append("    return 0")
             lines.append("  fi")
+        fvals = gdata.get("flag_values", {})
+        if fvals:
+            lines.append('  local _prev="${words[CURRENT-1]:-}"')
+            lines.append('  case "${_prev}" in')
+            for fk, fv_raw in fvals.items():
+                fv_items = _norm_items(fv_raw)
+                fv_entries = " ".join(f"'{k}:{_esc_zsh_desc(d)}'" for k, d in fv_items)
+                lines.append(f"    {fk})")
+                lines.append(f"      local -a _vals=({fv_entries})")
+                lines.append("      _describe -t values 'valor' _vals")
+                lines.append("      return 0")
+                lines.append("      ;;")
+            lines.append("  esac")
         lines.append("  local -a _subs _flags")
         if subs:
             entries = " ".join(f"'{k}:{_esc_zsh_desc(d)}'" for k, d in subs)
@@ -115,6 +128,16 @@ def gen_bash(spec):
             lines.append('    COMPREPLY=( $(compgen -W "$(bectl list -H 2> "/dev/null" | awk \'{print $1}\')" -- "${cur}") )')
             lines.append("    return 0")
             lines.append("  fi")
+        fvals = gdata.get("flag_values", {})
+        if fvals:
+            lines.append('  case "${prev}" in')
+            for fk, fv_raw in fvals.items():
+                fv_words = " ".join(k for k, _ in _norm_items(fv_raw))
+                lines.append(f"    {fk})")
+                lines.append(f'      COMPREPLY=( $(compgen -W "{fv_words}" -- "${{cur}}") )')
+                lines.append("      return 0")
+                lines.append("      ;;")
+            lines.append("  esac")
         lines.append('  if [[ "${cur}" == -* ]]; then')
         lines.append(f'    COMPREPLY=( $(compgen -W "{flag_words}" -- "${{cur}}") )')
         lines.append("  elif [[ ${COMP_CWORD} -eq 1 ]]; then")
@@ -143,10 +166,15 @@ def gen_fish(spec):
             for k, d in subs:
                 desc = d.replace("'", "\\'")
                 lines.append(f"complete -c {cmd} -n '__fish_use_subcommand' -a '{k}' -d '{desc}'")
+            fvals = gdata.get("flag_values", {})
             for k, d in flags:
                 desc = d.replace("'", "\\'")
                 if k.startswith("--"):
-                    lines.append(f"complete -c {cmd} -l '{k[2:]}' -d '{desc}'")
+                    if k in fvals:
+                        fv_str = " ".join(vk for vk, _ in _norm_items(fvals[k]))
+                        lines.append(f"complete -c {cmd} -l '{k[2:]}' -x -a '{fv_str}' -d '{desc}'")
+                    else:
+                        lines.append(f"complete -c {cmd} -l '{k[2:]}' -d '{desc}'")
                 elif k.startswith("-") and len(k) == 2:
                     lines.append(f"complete -c {cmd} -s '{k[1:]}' -d '{desc}'")
         lines.append("")
@@ -171,6 +199,21 @@ def gen_pwsh(spec):
         lines.append(f"    '{gname}' = @({joined})")
     lines.append("}")
     lines.append("")
+    lines.append("$script:_UShellFlagValueMap = @{")
+    for gname, gdata in spec["groups"].items():
+        fvals = gdata.get("flag_values", {})
+        if not fvals:
+            continue
+        fv_parts = []
+        for fk, fv_raw in fvals.items():
+            entries = ", ".join(
+                f"@{{ Text = '{k}'; Tip = '{d.replace(chr(39), chr(39)*2)}' }}"
+                for k, d in _norm_items(fv_raw)
+            )
+            fv_parts.append(f"'{fk}' = @({entries})")
+        lines.append(f"    '{gname}' = @{{ {'; '.join(fv_parts)} }}")
+    lines.append("}")
+    lines.append("")
     lines.append("$script:_UShellCommandGroup = @{")
     seen_ps_ci = set()
     for gname, gdata in spec["groups"].items():
@@ -186,7 +229,10 @@ def gen_pwsh(spec):
     lines.append("    $cmdName = $commandAst.GetCommandName()")
     lines.append("    $grp = $script:_UShellCommandGroup[$cmdName]")
     lines.append("    if (-not $grp) { return }")
-    lines.append("    foreach ($item in $script:_UShellCompletionMap[$grp]) {")
+    lines.append("    $elems = $commandAst.CommandElements")
+    lines.append("    $prev = if ($elems.Count -ge 2) { $elems[$elems.Count - (if ($wordToComplete) { 2 } else { 1 })].Extent.Text } else { '' }")
+    lines.append("    $src = if ($script:_UShellFlagValueMap.ContainsKey($grp) -and $script:_UShellFlagValueMap[$grp].ContainsKey($prev)) { $script:_UShellFlagValueMap[$grp][$prev] } else { $script:_UShellCompletionMap[$grp] }")
+    lines.append("    foreach ($item in $src) {")
     lines.append("        if ($item.Text -like \"$wordToComplete*\") {")
     lines.append("            $tip = if ($item.Tip) { $item.Tip } else { $item.Text }")
     lines.append("            [System.Management.Automation.CompletionResult]::new($item.Text, $item.Text, 'ParameterValue', $tip)")
@@ -219,9 +265,32 @@ def gen_nushell(spec):
     lines.append("    }")
     lines.append("}")
     lines.append("")
+    lines.append("export def ushell-flag-values-map [] {")
+    lines.append("    {")
+    for gname, gdata in spec["groups"].items():
+        fvals = gdata.get("flag_values", {})
+        if not fvals:
+            continue
+        fv_entries = ", ".join(
+            f'"{fk}": [' + ", ".join(f'"{k}"' for k, _ in _norm_items(fv_raw)) + "]"
+            for fk, fv_raw in fvals.items()
+        )
+        for cmd in gdata["commands"]:
+            lines.append(f'        "{cmd}": {{{fv_entries}}}')
+    lines.append("    }")
+    lines.append("}")
+    lines.append("")
     lines.append("export def ushell-complete [spans: list<string>] {")
     lines.append("    let cmd = ($spans | get 0)")
     lines.append("    let cur = ($spans | last)")
+    lines.append("    let fval_map = (ushell-flag-values-map)")
+    lines.append("    if (($spans | length) >= 2) and ($cmd in $fval_map) {")
+    lines.append("        let prev = ($spans | get (($spans | length) - 2))")
+    lines.append("        let cmd_fvals = ($fval_map | get $cmd)")
+    lines.append("        if ($prev in $cmd_fvals) {")
+    lines.append("            return ($cmd_fvals | get $prev | where { |it| $it | str starts-with $cur })")
+    lines.append("        }")
+    lines.append("    }")
     lines.append("    let map = (ushell-completions-map)")
     lines.append("    if ($cmd in $map) {")
     lines.append("        $map | get $cmd | where { |it| $it | str starts-with $cur }")
@@ -249,7 +318,15 @@ def gen_clink_lua(spec):
             sub_args = ", ".join(f'"{_esc_lua(s)}"' for s in subs)
             lines.append(f"p_{gname}:addarg({sub_args})")
         if flags:
-            flag_args = ", ".join(f'"{_esc_lua(f)}"' for f in flags)
+            fvals = gdata.get("flag_values", {})
+            flag_tokens = []
+            for f in flags:
+                if f in fvals:
+                    va = ", ".join(f'"{_esc_lua(k)}"' for k, _ in _norm_items(fvals[f]))
+                    flag_tokens.append(f'"{_esc_lua(f)}" .. clink.argmatcher():addarg({va})')
+                else:
+                    flag_tokens.append(f'"{_esc_lua(f)}"')
+            flag_args = ", ".join(flag_tokens)
             lines.append(f"p_{gname}:addflags({flag_args})")
         lines.append("")
     return "\n".join(lines)
@@ -275,11 +352,31 @@ def gen_emacs_aweshell(spec):
     lines.append("    )")
     lines.append('  "Alist mapping Universal Shell commands to their subcommands and flags.")')
     lines.append("")
+    lines.append("(defconst aweshell-universal-flag-values-alist")
+    lines.append("  '(")
+    for gname, gdata in spec["groups"].items():
+        fvals = gdata.get("flag_values", {})
+        if not fvals:
+            continue
+        fv_s = " ".join(
+            f'("{_esc_elisp(fk)}" . (' + " ".join(f'"{_esc_elisp(k)}"' for k, _ in _norm_items(fv_raw)) + "))"
+            for fk, fv_raw in fvals.items()
+        )
+        for cmd in gdata["commands"]:
+            lines.append(f'    ("{_esc_elisp(cmd)}" . ({fv_s}))')
+    lines.append("    )")
+    lines.append('  "Alist mapping Universal Shell commands and flags to their allowed values.")')
+    lines.append("")
     lines.append("(defun aweshell--pcomplete-for (cmd)")
     lines.append('  "Complete arguments for Universal Shell CMD inside Eshell/Aweshell."')
-    lines.append("  (let ((opts (cdr (assoc cmd aweshell-universal-completions-alist))))")
+    lines.append("  (let ((opts (cdr (assoc cmd aweshell-universal-completions-alist)))")
+    lines.append("        (fvals (cdr (assoc cmd aweshell-universal-flag-values-alist))))")
     lines.append("    (while t")
-    lines.append("      (pcomplete-here* (append opts (pcomplete-entries))))))")
+    lines.append("      (let* ((prev (ignore-errors (pcomplete-arg 'last -1)))")
+    lines.append("             (vals (and prev fvals (cdr (assoc prev fvals)))))")
+    lines.append("        (if vals")
+    lines.append("            (pcomplete-here* vals)")
+    lines.append("          (pcomplete-here* (append opts (pcomplete-entries))))))))")
     lines.append("")
     lines.append("(dolist (entry aweshell-universal-completions-alist)")
     lines.append("  (let* ((cmd (car entry))")
