@@ -1,6 +1,6 @@
 # 🗺️ Roadmap & Status — Universal Shell
 
-> **Status:** 🟢 **100% Operacional & Estável — Zero Pendências Ativas**
+> **Status:** 🟢 **100% Operacional & Estável — Backlog Planejado (1 item)**
 > Todos os requisitos de arquitetura, latência (<16ms/64ms), shells nativos e alternativos foram integralmente concluídos.
 
 ---
@@ -47,6 +47,12 @@
 - **Motor Universal de Runtime (`SHELL_RUNTIME`):** 3º eixo ortogonal estrito em 5 modos (`auto`, `native`, `compat`, `container`, `vm` via `core/runtime.sh`, `--runtime`, `runtime`, `runtime-exec`/`rt`) com cascatas antifrágeis por SO (`bastille > jexec > podman`, `incus > podman > docker`, `container > podman > docker`, `orb > limactl > colima`, `wsl > hyperv`), além de `linux-compat` (`agy-compat` dinâmico via `kern.sched.topology_spec`), `agy-bhyve`/`agy-lx`, `agy-container`, `agy-kvm`, `agy-vz`, `agy-wsl` e paridade em Fish, PowerShell, NuShell e CMD.
 - **Zero Pendências:** Toda a suíte de scripts, ganchos e documentações está concluída e auditada.
 - **Sincronização:** Total alinhamento com os 22 Princípios de Engenharia UNIX do Universal Environment.
+
+---
+
+## 📌 Backlog & Próximas Evoluções
+
+- [ ] **Revisão e estabilização ponta a ponta de VMs e Containers:** Testar, auditar e estabilizar todos os comandos de máquinas virtuais (`lx`, `fb`, `ob`, `nb`, `il`) e containers (`lxc`, `fbc`, `ilc`, `obc`, `nbc`) em todos os hipervisores e distribuições suportadas, garantindo paridade completa de ciclo de vida (`create`, `start`, `stop`, `destroy`, `status`, `console`, `exec`).
 
 ---
 

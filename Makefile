@@ -10,46 +10,43 @@ MAKEFLAGS += --no-print-directory -s
 .PHONY: actions actions-audit actions-logs actions-logs-all actions-rerun actions-cancel completions completions-check help hooks bench audit test format prettier install ci clean
 
 ACTIONS_REPOS = .
+UI            = sh .scripts/ui.sh
 
 ### ================================
 ### HELP & DOCUMENTATION
 ### ================================
 help:
-	_e=$$'\e'; \
-	case "$${_e}" in ?) ;; *) _e=$$(printf '\x1b') ;; esac; \
-	cmd() { printf "    $${_e}[36mmake %-22s$${_e}[0m %s\n" "$$1" "$$2"; }; \
-	sec() { printf "\n  $${_e}[1;33m%s$${_e}[0m\n" "$$1"; }; \
-	sub() { printf "  $${_e}[1;34m  ── %s ──$${_e}[0m\n" "$$1"; }; \
-	printf "\n  $${_e}[1;37mUniversal Shell — Motor Interativo de Terminal & Ergonomia$${_e}[0m\n"; \
-	printf "  ============================================================\n"; \
-	sec "Setup & Ganchos:"; \
-	cmd "hooks"          "Configura e aplica permissões canônicas em .githooks"; \
-	sec "Instalação & Runtime:"; \
-	cmd "install"        "Instala e sincroniza o runtime do Shell"; \
-	sec "Desempenho & Benchmark:"; \
-	cmd "bench"          "Mede latência de boot e módulos (alvo binário <64ms)"; \
-	sec "Qualidade & Testes:"; \
-	cmd "audit"          "Alias para test (auditoria sintática e invariantes do Shell)"; \
-	cmd "completions"    "Gera completions multi-shell a partir de completions-spec.json"; \
-	cmd "completions-check" "Verifica se todos os completions estão sincronizados"; \
-	cmd "test"           "Valida sintaxe Zsh, Bash, POSIX sh e ksh em todos os módulos"; \
-	cmd "format"         "Formata arquivos Markdown com Prettier"; \
-	cmd "prettier"       "Formata arquivos Markdown com Prettier"; \
-	cmd "clean"          "Remove artefatos temporários e caches do Shell"; \
-	cmd "ci"             "Executa suíte completa de testes e quality gate local"; \
-	echo ""
-	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions" "Resumo enxuto dos últimos runs de CI/CD (via gh)"
-	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions-audit" "Auditoria estruturada de CI/CD (jobs, falhas e sinais)"
-	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions-logs" "Exibe logs de falha dos últimos runs (via gh)"
-	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions-logs-all" "Exibe log completo de todos os últimos runs (via gh)"
-	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions-rerun" "Re-executa apenas jobs falhos/cancelados"
-	@printf "  \x1b[1;32m%-16s\x1b[0m %s\n" "actions-cancel" "Cancela todos os runs ativos/travados"
+	. ./.scripts/ui.sh; \
+	_ui_help_header "Universal Shell — Motor Interativo de Terminal & Ergonomia"; \
+	_ui_help_sec "Setup & Ganchos:"; \
+	_ui_help_cmd "hooks"            "Configura e aplica permissões canônicas em .githooks"; \
+	_ui_help_sec "Instalação & Runtime:"; \
+	_ui_help_cmd "install"          "Instala e sincroniza o runtime do Shell"; \
+	_ui_help_sec "Desempenho & Benchmark:"; \
+	_ui_help_cmd "bench"            "Mede latência de boot e módulos (alvo binário <64ms)"; \
+	_ui_help_sec "Qualidade & Testes:"; \
+	_ui_help_cmd "audit"            "Alias para test (auditoria sintática e invariantes do Shell)"; \
+	_ui_help_cmd "completions"      "Gera completions multi-shell a partir de completions-spec.json"; \
+	_ui_help_cmd "completions-check" "Verifica se todos os completions estão sincronizados"; \
+	_ui_help_cmd "test"             "Valida sintaxe Zsh, Bash, POSIX sh e ksh em todos os módulos"; \
+	_ui_help_cmd "format"           "Formata arquivos Markdown com Prettier"; \
+	_ui_help_cmd "prettier"         "Formata arquivos Markdown com Prettier"; \
+	_ui_help_cmd "clean"            "Remove artefatos temporários e caches do Shell"; \
+	_ui_help_cmd "ci"               "Executa suíte completa de testes e quality gate local"; \
+	_ui_help_sec "CI/CD & GitHub Actions:"; \
+	_ui_help_cmd "actions"          "Resumo enxuto dos últimos runs de CI/CD (via gh)"; \
+	_ui_help_cmd "actions-audit"    "Auditoria estruturada de CI/CD (jobs, falhas e sinais)"; \
+	_ui_help_cmd "actions-logs"     "Exibe logs de falha dos últimos runs (via gh)"; \
+	_ui_help_cmd "actions-logs-all" "Exibe log completo de todos os últimos runs (via gh)"; \
+	_ui_help_cmd "actions-rerun"    "Re-executa apenas jobs falhos/cancelados"; \
+	_ui_help_cmd "actions-cancel"   "Cancela todos os runs ativos/travados"; \
+	printf '\n'
 
 ### ================================
 ### TESTING & BENCHMARK
 ### ================================
 test:
-	echo "🧪 Validando sintaxe dos scripts do Shell..."
+	$(UI) step "Validando sintaxe dos scripts do Shell..."
 	if command -v zsh > "/dev/null" 2>&1; then \
 		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/bash/*" ! -name "bash.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do zsh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 		zsh -n .scripts/emacs-client || exit 1; \
@@ -71,18 +68,18 @@ test:
 			[ -f "$${_fish_file}" ] && fish -n "$${_fish_file}" || exit 1; \
 		done; \
 	fi
-	echo "🔍 Validando variáveis e funções canônicas..."
-	grep -q 'PYTHONPYCACHEPREFIX=' core/environment.sh || { echo "❌ PYTHONPYCACHEPREFIX ausente em core/environment.sh" >&2; exit 1; }
+	$(UI) sub "Validando variáveis e funções canônicas..."
+	grep -q 'PYTHONPYCACHEPREFIX=' core/environment.sh || { $(UI) err "PYTHONPYCACHEPREFIX ausente em core/environment.sh"; exit 1; }
 	for _a in mkar mkzip mktar mktgz mktxz mktbz2 mktzst mktlz4 mktbr mktlz mktlzma mktlzo mktZ mktz; do \
-		grep -qE "(^alias $${_a}=|^alias .*[[:space:]]$${_a}=|^$${_a}\(\))" core/environment.sh || { echo "❌ Comando/Alias $${_a} ausente em core/environment.sh" >&2; exit 1; }; \
+		grep -qE "(^alias $${_a}=|^alias .*[[:space:]]$${_a}=|^$${_a}\(\))" core/environment.sh || { $(UI) err "Comando/Alias $${_a} ausente em core/environment.sh"; exit 1; }; \
 	done
-	grep -q '^make-archive()' library/functions/archive.sh || { echo "❌ Função make-archive ausente em library/functions/archive.sh" >&2; exit 1; }
-	grep -q '^extract-archive()' library/functions/archive.sh || { echo "❌ Função extract-archive ausente em library/functions/archive.sh" >&2; exit 1; }
+	grep -q '^make-archive()' library/functions/archive.sh || { $(UI) err "Função make-archive ausente em library/functions/archive.sh"; exit 1; }
+	grep -q '^extract-archive()' library/functions/archive.sh || { $(UI) err "Função extract-archive ausente em library/functions/archive.sh"; exit 1; }
 	for _a in l la ll lr lar llr; do \
-		grep -qE "(alias $${_a}=|^$${_a}\(\))" core/environment.sh || { echo "❌ Comando/Alias $${_a} ausente em core/environment.sh" >&2; exit 1; }; \
+		grep -qE "(alias $${_a}=|^$${_a}\(\))" core/environment.sh || { $(UI) err "Comando/Alias $${_a} ausente em core/environment.sh"; exit 1; }; \
 	done
 	if grep -q '^_shell_ls()' core/environment.sh; then \
-		echo "🧪 Validando comportamento limpo em pipe (sem ANSI ou glifos Nerd Fonts)..."; \
+		$(UI) sub "Validando comportamento limpo em pipe (sem ANSI ou glifos Nerd Fonts)..."; \
 		_pipe_sh=""; \
 		if command -v zsh > "/dev/null" 2>&1; then \
 			_pipe_sh="zsh"; \
@@ -95,9 +92,9 @@ test:
 			"$${_pipe_sh}" -c 'export SHELL_REPO_DIR="."; . ./core/detect.sh 2> "/dev/null" && . ./core/ui.sh 2> "/dev/null" && . ./core/elevate.sh 2> "/dev/null" && . ./core/path.sh 2> "/dev/null" && . ./library/functions.sh 2> "/dev/null" && . ./core/environment.sh 2> "/dev/null"; \
 				for _fn in l la ll lr lar llr; do \
 					_out=$$("$${_fn}" core | cat); \
-					[ -n "$${_out}" ] || { echo "❌ Saída vazia em $${_fn} | cat" >&2; exit 1; }; \
+					[ -n "$${_out}" ] || { _ui_err "Saída vazia em $${_fn} | cat"; exit 1; }; \
 					printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" \
-						|| { echo "❌ Escape ANSI ou glifo Nerd Font detectado em $${_fn} | cat" >&2; exit 1; }; \
+						|| { _ui_err "Escape ANSI ou glifo Nerd Font detectado em $${_fn} | cat"; exit 1; }; \
 				done; \
 				_out=$$(c Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1; \
 				_out=$$(g test Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1; \
@@ -105,7 +102,7 @@ test:
 				_out=$$(f Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1'; \
 		fi; \
 	fi
-	echo "📦 Validando E2E round-trip (make-archive <-> extract-archive)..."
+	$(UI) sub "Validando E2E round-trip (make-archive <-> extract-archive)..."
 	_e2e_sh=""; \
 	if command -v zsh > "/dev/null" 2>&1; then \
 		_e2e_sh="zsh"; \
@@ -170,7 +167,7 @@ test:
 			if make-archive -f invalid_fmt -q "$${_plain}" > "/dev/null" 2>&1; then exit 1; fi; \
 			if extract-archive -q "$${_tmp}/nao_existe.zip" > "/dev/null" 2>&1; then exit 1; fi'; \
 	fi
-	echo "🔄 Validando E2E de sincronização Git resiliente (_git_pull_resilient)..."
+	$(UI) sub "Validando E2E de sincronização Git resiliente (_git_pull_resilient)..."
 	_git_e2e_sh=""; \
 	if command -v zsh > "/dev/null" 2>&1; then \
 		_git_e2e_sh="zsh"; \
@@ -255,7 +252,7 @@ test:
 			[ "$${_net_rc}" -ne 0 ]; \
 			printf "%s\n" "$${_net_out}" | grep -q "WARN"'; \
 	fi
-	echo "🧪 Executando suítes modulares em test/ (multi-shell + Windows)..."
+	$(UI) sub "Executando suítes modulares em test/ (multi-shell + Windows)..."
 	for _t_sh in sh bash zsh; do \
 		if command -v "$${_t_sh}" > "/dev/null" 2>&1; then \
 			if ! "$${_t_sh}" -c 'f-f() { :; }' 2> "/dev/null"; then continue; fi; \
@@ -270,12 +267,11 @@ test:
 	case "$$(uname -s 2> "/dev/null" || echo "")" in \
 		MINGW*|MSYS*|CYGWIN*) \
 			if command -v pwsh > "/dev/null" 2>&1; then pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1 || exit 1; fi; \
-			if command -v pwsh > "/dev/null" 2>&1; then pwsh -NoProfile -ExecutionPolicy Bypass -File test/test-windows.ps1 || exit 1; fi; \
 			if command -v cmd.exe > "/dev/null" 2>&1; then MSYS2_ARG_CONV_EXCL="*" cmd.exe /c test\\test-windows-cmd.cmd || exit 1; fi; \
 			if command -v nu > "/dev/null" 2>&1; then nu test/test-windows-nu.nu || exit 1; fi; \
 			;; \
 	esac
-	echo "✅ Sintaxe e invariantes do Shell validadas com sucesso!"
+	$(UI) ok "Sintaxe e invariantes do Shell validadas"
 
 completions:
 	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/gen-completions.py
@@ -288,13 +284,13 @@ audit: test
 prettier: format
 
 format:
-	echo "🎨 Formatando arquivos com Prettier..."
+	$(UI) step "Formatando arquivos com Prettier..."
 	if command -v prettier > "/dev/null" 2>&1; then \
 		prettier --write --ignore-unknown .; \
 	elif command -v npx > "/dev/null" 2>&1; then \
 		npx --yes prettier --write --ignore-unknown .; \
 	else \
-		echo "⚠️ Prettier não encontrado para formatação."; \
+		$(UI) warn "Prettier não encontrado para formatação."; \
 	fi
 
 bench:
@@ -304,24 +300,24 @@ install:
 	sh install.sh
 
 hooks:
-	echo "🪝 Configurando ganchos Git (.githooks)..."
+	$(UI) step "Configurando ganchos Git (.githooks)..."
 	chmod 0755 .githooks/pre-commit .githooks/commit-msg 2> "/dev/null" || true
 	git config core.hooksPath .githooks 2> "/dev/null" || true
-	echo "  ✅ Shell: core.hooksPath -> .githooks"
+	$(UI) ok "Shell: core.hooksPath -> .githooks"
 
 ci: test
 	sh .githooks/pre-commit
-	echo "🚀 Shell pronto para produção e commits!"
+	$(UI) ok "Shell pronto para produção e commits"
 
 ### ================================
 ### CLEANUP
 ### ================================
 clean:
-	echo "🧹 Limpando artefatos temporários e caches do Shell..."
+	$(UI) step "Limpando artefatos temporários e caches do Shell..."
 	rm -rf .tmp/ *.tmp *.bak *.log
 	find . -type f \( -name "*.tmp" -o -name "*.bak" \) ! -path "*/.git/*" -exec rm -f {} + 2> "/dev/null" || true
 	find . -type d -name "__pycache__" ! -path "*/.git/*" -exec rm -rf {} + 2> "/dev/null" || true
-	echo "✅ Workspace limpo!"
+	$(UI) ok "Workspace limpo"
 
 ### ================================
 ### GITHUB ACTIONS CLI
