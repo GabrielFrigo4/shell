@@ -523,7 +523,7 @@ _hyp_lxc_jail_start() {
 	case "${_jip}" in
 		192.168.10.*)
 			if ifconfig bastille0 > "/dev/null" 2>&1; then
-				_as_root jail -c "name=${_target}" "path=${_jroot}" "host.hostname=${_target}" "interface=bastille0" "ip4.addr=${_jip}" "allow.raw_sockets" "persist" || return 1
+				_as_root jail -c "name=${_target}" "path=${_jroot}" "host.hostname=${_target}" "interface=bastille0" "ip4.addr=${_jip}" "ip6=inherit" "allow.raw_sockets" "persist" || return 1
 				return 0
 			fi
 			;;
