@@ -88,7 +88,7 @@ _hyp_container_confirm_destroy() {
 			*) _hyp_destroy_target="${_arg}" ;;
 		esac
 	done
-	if ! _hyp_container_exists "${_engine}" "${_hyp_destroy_target}"; then
+	if ! _hyp_container_exists "${_engine}" "${_hyp_destroy_target}" && ! { [ "${_engine}" = "linuxulator" ] && [ -d "/compat/linux-jails/${_hyp_destroy_target}" ]; }; then
 		_ui_warn "Container ${_label} ('${_hyp_destroy_target}') não existe neste host (nada a fazer)."
 		_ui_info "Execute '${_cmd} create' para criar este container."
 		return 2

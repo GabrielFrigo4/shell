@@ -54,6 +54,53 @@ def gen_zsh(spec):
         "  (( ${#targets[@]} )) && _describe -t targets 'restore point' targets",
         "}",
         "",
+        "_universal_shell_vm_targets() {",
+        "  local -a targets",
+        '  local _vm_root="${VM_ROOT:-/zroot/vm}"',
+        '  local _d',
+        '  if [[ -d "${_vm_root}" ]]; then',
+        '    for _d in "${_vm_root}"/*(N/:t); do',
+        '      case "${_d}" in .*|iso|templates) ;; *) targets+=("${_d}") ;; esac',
+        '    done',
+        '  fi',
+        '  local _q_root="${XDG_DATA_HOME:-${HOME}/.local/share}/vm"',
+        '  if [[ -d "${_q_root}" ]]; then',
+        '    for _d in "${_q_root}"/*(N/:t); do',
+        '      case "${_d}" in .*|iso) ;; *) targets+=("${_d}") ;; esac',
+        '    done',
+        '  fi',
+        '  if command -v virsh > "/dev/null" 2>&1; then',
+        "    targets+=(${(f)\"$(virsh list --all --name 2> \"/dev/null\" | awk 'NF')\"})",
+        '  fi',
+        '  if command -v vmctl > "/dev/null" 2>&1; then',
+        "    targets+=(${(f)\"$(vmctl status 2> \"/dev/null\" | awk 'NR>1 && $NF!=\"\" {print $NF}')\"})",
+        '  fi',
+        '  if command -v zadm > "/dev/null" 2>&1; then',
+        "    targets+=(${(f)\"$(zadm list -H -b bhyve 2> \"/dev/null\" | awk '{print $1}')\"})",
+        '  fi',
+        "  typeset -U targets",
+        "  (( ${#targets[@]} )) && _describe -t targets 'VM' targets",
+        "}",
+        "",
+        "_universal_shell_ct_targets() {",
+        "  local -a targets",
+        '  local _d',
+        '  if [[ -d "/compat/linux-jails" ]]; then',
+        '    for _d in /compat/linux-jails/*(N/:t); do targets+=("${_d}"); done',
+        '  fi',
+        '  if [[ -d "/usr/local/bastille/jails" ]]; then',
+        '    for _d in /usr/local/bastille/jails/*(N/:t); do targets+=("${_d}"); done',
+        '  fi',
+        '  if command -v incus > "/dev/null" 2>&1; then',
+        "    targets+=(${(f)\"$(incus list -c n --format csv 2> \"/dev/null\" | awk 'NF')\"})",
+        '  fi',
+        '  if command -v zoneadm > "/dev/null" 2>&1; then',
+        "    targets+=(${(f)\"$(zoneadm list -c 2> \"/dev/null\" | awk '$1!=\"global\" && NF {print $1}')\"})",
+        '  fi',
+        "  typeset -U targets",
+        "  (( ${#targets[@]} )) && _describe -t targets 'container' targets",
+        "}",
+        "",
     ]
     compdef_lines = []
     for gname, gdata in spec["groups"].items():
@@ -86,9 +133,27 @@ def gen_zsh(spec):
         if flags:
             entries = " ".join(f"'{k}:{_esc_zsh_desc(d)}'" for k, d in flags)
             lines.append(f"  _flags=({entries})")
+        if gname in ("vm_manager", "container_manager"):
+            _helper = "_universal_shell_vm_targets" if gname == "vm_manager" else "_universal_shell_ct_targets"
+            lines.append('  case "${words[CURRENT-1]:-}" in')
+            lines.append("    -n|--name|destroy|rm|delete|bootstrap|start|stop|restart|status|console|ip|ssh|snapshot|snap)")
+            lines.append(f"      {_helper}")
+            lines.append("      (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags")
+            lines.append("      return 0")
+            lines.append("      ;;")
+            lines.append("  esac")
+        lines.append("  local _has_sub=0 _i=2 _w")
+        lines.append("  while (( _i < CURRENT )); do")
+        lines.append('    _w="${words[_i]:-}"')
+        lines.append('    case "${_w}" in')
+        lines.append("      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;")
+        lines.append("      -*) (( _i += 1 )); continue ;;")
+        lines.append("      *) _has_sub=1; break ;;")
+        lines.append("    esac")
+        lines.append("  done")
         lines.append("  if [[ ${PREFIX} == -* ]]; then")
         lines.append("    (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags")
-        lines.append("  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then")
+        lines.append("  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then")
         lines.append("    _describe -t subcommands 'subcomando' _subs")
         lines.append("    (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags")
         lines.append("  else")
@@ -138,9 +203,40 @@ def gen_bash(spec):
                 lines.append("      return 0")
                 lines.append("      ;;")
             lines.append("  esac")
+        if gname == "vm_manager":
+            lines.append('  case "${prev}" in')
+            lines.append("    -n|--name|destroy|rm|delete|bootstrap|start|stop|restart|status|console|ip|ssh|snapshot|snap)")
+            lines.append('      local _vms="" _d')
+            lines.append('      for _d in "${VM_ROOT:-/zroot/vm}"/* "${XDG_DATA_HOME:-${HOME}/.local/share}/vm"/*; do')
+            lines.append('        [ -d "${_d}" ] && _vms="${_vms} $(basename "${_d}")"')
+            lines.append("      done")
+            lines.append('      COMPREPLY=( $(compgen -W "${_vms}" -- "${cur}") )')
+            lines.append("      return 0")
+            lines.append("      ;;")
+            lines.append("  esac")
+        elif gname == "container_manager":
+            lines.append('  case "${prev}" in')
+            lines.append("    -n|--name|destroy|rm|delete|bootstrap|start|stop|restart|status|console|ip|ssh)")
+            lines.append('      local _cts="" _d')
+            lines.append('      for _d in /compat/linux-jails/* /usr/local/bastille/jails/*; do')
+            lines.append('        [ -d "${_d}" ] && _cts="${_cts} $(basename "${_d}")"')
+            lines.append("      done")
+            lines.append('      COMPREPLY=( $(compgen -W "${_cts}" -- "${cur}") )')
+            lines.append("      return 0")
+            lines.append("      ;;")
+            lines.append("  esac")
+        lines.append("  local _has_sub=0 _i=1 _w")
+        lines.append("  while (( _i < COMP_CWORD )); do")
+        lines.append('    _w="${COMP_WORDS[_i]}"')
+        lines.append('    case "${_w}" in')
+        lines.append("      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;")
+        lines.append("      -*) (( _i += 1 )); continue ;;")
+        lines.append("      *) _has_sub=1; break ;;")
+        lines.append("    esac")
+        lines.append("  done")
         lines.append('  if [[ "${cur}" == -* ]]; then')
         lines.append(f'    COMPREPLY=( $(compgen -W "{flag_words}" -- "${{cur}}") )')
-        lines.append("  elif [[ ${COMP_CWORD} -eq 1 ]]; then")
+        lines.append("  elif [[ ${_has_sub} -eq 0 ]]; then")
         lines.append(f'    COMPREPLY=( $(compgen -W "{all_words}" -- "${{cur}}") )')
         lines.append("  else")
         lines.append(f'    COMPREPLY=( $(compgen -W "{flag_words}" -- "${{cur}}") $(compgen -f -- "${{cur}}") )')

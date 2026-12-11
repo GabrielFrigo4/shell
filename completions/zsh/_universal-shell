@@ -12,6 +12,53 @@ _universal_shell_rp_targets() {
   (( ${#targets[@]} )) && _describe -t targets 'restore point' targets
 }
 
+_universal_shell_vm_targets() {
+  local -a targets
+  local _vm_root="${VM_ROOT:-/zroot/vm}"
+  local _d
+  if [[ -d "${_vm_root}" ]]; then
+    for _d in "${_vm_root}"/*(N/:t); do
+      case "${_d}" in .*|iso|templates) ;; *) targets+=("${_d}") ;; esac
+    done
+  fi
+  local _q_root="${XDG_DATA_HOME:-${HOME}/.local/share}/vm"
+  if [[ -d "${_q_root}" ]]; then
+    for _d in "${_q_root}"/*(N/:t); do
+      case "${_d}" in .*|iso) ;; *) targets+=("${_d}") ;; esac
+    done
+  fi
+  if command -v virsh > "/dev/null" 2>&1; then
+    targets+=(${(f)"$(virsh list --all --name 2> "/dev/null" | awk 'NF')"})
+  fi
+  if command -v vmctl > "/dev/null" 2>&1; then
+    targets+=(${(f)"$(vmctl status 2> "/dev/null" | awk 'NR>1 && $NF!="" {print $NF}')"})
+  fi
+  if command -v zadm > "/dev/null" 2>&1; then
+    targets+=(${(f)"$(zadm list -H -b bhyve 2> "/dev/null" | awk '{print $1}')"})
+  fi
+  typeset -U targets
+  (( ${#targets[@]} )) && _describe -t targets 'VM' targets
+}
+
+_universal_shell_ct_targets() {
+  local -a targets
+  local _d
+  if [[ -d "/compat/linux-jails" ]]; then
+    for _d in /compat/linux-jails/*(N/:t); do targets+=("${_d}"); done
+  fi
+  if [[ -d "/usr/local/bastille/jails" ]]; then
+    for _d in /usr/local/bastille/jails/*(N/:t); do targets+=("${_d}"); done
+  fi
+  if command -v incus > "/dev/null" 2>&1; then
+    targets+=(${(f)"$(incus list -c n --format csv 2> "/dev/null" | awk 'NF')"})
+  fi
+  if command -v zoneadm > "/dev/null" 2>&1; then
+    targets+=(${(f)"$(zoneadm list -c 2> "/dev/null" | awk '$1!="global" && NF {print $1}')"})
+  fi
+  typeset -U targets
+  (( ${#targets[@]} )) && _describe -t targets 'container' targets
+}
+
 _ushell_comp_restore_point() {
   if [[ ${words[2]:-} == (restore|activate) ]] && (( CURRENT == 3 )); then
     _universal_shell_rp_targets
@@ -20,9 +67,18 @@ _ushell_comp_restore_point() {
   local -a _subs _flags
   _subs=('system:Cria checkpoint no slot de atualizações do sistema' 'agent:Cria checkpoint no slot de Setup/agente IA (padrão)' 'save:Cria checkpoint em um slot nomeado' 'status:Mostra backend detectado e lista checkpoints' 'list:Lista pontos de restauração existentes' 'restore:Restaura ou ativa um ponto específico' 'activate:Ativa Boot Environment para o próximo reboot' 'clean:Remove checkpoints inativos (sem args\: system e agent)' 'backend:Imprime o backend nativo detectado (ou none)')
   _flags=('--all:Limpa todos os slots env-auto-* inativos (com clean)' '-a:Atalho para --all' '--help:Exibe ajuda do comando' '-h:Atalho para --help')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -48,9 +104,25 @@ _ushell_comp_vm_manager() {
   local -a _subs _flags
   _subs=('create:Baixa imagem oficial, cria VM e aplica perfil' 'init:Alias de create' 'bootstrap:Aplica perfil modular na VM existente' 'destroy:Remove a VM e seu disco' 'start:Inicia a VM sob demanda' 'stop:Desliga a VM' 'restart:Reinicia a VM' 'status:Exibe status detalhado do backend nativo' 'ps:Lista VMs em tabela padronizada' 'list:Lista VMs em tabela padronizada' 'console:Abre console serial direto da VM' 'ip:Exibe o IP resolvido da VM' 'snapshot:Cria snapshot/checkpoint da VM' 'ssh:Conecta via SSH ou executa comando remoto')
   _flags=('-n:Seleciona instância específica por nome' '--pwd:Sincroniza $PWD do host ao abrir a VM (opt-in)' '-C:Atalho para --pwd' '--login:Abre diretamente na $HOME da VM' '--start:Inicia a VM sob demanda' '--stop:Desliga a VM' '--restart:Reinicia a VM' '--status:Status do backend' '--list:Lista VMs' '--console:Abre console serial' '--name:Define o nome da VM' '--ram:Define memória RAM (ex.\: 4G)' '--cpus:Define número de vCPUs' '--disk:Define tamanho do disco (ex.\: 40G)' '--user:Define usuário da VM' '--ip:Define IP estático' '--version:Define versão específica da imagem' '--fs:Define filesystem da imagem (ufs ou zfs no fb)' '--no-verify:Ignora verificação de checksum' '--virgin:Sistema puro sem camadas extras' '--shell:Instala apenas Zsh + Universal Shell' '--env:Instala Shell + Profile + Setup clonado (padrão)' '--server:Perfil env + setup.sh server' '--dev:Perfil env + setup.sh base e dev-host' '--icpc:Preset oficial SBC/ICPC\: Shell + C/C++/Java/Python/PyPy/Kotlin + Vim cru' '--contest:Preset Contest poliglota\: SBC/ICPC (sem Vim) + Rust/Go/Haskell/Node/TS/Lua' '--setup:Executa perfil específico do Setup' '--with:Composição livre de camadas' '--vault:Inclui Vault privado (opt-in)' '--share:Compartilha diretório do host em RW' '--share-ro:Compartilha diretório do host em RO' '--no-share:Desabilita compartilhamento do host' '--keep-image:Mantém imagem base em cache' '--no-bootstrap:Alias de --virgin' '--force:Força remoção sem confirmação' '--dry-run:Simula sem criar VM' '--all:Inclui todos os tipos de VM (com ps/list)' '--help:Exibe ajuda do comando' '-h:Atalho para --help' '--distro:Distro Linux da VM (debian|rocky)')
+  case "${words[CURRENT-1]:-}" in
+    -n|--name|destroy|rm|delete|bootstrap|start|stop|restart|status|console|ip|ssh|snapshot|snap)
+      _universal_shell_vm_targets
+      (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
+      return 0
+      ;;
+  esac
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -63,9 +135,18 @@ _ushell_comp_vms_overview() {
   local -a _subs _flags
   _subs=('ps:Lista VMs e containers do host' '--list:Lista VMs e containers do host')
   _flags=('--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -91,9 +172,25 @@ _ushell_comp_container_manager() {
   local -a _subs _flags
   _subs=('create:Cria e provisiona container' 'init:Alias de create' 'bootstrap:Aplica perfil modular no container' 'destroy:Remove o container' 'start:Inicia o container' 'stop:Para o container' 'restart:Reinicia o container' 'status:Exibe status nativo do container' 'ps:Lista containers em tabela padronizada' 'list:Lista containers em tabela padronizada' 'console:Abre console interativo do container' 'ip:Exibe o IP resolvido do container' 'ssh:Conecta via SSH no container')
   _flags=('-n:Seleciona instância específica por nome' '--name:Seleciona instância específica por nome' '--pwd:Sincroniza $PWD do host ao entrar (opt-in)' '-C:Atalho para --pwd' '--start:Inicia o container' '--stop:Para o container' '--restart:Reinicia o container' '--status:Exibe status' '--list:Lista containers' '--console:Abre console' '--virgin:Container puro sem camadas extras' '--shell:Instala apenas Zsh + Universal Shell' '--env:Instala Shell + Profile + Setup clonado (padrão)' '--server:Perfil env + setup.sh server' '--dev:Perfil env + setup.sh base e dev-host' '--icpc:Preset oficial SBC/ICPC\: Shell + C/C++/Java/Python/PyPy/Kotlin + Vim cru' '--contest:Preset Contest poliglota\: SBC/ICPC (sem Vim) + Rust/Go/Haskell/Node/TS/Lua' '--setup:Executa perfil específico do Setup' '--with:Composição livre de camadas' '--vault:Inclui Vault privado (opt-in)' '--no-bootstrap:Alias de --virgin' '--share:Anexa diretório do host em RW' '--share-ro:Anexa diretório do host em RO' '--no-share:Desabilita compartilhamento do host' '--force:Força remoção sem confirmação (com destroy)' '--help:Exibe ajuda' '-h:Exibe ajuda' '--distro:Distro Linux do container (devuan|alpine)')
+  case "${words[CURRENT-1]:-}" in
+    -n|--name|destroy|rm|delete|bootstrap|start|stop|restart|status|console|ip|ssh|snapshot|snap)
+      _universal_shell_ct_targets
+      (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
+      return 0
+      ;;
+  esac
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -105,9 +202,18 @@ _ushell_comp_container_manager() {
 _ushell_comp_archive_maker() {
   local -a _subs _flags
   _flags=('-f:Formato de saída (zip, tar, tgz, txz, tbz2, tzst)' '--format:Formato de saída' '-o:Caminho do arquivo de saída' '--output:Caminho do arquivo de saída' '-p:Perfil de filtragem (default, lean, code)' '--profile:Perfil de filtragem (default, lean, code)' '-P:Inclui repositórios privados gitignorados (ex.\: Vault)' '--include-private:Inclui repositórios privados gitignorados' '--ip:Atalho para --include-private' '-S:Tamanho máximo por arquivo (ex.\: 20M)' '--max-size:Tamanho máximo por arquivo' '-B:Orçamento máximo total (ex.\: 50M)' '--max-total:Orçamento máximo total' '--fit:Recorta automaticamente excedentes para caber no orçamento' '-x:Padrão extra para excluir' '--exclude:Padrão extra para excluir' '-i:Padrão extra para incluir' '--include:Padrão extra para incluir' '-a:Inclui arquivos ignorados (sem .git)' '--all:Inclui arquivos ignorados' '-n:Simula listagem sem criar arquivo' '--dry-run:Simula listagem sem criar arquivo' '-q:Modo silencioso' '--quiet:Modo silencioso' '-h:Exibe ajuda' '--help:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -120,9 +226,18 @@ _ushell_comp_userland() {
   local -a _subs _flags
   _subs=('gnu:Prioriza ferramentas GNU no PATH' 'bsd:Prioriza ferramentas BSD nativas no PATH' 'default:Restaura precedência padrão' 'status:Exibe modo de userland ativo')
   _flags=('--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -135,9 +250,18 @@ _ushell_comp_runtime() {
   local -a _subs _flags
   _subs=('auto:Seleção automática de camada de execução' 'native:Execução nativa no host' 'compat:Camada de compatibilidade (Linuxulator)' 'container:Execução em container nativo' 'vm:Execução em VM gerenciada' 'status:Exibe modo SHELL_RUNTIME ativo' 'exec:Executa comando no modo ativo')
   _flags=('--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -149,9 +273,18 @@ _ushell_comp_runtime() {
 _ushell_comp_runtime_exec() {
   local -a _subs _flags
   _flags=('-m:Força modo (native, compat, container, vm, kvm, vz, wsl)' '--mode:Força modo de execução' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -164,9 +297,18 @@ _ushell_comp_setup_ecosystem() {
   local -a _subs _flags
   _subs=('base:Pacotes essenciais e ferramentas base' 'server:Perfil servidor enxuto' 'dev-host:Stack completo de desenvolvimento' 'desktop:Ambiente gráfico e desktop' 'virtualization:Stack de virtualização e containers')
   _flags=('--dry-run:Simula execução sem alterar sistema' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -179,9 +321,18 @@ _ushell_comp_vault_ecosystem() {
   local -a _subs _flags
   _subs=('status:Status do git-crypt e chave mestra' 'lock:Tranca o cofre com segurança' 'unlock:Destranca o cofre usando vault.key' 'perms:Reaplica permissões estritas 0700/0600' 'keys:Carrega chaves SSH no ssh-agent' 'ssh-config:Atualiza ~/.ssh/config.d/vault.conf' 'audit:Executa auditoria de segurança do cofre' 'backup:Gera backup criptografado do cofre')
   _flags=('--force:Força operação sem validação extra' '-f:Atalho para --force' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -194,9 +345,18 @@ _ushell_comp_profile_ecosystem() {
   local -a _subs _flags
   _subs=('sync:Sincroniza dotfiles, regras e extensões' 'export:Exporta lista atual de extensões' 'import:Instala extensões declaradas')
   _flags=('--dry-run:Simula sincronização' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -208,9 +368,18 @@ _ushell_comp_profile_ecosystem() {
 _ushell_comp_system_updates() {
   local -a _subs _flags
   _flags=('--dry-run:Simula operação' '--force:Força atualização/reinstalação' '--yes:Confirma automaticamente' '-y:Confirma automaticamente' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -222,9 +391,18 @@ _ushell_comp_system_updates() {
 _ushell_comp_agy_export() {
   local -a _subs _flags
   _flags=('--list:Lista sessões disponíveis' '--full:Inclui transcrição completa' '--with-artifacts:Inclui artefatos gerados' '--bundle:Empacota em .tar.gz' '--clip:Copia saída para área de transferência' '--no-redact:Desativa redação automática de segredos' '--include-empty:Mostra sessões vazias em --list' '--output:Define arquivo de saída' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -237,9 +415,18 @@ _ushell_comp_agy_cli() {
   local -a _subs _flags
   _subs=('update:')
   _flags=('-c:Retoma última conversa' '--dangerously-skip-permissions:Auto-aprova ferramentas' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -252,9 +439,18 @@ _ushell_comp_firewall_and_net() {
   local -a _subs _flags
   _subs=('wifi:' 'eth:' 'status:' 'auto:')
   _flags=('--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -267,9 +463,18 @@ _ushell_comp_display_and_editors() {
   local -a _subs _flags
   _subs=('sway:' 'labwc:' 'river:' 'hyprland:' 'niri:' 'openbox:' 'cwm:' 'fvwm3:' 'fluxbox:' 'dwm:')
   _flags=('-g:Tema GTK/GNOME' '-k:Tema KDE/Qt' '-x:Tema XFCE' '-m:Tema MATE' '-c:Tema Cinnamon' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else
@@ -281,9 +486,18 @@ _ushell_comp_display_and_editors() {
 _ushell_comp_vcs_helpers() {
   local -a _subs _flags
   _flags=('-n:Modo dry-run' '--dry-run:Modo dry-run' '--all:Aplica em todos os repositórios' '--help:Exibe ajuda' '-h:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
   if [[ ${PREFIX} == -* ]]; then
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
-  elif (( CURRENT == 2 )) && (( ${#_subs[@]} )); then
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
     _describe -t subcommands 'subcomando' _subs
     (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
   else

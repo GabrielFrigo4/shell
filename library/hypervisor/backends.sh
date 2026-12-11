@@ -72,7 +72,10 @@ _hyp_bhyve_dispatch() {
 			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_vm_ip}" "$@"
 			;;
 		destroy|rm|delete)
-			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			case "${1:-}" in ""|-*) ;; *) _vm_name="$1"; shift 1 ;; esac
+			if [ ! -d "${VM_ROOT:-/zroot/vm}/${_vm_name}" ]; then
+				_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			fi
 			_tool="$(_hyp_find_setup_vm_tool "backend-bhyve.sh" || true)"
 			if [ -n "${_tool}" ]; then
 				if [ -n "${_vm_ip}" ]; then
@@ -195,6 +198,7 @@ _hyp_kvm_dispatch() {
 
 	case "${_action}" in
 		destroy|rm|delete)
+			case "${1:-}" in ""|-*) ;; *) _vm_name="$1"; shift 1 ;; esac
 			_hyp_vm_require_existing "linux" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_tool="$(_hyp_find_setup_vm_tool "backend-kvm.sh" || true)"
 			if [ -n "${_tool}" ]; then
@@ -314,7 +318,10 @@ _hyp_qemu_dispatch() {
 			sh "${_tool}" console "${_vm_name}"
 			;;
 		destroy|rm|delete)
-			_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			case "${1:-}" in ""|-*) ;; *) _vm_name="$1"; shift 1 ;; esac
+			if [ ! -d "${XDG_DATA_HOME:-${HOME}/.local/share}/vm/${_vm_name}" ]; then
+				_hyp_vm_require_existing "${_q_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			fi
 			sh "${_tool}" destroy "${_vm_name}" "$@"
 			;;
 		snapshot|snap)
@@ -368,6 +375,7 @@ _hyp_vmm_dispatch() {
 			return $?
 			;;
 		destroy|rm|delete)
+			case "${1:-}" in ""|-*) ;; *) _vm_name="$1"; shift 1 ;; esac
 			_hyp_vm_require_existing "openbsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_tool="$(_hyp_find_setup_vm_tool "backend-vmm.sh" || true)"
 			if [ -n "${_tool}" ]; then
@@ -493,6 +501,7 @@ _hyp_hyperv_dispatch() {
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" console "${_vm_name}"
 			;;
 		destroy|rm|delete)
+			case "${1:-}" in ""|-*) ;; *) _vm_name="$1"; shift 1 ;; esac
 			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" destroy "${_vm_name}" "$@"
 			;;
@@ -556,6 +565,7 @@ _hyp_illumos_bhyve_dispatch() {
 			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_vm_ip}" "$@"
 			;;
 		destroy|rm|delete)
+			case "${1:-}" in ""|-*) ;; *) _vm_name="$1"; shift 1 ;; esac
 			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_tool="$(_hyp_find_setup_vm_tool "backend-illumos-bhyve.sh" || true)"
 			if [ -n "${_tool}" ]; then
