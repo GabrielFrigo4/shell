@@ -1,6 +1,6 @@
 # 🗺️ Roadmap & Status — Universal Shell
 
-> **Status:** 🟢 **100% Operacional & Estável — Backlog Planejado (1 item)**
+> **Status:** 🟢 **100% Operacional & Estável — Backlog Planejado (2 itens)**
 > Todos os requisitos de arquitetura, latência (<16ms/64ms), shells nativos e alternativos foram integralmente concluídos.
 
 ---
@@ -45,13 +45,13 @@
 - **Higienização Pré-Pull de Editores:** Limpeza defensiva de stubs locais (`usr/local/`) em `Update-Editors` antes de merges fast-forward.
 - **Paridade UTF-8 no Git:** Configuração universal `core.quotepath = false` contra sequências octais de escape em caracteres acentuados.
 - **Motor Universal de Runtime (`SHELL_RUNTIME`):** 3º eixo ortogonal estrito em 5 modos (`auto`, `native`, `compat`, `container`, `vm` via `core/runtime.sh`, `--runtime`, `runtime`, `runtime-exec`/`rt`) com cascatas antifrágeis por SO (`bastille > jexec > podman`, `incus > podman > docker`, `container > podman > docker`, `orb > limactl > colima`, `wsl > hyperv`), além de `linux-compat` (`agy-compat` dinâmico via `kern.sched.topology_spec`), `agy-bhyve`/`agy-lx`, `agy-container`, `agy-kvm`, `agy-vz`, `agy-wsl` e paridade em Fish, PowerShell, NuShell e CMD.
-- **Zero Pendências:** Toda a suíte de scripts, ganchos e documentações está concluída e auditada.
 - **Sincronização:** Total alinhamento com os 22 Princípios de Engenharia UNIX do Universal Environment.
 
 ---
 
 ## 📌 Backlog & Próximas Evoluções
 
+- [ ] **Seleção cirúrgica multi-alvo no `make-archive` / `mkzip`:** Suportar múltiplos diretórios posicionais ou flag repetível `--only <subpath>` preservando a árvore relativa do diretório pai (ideal para empacotar subconjuntos específicos de projetos com `-P` e `-p lean` em um único pacote).
 - [ ] **Revisão e estabilização ponta a ponta de VMs e Containers:** Testar, auditar e estabilizar todos os comandos de máquinas virtuais (`lx`, `fb`, `ob`, `nb`, `il`) e containers (`lxc`, `fbc`, `ilc`, `obc`, `nbc`) em todos os hipervisores e distribuições suportadas, garantindo paridade completa de ciclo de vida (`create`, `start`, `stop`, `destroy`, `status`, `console`, `exec`).
 
 ---
