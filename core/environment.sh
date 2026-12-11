@@ -94,20 +94,25 @@ export PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"
 ### JAVA RUNTIME ENVIRONMENT
 ### --------------------------------
 if [ -z "${JAVA_HOME:-}" ]; then
-	_java_best=""
-	for _java_cand in \
-		/usr/local/openjdk* \
-		/usr/lib/jvm/java-*-openjdk-* \
-		/usr/lib/jvm/java-*-openjdk \
-		/usr/lib/jvm/openjdk* \
-		/usr/local/jdk-* \
-		/usr/pkg/java/openjdk* \
-		/opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home \
-		/usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home; do
-		[ -x "${_java_cand}/bin/javac" ] && _java_best="${_java_cand}"
-	done
-	[ -n "${_java_best}" ] && export JAVA_HOME="${_java_best}"
-	unset _java_cand _java_best
+	_shell_detect_java_home() {
+		[ -n "${ZSH_VERSION:-}" ] && setopt localoptions nullglob nonomatch 2> "/dev/null" || true
+		_java_best=""
+		for _java_cand in \
+			/usr/local/openjdk* \
+			/usr/lib/jvm/java-*-openjdk-* \
+			/usr/lib/jvm/java-*-openjdk \
+			/usr/lib/jvm/openjdk* \
+			/usr/local/jdk-* \
+			/usr/pkg/java/openjdk* \
+			/opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home \
+			/usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home; do
+			[ -x "${_java_cand}/bin/javac" ] && _java_best="${_java_cand}"
+		done
+		[ -n "${_java_best}" ] && export JAVA_HOME="${_java_best}"
+		unset _java_cand _java_best
+	}
+	_shell_detect_java_home
+	unset -f _shell_detect_java_home 2> "/dev/null" || true
 fi
 if [ -n "${JAVA_HOME:-}" ] && [ -d "${JAVA_HOME}/bin" ]; then
 	case ":${PATH}:" in

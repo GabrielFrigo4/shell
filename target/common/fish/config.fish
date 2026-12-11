@@ -41,7 +41,7 @@ end
 
 if not set -q JAVA_HOME; or test -z "$JAVA_HOME"
     set -l _java_best ""
-    for _java_cand in \
+    set -l _java_cands \
         /usr/local/openjdk* \
         /usr/lib/jvm/java-*-openjdk-* \
         /usr/lib/jvm/java-*-openjdk \
@@ -50,6 +50,7 @@ if not set -q JAVA_HOME; or test -z "$JAVA_HOME"
         /usr/pkg/java/openjdk* \
         /opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home \
         /usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home
+    for _java_cand in $_java_cands
         if test -x "$_java_cand/bin/javac"
             set _java_best "$_java_cand"
         end

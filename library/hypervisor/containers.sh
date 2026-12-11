@@ -279,6 +279,10 @@ _hyp_container_apply() {
 				dnf install -y ${_pkgs}
 			elif command -v pacman > "/dev/null" 2>&1; then
 				pacman -Syu --noconfirm ${_pkgs}
+			elif command -v apk > "/dev/null" 2>&1; then
+				apk update
+				apk upgrade --available || true
+				apk add --no-cache ${_pkgs}
 			fi
 		fi
 		_sh_dir="${HOME}/.local/share/shell"
@@ -330,6 +334,8 @@ _hyp_container_apply() {
 				dnf clean packages > "/dev/null" 2>&1 || true
 			elif command -v pacman > "/dev/null" 2>&1; then
 				pacman -Scc --noconfirm > "/dev/null" 2>&1 || true
+			elif command -v apk > "/dev/null" 2>&1; then
+				rm -rf /var/cache/apk/* > "/dev/null" 2>&1 || true
 			fi
 		fi
 	'
