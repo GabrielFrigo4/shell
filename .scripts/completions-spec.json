@@ -97,12 +97,12 @@
 				["--all", "Inclui todos os tipos de VM (com ps/list)"],
 				["--help", "Exibe ajuda do comando"],
 				["-h", "Atalho para --help"],
-				["--distro", "Distro Linux da VM lx (debian|rocky)"]
+				["--distro", "Distro Linux da VM (debian|rocky)"]
 			],
 			"flag_values": {
 				"--distro": [
-					["debian", "Debian + systemd (padrão no lx)"],
-					["rocky", "Rocky Linux + systemd (no lx)"]
+					["debian", "Debian + systemd (padrão)"],
+					["rocky", "Rocky Linux + systemd"]
 				],
 				"--setup": [
 					["base", "Perfil base"],
@@ -139,12 +139,12 @@
 				"cntr"
 			],
 			"subcommands": [
-				["create", "Cria e provisiona container (Devuan+OpenRC no lxc)"],
+				["create", "Cria e provisiona container"],
 				["init", "Alias de create"],
 				["bootstrap", "Aplica perfil modular no container"],
 				["destroy", "Remove o container"],
-				["start", "Inicia o container (e OpenRC no lxc)"],
-				["stop", "Para o container (com OpenRC shutdown no lxc)"],
+				["start", "Inicia o container"],
+				["stop", "Para o container"],
 				["restart", "Reinicia o container"],
 				["status", "Exibe status nativo do container"],
 				["ps", "Lista containers em tabela padronizada"],
@@ -187,12 +187,12 @@
 				["--force", "Força remoção sem confirmação (com destroy)"],
 				["--help", "Exibe ajuda"],
 				["-h", "Exibe ajuda"],
-				["--distro", "Distro Linux do container lxc (devuan|alpine)"]
+				["--distro", "Distro Linux do container (devuan|alpine)"]
 			],
 			"flag_values": {
 				"--distro": [
-					["devuan", "Devuan + OpenRC (padrão no lxc)"],
-					["alpine", "Alpine Linux + OpenRC (no lxc)"]
+					["devuan", "Devuan + OpenRC (padrão)"],
+					["alpine", "Alpine Linux + OpenRC"]
 				],
 				"--setup": [
 					["base", "Perfil base"],

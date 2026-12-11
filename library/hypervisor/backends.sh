@@ -17,6 +17,21 @@ _hyp_vm_run_create() {
 	sh "${_create_script}" "${_guest_id}" "$@"
 }
 
+_hyp_vm_run_create_resolved() {
+	local _guest_id="$1"
+	local _vm_name="$2"
+	shift 2
+	if [ -n "${_hyp_custom_name:-}" ] && [ -n "${_hyp_custom_distro:-}" ]; then
+		_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" --distro "${_hyp_custom_distro}" "$@"
+	elif [ -n "${_hyp_custom_name:-}" ]; then
+		_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
+	elif [ -n "${_hyp_custom_distro:-}" ]; then
+		_hyp_vm_run_create "${_guest_id}" --distro "${_hyp_custom_distro}" "$@"
+	else
+		_hyp_vm_run_create "${_guest_id}" "$@"
+	fi
+}
+
 _hyp_vm_run_bootstrap() {
 	local _guest_id="$1"
 	local _vm_user="$2"
@@ -47,7 +62,7 @@ _hyp_bhyve_dispatch() {
 
 	case "${_action}" in
 		create|init)
-			_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
+			_hyp_vm_run_create_resolved "${_guest_id}" "${_vm_name}" "$@"
 			;;
 		bootstrap)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: IP não configurado."; return 1; }
@@ -160,7 +175,7 @@ _hyp_kvm_dispatch() {
 
 	case "${_action}" in
 		create|init)
-			_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
+			_hyp_vm_run_create_resolved "${_guest_id}" "${_vm_name}" "$@"
 			return $?
 			;;
 		bootstrap)
@@ -264,7 +279,7 @@ _hyp_qemu_dispatch() {
 	[ "$#" -ge 6 ] && shift 6
 
 	if [ "${_action}" = "create" ] || [ "${_action}" = "init" ]; then
-		_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
+		_hyp_vm_run_create_resolved "${_guest_id}" "${_vm_name}" "$@"
 		return $?
 	fi
 
@@ -349,7 +364,7 @@ _hyp_vmm_dispatch() {
 
 	case "${_action}" in
 		create|init)
-			_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
+			_hyp_vm_run_create_resolved "${_guest_id}" "${_vm_name}" "$@"
 			return $?
 			;;
 		destroy|rm|delete)
@@ -440,7 +455,7 @@ _hyp_hyperv_dispatch() {
 	[ "$#" -ge 6 ] && shift 6
 
 	if [ "${_action}" = "create" ] || [ "${_action}" = "init" ]; then
-		_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
+		_hyp_vm_run_create_resolved "${_guest_id}" "${_vm_name}" "$@"
 		return $?
 	fi
 
@@ -533,7 +548,7 @@ _hyp_illumos_bhyve_dispatch() {
 
 	case "${_action}" in
 		create|init)
-			_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
+			_hyp_vm_run_create_resolved "${_guest_id}" "${_vm_name}" "$@"
 			;;
 		bootstrap)
 			[ -n "${_vm_ip}" ] || { _ui_err "${_label}: IP não configurado."; return 1; }

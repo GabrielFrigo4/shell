@@ -40,20 +40,22 @@ if not test -d "$PYTHONPYCACHEPREFIX"
 end
 
 if not set -q JAVA_HOME; or test -z "$JAVA_HOME"
-    for _java_home in \
-        "/usr/local/openjdk25" \
-        "/usr/lib/jvm/java-25-openjdk-amd64" \
-        "/usr/lib/jvm/java-25-openjdk-arm64" \
-        "/usr/lib/jvm/java-25-openjdk" \
-        "/usr/lib/jvm/openjdk25" \
-        "/usr/local/jdk-25" \
-        "/usr/pkg/java/openjdk25" \
-        "/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home" \
-        "/usr/local/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home"
-        if test -d "$_java_home"
-            set -gx JAVA_HOME "$_java_home"
-            break
+    set -l _java_best ""
+    for _java_cand in \
+        /usr/local/openjdk* \
+        /usr/lib/jvm/java-*-openjdk-* \
+        /usr/lib/jvm/java-*-openjdk \
+        /usr/lib/jvm/openjdk* \
+        /usr/local/jdk-* \
+        /usr/pkg/java/openjdk* \
+        /opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home \
+        /usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home
+        if test -x "$_java_cand/bin/javac"
+            set _java_best "$_java_cand"
         end
+    end
+    if test -n "$_java_best"
+        set -gx JAVA_HOME "$_java_best"
     end
 end
 if set -q JAVA_HOME; and test -d "$JAVA_HOME/bin"; and not contains "$JAVA_HOME/bin" $PATH

@@ -1571,7 +1571,8 @@ function Invoke-GuestVm {
 			Write-Output "Uso: $GuestId [subcomando] [argumentos...]"
 			Write-Output "Subcomandos: create | bootstrap | destroy | start | stop | restart | status | console | ip | snapshot | ssh"
 			Write-Output "Perfis: --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest"
-			Write-Output "Opções: --distro <debian|rocky> (lx) | --setup [perfil] | --with <camadas> | --vault | --share | --share-ro | --no-share"
+			$extraOpt = if ($GuestId -eq "lx") { "--distro <debian|rocky> | " } elseif ($GuestId -eq "fb") { "--fs <ufs|zfs> | " } else { "" }
+			Write-Output "Opções: $extraOpt--setup [perfil] | --with <camadas> | --vault | --share | --share-ro | --no-share"
 			return
 		}
 		{ $_ -in @("--start", "-s", "start", "up") }      { & $hvScript start $meta.Name; return }

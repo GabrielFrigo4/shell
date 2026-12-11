@@ -175,6 +175,24 @@ _hyp_resolve_vm_ip() {
 	_hyp_default_vm_ip "${_guest_id}"
 }
 
+_hyp_resolve_vm_user() {
+	local _guest_id="$1"
+	local _vm_name="${2:-}"
+	local _saved_user=""
+	if [ -n "${_vm_name}" ]; then
+		_saved_user="$(_hyp_vm_state_read "${_vm_name}" "VM_USER")"
+		if [ -n "${_saved_user}" ]; then
+			printf '%s\n' "${_saved_user}"
+			return 0
+		fi
+	fi
+	if [ "${_guest_id}" = "lx" ] && [ "${_vm_name}" = "${ROCKY_VM_NAME:-rocky}" ]; then
+		printf '%s\n' "${ROCKY_HOST_USER:-rocky}"
+		return 0
+	fi
+	_hyp_default_vm_user "${_guest_id}"
+}
+
 _hyp_alloc_jail_ip() {
 	local _target_name="${1:-}"
 	local _used=" " _f="" _ip="" _oct=10 _cand=""
@@ -313,7 +331,7 @@ _hyp_bhyve_ensure_up() {
 	local _label="$1"
 	local _vm_name="$2"
 	local _vm_ip="$3"
-	local _vm_user="${4:-${LINUX_HOST_USER:-${USER:-debian}}}"
+	local _vm_user="${4:-${LINUX_HOST_USER:-debian}}"
 	local _probe _is_running _wait_count
 
 	[ -z "${_vm_ip}" ] && return 1
@@ -488,7 +506,11 @@ _hyp_vm_require_or_prompt() {
 		read -r _ans || _ans="n"
 		case "${_ans}" in
 			s|S|y|Y)
-				_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}"
+				if [ -n "${_hyp_custom_distro:-}" ]; then
+					_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" --distro "${_hyp_custom_distro}"
+				else
+					_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}"
+				fi
 				return $?
 				;;
 		esac
@@ -885,7 +907,7 @@ _hyp_guess_vm_type() {
 	if [ "${_raw}" = "$(_hyp_default_vm_name il)" ]; then printf '%s\n' "il"; return 0; fi
 	local _low="$(printf '%s' "${_raw}" | tr '[:upper:]' '[:lower:]')"
 	case "${_low}" in
-		*debian*|*ubuntu*|*linux*|*arch*|*fedora*|lx|lx[-_]*) printf '%s\n' "lx" ;;
+		*debian*|*ubuntu*|*linux*|*arch*|*fedora*|*rocky*|lx|lx[-_]*) printf '%s\n' "lx" ;;
 		*freebsd*|fb|fb[-_]*)                                 printf '%s\n' "fb" ;;
 		*openbsd*|ob|ob[-_]*)                                 printf '%s\n' "ob" ;;
 		*netbsd*|nb|nb[-_]*)                                  printf '%s\n' "nb" ;;

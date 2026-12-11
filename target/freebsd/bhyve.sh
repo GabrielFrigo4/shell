@@ -81,8 +81,15 @@ _bhyve_quote_args() {
 }
 
 _bhyve_ssh_prepare() {
-	_bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-${USER:-debian}}}"
 	_bhyve_vm="${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}"
+	_bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
+	if [ -z "${_bhyve_user}" ]; then
+		if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
+			_bhyve_user="$(_hyp_resolve_vm_user lx "${_bhyve_vm}")"
+		else
+			_bhyve_user="debian"
+		fi
+	fi
 	_bhyve_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}"
 	if [ -z "${_bhyve_ip}" ] && command -v _hyp_resolve_vm_ip > "/dev/null" 2>&1; then
 		_bhyve_ip="$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")"
@@ -173,8 +180,15 @@ linux-host() {
 		case "$1" in
 			--start|-s|start|up)
 				[ "$#" -ge 1 ] && shift 1
-				local _start_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-${USER:-debian}}}"
 				local _start_vm="${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}"
+				local _start_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
+				if [ -z "${_start_user}" ]; then
+					if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
+						_start_user="$(_hyp_resolve_vm_user lx "${_start_vm}")"
+					else
+						_start_user="debian"
+					fi
+				fi
 				local _start_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}"
 				if [ -z "${_start_ip}" ] && command -v _hyp_resolve_vm_ip > "/dev/null" 2>&1; then
 					_start_ip="$(_hyp_resolve_vm_ip lx "${_start_vm}")"

@@ -94,22 +94,20 @@ export PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"
 ### JAVA RUNTIME ENVIRONMENT
 ### --------------------------------
 if [ -z "${JAVA_HOME:-}" ]; then
-	for _java_home in \
-		"/usr/local/openjdk25" \
-		"/usr/lib/jvm/java-25-openjdk-amd64" \
-		"/usr/lib/jvm/java-25-openjdk-arm64" \
-		"/usr/lib/jvm/java-25-openjdk" \
-		"/usr/lib/jvm/openjdk25" \
-		"/usr/local/jdk-25" \
-		"/usr/pkg/java/openjdk25" \
-		"/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home" \
-		"/usr/local/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home"; do
-		if [ -d "${_java_home}" ]; then
-			export JAVA_HOME="${_java_home}"
-			break
-		fi
+	_java_best=""
+	for _java_cand in \
+		/usr/local/openjdk* \
+		/usr/lib/jvm/java-*-openjdk-* \
+		/usr/lib/jvm/java-*-openjdk \
+		/usr/lib/jvm/openjdk* \
+		/usr/local/jdk-* \
+		/usr/pkg/java/openjdk* \
+		/opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home \
+		/usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home; do
+		[ -x "${_java_cand}/bin/javac" ] && _java_best="${_java_cand}"
 	done
-	unset _java_home
+	[ -n "${_java_best}" ] && export JAVA_HOME="${_java_best}"
+	unset _java_cand _java_best
 fi
 if [ -n "${JAVA_HOME:-}" ] && [ -d "${JAVA_HOME}/bin" ]; then
 	case ":${PATH}:" in

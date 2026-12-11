@@ -118,7 +118,11 @@ _hyp_container_require_or_prompt() {
 	read -r _ans || _ans="n"
 	case "${_ans}" in
 		s|S|y|Y)
-			"${_cmd}" create "${_target}"
+			if [ -n "${_hyp_custom_distro:-}" ]; then
+				"${_cmd}" create "${_target}" --distro "${_hyp_custom_distro}"
+			else
+				"${_cmd}" create "${_target}"
+			fi
 			return $?
 			;;
 		*)
@@ -142,7 +146,11 @@ _hyp_lxc_devuan_suite() {
 		fi
 		[ -n "${_suite}" ] && break
 	done
-	printf '%s\n' "${_suite:-excalibur}"
+	if [ -z "${_suite}" ]; then
+		_ui_err "Falha ao resolver dinamicamente a release stable do Devuan (defina DEVUAN_SUITE para sobrescrever)." >&2
+		return 1
+	fi
+	printf '%s\n' "${_suite}"
 }
 
 _hyp_lxc_debian_stable_image() {
@@ -154,7 +162,11 @@ _hyp_lxc_debian_stable_image() {
 	if command -v curl > "/dev/null" 2>&1; then
 		_maj="$(curl -fsSL --connect-timeout 6 --max-time 8 "https://deb.debian.org/debian/dists/stable/Release" 2> "/dev/null" | awk '/^Version:/ { split($2, a, "."); if (a[1] ~ /^[0-9]+$/) { print a[1]; exit } }' || true)"
 	fi
-	printf 'images:debian/%s\n' "${_maj:-13}"
+	if [ -z "${_maj}" ]; then
+		_ui_err "Falha ao resolver dinamicamente a versão stable do Debian (defina DEBIAN_CONTAINER_IMAGE para sobrescrever)." >&2
+		return 1
+	fi
+	printf 'images:debian/%s\n' "${_maj}"
 }
 
 _hyp_lxc_ensure_kmods() {
@@ -514,10 +526,23 @@ _hyp_lxc_jail_start() {
 }
 
 _hyp_lxc_freebsd_linuxulator() {
-	local _hyp_custom_name="" _hyp_name_shift=0
-	_hyp_extract_name_flag "$@" || return 1
-	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
-	local _ct_name="${_hyp_custom_name:-${LINUX_CONTAINER_NAME:-devuan}}"
+	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_lead_shift=0
+	_hyp_extract_leading_flags "$@" || return 1
+	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
+	if [ -n "${_hyp_custom_distro}" ]; then
+		case "${_hyp_custom_distro}" in
+			devuan|alpine) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan ou alpine)."; return 1 ;;
+		esac
+	fi
+	local _ct_name="${_hyp_custom_name:-}"
+	if [ -z "${_ct_name}" ]; then
+		if [ "${_hyp_custom_distro}" = "alpine" ]; then
+			_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
+		else
+			_ct_name="${LINUX_CONTAINER_NAME:-devuan}"
+		fi
+	fi
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	local _jroot="/compat/linux-jails/${_ct_name}"
@@ -527,7 +552,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
 			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
-			local _lxc_distro="${_hyp_prov_distro:-devuan}"
+			local _lxc_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
 			if [ "${_lxc_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
 				_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
 			fi
@@ -579,7 +604,10 @@ _hyp_lxc_freebsd_linuxulator() {
 				_ui_ok "Linux Jail '${_target}' (Alpine + OpenRC) pronta!"
 				return 0
 			fi
-			local _suite="${_hyp_pos_2:-$(_hyp_lxc_devuan_suite)}"
+			local _suite="${_hyp_pos_2:-}"
+			if [ -z "${_suite}" ]; then
+				_suite="$(_hyp_lxc_devuan_suite)" || return 1
+			fi
 			_hyp_prov_prompt "${_target} (lxc/devuan-openrc)"
 			_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Devuan ${_suite} + OpenRC out-of-the-box)..."
 			if ! command -v debootstrap > "/dev/null" 2>&1; then
@@ -596,7 +624,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			fi
 			_as_root mkdir -p "${_jroot}"
 			local _db_script="" _db_cand=""
-			for _db_cand in 				"/usr/local/share/debootstrap/scripts/${_suite}" 				"/usr/local/share/debootstrap/scripts/sid" 				"/usr/local/share/debootstrap/scripts/trixie" 				"/usr/local/share/debootstrap/scripts/bookworm" 				"/usr/local/share/debootstrap/scripts/gutsy" 				"/usr/share/debootstrap/scripts/${_suite}" 				"/usr/share/debootstrap/scripts/sid"; do
+			for _db_cand in "/usr/local/share/debootstrap/scripts/${_suite}" "/usr/local/share/debootstrap/scripts/sid" "/usr/local/share/debootstrap/scripts/stable" "/usr/share/debootstrap/scripts/${_suite}" "/usr/share/debootstrap/scripts/sid" "/usr/share/debootstrap/scripts/stable"; do
 				[ -f "${_db_cand}" ] && { _db_script="${_db_cand}"; break; }
 			done
 			local _devuan_mirror="" _m_cand=""
@@ -860,20 +888,38 @@ linux-container() {
 		fi
 	fi
 
-	local _hyp_custom_name="" _hyp_name_shift=0
-	_hyp_extract_name_flag "$@" || return 1
-	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
-	local _container_name="${_hyp_custom_name:-${LINUX_CONTAINER_NAME:-debian}}"
+	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_lead_shift=0
+	_hyp_extract_leading_flags "$@" || return 1
+	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
+	local _container_name="${_hyp_custom_name:-}"
+	if [ -z "${_container_name}" ]; then
+		if [ "${_hyp_custom_distro}" = "alpine" ]; then
+			_container_name="${ALPINE_CONTAINER_NAME:-alpine}"
+		else
+			_container_name="${LINUX_CONTAINER_NAME:-debian}"
+		fi
+	fi
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
+			local _incus_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-}}"
+			if [ "${_incus_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
+				_container_name="${ALPINE_CONTAINER_NAME:-alpine}"
+			fi
 			local _target_ct="${_hyp_pos_1:-${_container_name}}"
-			local _image="${_hyp_pos_2:-$(_hyp_lxc_debian_stable_image)}"
+			local _image="${_hyp_pos_2:-}"
+			if [ -z "${_image}" ]; then
+				if [ "${_incus_distro}" = "alpine" ]; then
+					_image="images:alpine/edge"
+				else
+					_image="$(_hyp_lxc_debian_stable_image)" || return 1
+				fi
+			fi
 			_hyp_prov_prompt "${_target_ct} (lxc)"
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."
 			incus launch "${_image}" "${_target_ct}" || return 1
