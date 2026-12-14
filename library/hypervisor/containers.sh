@@ -61,7 +61,7 @@ _hyp_container_exists() {
 	case "${_engine}" in
 		bastille)
 			[ -d "/usr/local/bastille/jails/${_target}" ] && return 0
-			_as_root bastille list -a 2> "/dev/null" | awk -v n="${_target}" '$1 == n || $2 == n { f=1 } END { exit !f }'
+			_as_root bastille list all 2> "/dev/null" | awk -v n="${_target}" '$1 == n || $2 == n { f=1 } END { exit !f }'
 			;;
 		linuxulator)
 			[ -f "/compat/linux-jails/${_target}/.lxc-ip" ] || jls -j "${_target}" > "/dev/null" 2>&1
@@ -167,6 +167,22 @@ _hyp_lxc_debian_stable_image() {
 		return 1
 	fi
 	printf 'images:debian/%s\n' "${_maj}"
+}
+
+_hyp_lxc_rocky_stable_image() {
+	if [ -n "${ROCKY_CONTAINER_IMAGE:-}" ]; then
+		printf '%s\n' "${ROCKY_CONTAINER_IMAGE}"
+		return 0
+	fi
+	local _maj=""
+	if command -v curl > "/dev/null" 2>&1; then
+		_maj="$(curl -fsSL --connect-timeout 6 --max-time 8 "https://dl.rockylinux.org/pub/rocky/" 2> "/dev/null" | sed -n 's/.*href="\([0-9][0-9]*\)\/".*/\1/p' | sort -V | tail -n 1 || true)"
+	fi
+	if [ -z "${_maj}" ]; then
+		_ui_err "Falha ao resolver dinamicamente a versão stable do Rocky Linux (defina ROCKY_CONTAINER_IMAGE para sobrescrever)." >&2
+		return 1
+	fi
+	printf 'images:rockylinux/%s\n' "${_maj}"
 }
 
 _hyp_lxc_ensure_kmods() {
@@ -465,7 +481,7 @@ freebsd-container() {
 		--stop|--close|-c|-k|stop|down|poweroff) _ui_step "Parando Jail FreeBSD (${_jail_name})..."; _as_root bastille stop "${_jail_name}" ;;
 		--restart|-r|restart|reboot) _ui_step "Reiniciando Jail FreeBSD (${_jail_name})..."; _as_root bastille restart "${_jail_name}" ;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "fbc" ;;
-		--status|status|info) _as_root bastille list ;;
+		--status|status|info) _as_root bastille list all ;;
 		ip|--ip)
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			local _fb_ip=""
@@ -838,9 +854,9 @@ linux-container() {
 				Uso: lxc [subcomando] [argumentos...] (alias: linux-container)
 
 				Orquestrador cross-OS de containers Linux (out-of-the-box):
-				  • Linux:   Incus (images:debian/<stable>, dinâmico)
-				  • FreeBSD: Linux Jail via Linuxulator (Devuan ou Alpine + OpenRC, zero systemd)
-				  • OmniOS:  LX-branded Zone (brand=lx, Devuan + OpenRC, zero systemd)
+				  • Linux:   Incus (debian [padrão], rocky ou alpine — dinâmico)
+				  • FreeBSD: Linux Jail via Linuxulator (devuan [padrão] ou alpine + OpenRC, zero systemd)
+				  • OmniOS:  LX-branded Zone (brand=lx, devuan [padrão] ou alpine + OpenRC, zero systemd)
 
 				Subcomandos:
 				  create [nome] [imagem] [opções]  Cria container Linux
@@ -858,7 +874,8 @@ linux-container() {
 
 				Perfis e Compartilhamento (opt-in em containers):
 				  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest
-				  --distro <devuan|alpine> | --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
+				  --distro <debian|rocky|alpine> (Linux) | <devuan|alpine> (FreeBSD/OmniOS)
+				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
 				  --share [dir] (RW) | --share-ro [dir] (RO) | --no-share
 				EOF
 				return 0
@@ -897,13 +914,19 @@ linux-container() {
 	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_lead_shift=0
 	_hyp_extract_leading_flags "$@" || return 1
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
+	if [ -n "${_hyp_custom_distro}" ]; then
+		case "${_hyp_custom_distro}" in
+			debian|rocky|alpine) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use debian, rocky ou alpine)."; return 1 ;;
+		esac
+	fi
 	local _container_name="${_hyp_custom_name:-}"
 	if [ -z "${_container_name}" ]; then
-		if [ "${_hyp_custom_distro}" = "alpine" ]; then
-			_container_name="${ALPINE_CONTAINER_NAME:-alpine}"
-		else
-			_container_name="${LINUX_CONTAINER_NAME:-debian}"
-		fi
+		case "${_hyp_custom_distro}" in
+			alpine) _container_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+			rocky)  _container_name="${ROCKY_CONTAINER_NAME:-rocky}" ;;
+			*)      _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
+		esac
 	fi
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
@@ -913,18 +936,26 @@ linux-container() {
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
 			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
 			_hyp_prov_parse_args "$@" || return 1
-			local _incus_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-}}"
-			if [ "${_incus_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
-				_container_name="${ALPINE_CONTAINER_NAME:-alpine}"
+			local _incus_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-debian}}"
+			case "${_incus_distro}" in
+				debian|rocky|alpine) ;;
+				*) _ui_err "Distro inválida: '${_incus_distro}' (use debian, rocky ou alpine)."; return 1 ;;
+			esac
+			if [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
+				case "${_incus_distro}" in
+					alpine) _container_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+					rocky)  _container_name="${ROCKY_CONTAINER_NAME:-rocky}" ;;
+					*)      _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
+				esac
 			fi
 			local _target_ct="${_hyp_pos_1:-${_container_name}}"
 			local _image="${_hyp_pos_2:-}"
 			if [ -z "${_image}" ]; then
-				if [ "${_incus_distro}" = "alpine" ]; then
-					_image="images:alpine/edge"
-				else
-					_image="$(_hyp_lxc_debian_stable_image)" || return 1
-				fi
+				case "${_incus_distro}" in
+					alpine) _image="images:alpine/edge" ;;
+					rocky)  _image="$(_hyp_lxc_rocky_stable_image)" || return 1 ;;
+					*)      _image="$(_hyp_lxc_debian_stable_image)" || return 1 ;;
+				esac
 			fi
 			_hyp_prov_prompt "${_target_ct} (lxc)"
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."

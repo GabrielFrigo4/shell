@@ -1022,6 +1022,7 @@ _hyp_list_containers_rows() {
 		freebsd)
 			if { [ "${_filter}" = "all" ] || [ "${_filter}" = "fbc" ]; } && command -v bastille > "/dev/null" 2>&1; then
 				{ _as_root bastille list all 2> "/dev/null" || bastille list all 2> "/dev/null" || true; } | awk 'NR>1 && $1 != "" { print $4 "|" $5 "|" $(NF-1) "|" $NF }' | while IFS='|' read -r _state _ip _rel _path; do
+					_path="${_path%/root}"
 					_name="${_path##*/}"
 					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "fbc" "bastille" "${_state}" "${_ip:-"-"}" "${_rel}"
 				done

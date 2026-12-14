@@ -69,7 +69,7 @@ assert_eq "${_hyp_prov_share_dir}" "/etc" "share-ro dir parsed"
 il --help | grep -q "OmniOS (illumos)"
 il --help | grep -q "OmniOS/illumos: Bhyve"
 ilc --help | grep -q "illumos Zones"
-lxc --help | grep -q "Devuan + OpenRC"
+lxc --help | grep -qi "devuan.*OpenRC"
 lxc --help | grep -q "Linuxulator"
 lxc --help | grep -q "LX-branded Zone"
 

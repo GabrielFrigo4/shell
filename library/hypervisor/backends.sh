@@ -119,7 +119,18 @@ _hyp_bhyve_dispatch() {
 		--stop|--close|-c|-k|stop|down|poweroff)
 			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Desligando VM ${_label} no Bhyve (${_vm_name})..."
-			_as_root vm stop "${_vm_name}" > "/dev/null" 2>&1 || _as_root vm poweroff "${_vm_name}"
+			_as_root vm stop "${_vm_name}" > "/dev/null" 2>&1 || true
+			local _stop_wait=0
+			while [ "${_stop_wait}" -lt 20 ]; do
+				if ! _as_root vm list 2> "/dev/null" | awk -v v="${_vm_name}" '$1 == v { print $0 }' | grep -qi "Running" && ! pgrep -f "bhyve.*${_vm_name}" > "/dev/null" 2>&1; then
+					break
+				fi
+				sleep 1
+				_stop_wait=$(( _stop_wait + 1 ))
+			done
+			if _as_root vm list 2> "/dev/null" | awk -v v="${_vm_name}" '$1 == v { print $0 }' | grep -qi "Running" || pgrep -f "bhyve.*${_vm_name}" > "/dev/null" 2>&1; then
+				_as_root vm poweroff -f "${_vm_name}" > "/dev/null" 2>&1 || true
+			fi
 			;;
 		--restart|-r|restart|reboot)
 			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
