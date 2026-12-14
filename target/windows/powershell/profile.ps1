@@ -393,6 +393,8 @@ function Use-NetworkAuto { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; U
 function Update-System { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-System @args } }
 function Clean-System { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Clean-System @args } }
 function Update-Agy { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Agy @args } }
+function Update-Npm { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Npm @args } }
+function Update-Tools { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Tools @args } }
 function Update-Wsl { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Wsl @args } }
 function Update-Setup { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Setup @args } }
 function Invoke-Setup { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Invoke-Setup @args } }
@@ -435,6 +437,10 @@ Set-Alias "upget" "Update-Winget" -Force -Option AllScope
 Set-Alias "upscp" "Update-Scoop" -Force -Option AllScope
 Set-Alias "upcho" "Update-Choco" -Force -Option AllScope
 Set-Alias "upsys" "Update-System" -Force -Option AllScope
+Set-Alias "upnpm" "Update-Npm" -Force -Option AllScope
+Set-Alias "update-npm" "Update-Npm" -Force -Option AllScope
+Set-Alias "uptls" "Update-Tools" -Force -Option AllScope
+Set-Alias "update-tools" "Update-Tools" -Force -Option AllScope
 Set-Alias "upagy" "Update-Agy" -Force -Option AllScope
 Set-Alias "upwsl" "Update-Wsl" -Force -Option AllScope
 Set-Alias "upsh" "Update-Shell" -Force -Option AllScope

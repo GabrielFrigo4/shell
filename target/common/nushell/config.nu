@@ -2622,6 +2622,55 @@ def setup [...args: string] {
 	}
 }
 
+def upnpm [
+	--status (-s)
+	--dry-run (-n)
+	--yes (-y)
+] {
+	if ((which npm | where type == external | length) == 0) {
+		_ui_err "npm não encontrado no sistema."
+		return
+	}
+	if ($status) {
+		_ui_ok $"npm (^npm --version)"
+		^npm outdated -g
+		return
+	}
+	if ($dry_run) {
+		_ui_sub "[DRY-RUN] npm update -g"
+		return
+	}
+	_ui_step "Atualizando pacotes globais via npm..."
+	^npm update -g
+	_ui_ok "Pacotes globais do npm atualizados!"
+}
+alias update-npm = upnpm;
+
+def uptls [
+	--status (-s)
+	--dry-run (-n)
+	--yes (-y)
+] {
+	_ui_step "Atualizando ferramentas globais de linguagem e CLIs..."
+	if ((which npm | where type == external | length) > 0) {
+		if ($status) { upnpm --status } else if ($dry_run) { upnpm --dry-run } else { upnpm }
+	}
+	if ((which uv | where type == external | length) > 0) {
+		if ($status) { _ui_ok (^uv --version) } else if ($dry_run) { _ui_sub "[DRY-RUN] uv tool upgrade --all" } else { ^uv tool upgrade --all }
+	}
+	if ((which rustup | where type == external | length) > 0) {
+		if ($status) { _ui_ok (^rustup --version | lines | first) } else if ($dry_run) { _ui_sub "[DRY-RUN] rustup update" } else { ^rustup update }
+	}
+	if ((which agy | where type == external | length) > 0) {
+		if ($status) { upagy --status } else if ($dry_run) { upagy --dry-run } else { upagy }
+	}
+	if ((which wsl.exe | where type == external | length) > 0) {
+		if ($status) { upwsl --status } else if ($dry_run) { upwsl --dry-run } else { upwsl }
+	}
+	_ui_ok "Ferramentas globais processadas!"
+}
+alias update-tools = uptls;
+
 def upall [
 	--status (-s)      # Executa auditoria e diagnóstico geral sem atualizar
 	--dry-run (-n)     # Simula a atualização de todos os componentes
@@ -2642,8 +2691,7 @@ def upall [
 		upvt --status
 		upsh --status
 		uped --status
-		if ($has_agy) { upagy --status }
-		if ($has_wsl) { upwsl --status }
+		uptls --status
 		_ui_banner "Verificação de Status Concluída"
 		return
 	}
@@ -2654,8 +2702,7 @@ def upall [
 		upvt --dry-run
 		upsh --dry-run
 		uped --dry-run
-		if ($has_agy) { upagy --dry-run }
-		if ($has_wsl) { upwsl --dry-run }
+		uptls --dry-run
 		_ui_banner "Simulação Concluída"
 		return
 	}
@@ -2666,8 +2713,7 @@ def upall [
 	upvt
 	upsh
 	uped
-	if ($has_agy) { upagy }
-	if ($has_wsl) { upwsl }
+	uptls
 	clean-system
 	_ui_banner "Atualização Global Concluída com Sucesso"
 }

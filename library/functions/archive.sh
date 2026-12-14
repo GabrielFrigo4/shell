@@ -7,12 +7,12 @@
 ### ================================
 _mkar_print_help() {
 	cat <<- 'EOF'
-		Uso: make-archive [opções] [diretório]
-		     mkar [opções] [diretório]
-		     mkzip | mktar | mktgz | mktxz | mktbz2 | mktzst [opções] [diretório]
-		     mktlz4 | mktbr | mktlz | mktlzma | mktlzo | mktZ | mktz [opções] [diretório]
+		Uso: make-archive [opções] [diretório...]
+		     mkar [opções] [diretório...]
+		     mkzip | mktar | mktgz | mktxz | mktbz2 | mktzst [opções] [diretório...]
+		     mktlz4 | mktbr | mktlz | mktlzma | mktlzo | mktZ | mktz [opções] [diretório...]
 
-		Empacota o estado atual de um diretório ignorando metadados .git e lixo de build.
+		Empacota o estado atual de um ou mais diretórios ignorando metadados .git e lixo de build.
 		Respeita .gitignore tanto na raiz quanto em repositórios Git aninhados.
 
 		Opções:
@@ -31,6 +31,7 @@ _mkar_print_help() {
 		  --fit                  Com -B, prioriza código/docs e corta excedentes até caber
 		  -x, --exclude <glob>   Exclusão extra pontual (pode repetir)
 		  -i, --include <glob>   Inclusão extra pontual mesmo se ignorado (pode repetir)
+		  --only <subcaminho>    Restringe a seleção a um subcaminho relativo (pode repetir)
 		  -a, --all              Ignora filtros e inclui tudo exceto .git e auto-inclusão
 		  -n, --dry-run          Lista arquivos selecionados sem gerar pacote
 		  -q, --quiet            Reduz saída informativa no sucesso
@@ -1013,14 +1014,19 @@ make-archive() {
 
 		_exclude_file="${_work_dir}/exclude.list"
 		_include_file="${_work_dir}/include.list"
+		_only_file="${_work_dir}/only.list"
+		_targets_file="${_work_dir}/targets.list"
 		_raw_list="${_work_dir}/raw.list"
 		_files_list="${_work_dir}/files.list"
 		: > "${_exclude_file}"
 		: > "${_include_file}"
+		: > "${_only_file}"
+		: > "${_targets_file}"
 
 		_format=""
 		_output_arg=""
-		_target_arg=""
+		_target_count=0
+		_first_target=""
 		_profile="${MKAR_PROFILE:-default}"
 		_include_private=0
 		_max_size=""
@@ -1033,11 +1039,9 @@ make-archive() {
 
 		while [ "$#" -gt 0 ]; do
 			if [ "${_end_of_options}" -eq 1 ]; then
-				if [ -n "${_target_arg}" ]; then
-					_ui_err "Apenas um diretório alvo é suportado por execução."
-					exit 1
-				fi
-				_target_arg="$1"
+				printf '%s\n' "$1" >> "${_targets_file}"
+				_target_count=$((_target_count + 1))
+				[ -z "${_first_target}" ] && _first_target="$1"
 				shift
 				continue
 			fi
@@ -1098,6 +1102,18 @@ make-archive() {
 					;;
 				--include=*)
 					printf '%s\n' "${1#--include=}" >> "${_include_file}"
+					shift
+					;;
+				--only)
+					if [ "$#" -lt 2 ]; then
+						_ui_err "A opção '$1' requer um subcaminho."
+						exit 1
+					fi
+					printf '%s\n' "$2" >> "${_only_file}"
+					shift 2
+					;;
+				--only=*)
+					printf '%s\n' "${1#--only=}" >> "${_only_file}"
 					shift
 					;;
 				-p|--profile)
@@ -1172,30 +1188,63 @@ make-archive() {
 					exit 1
 					;;
 				*)
-					if [ -n "${_target_arg}" ]; then
-						_ui_err "Apenas um diretório alvo é suportado por execução."
-						exit 1
-					fi
-					_target_arg="$1"
+					printf '%s\n' "$1" >> "${_targets_file}"
+					_target_count=$((_target_count + 1))
+					[ -z "${_first_target}" ] && _first_target="$1"
 					shift
 					;;
 			esac
 		done
 
 		_invoked_pwd="$(pwd -P)"
-		[ -n "${_target_arg}" ] || _target_arg="."
-		if [ ! -d "${_target_arg}" ]; then
-			_ui_err "Diretório alvo não encontrado: '${_target_arg}'"
-			exit 1
+		if [ "${_target_count}" -eq 0 ]; then
+			printf '%s\n' "." > "${_targets_file}"
+			_target_count=1
+			_first_target="."
 		fi
 
-		_target_abs="$(cd -- "${_target_arg}" && pwd -P)"
-		if [ "${_target_abs}" = "/" ]; then
-			_ui_err "Recusado empacotar a raiz do sistema '/'."
-			exit 1
+		_targets_abs="${_work_dir}/targets_abs.list"
+		: > "${_targets_abs}"
+		while IFS= read -r _targ || [ -n "${_targ}" ]; do
+			[ -n "${_targ}" ] || continue
+			if [ ! -d "${_targ}" ]; then
+				_ui_err "Diretório alvo não encontrado: '${_targ}'"
+				exit 1
+			fi
+			_tabs="$(cd -- "${_targ}" && pwd -P)"
+			if [ "${_tabs}" = "/" ]; then
+				_ui_err "Recusado empacotar a raiz do sistema '/'."
+				exit 1
+			fi
+			printf '%s\n' "${_tabs}" >> "${_targets_abs}"
+		done < "${_targets_file}"
+
+		if [ "${_target_count}" -eq 1 ]; then
+			_target_abs="$(command head -n 1 "${_targets_abs}")"
+			_target_parent="$(command dirname -- "${_target_abs}")"
+			_target_base="$(command basename -- "${_target_abs}")"
+			_filter_root="${_target_abs}"
+			_filter_base="${_target_base}"
+			_default_name="${_target_base}"
+		else
+			_common_parent="$(PYTHONDONTWRITEBYTECODE=1 command python3 -c '
+import os, sys
+paths = [ln.rstrip("\n") for ln in open(sys.argv[1], encoding="utf-8") if ln.strip()]
+common = os.path.commonpath(paths)
+if common in paths:
+    common = os.path.dirname(common)
+print(common)
+' "${_targets_abs}")"
+			if [ -z "${_common_parent}" ] || [ "${_common_parent}" = "/" ]; then
+				_common_parent="/"
+			fi
+			_target_parent="${_common_parent}"
+			_target_base="$(command basename -- "${_common_parent}")"
+			[ -n "${_target_base}" ] || _target_base="archive"
+			_filter_root="${_common_parent}"
+			_filter_base=""
+			_default_name="${_target_base}"
 		fi
-		_target_parent="$(command dirname -- "${_target_abs}")"
-		_target_base="$(command basename -- "${_target_abs}")"
 
 		if [ -z "${_format}" ] && [ -n "${_output_arg}" ]; then
 			_format="$(_mkar_infer_format_from_path "${_output_arg}" || true)"
@@ -1210,13 +1259,13 @@ make-archive() {
 		}
 
 		if [ -z "${_output_arg}" ]; then
-			_output_path="${_invoked_pwd}/${_target_base}${_extension}"
+			_output_path="${_invoked_pwd}/${_default_name}${_extension}"
 		elif [ -d "${_output_arg}" ]; then
-			_output_path="${_output_arg%/}/${_target_base}${_extension}"
+			_output_path="${_output_arg%/}/${_default_name}${_extension}"
 		else
 			case "${_output_arg}" in
 				*/)
-					_output_path="${_output_arg%/}/${_target_base}${_extension}"
+					_output_path="${_output_arg%/}/${_default_name}${_extension}"
 					;;
 				*)
 					if _mkar_infer_format_from_path "${_output_arg}" > "/dev/null" 2>&1; then
@@ -1239,25 +1288,81 @@ make-archive() {
 		_output_dir_abs="$(cd -- "${_output_dir}" && pwd -P)"
 		_output_abs="${_output_dir_abs}/${_output_name}"
 
-		_self_relative=""
-		case "${_output_abs}" in
-			"${_target_abs}"/*) _self_relative="${_output_abs#${_target_abs}/}" ;;
-		esac
+		: > "${_files_list}"
+		_tidx=0
+		while IFS= read -r _tabs || [ -n "${_tabs}" ]; do
+			[ -n "${_tabs}" ] || continue
+			_tidx=$((_tidx + 1))
+			if [ "${_target_count}" -eq 1 ]; then
+				_trel="${_target_base}"
+			elif [ "${_target_parent}" = "/" ]; then
+				_trel="${_tabs#/}"
+			else
+				_trel="${_tabs#${_target_parent}/}"
+			fi
+			_self_relative=""
+			case "${_output_abs}" in
+				"${_tabs}"/*) _self_relative="${_output_abs#${_tabs}/}" ;;
+			esac
+			_part_raw="${_work_dir}/raw.${_tidx}.list"
+			_part_files="${_work_dir}/files.${_tidx}.list"
+			_mkar_collect_files \
+				"${_tabs}" \
+				"${_trel}" \
+				"${_self_relative}" \
+				"${_include_all}" \
+				"${_exclude_file}" \
+				"${_include_file}" \
+				"${_part_raw}" \
+				"${_part_files}" \
+				"${_include_private}"
+			command cat "${_part_files}" >> "${_files_list}"
+		done < "${_targets_abs}"
 
-		_mkar_collect_files \
-			"${_target_abs}" \
-			"${_target_base}" \
-			"${_self_relative}" \
-			"${_include_all}" \
-			"${_exclude_file}" \
-			"${_include_file}" \
-			"${_raw_list}" \
-			"${_files_list}" \
-			"${_include_private}"
+		if [ "${_target_count}" -gt 1 ] && [ -s "${_files_list}" ]; then
+			PYTHONDONTWRITEBYTECODE=1 command python3 -c '
+import sys
+p = sys.argv[1]
+seen = set()
+out = []
+with open(p, encoding="utf-8", errors="surrogateescape") as fp:
+    for ln in fp:
+        if ln not in seen:
+            seen.add(ln)
+            out.append(ln)
+with open(p, "w", encoding="utf-8", errors="surrogateescape") as fp:
+    fp.writelines(out)
+' "${_files_list}"
+		fi
+
+		if [ -s "${_only_file}" ] && [ -s "${_files_list}" ]; then
+			PYTHONDONTWRITEBYTECODE=1 command python3 -c '
+import sys
+files_p, only_p, root_prefix = sys.argv[1], sys.argv[2], sys.argv[3]
+patterns = []
+with open(only_p, encoding="utf-8") as fp:
+    for ln in fp:
+        s = ln.strip().strip("/")
+        while s.startswith("./"):
+            s = s[2:]
+        if s:
+            patterns.append(s)
+if patterns:
+    kept = []
+    with open(files_p, encoding="utf-8", errors="surrogateescape") as fp:
+        for ln in fp:
+            entry = ln.rstrip("\n")
+            rel = entry[len(root_prefix) + 1:] if root_prefix and entry.startswith(root_prefix + "/") else entry
+            if any(rel == pat or rel.startswith(pat + "/") or entry == pat or entry.startswith(pat + "/") for pat in patterns):
+                kept.append(ln)
+    with open(files_p, "w", encoding="utf-8", errors="surrogateescape") as fp:
+        fp.writelines(kept)
+' "${_files_list}" "${_only_file}" "${_filter_base}"
+		fi
 
 		_mkar_filter_and_budget \
-			"${_target_abs}" \
-			"${_target_base}" \
+			"${_filter_root}" \
+			"${_filter_base}" \
 			"${_files_list}" \
 			"${_profile}" \
 			"${_max_size}" \
@@ -1267,7 +1372,7 @@ make-archive() {
 
 		_file_count="$(command wc -l < "${_files_list}" | command tr -d '[:space:]')"
 		if [ -z "${_file_count}" ] || [ "${_file_count}" -eq 0 ]; then
-			_ui_warn "Nenhum arquivo elegível encontrado em '${_target_arg}'."
+			_ui_warn "Nenhum arquivo elegível encontrado em '${_first_target}'."
 			exit 1
 		fi
 

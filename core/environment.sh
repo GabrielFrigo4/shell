@@ -620,7 +620,7 @@ alias bsh="bench-shell" shell-bench="bench-shell"
 ### --------------------------------
 ### UNIVERSAL UPDATE ALIASES
 ### --------------------------------
-alias u="update-all" upall="update-all" upsys="update-system" upagy="update-agy"
+alias u="update-all" upall="update-all" upsys="update-system" uptls="update-tools" upagy="update-agy"
 alias upsh="update-shell" uped="update-editors" upmodes="update-emacs-modes"
 alias upstp="update-setup" upsetup="update-setup" setup="setup-run"
 alias uprc="update-profile" upprofile="update-profile" sync-profile="update-profile"
@@ -636,7 +636,7 @@ alias upwf="update-wifi" upnet="update-network" uplx="update-linux" updeb="updat
 ### --------------------------------
 alias upman="update-pacman" upapt="update-apt" updnf="update-dnf"
 alias upzyp="update-zypper" upxbps="update-xbps" upapk="update-apk"
-alias uppkg="update-pkg" upp="update-ports" upport="update-ports"
+alias uppkg="update-pkg" upp="update-ports" upport="update-ports" upprts="update-ports"
 alias upadd="update-pkg-add" uppkgadd="update-pkg-add"
 alias upin="update-pkgin" uppkgin="update-pkgin" upips="update-ips"
 alias uptdnf="update-tdnf" upguix="update-guix" upopkg="update-opkg"
@@ -645,6 +645,15 @@ alias upslack="update-slackpkg" upbrew="update-brew" upmas="update-mas"
 alias upaur="update-aur" upyay="update-aur" upparu="update-aur"
 alias update-yay="update-aur" update-paru="update-aur"
 alias upflat="update-flatpak" upsnap="update-snap"
+
+### --------------------------------
+### TOOL MANAGERS
+### --------------------------------
+alias upnpm="update-npm" uppnpm="update-pnpm" upbun="update-bun" updeno="update-deno"
+alias upuv="update-uv" uppipx="update-pipx"
+alias uprust="update-rustup" uprustup="update-rustup" upcargo="update-cargo"
+alias upgo="update-go" upzig="update-zig"
+alias upgem="update-gem" upcomposer="update-composer" upmise="update-mise"
 
 ### ================================
 ### VERSION CONTROL ALIASES

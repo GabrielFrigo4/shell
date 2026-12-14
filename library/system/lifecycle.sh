@@ -211,13 +211,14 @@ update-all() {
 				Atualização geral e coordenada de todo o ecossistema e pacotes do sistema.
 
 				Componentes sincronizados:
-				  1. Gerenciadores de pacotes do SO (pacman, apt, dnf, pkg, brew, etc.)
-				  2. Universal Setup (~/.local/share/setup)
-				  3. Universal Shell (/usr/local/share/shell ou ~/.local/share/shell)
-				  4. Universal Vault (~/.local/share/vault)
-				  5. Suíte de Editores (Emacs, Helix, NeoVim, Vim)
-				  6. Universal Profile (~/.local/share/profile)
-				  7. Antigravity CLI (agy)
+				  1. Gerenciadores de pacotes do SO (upsys: pacman, apt, dnf, pkg, brew, etc.)
+				  2. Extras do sistema (AUR, Linuxbrew, Flatpak, Snap, MAS, Ports)
+				  3. Ferramentas globais & CLIs (uptls: npm, uv, rustup, cargo, go, gem, agy, etc.)
+				  4. Universal Setup (~/.local/share/setup)
+				  5. Universal Shell (/usr/local/share/shell ou ~/.local/share/shell)
+				  6. Universal Vault (~/.local/share/vault)
+				  7. Suíte de Editores (Emacs, Helix, NeoVim, Vim)
+				  8. Universal Profile (~/.local/share/profile)
 
 				Opções:
 				  -s, --status        Executa auditoria e diagnóstico geral sem atualizar
@@ -240,7 +241,7 @@ update-all() {
 		_ui_banner "Diagnóstico & Auditoria Global do Ecossistema"
 	else
 		_ui_banner "Iniciando Atualização Geral do Ecossistema"
-		local _ZFS_CP_DONE_SYSTEM=0
+		_ZFS_CP_DONE_SYSTEM=0
 		if command -v zfs-checkpoint > "/dev/null" 2>&1 && zfs-checkpoint system; then
 			_ZFS_CP_DONE_SYSTEM=1
 		fi
@@ -315,22 +316,15 @@ update-all() {
 		update-profile "$@"
 	fi
 
-	if { command -v _agy_has_local_bin > "/dev/null" 2>&1 && _agy_has_local_bin; } || [ -x "/usr/local/bin/agy" ] || [ -x "${HOME}/.gemini/antigravity-cli/bin/agy" ] || [ -x "${HOME}/.local/bin/agy" ]; then
-		echo ""
-		update-agy "$@"
-	fi
-
-	if [ "${_DETECTED_OS:-$(_detect_os)}" = "windows" ] && command -v update-wsl > "/dev/null" 2>&1 && command -v wsl.exe > "/dev/null" 2>&1; then
-		echo ""
-		update-wsl "$@"
-	fi
+	echo ""
+	update-tools "$@"
 
 	if [ "${_is_query}" -eq 1 ]; then
 		_ui_banner "Diagnóstico & Auditoria Global Concluídos!"
 	else
 		_ui_banner "Atualização Geral Concluída com Sucesso!"
 	fi
-	unset _is_query _arg
+	unset _is_query _arg _ZFS_CP_DONE_SYSTEM
 }
 
 ### --------------------------------

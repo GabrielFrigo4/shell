@@ -127,6 +127,32 @@ p = Path("'"${_hub}"'/src")
 		printf 'FAIL: --fit must drop oversized file to stay in budget\n' >&2
 		exit 1
 	fi
+
+	mkdir -p "${_ws}/Alpha/sub" "${_ws}/Beta/deep"
+	printf 'alpha\n' > "${_ws}/Alpha/sub/a.txt"
+	printf 'beta\n' > "${_ws}/Beta/deep/b.txt"
+	_list_multi="$(make-archive -f zip -n -q "${_ws}/Alpha" "${_ws}/Beta")"
+	printf '%s\n' "${_list_multi}" | grep -q 'Alpha/sub/a.txt' || { printf 'FAIL: multi-target missing Alpha\n' >&2; exit 1; }
+	printf '%s\n' "${_list_multi}" | grep -q 'Beta/deep/b.txt' || { printf 'FAIL: multi-target missing Beta\n' >&2; exit 1; }
+	if printf '%s\n' "${_list_multi}" | grep -q 'Hub/src/app.c'; then
+		printf 'FAIL: multi-target must not include sibling Hub\n' >&2
+		exit 1
+	fi
+
+	_list_only="$(make-archive -f zip -n -q --only Alpha/sub --only Hub/src "${_ws}")"
+	printf '%s\n' "${_list_only}" | grep -q 'ws_root/Alpha/sub/a.txt' || { printf 'FAIL: --only missing Alpha/sub\n' >&2; exit 1; }
+	printf '%s\n' "${_list_only}" | grep -q 'ws_root/Hub/src/app.c' || { printf 'FAIL: --only missing Hub/src\n' >&2; exit 1; }
+	if printf '%s\n' "${_list_only}" | grep -q 'Beta/deep/b.txt'; then
+		printf 'FAIL: --only must exclude Beta\n' >&2
+		exit 1
+	fi
+
+	_multi_zip="${_tmp}/multi.zip"
+	make-archive -f zip -q -o "${_multi_zip}" "${_ws}/Alpha" "${_ws}/Beta"
+	_multi_ext="${_tmp}/out_multi"
+	extract-archive -q -C "${_multi_ext}" "${_multi_zip}"
+	[ -f "${_multi_ext}/Alpha/sub/a.txt" ] || { printf 'FAIL: extracted multi Alpha missing\n' >&2; exit 1; }
+	[ -f "${_multi_ext}/Beta/deep/b.txt" ] || { printf 'FAIL: extracted multi Beta missing\n' >&2; exit 1; }
 fi
 
 printf 'OK: test-archive.sh\n'

@@ -5,7 +5,7 @@
 ### ================================
 ### SYSTEM SUBMODULE LOADER
 ### ================================
-unset _SHELL_SYSTEM_PACKAGES_LOADED _SHELL_SYSTEM_NETWORK_LOADED _SHELL_SYSTEM_FIREWALL_LOADED _SHELL_SYSTEM_LIFECYCLE_LOADED _SHELL_SYSTEM_RESTORE_LOADED 2> "/dev/null" || true
+unset _SHELL_SYSTEM_PACKAGES_LOADED _SHELL_SYSTEM_TOOLS_LOADED _SHELL_SYSTEM_NETWORK_LOADED _SHELL_SYSTEM_FIREWALL_LOADED _SHELL_SYSTEM_LIFECYCLE_LOADED _SHELL_SYSTEM_RESTORE_LOADED 2> "/dev/null" || true
 
 _shell_load_system_module() {
 	_smod="${1:-}"
@@ -63,6 +63,29 @@ update-agy()      { _shell_load_system_packages && update-agy "$@"; }
 update-system()   { _shell_load_system_packages && update-system "$@"; }
 
 ### ================================
+### LAZY TOOLS MODULE
+### ================================
+_shell_load_system_tools() {
+	[ -n "${_SHELL_SYSTEM_TOOLS_LOADED:-}" ] && return 0
+	_shell_load_system_module "tools.sh" && _SHELL_SYSTEM_TOOLS_LOADED=1
+}
+
+update-npm()      { _shell_load_system_tools && update-npm "$@"; }
+update-pnpm()     { _shell_load_system_tools && update-pnpm "$@"; }
+update-bun()      { _shell_load_system_tools && update-bun "$@"; }
+update-deno()     { _shell_load_system_tools && update-deno "$@"; }
+update-uv()       { _shell_load_system_tools && update-uv "$@"; }
+update-pipx()     { _shell_load_system_tools && update-pipx "$@"; }
+update-rustup()   { _shell_load_system_tools && update-rustup "$@"; }
+update-cargo()    { _shell_load_system_tools && update-cargo "$@"; }
+update-go()       { _shell_load_system_tools && update-go "$@"; }
+update-zig()      { _shell_load_system_tools && update-zig "$@"; }
+update-gem()      { _shell_load_system_tools && update-gem "$@"; }
+update-composer() { _shell_load_system_tools && update-composer "$@"; }
+update-mise()     { _shell_load_system_tools && update-mise "$@"; }
+update-tools()    { _shell_load_system_tools && update-tools "$@"; }
+
+### ================================
 ### LAZY NETWORK MODULE
 ### ================================
 _shell_load_system_network() {
@@ -79,6 +102,7 @@ net-heal()       { _shell_load_system_network && net-heal "$@"; }
 
 alias upp="update-ports"
 alias upport="update-ports"
+alias upprts="update-ports"
 alias net-use="net-switch"
 alias nsw="net-switch"
 alias netsw="net-switch"

@@ -1517,6 +1517,76 @@ function Invoke-Setup {
 	}
 }
 
+function Update-Npm {
+	param(
+		[alias("s")][switch]$Status,
+		[alias("n")][switch]$DryRun,
+		[alias("y")][switch]$Yes,
+		[alias("h")][switch]$Help
+	)
+	if ($Help) {
+		Write-Host "Uso: Update-Npm [-Status] [-DryRun] [-Yes] [-Help] (alias: upnpm, update-npm)"
+		return
+	}
+	if (-not (Get-Command npm -CommandType Application -ErrorAction SilentlyContinue)) {
+		_ui_err "npm não encontrado no sistema."
+		return
+	}
+	if ($Status) {
+		$ver = (& npm --version 2>$null)
+		$pfx = (& npm prefix -g 2>$null)
+		_ui_ok "npm $ver (prefixo: $pfx)"
+		& npm outdated -g 2>$null
+		return
+	}
+	if ($DryRun) {
+		_ui_sub "[DRY-RUN] npm update -g"
+		return
+	}
+	_ui_step "Atualizando pacotes globais via npm..."
+	& npm update -g
+	if ($LASTEXITCODE -eq 0) { _ui_ok "Pacotes globais do npm atualizados!" }
+}
+
+function Update-Tools {
+	param(
+		[alias("s")][switch]$Status,
+		[alias("n")][switch]$DryRun,
+		[alias("y")][switch]$Yes,
+		[alias("h")][switch]$Help
+	)
+	if ($Help) {
+		Write-Host "Uso: Update-Tools [-Status] [-DryRun] [-Yes] [-Help] (alias: uptls, update-tools)"
+		return
+	}
+	_ui_step "Atualizando ferramentas globais de linguagem e CLIs..."
+	if (Get-Command npm -CommandType Application -ErrorAction SilentlyContinue) {
+		Update-Npm -Status:$Status -DryRun:$DryRun -Yes:$Yes
+	}
+	if (Get-Command uv -CommandType Application -ErrorAction SilentlyContinue) {
+		if ($Status) { _ui_ok (& uv --version) }
+		elseif ($DryRun) { _ui_sub "[DRY-RUN] uv tool upgrade --all" }
+		else { & uv tool upgrade --all }
+	}
+	if (Get-Command rustup -CommandType Application -ErrorAction SilentlyContinue) {
+		if ($Status) { _ui_ok ((& rustup --version | Select-Object -First 1)) }
+		elseif ($DryRun) { _ui_sub "[DRY-RUN] rustup update" }
+		else { & rustup update }
+	}
+	if (Get-Command pipx -CommandType Application -ErrorAction SilentlyContinue) {
+		if ($Status) { _ui_ok "pipx $(& pipx --version)" }
+		elseif ($DryRun) { _ui_sub "[DRY-RUN] pipx upgrade-all" }
+		else { & pipx upgrade-all }
+	}
+	if (Get-Command agy -CommandType Application -ErrorAction SilentlyContinue) {
+		Update-Agy -Status:$Status -DryRun:$DryRun
+	}
+	if (Get-Command wsl.exe -CommandType Application -ErrorAction SilentlyContinue) {
+		Update-Wsl -Status:$Status -DryRun:$DryRun
+	}
+	_ui_ok "Ferramentas globais processadas!"
+}
+
 function Update-All {
 	param(
 		[alias("s")][switch]$Status,
@@ -1536,8 +1606,6 @@ Parâmetros:
 "@
 		return
 	}
-	$hasAgy = [bool](Get-Command agy -CommandType Application -ErrorAction SilentlyContinue)
-	$hasWsl = [bool](Get-Command wsl.exe -CommandType Application -ErrorAction SilentlyContinue)
 	$setupCandidates = @($env:SETUP_DIR, (Join-Path $HOME ".local\share\setup"), (Join-Path $HOME ".config\setup"), (Join-Path $HOME ".setup"))
 	if ($MsysHome) { $setupCandidates += (Join-Path $MsysHome ".local\share\setup") }
 	$hasSetup = [bool]($setupCandidates | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
@@ -1548,8 +1616,7 @@ Parâmetros:
 		Update-Vault -Status
 		Update-Shell -Status
 		Update-Editors -Status
-		if ($hasAgy) { Update-Agy -Status }
-		if ($hasWsl) { Update-Wsl -Status }
+		Update-Tools -Status
 		_ui_banner "Verificação de Status Concluída"
 		return
 	}
@@ -1560,8 +1627,7 @@ Parâmetros:
 		Update-Vault -DryRun
 		Update-Shell -DryRun
 		Update-Editors -DryRun
-		if ($hasAgy) { Update-Agy -DryRun }
-		if ($hasWsl) { Update-Wsl -DryRun }
+		Update-Tools -DryRun
 		_ui_banner "Simulação Concluída"
 		return
 	}
@@ -1572,8 +1638,7 @@ Parâmetros:
 	Update-Vault
 	Update-Shell
 	Update-Editors
-	if ($hasAgy) { Update-Agy }
-	if ($hasWsl) { Update-Wsl }
+	Update-Tools
 	Clean-System
 	_ui_banner "Atualização Global Concluída com Sucesso"
 }

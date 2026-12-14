@@ -201,7 +201,7 @@ _ushell_comp_container_manager() {
 
 _ushell_comp_archive_maker() {
   local -a _subs _flags
-  _flags=('-f:Formato de saída (zip, tar, tgz, txz, tbz2, tzst)' '--format:Formato de saída' '-o:Caminho do arquivo de saída' '--output:Caminho do arquivo de saída' '-p:Perfil de filtragem (default, lean, code)' '--profile:Perfil de filtragem (default, lean, code)' '-P:Inclui repositórios privados gitignorados (ex.\: Vault)' '--include-private:Inclui repositórios privados gitignorados' '--ip:Atalho para --include-private' '-S:Tamanho máximo por arquivo (ex.\: 20M)' '--max-size:Tamanho máximo por arquivo' '-B:Orçamento máximo total (ex.\: 50M)' '--max-total:Orçamento máximo total' '--fit:Recorta automaticamente excedentes para caber no orçamento' '-x:Padrão extra para excluir' '--exclude:Padrão extra para excluir' '-i:Padrão extra para incluir' '--include:Padrão extra para incluir' '-a:Inclui arquivos ignorados (sem .git)' '--all:Inclui arquivos ignorados' '-n:Simula listagem sem criar arquivo' '--dry-run:Simula listagem sem criar arquivo' '-q:Modo silencioso' '--quiet:Modo silencioso' '-h:Exibe ajuda' '--help:Exibe ajuda')
+  _flags=('-f:Formato de saída (zip, tar, tgz, txz, tbz2, tzst)' '--format:Formato de saída' '-o:Caminho do arquivo de saída' '--output:Caminho do arquivo de saída' '-p:Perfil de filtragem (default, lean, code)' '--profile:Perfil de filtragem (default, lean, code)' '-P:Inclui repositórios privados gitignorados (ex.\: Vault)' '--include-private:Inclui repositórios privados gitignorados' '--ip:Atalho para --include-private' '-S:Tamanho máximo por arquivo (ex.\: 20M)' '--max-size:Tamanho máximo por arquivo' '-B:Orçamento máximo total (ex.\: 50M)' '--max-total:Orçamento máximo total' '--fit:Recorta automaticamente excedentes para caber no orçamento' '-x:Padrão extra para excluir' '--exclude:Padrão extra para excluir' '-i:Padrão extra para incluir' '--include:Padrão extra para incluir' '--only:Restringe a seleção a um subcaminho relativo (pode repetir)' '-a:Inclui arquivos ignorados (sem .git)' '--all:Inclui arquivos ignorados' '-n:Simula listagem sem criar arquivo' '--dry-run:Simula listagem sem criar arquivo' '-q:Modo silencioso' '--quiet:Modo silencioso' '-h:Exibe ajuda' '--help:Exibe ajuda')
   local _has_sub=0 _i=2 _w
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
@@ -508,7 +508,7 @@ _ushell_comp_vcs_helpers() {
 
 if (( $+functions[compdef] )); then
   compdef _ushell_comp_restore_point restore-point rp checkpoint be-save zfs-checkpoint
-  compdef _ushell_comp_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos il virt
+  compdef _ushell_comp_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos il windows-vm winvm macos-vm macvm virt
   compdef _ushell_comp_vms_overview vms
   compdef _ushell_comp_container_manager freebsd-container fbc linux-container lxc illumos-container ilc container cntr
   compdef _ushell_comp_archive_maker make-archive mkar mkzip mktar mktgz mktxz mktbz2 mktzst mktlz4 mktbr mktlz mktlzma mktlzo mktZ
@@ -518,7 +518,7 @@ if (( $+functions[compdef] )); then
   compdef _ushell_comp_setup_ecosystem setup update-setup upstp upsetup Invoke-Setup Update-Setup
   compdef _ushell_comp_vault_ecosystem vault vlt update-vault upvt Update-Vault vault-status vault-lock vault-unlock vault-perms vault-keys vault-ssh-config vault-audit vault-backup
   compdef _ushell_comp_profile_ecosystem update-profile uprc upprofile sync-profile Update-Profile sync-extensions upext update-extensions Sync-Extensions
-  compdef _ushell_comp_system_updates update-all upall u Update-All update-system upsys Update-System update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upaur update-flatpak update-snap update-brew update-ports upp upport update-wifi update-network update-linux
+  compdef _ushell_comp_system_updates update-all upall u Update-All update-system upsys Update-System update-tools uptls Update-Tools update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upaur update-flatpak update-snap update-brew update-ports upp upport upprts update-wifi update-network update-linux
   compdef _ushell_comp_agy_export agy-export agy-exp agye
   compdef _ushell_comp_agy_cli agy agy-native agy-compat agy-cp agy-bhyve agy-lx agy-container agy-ct agy-kvm agy-vz agy-wsl agy-continue agyc agy-auto agy-danger agya agyd agy-continue-auto agyca agycd
   compdef _ushell_comp_firewall_and_net net-switch net-use nsw netsw net-heal pf-status pf-open pf-close pf-log pf-unban

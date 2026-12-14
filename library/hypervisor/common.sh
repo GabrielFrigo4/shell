@@ -101,6 +101,8 @@ _hyp_default_vm_name() {
 		ob) printf '%s\n' "${OPENBSD_VM_NAME:-OpenBSD}" ;;
 		nb) printf '%s\n' "${NETBSD_VM_NAME:-NetBSD}" ;;
 		il) printf '%s\n' "${ILLUMOS_VM_NAME:-OmniOS}" ;;
+		winvm) printf '%s\n' "${WINDOWS_VM_NAME:-windows}" ;;
+		macvm) printf '%s\n' "${MACOS_VM_NAME:-macos}" ;;
 		*)  printf '%s\n' "$1" ;;
 	esac
 }
@@ -112,6 +114,8 @@ _hyp_default_vm_user() {
 		ob) printf '%s\n' "${OPENBSD_HOST_USER:-${OPENBSD_USER:-openbsd}}" ;;
 		nb) printf '%s\n' "${NETBSD_HOST_USER:-${NETBSD_USER:-netbsd}}" ;;
 		il) printf '%s\n' "${ILLUMOS_HOST_USER:-${OMNIOS_USER:-omnios}}" ;;
+		winvm) printf '%s\n' "${WINDOWS_HOST_USER:-${WINDOWS_USER:-gabrielf}}" ;;
+		macvm) printf '%s\n' "${MACOS_HOST_USER:-${MACOS_USER:-gabrielf}}" ;;
 		*)  printf '%s\n' "${USER:-root}" ;;
 	esac
 }
@@ -147,6 +151,18 @@ _hyp_default_vm_ip() {
 		il)
 			if [ -n "${ILLUMOS_HOST_IP:-${OMNIOS_IP:-}}" ]; then printf '%s\n' "${ILLUMOS_HOST_IP:-${OMNIOS_IP:-}}"
 			elif [ "${_host_os}" = "freebsd" ] || [ "${_host_os}" = "illumos" ]; then printf '%s\n' "192.168.8.6"
+			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
+			fi
+			;;
+		winvm)
+			if [ -n "${WINDOWS_HOST_IP:-${WINDOWS_IP:-}}" ]; then printf '%s\n' "${WINDOWS_HOST_IP:-${WINDOWS_IP:-}}"
+			elif [ "${_host_os}" = "freebsd" ] || [ "${_host_os}" = "illumos" ]; then printf '%s\n' "192.168.8.7"
+			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
+			fi
+			;;
+		macvm)
+			if [ -n "${MACOS_HOST_IP:-${MACOS_IP:-}}" ]; then printf '%s\n' "${MACOS_HOST_IP:-${MACOS_IP:-}}"
+			elif [ "${_host_os}" = "freebsd" ] || [ "${_host_os}" = "illumos" ]; then printf '%s\n' "192.168.8.8"
 			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
 			fi
 			;;
@@ -905,6 +921,8 @@ _hyp_guess_vm_type() {
 	if [ "${_raw}" = "$(_hyp_default_vm_name ob)" ]; then printf '%s\n' "ob"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name nb)" ]; then printf '%s\n' "nb"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name il)" ]; then printf '%s\n' "il"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name winvm)" ]; then printf '%s\n' "winvm"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name macvm)" ]; then printf '%s\n' "macvm"; return 0; fi
 	local _low="$(printf '%s' "${_raw}" | tr '[:upper:]' '[:lower:]')"
 	case "${_low}" in
 		*debian*|*ubuntu*|*linux*|*arch*|*fedora*|*rocky*|lx|lx[-_]*) printf '%s\n' "lx" ;;
@@ -912,6 +930,8 @@ _hyp_guess_vm_type() {
 		*openbsd*|ob|ob[-_]*)                                 printf '%s\n' "ob" ;;
 		*netbsd*|nb|nb[-_]*)                                  printf '%s\n' "nb" ;;
 		*omnios*|*illumos*|il|il[-_]*)                        printf '%s\n' "il" ;;
+		*windows*|winvm|winvm[-_]*)                           printf '%s\n' "winvm" ;;
+		*macos*|*darwin*|macvm|macvm[-_]*)                    printf '%s\n' "macvm" ;;
 		*)                                                    printf '%s\n' "vm" ;;
 	esac
 }

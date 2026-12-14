@@ -942,6 +942,336 @@ if string match -rq '^(MINGW|MSYS|CYGWIN|.*_NT)' -- (uname -s 2>/dev/null)
     alias upwsl="update-wsl"
 end
 
+function _ut_needs_root --argument-names dir
+    set -l os_name (uname -s 2>/dev/null | string lower)
+    if test "$os_name" != "windows"; and test (id -u 2>/dev/null; or echo 1000) -ne 0
+        if test -n "$dir"; and not test -w "$dir"
+            return 0
+        end
+    end
+    return 1
+end
+
+function update-npm -d "Atualiza pacotes globais via npm"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-npm [opções] (alias: upnpm)"
+                return 0
+            case '-s' '--status'
+                type -q npm; or begin; _ui_err "npm não encontrado."; return 127; end
+                _ui_ok "npm "(command npm --version 2>/dev/null; or echo "?")" (prefixo: "(command npm prefix -g 2>/dev/null; or echo "?")")"
+                command npm outdated -g 2>/dev/null; or true
+                return 0
+            case '-n' '--dry-run'
+                type -q npm; or begin; _ui_err "npm não encontrado."; return 127; end
+                set -l prefix (command npm prefix -g 2>/dev/null)
+                if _ut_needs_root "$prefix"
+                    _ui_sub "[DRY-RUN] doas/sudo npm update -g"
+                else
+                    _ui_sub "[DRY-RUN] npm update -g"
+                end
+                return 0
+        end
+    end
+    type -q npm; or begin; _ui_err "npm não encontrado no sistema."; return 127; end
+    set -l prefix (command npm prefix -g 2>/dev/null)
+    _ui_step "Atualizando pacotes globais via npm ($prefix)..."
+    if _ut_needs_root "$prefix"
+        _as_root npm update -g
+    else
+        command npm update -g
+    end
+    and _ui_ok "Pacotes globais do npm atualizados!"
+end
+alias upnpm="update-npm"
+
+function update-pnpm -d "Atualiza pacotes globais via pnpm"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-pnpm [opções] (alias: uppnpm)"; return 0
+            case '-s' '--status'
+                type -q pnpm; or return 127
+                _ui_ok "pnpm "(command pnpm --version 2>/dev/null; or echo "?")
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] pnpm update -g"; return 0
+        end
+    end
+    type -q pnpm; or begin; _ui_err "pnpm não encontrado."; return 127; end
+    _ui_step "Atualizando pacotes globais via pnpm..."
+    command pnpm update -g; and _ui_ok "Pacotes globais do pnpm atualizados!"
+end
+alias uppnpm="update-pnpm"
+
+function update-bun -d "Atualiza pacotes globais via Bun"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-bun [opções] (alias: upbun)"; return 0
+            case '-s' '--status'
+                type -q bun; or return 127
+                _ui_ok "bun "(command bun --version 2>/dev/null; or echo "?")
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] bun update -g"; return 0
+        end
+    end
+    type -q bun; or begin; _ui_err "bun não encontrado."; return 127; end
+    _ui_step "Atualizando pacotes globais via Bun..."
+    command bun update -g; and _ui_ok "Pacotes globais do Bun atualizados!"
+end
+alias upbun="update-bun"
+
+function update-deno -d "Atualiza o runtime Deno"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-deno [opções] (alias: updeno)"; return 0
+            case '-s' '--status'
+                type -q deno; or return 127
+                _ui_ok (command deno --version 2>/dev/null | head -n 1)
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] deno upgrade"; return 0
+        end
+    end
+    type -q deno; or begin; _ui_err "deno não encontrado."; return 127; end
+    _ui_step "Atualizando runtime Deno..."
+    command deno upgrade; and _ui_ok "Deno atualizado!"
+end
+alias updeno="update-deno"
+
+function update-uv -d "Atualiza ferramentas Python via uv"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-uv [opções] (alias: upuv)"; return 0
+            case '-s' '--status'
+                type -q uv; or return 127
+                _ui_ok (command uv --version 2>/dev/null)
+                command uv tool list 2>/dev/null; or true
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] uv tool upgrade --all"; return 0
+        end
+    end
+    type -q uv; or begin; _ui_err "uv não encontrado."; return 127; end
+    _ui_step "Atualizando ferramentas Python via uv..."
+    command uv tool upgrade --all; and _ui_ok "Ferramentas uv atualizadas!"
+end
+alias upuv="update-uv"
+
+function update-pipx -d "Atualiza aplicativos Python via pipx"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-pipx [opções] (alias: uppipx)"; return 0
+            case '-s' '--status'
+                type -q pipx; or return 127
+                _ui_ok "pipx "(command pipx --version 2>/dev/null; or echo "?")
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] pipx upgrade-all"; return 0
+        end
+    end
+    type -q pipx; or begin; _ui_err "pipx não encontrado."; return 127; end
+    _ui_step "Atualizando aplicativos via pipx..."
+    command pipx upgrade-all; and _ui_ok "Aplicativos pipx atualizados!"
+end
+alias uppipx="update-pipx"
+
+function update-rustup -d "Atualiza toolchains Rust via rustup"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-rustup [opções] (aliases: uprust, uprustup)"; return 0
+            case '-s' '--status'
+                type -q rustup; or return 127
+                _ui_ok (command rustup --version 2>/dev/null | head -n 1)
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] rustup update"; return 0
+        end
+    end
+    type -q rustup; or begin; _ui_err "rustup não encontrado."; return 127; end
+    _ui_step "Atualizando toolchains Rust via rustup..."
+    command rustup update; and _ui_ok "Toolchains Rust atualizados!"
+end
+alias uprust="update-rustup"
+alias uprustup="update-rustup"
+
+function update-cargo -d "Atualiza binários Cargo via cargo-install-update"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-cargo [opções] (alias: upcargo)"; return 0
+            case '-s' '--status'
+                type -q cargo; or return 127
+                _ui_ok (command cargo --version 2>/dev/null)
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] cargo install-update -a"; return 0
+        end
+    end
+    type -q cargo; or begin; _ui_err "cargo não encontrado."; return 127; end
+    type -q cargo-install-update; or begin; _ui_warn "cargo-install-update não instalado."; return 0; end
+    _ui_step "Atualizando binários Cargo..."
+    command cargo install-update -a; and _ui_ok "Binários Cargo atualizados!"
+end
+alias upcargo="update-cargo"
+
+function update-go -d "Atualiza binários Go via gup"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-go [opções] (alias: upgo)"; return 0
+            case '-s' '--status'
+                type -q go; or return 127
+                _ui_ok (command go version 2>/dev/null)
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] gup update"; return 0
+        end
+    end
+    type -q go; or begin; _ui_err "go não encontrado."; return 127; end
+    type -q gup; or begin; _ui_warn "gup não instalado."; return 0; end
+    _ui_step "Atualizando binários Go via gup..."
+    command gup update; and _ui_ok "Binários Go atualizados!"
+end
+alias upgo="update-go"
+
+function update-zig -d "Atualiza toolchain Zig via zvm ou zigup"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-zig [opções] (alias: upzig)"; return 0
+            case '-s' '--status'
+                _ui_ok (command zig version 2>/dev/null; or echo "zig")
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] zvm upgrade / zigup master"; return 0
+        end
+    end
+    if type -q zvm
+        _ui_step "Atualizando Zig via zvm..."
+        command zvm upgrade; and _ui_ok "Zig atualizado!"
+    else if type -q zigup
+        _ui_step "Atualizando Zig via zigup..."
+        command zigup master; and _ui_ok "Zig atualizado!"
+    else
+        _ui_err "zvm ou zigup não encontrado."; return 127
+    end
+end
+alias upzig="update-zig"
+
+function update-gem -d "Atualiza Ruby gems"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-gem [opções] (alias: upgem)"; return 0
+            case '-s' '--status'
+                type -q gem; or return 127
+                _ui_ok "gem "(command gem --version 2>/dev/null; or echo "?")
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] gem update"; return 0
+        end
+    end
+    type -q gem; or begin; _ui_err "gem não encontrado."; return 127; end
+    set -l gemdir (command gem env gemdir 2>/dev/null)
+    _ui_step "Atualizando Ruby gems..."
+    if _ut_needs_root "$gemdir"
+        _as_root gem update
+    else
+        command gem update
+    end
+    and _ui_ok "Ruby gems atualizadas!"
+end
+alias upgem="update-gem"
+
+function update-composer -d "Atualiza pacotes globais do Composer"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-composer [opções] (alias: upcomposer)"; return 0
+            case '-s' '--status'
+                type -q composer; or return 127
+                _ui_ok (command composer --version 2>/dev/null | head -n 1)
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] composer global update"; return 0
+        end
+    end
+    type -q composer; or begin; _ui_err "composer não encontrado."; return 127; end
+    _ui_step "Atualizando pacotes globais via Composer..."
+    command composer global update; and _ui_ok "Composer atualizado!"
+end
+alias upcomposer="update-composer"
+
+function update-mise -d "Atualiza ferramentas via mise"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-mise [opções] (alias: upmise)"; return 0
+            case '-s' '--status'
+                type -q mise; or return 127
+                _ui_ok (command mise --version 2>/dev/null)
+                return 0
+            case '-n' '--dry-run'
+                _ui_sub "[DRY-RUN] mise upgrade"; return 0
+        end
+    end
+    type -q mise; or begin; _ui_err "mise não encontrado."; return 127; end
+    _ui_step "Atualizando ferramentas via mise..."
+    command mise upgrade; and _ui_ok "Ferramentas mise atualizadas!"
+end
+alias upmise="update-mise"
+
+function update-tools -d "Orquestrador oportunista de ferramentas globais e CLIs"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-tools [opções] (alias: uptls)"
+                echo ""
+                echo "Atualiza oportunisticamente ferramentas globais instaladas (npm, pnpm, bun, deno, uv, pipx, rustup, cargo, go, zig, gem, composer, mise, agy, wsl)."
+                return 0
+        end
+    end
+    _ui_step "Atualizando ferramentas globais de linguagem e CLIs..."
+    set -l count 0
+    set -l fails 0
+    if type -q npm; set count (math $count + 1); update-npm $argv; or set fails (math $fails + 1); end
+    if type -q pnpm; set count (math $count + 1); update-pnpm $argv; or set fails (math $fails + 1); end
+    if type -q bun; set count (math $count + 1); update-bun $argv; or set fails (math $fails + 1); end
+    if type -q deno; set count (math $count + 1); update-deno $argv; or set fails (math $fails + 1); end
+    if type -q uv; set count (math $count + 1); update-uv $argv; or set fails (math $fails + 1); end
+    if type -q pipx; set count (math $count + 1); update-pipx $argv; or set fails (math $fails + 1); end
+    if type -q rustup; set count (math $count + 1); update-rustup $argv; or set fails (math $fails + 1); end
+    if type -q cargo; and type -q cargo-install-update; set count (math $count + 1); update-cargo $argv; or set fails (math $fails + 1); end
+    if type -q go; and type -q gup; set count (math $count + 1); update-go $argv; or set fails (math $fails + 1); end
+    if type -q zvm; or type -q zigup; set count (math $count + 1); update-zig $argv; or set fails (math $fails + 1); end
+    if type -q gem; set count (math $count + 1); update-gem $argv; or set fails (math $fails + 1); end
+    if type -q composer; set count (math $count + 1); update-composer $argv; or set fails (math $fails + 1); end
+    if type -q mise; set count (math $count + 1); update-mise $argv; or set fails (math $fails + 1); end
+    if type -q agy; or test -x "/usr/local/bin/agy"; or test -x "$HOME/.gemini/antigravity-cli/bin/agy"; or test -x "$HOME/.local/bin/agy"
+        set count (math $count + 1); update-agy $argv; or set fails (math $fails + 1)
+    end
+    if functions -q update-wsl; and type -q wsl.exe
+        set count (math $count + 1); update-wsl $argv; or set fails (math $fails + 1)
+    end
+    if test $count -eq 0
+        _ui_info "Nenhuma ferramenta global elegível detectada."
+    else if test $fails -gt 0
+        _ui_warn "update-tools concluído com $fails falha(s) em $count ferramenta(s)."
+        return 1
+    else
+        _ui_ok "Ferramentas globais ($count) processadas com sucesso!"
+    end
+end
+alias uptls="update-tools"
+
 function update-all -d "Orquestra atualização completa do sistema e ecossistema"
     _ui_banner "Atualização Global do Ecossistema e Sistema"
     for cand in "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
@@ -954,12 +1284,7 @@ function update-all -d "Orquestra atualização completa do sistema e ecossistem
     update-profile $argv
     update-vault $argv
     update-editors $argv
-    if type -q agy; or test -x "/usr/local/bin/agy"; or test -x "$HOME/.gemini/antigravity-cli/bin/agy"; or test -x "$HOME/.local/bin/agy"
-        update-agy $argv
-    end
-    if functions -q update-wsl; and type -q wsl.exe
-        update-wsl $argv
-    end
+    update-tools $argv
     clean-system $argv
     _ui_banner "Atualização Global Concluída com Sucesso"
 end

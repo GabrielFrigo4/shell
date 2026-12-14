@@ -6,7 +6,7 @@ local p_restore_point = clink.argmatcher("restore-point", "rp", "checkpoint", "b
 p_restore_point:addarg("system", "agent", "save", "status", "list", "restore", "activate", "clean", "backend")
 p_restore_point:addflags("--all", "-a", "--help", "-h")
 
-local p_vm_manager = clink.argmatcher("linux", "lx", "freebsd", "fb", "openbsd", "ob", "netbsd", "nb", "illumos", "il", "virt")
+local p_vm_manager = clink.argmatcher("linux", "lx", "freebsd", "fb", "openbsd", "ob", "netbsd", "nb", "illumos", "il", "windows-vm", "winvm", "macos-vm", "macvm", "virt")
 p_vm_manager:addarg("create", "init", "bootstrap", "destroy", "start", "stop", "restart", "status", "ps", "list", "console", "ip", "snapshot", "ssh")
 p_vm_manager:addflags("-n", "--pwd", "-C", "--login", "--start", "--stop", "--restart", "--status", "--list", "--console", "--name", "--ram", "--cpus", "--disk", "--user", "--ip", "--version", "--fs", "--no-verify", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--setup" .. clink.argmatcher():addarg("base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"), "--with", "--vault", "--share", "--share-ro", "--no-share", "--keep-image", "--no-bootstrap", "--force", "--dry-run", "--all", "--help", "-h", "--distro" .. clink.argmatcher():addarg("debian", "rocky"))
 
@@ -19,7 +19,7 @@ p_container_manager:addarg("create", "init", "bootstrap", "destroy", "start", "s
 p_container_manager:addflags("-n", "--name", "--pwd", "-C", "--start", "--stop", "--restart", "--status", "--list", "--console", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--setup" .. clink.argmatcher():addarg("base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"), "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--force", "--help", "-h", "--distro" .. clink.argmatcher():addarg("devuan", "alpine"))
 
 local p_archive_maker = clink.argmatcher("make-archive", "mkar", "mkzip", "mktar", "mktgz", "mktxz", "mktbz2", "mktzst", "mktlz4", "mktbr", "mktlz", "mktlzma", "mktlzo", "mktZ")
-p_archive_maker:addflags("-f", "--format", "-o", "--output", "-p", "--profile", "-P", "--include-private", "--ip", "-S", "--max-size", "-B", "--max-total", "--fit", "-x", "--exclude", "-i", "--include", "-a", "--all", "-n", "--dry-run", "-q", "--quiet", "-h", "--help")
+p_archive_maker:addflags("-f", "--format", "-o", "--output", "-p", "--profile", "-P", "--include-private", "--ip", "-S", "--max-size", "-B", "--max-total", "--fit", "-x", "--exclude", "-i", "--include", "--only", "-a", "--all", "-n", "--dry-run", "-q", "--quiet", "-h", "--help")
 
 local p_userland = clink.argmatcher("userland")
 p_userland:addarg("gnu", "bsd", "default", "status")
@@ -44,7 +44,7 @@ local p_profile_ecosystem = clink.argmatcher("update-profile", "uprc", "upprofil
 p_profile_ecosystem:addarg("sync", "export", "import")
 p_profile_ecosystem:addflags("--dry-run", "--help", "-h")
 
-local p_system_updates = clink.argmatcher("update-all", "upall", "u", "Update-All", "update-system", "upsys", "Update-System", "update-windows", "upwin", "Update-Windows", "clean-system", "cleansys", "clearsys", "sysclean", "syscls", "clear-system", "update-shell", "upsh", "Update-Shell", "reinstall-shell", "resh", "bench-shell", "bsh", "shell-bench", "update-editors", "uped", "Update-Editors", "update-emacs-modes", "upmodes", "Update-EmacsModes", "update-agy", "upagy", "Update-Agy", "update-pkg", "uppkg", "update-apt", "upapt", "update-dnf", "updnf", "update-pacman", "upman", "update-aur", "upaur", "update-flatpak", "update-snap", "update-brew", "update-ports", "upp", "upport", "update-wifi", "update-network", "update-linux")
+local p_system_updates = clink.argmatcher("update-all", "upall", "u", "Update-All", "update-system", "upsys", "Update-System", "update-tools", "uptls", "Update-Tools", "update-npm", "upnpm", "Update-Npm", "update-pnpm", "uppnpm", "update-bun", "upbun", "update-deno", "updeno", "update-uv", "upuv", "update-pipx", "uppipx", "update-rustup", "uprust", "uprustup", "update-cargo", "upcargo", "update-go", "upgo", "update-zig", "upzig", "update-gem", "upgem", "update-composer", "upcomposer", "update-mise", "upmise", "update-windows", "upwin", "Update-Windows", "clean-system", "cleansys", "clearsys", "sysclean", "syscls", "clear-system", "update-shell", "upsh", "Update-Shell", "reinstall-shell", "resh", "bench-shell", "bsh", "shell-bench", "update-editors", "uped", "Update-Editors", "update-emacs-modes", "upmodes", "Update-EmacsModes", "update-agy", "upagy", "Update-Agy", "update-pkg", "uppkg", "update-apt", "upapt", "update-dnf", "updnf", "update-pacman", "upman", "update-aur", "upaur", "update-flatpak", "update-snap", "update-brew", "update-ports", "upp", "upport", "upprts", "update-wifi", "update-network", "update-linux")
 p_system_updates:addflags("--dry-run", "--force", "--yes", "-y", "--help", "-h")
 
 local p_agy_export = clink.argmatcher("agy-export", "agy-exp", "agye")

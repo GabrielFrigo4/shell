@@ -1071,6 +1071,14 @@ local function cmd_setup(args)
 	os.execute(build_ps_invoke_args_cmd("Invoke-Setup", nil, args))
 end
 
+local function cmd_upnpm(args)
+	os.execute(build_ps_invoke_args_cmd("Update-Npm", nil, args))
+end
+
+local function cmd_uptls(args)
+	os.execute(build_ps_invoke_args_cmd("Update-Tools", nil, args))
+end
+
 local function cmd_upall(args)
 	local flags = args and trim(args) or ""
 	if flags:find("%-%-help") or flags:find("%-h") then
@@ -1103,8 +1111,7 @@ local function cmd_upall(args)
 		cmd_upvt(args)
 		cmd_upsh(args)
 		cmd_uped(args)
-		if has_agy then cmd_upagy(args) end
-		if has_wsl then cmd_upwsl(args) end
+		cmd_uptls(args)
 		_ui_banner("Verificação de Status Concluída")
 		return
 	end
@@ -1115,8 +1122,7 @@ local function cmd_upall(args)
 		cmd_upvt(args)
 		cmd_upsh(args)
 		cmd_uped(args)
-		if has_agy then cmd_upagy(args) end
-		if has_wsl then cmd_upwsl(args) end
+		cmd_uptls(args)
 		_ui_banner("Simulação Concluída")
 		return
 	end
@@ -1127,8 +1133,7 @@ local function cmd_upall(args)
 	cmd_upvt()
 	cmd_upsh()
 	cmd_uped()
-	if has_agy then cmd_upagy() end
-	if has_wsl then cmd_upwsl() end
+	cmd_uptls()
 	cmd_clean_system()
 	_ui_banner("Atualização Global Concluída com Sucesso")
 end
@@ -1163,6 +1168,10 @@ local updater_commands = {
 	["update-system"] = cmd_upsys,
 	["upagy"] = cmd_upagy,
 	["update-agy"] = cmd_upagy,
+	["upnpm"] = cmd_upnpm,
+	["update-npm"] = cmd_upnpm,
+	["uptls"] = cmd_uptls,
+	["update-tools"] = cmd_uptls,
 	["upwsl"] = cmd_upwsl,
 	["update-wsl"] = cmd_upwsl,
 	["upall"] = cmd_upall,

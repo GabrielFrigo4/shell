@@ -264,6 +264,66 @@ unalias il > "/dev/null" 2>&1 || true
 il() { illumos "$@"; }
 
 ### ================================
+### WINDOWS VM
+### ================================
+windows-vm() {
+	if [ "$#" -gt 0 ]; then
+		case "$1" in
+			-h|--help|help)
+				_hyp_print_vm_help "winvm" "windows-vm" "Windows"
+				return 0
+				;;
+		esac
+	fi
+
+	_hyp_require_bare_metal "winvm" || return 1
+
+	_hyp_custom_name=""
+	_hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	_hyp_vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name winvm)}"
+	_hyp_vm_user="$(_hyp_resolve_vm_user winvm "${_hyp_vm_name}")"
+	_hyp_vm_ip="$(_hyp_resolve_vm_ip winvm "${_hyp_vm_name}")"
+	_hyp_vm_dispatch "winvm" "Windows" "${_hyp_vm_name}" "${_hyp_vm_user}" "${_hyp_vm_ip}" "$@"
+	_hyp_rc=$?
+	unset _hyp_custom_name _hyp_name_shift _hyp_vm_name _hyp_vm_user _hyp_vm_ip
+	return "${_hyp_rc}"
+}
+unalias winvm > "/dev/null" 2>&1 || true
+winvm() { windows-vm "$@"; }
+
+### ================================
+### MACOS VM
+### ================================
+macos-vm() {
+	if [ "$#" -gt 0 ]; then
+		case "$1" in
+			-h|--help|help)
+				_hyp_print_vm_help "macvm" "macos-vm" "macOS"
+				return 0
+				;;
+		esac
+	fi
+
+	_hyp_require_bare_metal "macvm" || return 1
+
+	_hyp_custom_name=""
+	_hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	_hyp_vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name macvm)}"
+	_hyp_vm_user="$(_hyp_resolve_vm_user macvm "${_hyp_vm_name}")"
+	_hyp_vm_ip="$(_hyp_resolve_vm_ip macvm "${_hyp_vm_name}")"
+	_hyp_vm_dispatch "macvm" "macOS" "${_hyp_vm_name}" "${_hyp_vm_user}" "${_hyp_vm_ip}" "$@"
+	_hyp_rc=$?
+	unset _hyp_custom_name _hyp_name_shift _hyp_vm_name _hyp_vm_user _hyp_vm_ip
+	return "${_hyp_rc}"
+}
+unalias macvm > "/dev/null" 2>&1 || true
+macvm() { macos-vm "$@"; }
+
+### ================================
 ### VISAO GERAL DE VMS E CONTAINERS
 ### ================================
 unalias vms > "/dev/null" 2>&1 || true
@@ -293,19 +353,25 @@ virt() {
 			Uso: virt [subcomando] [argumentos...]
 
 			Despachante unificado da VM nativa do SO atual (bare-metal):
-			  • FreeBSD -> fb    • Linux -> lx    • OpenBSD -> ob
-			  • NetBSD  -> nb    • OmniOS/illumos -> il    • macOS -> lx
+			  • FreeBSD -> fb       • Linux   -> lx      • OpenBSD -> ob
+			  • NetBSD  -> nb       • illumos -> il      • macOS   -> macvm
+			  • Windows -> winvm
 			EOF
 			return 0
 			;;
 	esac
-	local _host_os="$(_hyp_get_os)"
-	case "${_host_os}" in
+	_hyp_virt_os="$(_hyp_get_os)"
+	case "${_hyp_virt_os}" in
 		freebsd) freebsd "$@" ;;
-		linux|macos|windows) linux "$@" ;;
+		linux)   linux "$@" ;;
 		openbsd) openbsd "$@" ;;
 		netbsd)  netbsd "$@" ;;
 		illumos) illumos "$@" ;;
-		*) _ui_err "Despachante virt indisponível para '${_host_os}'."; return 1 ;;
+		macos)   macos-vm "$@" ;;
+		windows) windows-vm "$@" ;;
+		*) _ui_err "Despachante virt indisponível para '${_hyp_virt_os}'."; unset _hyp_virt_os; return 1 ;;
 	esac
+	_hyp_rc=$?
+	unset _hyp_virt_os
+	return "${_hyp_rc}"
 }
