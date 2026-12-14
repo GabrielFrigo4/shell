@@ -286,10 +286,10 @@ _hyp_container_apply() {
 			elif [ "${_eng}" = "zone" ]; then
 				pkg update || true
 				pkg install ${_pkgs} || true
-			elif command -v apt-get > "/dev/null" 2>&1; then
-				apt-get update
-				DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
-				DEBIAN_FRONTEND=noninteractive apt-get install -y ${_pkgs}
+			elif command -v apt > "/dev/null" 2>&1; then
+				apt update
+				DEBIAN_FRONTEND=noninteractive apt upgrade -y
+				DEBIAN_FRONTEND=noninteractive apt install -y ${_pkgs}
 			elif command -v dnf > "/dev/null" 2>&1; then
 				dnf upgrade -y || true
 				dnf install -y ${_pkgs}
@@ -343,8 +343,8 @@ _hyp_container_apply() {
 		if [ -n "${_pkgs}" ]; then
 			if [ "${_eng}" = "bastille" ]; then
 				pkg clean -ay > "/dev/null" 2>&1 || true
-			elif command -v apt-get > "/dev/null" 2>&1; then
-				apt-get clean > "/dev/null" 2>&1 || true
+			elif command -v apt > "/dev/null" 2>&1; then
+				apt clean > "/dev/null" 2>&1 || true
 				rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* > "/dev/null" 2>&1 || true
 			elif command -v dnf > "/dev/null" 2>&1; then
 				dnf clean packages > "/dev/null" 2>&1 || true
@@ -804,7 +804,7 @@ _hyp_lxc_illumos_lxzone() {
 			_as_root zadm create -b lx -i "${_img}" "${_target}" || return 1
 			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "lxzone" "${_target}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
 			_as_root zadm start "${_target}" || return 1
-			_as_root zlogin "${_target}" /bin/sh -c 'mkdir -p /etc/apt/preferences.d; printf "Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n" > /etc/apt/preferences.d/no-systemd; grep -q "rc_sys=" /etc/rc.conf 2> "/dev/null" || printf "rc_sys=\"lxc\"\nrc_provide=\"loopback net\"\n" >> /etc/rc.conf; if ! command -v rc-service > "/dev/null" 2>&1 && command -v apt-get > "/dev/null" 2>&1; then apt-get update && apt-get install -y openrc; fi' > "/dev/null" 2>&1 || true
+			_as_root zlogin "${_target}" /bin/sh -c 'mkdir -p /etc/apt/preferences.d; printf "Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n" > /etc/apt/preferences.d/no-systemd; grep -q "rc_sys=" /etc/rc.conf 2> "/dev/null" || printf "rc_sys=\"lxc\"\nrc_provide=\"loopback net\"\n" >> /etc/rc.conf; if ! command -v rc-service > "/dev/null" 2>&1 && command -v apt > "/dev/null" 2>&1; then apt update && apt install -y openrc; fi' > "/dev/null" 2>&1 || true
 			_hyp_lxc_openrc_boot "lxzone" "${_target}"
 			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
 				_ui_info "Modo virgin: LX Zone '${_target}' criada sem alterações adicionais."
@@ -898,8 +898,8 @@ linux-container() {
 
 	if ! command -v incus > "/dev/null" 2>&1; then
 		_ui_step "Incus ausente: tentando instalar automaticamente (out-of-the-box)..."
-		if command -v apt-get > "/dev/null" 2>&1; then
-			_as_root apt-get update && _as_root apt-get install -y incus || true
+		if command -v apt > "/dev/null" 2>&1; then
+			_as_root apt update && _as_root apt install -y incus || true
 		elif command -v dnf > "/dev/null" 2>&1; then
 			_as_root dnf install -y incus || true
 		elif command -v pacman > "/dev/null" 2>&1; then
