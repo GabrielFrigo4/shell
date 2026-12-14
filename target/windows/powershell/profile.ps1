@@ -1556,7 +1556,7 @@ function Invoke-GuestVm {
 		"fb" = @{ Name = $(if ($env:FREEBSD_VM_NAME) { $env:FREEBSD_VM_NAME } else { "FreeBSD" }); User = $(if ($env:FREEBSD_HOST_USER) { $env:FREEBSD_HOST_USER } else { "freebsd" }); Ip = $env:FREEBSD_HOST_IP }
 		"ob" = @{ Name = $(if ($env:OPENBSD_VM_NAME) { $env:OPENBSD_VM_NAME } else { "OpenBSD" }); User = $(if ($env:OPENBSD_HOST_USER) { $env:OPENBSD_HOST_USER } else { "openbsd" }); Ip = $env:OPENBSD_HOST_IP }
 		"nb" = @{ Name = $(if ($env:NETBSD_VM_NAME) { $env:NETBSD_VM_NAME } else { "NetBSD" }); User = $(if ($env:NETBSD_HOST_USER) { $env:NETBSD_HOST_USER } else { "netbsd" }); Ip = $env:NETBSD_HOST_IP }
-		"il" = @{ Name = $(if ($env:ILLUMOS_VM_NAME) { $env:ILLUMOS_VM_NAME } else { "OmniOS" }); User = $(if ($env:ILLUMOS_HOST_USER) { $env:ILLUMOS_HOST_USER } else { "omnios" }); Ip = $env:ILLUMOS_HOST_IP }
+		"ix" = @{ Name = $(if ($env:ILLUMOS_VM_NAME) { $env:ILLUMOS_VM_NAME } else { "OmniOS" }); User = $(if ($env:ILLUMOS_HOST_USER) { $env:ILLUMOS_HOST_USER } else { "omnios" }); Ip = $env:ILLUMOS_HOST_IP }
 		"wn" = @{ Name = $(if ($env:WINDOWS_VM_NAME) { $env:WINDOWS_VM_NAME } else { "Windows" }); User = $(if ($env:WINDOWS_HOST_USER) { $env:WINDOWS_HOST_USER } else { "Administrator" }); Ip = $env:WINDOWS_HOST_IP }
 	}
 	$meta = $vmMap[$GuestId]
@@ -1629,19 +1629,19 @@ function openbsd { Invoke-GuestVm "ob" @args }
 function ob { Invoke-GuestVm "ob" @args }
 function netbsd { Invoke-GuestVm "nb" @args }
 function nb { Invoke-GuestVm "nb" @args }
-function illumos { Invoke-GuestVm "il" @args }
-function il { Invoke-GuestVm "il" @args }
+function illumos { Invoke-GuestVm "ix" @args }
+function ix { Invoke-GuestVm "ix" @args }
 function windows-vm { Invoke-GuestVm "wn" @args }
 function wn { Invoke-GuestVm "wn" @args }
 function macos-vm {
 	if ($args.Count -gt 0 -and $args[0] -in @("-h", "--help", "help")) {
-		Write-Output "Uso: mo [subcomando] [argumentos...] (exclusivo macOS bare-metal via Virtualization.framework)"
+		Write-Output "Uso: mx [subcomando] [argumentos...] (exclusivo macOS bare-metal via Virtualization.framework)"
 		return
 	}
-	_ui_err "mo (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: 'windows')."
+	_ui_err "mx (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: 'windows')."
 	$global:LASTEXITCODE = 1
 }
-function mo { macos-vm @args }
+function mx { macos-vm @args }
 function android {
 	$tool = _hyp_find_setup_vm_tool "backend-android.sh"
 	if (-not $tool) { _ui_err "Backend Android não encontrado no Setup."; return }

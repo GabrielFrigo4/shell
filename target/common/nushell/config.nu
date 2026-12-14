@@ -2949,8 +2949,8 @@ def --wrapped _unix_vm_dispatch [entry: string, ...args: string] {
 }
 
 def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
-	if $guest == "mo" {
-		_ui_err "mo (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: 'windows')."
+	if $guest == "mx" {
+		_ui_err "mx (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: 'windows')."
 		return
 	}
 	let pw = (_win_pwsh)
@@ -2959,7 +2959,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 		"fb" => ($env.FREEBSD_VM_NAME? | default "FreeBSD"),
 		"ob" => ($env.OPENBSD_VM_NAME? | default "OpenBSD"),
 		"nb" => ($env.NETBSD_VM_NAME? | default "NetBSD"),
-		"il" => ($env.ILLUMOS_VM_NAME? | default "OmniOS"),
+		"ix" => ($env.ILLUMOS_VM_NAME? | default "OmniOS"),
 		"wn" => ($env.WINDOWS_VM_NAME? | default "Windows"),
 		_    => $guest
 	})
@@ -2968,7 +2968,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 		"fb" => ($env.FREEBSD_HOST_USER? | default "freebsd"),
 		"ob" => ($env.OPENBSD_HOST_USER? | default "openbsd"),
 		"nb" => ($env.NETBSD_HOST_USER? | default "netbsd"),
-		"il" => ($env.ILLUMOS_HOST_USER? | default "omnios"),
+		"ix" => ($env.ILLUMOS_HOST_USER? | default "omnios"),
 		"wn" => ($env.WINDOWS_HOST_USER? | default "Administrator"),
 		_    => "root"
 	})
@@ -3057,12 +3057,12 @@ def --wrapped _vm_dispatch [guest: string, ...args: string] {
 def _native_virt_guest [] {
 	match $nu.os-info.name {
 		"windows" => "wn",
-		"macos"   => "mo",
+		"macos"   => "mx",
 		"freebsd" => "fb",
 		"openbsd" => "ob",
 		"netbsd"  => "nb",
 		"linux"   => "lx",
-		"illumos" | "solaris" => "il",
+		"illumos" | "solaris" => "ix",
 		_         => "lx"
 	}
 }
@@ -3076,20 +3076,20 @@ def --wrapped openbsd [...args: string] { _vm_dispatch "ob" ...$args }
 def --wrapped ob [...args: string] { _vm_dispatch "ob" ...$args }
 def --wrapped netbsd [...args: string] { _vm_dispatch "nb" ...$args }
 def --wrapped nb [...args: string] { _vm_dispatch "nb" ...$args }
-def --wrapped illumos [...args: string] { _vm_dispatch "il" ...$args }
-def --wrapped il [...args: string] { _vm_dispatch "il" ...$args }
+def --wrapped illumos [...args: string] { _vm_dispatch "ix" ...$args }
+def --wrapped ix [...args: string] { _vm_dispatch "ix" ...$args }
 def --wrapped windows-vm [...args: string] { _vm_dispatch "wn" ...$args }
 def --wrapped wn [...args: string] { _vm_dispatch "wn" ...$args }
-def --wrapped macos-vm [...args: string] { _vm_dispatch "mo" ...$args }
-def --wrapped mo [...args: string] { _vm_dispatch "mo" ...$args }
+def --wrapped macos-vm [...args: string] { _vm_dispatch "mx" ...$args }
+def --wrapped mx [...args: string] { _vm_dispatch "mx" ...$args }
 def --wrapped android [...args: string] { _unix_vm_dispatch "android" ...$args }
 def --wrapped ad [...args: string] { _unix_vm_dispatch "ad" ...$args }
 def --wrapped freebsd-container [...args: string] { _unix_vm_dispatch "freebsd-container" ...$args }
 def --wrapped fbc [...args: string] { _unix_vm_dispatch "fbc" ...$args }
 def --wrapped linux-container [...args: string] { _unix_vm_dispatch "linux-container" ...$args }
 def --wrapped lxc [...args: string] { _unix_vm_dispatch "lxc" ...$args }
-def --wrapped illumos-container [...args: string] { _unix_vm_dispatch "ilc" ...$args }
-def --wrapped ilc [...args: string] { _unix_vm_dispatch "ilc" ...$args }
+def --wrapped illumos-container [...args: string] { _unix_vm_dispatch "ixc" ...$args }
+def --wrapped ixc [...args: string] { _unix_vm_dispatch "ixc" ...$args }
 def --wrapped container [...args: string] { _unix_vm_dispatch "container" ...$args }
 def --wrapped cntr [...args: string] { _unix_vm_dispatch "cntr" ...$args }
 def --wrapped vms [...args: string] { _unix_vm_dispatch "vms" ...$args }

@@ -33,10 +33,10 @@ assert_eq "$(_hyp_default_vm_user lx)" "debian"  "lx default user"
 assert_eq "$(_hyp_default_vm_user fb)" "freebsd" "fb default user"
 assert_eq "$(_hyp_default_vm_user ob)" "openbsd" "ob default user"
 assert_eq "$(_hyp_default_vm_user nb)" "netbsd"  "nb default user"
-assert_eq "$(_hyp_default_vm_user il)" "omnios"  "il default user"
+assert_eq "$(_hyp_default_vm_user ix)" "omnios"  "ix default user"
 
-assert_eq "$(_hyp_default_vm_name il)" "OmniOS"  "il default vm name"
-assert_eq "$(_hyp_guess_vm_type OmniOS)" "il"    "guess OmniOS type"
+assert_eq "$(_hyp_default_vm_name ix)" "OmniOS"  "ix default vm name"
+assert_eq "$(_hyp_guess_vm_type OmniOS)" "ix"    "guess OmniOS type"
 
 ### ================================
 ### 2. HOST SHARE GUARD
@@ -66,9 +66,9 @@ assert_eq "${_hyp_prov_share_dir}" "/etc" "share-ro dir parsed"
 ### ================================
 ### 4. HELP & CROSS-OS DISPATCH
 ### ================================
-il --help | grep -q "OmniOS (illumos)"
-il --help | grep -q "OmniOS/illumos: Bhyve"
-ilc --help | grep -q "illumos Zones"
+ix --help | grep -q "OmniOS (illumos)"
+ix --help | grep -q "OmniOS/illumos: Bhyve"
+ixc --help | grep -q "illumos Zones"
 lxc --help | grep -qi "devuan.*OpenRC"
 lxc --help | grep -q "Linuxulator"
 lxc --help | grep -q "LX-branded Zone"

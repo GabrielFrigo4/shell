@@ -482,6 +482,7 @@ freebsd-container() {
 		--restart|-r|restart|reboot) _ui_step "Reiniciando Jail FreeBSD (${_jail_name})..."; _as_root bastille restart "${_jail_name}" ;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "fbc" ;;
 		--status|status|info) _as_root bastille list all ;;
+		push|pull|cp) _hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1; _hyp_ct_copy_op "bastille" "${_jail_name}" "${_action}" "$@" ;;
 		ip|--ip)
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			local _fb_ip=""
@@ -654,7 +655,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				if command -v curl > "/dev/null" 2>&1; then
 					curl -fsSLI --max-time 6 "${_m_cand}/dists/${_suite}/Release" > "/dev/null" 2>&1 && { _devuan_mirror="${_m_cand}"; break; }
 				elif command -v fetch > "/dev/null" 2>&1; then
-					fetch -q -T 6 -o /dev/null "${_m_cand}/dists/${_suite}/Release" > "/dev/null" 2>&1 && { _devuan_mirror="${_m_cand}"; break; }
+					fetch -q -T 6 -o "/dev/null" "${_m_cand}/dists/${_suite}/Release" > "/dev/null" 2>&1 && { _devuan_mirror="${_m_cand}"; break; }
 				else
 					_devuan_mirror="${_m_cand}"; break
 				fi
@@ -742,6 +743,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "lxc" ;;
 		--status|status|info) jls -j "${_ct_name}" 2> "/dev/null" || _ui_info "Linux Jail '${_ct_name}' (OpenRC) parada." ;;
+		push|pull|cp) _hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1; _hyp_ct_copy_op "linuxulator" "${_ct_name}" "${_action}" "$@" ;;
 		ip|--ip)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			local _lxc_ip=""
@@ -835,6 +837,7 @@ _hyp_lxc_illumos_lxzone() {
 		--restart|-r|restart|reboot) _as_root zoneadm -z "${_ct_name}" reboot ;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "illumos" "lxc" ;;
 		--status|status|info) zoneadm -z "${_ct_name}" list -v 2> "/dev/null" || zoneadm list -cv ;;
+		push|pull|cp) _hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1; _hyp_ct_copy_op "lxzone" "${_ct_name}" "${_action}" "$@" ;;
 		--console|console|"")
 			local _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
 			_as_root zlogin "${_ct_name}" /bin/sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
@@ -996,6 +999,7 @@ linux-container() {
 		--restart|-r|restart|reboot) _ui_step "Reiniciando container Linux Incus (${_container_name})..."; incus restart "${_container_name}" ;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "linux" "lxc" ;;
 		--status|status|info) incus list ;;
+		push|pull|cp) _hyp_container_require_or_prompt "incus" "lxc" "Incus" "${_container_name}" || return 1; _hyp_ct_copy_op "incus" "${_container_name}" "${_action}" "$@" ;;
 		ip|--ip)
 			local _ct_ip=""
 			_ct_ip="$(incus list "${_container_name}" -c 4 --format csv 2> "/dev/null" | awk '{print $1; exit}' || true)"
@@ -1050,7 +1054,7 @@ illumos-container() {
 		case "$1" in
 			-h|--help|help)
 				cat <<- 'EOF'
-				Uso: ilc [subcomando] [argumentos...] (alias: illumos-container)
+				Uso: ixc [subcomando] [argumentos...] (alias: illumos-container)
 
 				Orquestrador nativo de illumos Zones (exclusivo OmniOS/illumos):
 
@@ -1078,10 +1082,10 @@ illumos-container() {
 
 	local _host_os="$(_hyp_get_os)"
 	if [ "${_host_os}" != "illumos" ]; then
-		_ui_err "ilc (illumos Zones) é exclusivo de OmniOS/illumos (SO atual: '${_host_os}')."
+		_ui_err "ixc (illumos Zones) é exclusivo de OmniOS/illumos (SO atual: '${_host_os}')."
 		return 1
 	fi
-	_hyp_require_not_container "ilc" || return 1
+	_hyp_require_not_container "ixc" || return 1
 
 	local _hyp_custom_name="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
@@ -1097,7 +1101,7 @@ illumos-container() {
 			_hyp_prov_parse_args "$@" || return 1
 			local _target="${_hyp_pos_1:-${_zone_name}}"
 			local _brand="${_hyp_pos_2:-sparse}"
-			_hyp_prov_prompt "${_target} (ilc)"
+			_hyp_prov_prompt "${_target} (ixc)"
 			_ui_step "Provisionando illumos Zone '${_target}' (brand=${_brand})..."
 			if ! command -v zadm > "/dev/null" 2>&1 && command -v pkg > "/dev/null" 2>&1; then
 				_ui_sub "zadm ausente: instalando automaticamente via pkg..."
@@ -1133,7 +1137,7 @@ illumos-container() {
 			;;
 		destroy|rm|delete)
 			local _hyp_destroy_target=""
-			_hyp_container_confirm_destroy "zone" "ilc" "illumos Zone" "${_zone_name}" "$@" || return 0
+			_hyp_container_confirm_destroy "zone" "ixc" "illumos Zone" "${_zone_name}" "$@" || return 0
 			local _target="${_hyp_destroy_target}"
 			_ui_step "Removendo container illumos Zone '${_target}'..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
@@ -1143,8 +1147,9 @@ illumos-container() {
 		--start|-s|start|up) _ui_step "Iniciando Zone (${_zone_name})..."; _as_root zoneadm -z "${_zone_name}" boot ;;
 		--stop|--close|-c|-k|stop|down|poweroff) _ui_step "Parando Zone (${_zone_name})..."; _as_root zoneadm -z "${_zone_name}" shutdown || _as_root zoneadm -z "${_zone_name}" halt ;;
 		--restart|-r|restart|reboot) _ui_step "Reiniciando Zone (${_zone_name})..."; _as_root zoneadm -z "${_zone_name}" reboot ;;
-		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "illumos" "ilc" ;;
+		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "illumos" "ixc" ;;
 		--status|status|info) zoneadm list -cv ;;
+		push|pull|cp) _hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1; _hyp_ct_copy_op "zone" "${_zone_name}" "${_action}" "$@" ;;
 		--console|console|"")
 			local _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
 			if [ -n "${_cd}" ]; then
@@ -1159,8 +1164,8 @@ illumos-container() {
 			;;
 	esac
 }
-unalias ilc > "/dev/null" 2>&1 || true
-ilc() { illumos-container "$@"; }
+unalias ixc > "/dev/null" 2>&1 || true
+ixc() { illumos-container "$@"; }
 
 ### ================================
 ### UNIVERSAL CONTAINER DISPATCHER
@@ -1184,10 +1189,10 @@ container() {
 				Despachante unificado de containers de sistema:
 				  • No Linux:          Incus (lxc)
 				  • No FreeBSD:        BastilleBSD (fbc) e Linuxulator (lxc)
-				  • No OmniOS/illumos: Zones nativas (ilc) e LX-branded Zones (lxc)
+				  • No OmniOS/illumos: Zones nativas (ixc) e LX-branded Zones (lxc)
 				  • No macOS:          Apple container CLI (quando presente)
 
-				Execute 'lxc --help', 'fbc --help' ou 'ilc --help' para opções detalhadas.
+				Execute 'lxc --help', 'fbc --help' ou 'ixc --help' para opções detalhadas.
 				EOF
 				return 0
 				;;
@@ -1199,7 +1204,7 @@ container() {
 		freebsd) freebsd-container "$@" ;;
 		illumos) illumos-container "$@" ;;
 		*)
-			_ui_err "Containers de sistema (fbc/lxc/ilc) estão disponíveis no FreeBSD, Linux e OmniOS/illumos."
+			_ui_err "Containers de sistema (fbc/lxc/ixc) estão disponíveis no FreeBSD, Linux e OmniOS/illumos."
 			return 1
 			;;
 	esac

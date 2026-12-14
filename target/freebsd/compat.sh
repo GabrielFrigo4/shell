@@ -201,7 +201,7 @@ agy-compat() {
 		return 127
 	fi
 
-	local _log_target="${COMPAT_LOG_FILE-/dev/null}"
+	local _log_target="${COMPAT_LOG_FILE-"/dev/null"}"
 	local _has_log_flag=0 _arg=""
 	for _arg in "$@"; do
 		case "${_arg}" in

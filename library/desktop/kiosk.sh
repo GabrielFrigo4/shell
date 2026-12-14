@@ -630,13 +630,13 @@ EOF
       <action name="Execute" command="foot -o dpi-aware=no"/>
     </item>
     <item label="Web Browser">
-      <action name="Execute" command="sh -c 'command -v firefox > &quot;/dev/null&quot; 2>&amp;1 &amp;&amp; exec firefox || command -v chrome > &quot;/dev/null&quot; 2>&amp;1 &amp;&amp; exec chrome || command -v chromium > &quot;/dev/null&quot; 2>&amp;1 &amp;&amp; exec chromium'"/>
+      <action name="Execute" command="sh -c 'command -v firefox > &quot;"/dev/null"&quot; 2>&amp;1 &amp;&amp; exec firefox || command -v chrome > &quot;"/dev/null"&quot; 2>&amp;1 &amp;&amp; exec chrome || command -v chromium > &quot;"/dev/null"&quot; 2>&amp;1 &amp;&amp; exec chromium'"/>
     </item>
     <item label="Emacs">
-      <action name="Execute" command="sh -c 'command -v emacs-pgtk > &quot;/dev/null&quot; 2>&amp;1 &amp;&amp; exec emacs-pgtk || exec emacs'"/>
+      <action name="Execute" command="sh -c 'command -v emacs-pgtk > &quot;"/dev/null"&quot; 2>&amp;1 &amp;&amp; exec emacs-pgtk || exec emacs'"/>
     </item>
     <item label="File Manager">
-      <action name="Execute" command="sh -c 'command -v pcmanfm > &quot;/dev/null&quot; 2>&amp;1 &amp;&amp; exec pcmanfm || command -v thunar > &quot;/dev/null&quot; 2>&amp;1 &amp;&amp; exec thunar || exec dolphin'"/>
+      <action name="Execute" command="sh -c 'command -v pcmanfm > &quot;"/dev/null"&quot; 2>&amp;1 &amp;&amp; exec pcmanfm || command -v thunar > &quot;"/dev/null"&quot; 2>&amp;1 &amp;&amp; exec thunar || exec dolphin'"/>
     </item>
     <separator/>
     <item label="Reconfigure">

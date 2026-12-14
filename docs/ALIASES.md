@@ -326,7 +326,7 @@ flowchart TD
 ## 10. 📦 Virtualização, Hipervisores & Containers
 
 > [!IMPORTANT]
-> **Invariante Anti-Nesting & Multi-Instância:** Os comandos de VM (`virt`, `lx`, `fb`, `ob`, `nb`, `il`) operam exclusivamente em hosts **bare-metal** e aceitam `-n <nome>` / `--name <nome>` para múltiplas instâncias simultâneas (cada uma com IP único em `~/.local/state/shell/vms/<nome>.env`) (sendo bloqueados dentro de VMs, WSL e Containers). Já `fbc` (FreeBSD), `ilc` (illumos/OmniOS) e `lxc` (Linux Devuan/Alpine+OpenRC via Linuxulator no FreeBSD, LX-zone no OmniOS ou Incus no Linux) são dedicados a containers de sistema.
+> **Invariante Anti-Nesting & Multi-Instância:** Os comandos de VM (`virt`, `lx`, `fb`, `ob`, `nb`, `ix`) operam exclusivamente em hosts **bare-metal** e aceitam `-n <nome>` / `--name <nome>` para múltiplas instâncias simultâneas (cada uma com IP único em `~/.local/state/shell/vms/<nome>.env`) (sendo bloqueados dentro de VMs, WSL e Containers). Já `fbc` (FreeBSD), `ixc` (illumos/OmniOS) e `lxc` (Linux Devuan/Alpine+OpenRC via Linuxulator no FreeBSD, LX-zone no OmniOS ou Incus no Linux) são dedicados a containers de sistema.
 
 | Comando Canônico / Alias                            | Descrição                                                                                           | Ferramenta Alvo / Comportamento                                                           |
 | :-------------------------------------------------- | :-------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
@@ -339,10 +339,10 @@ flowchart TD
 | `<vm> console` / `<vm> ssh [cmd...]`                | Abre o console serial direto ou executa shell/comando via SSH com auto-start sob demanda.           | Serial / OpenSSH (`lx` com sync de `$PWD` no FreeBSD)                                     |
 | `lx -` / `lx --login`                               | Ignora o `$PWD` do host e abre shell de login ou comando direto no `$HOME` da VM (estilo `su -`).   | `linux-host -` / `linux-host --login` (FreeBSD)                                           |
 | `freebsd-container` / `fbc`                         | Orquestrador nativo de FreeBSD Jails (`create`, `bootstrap`, `destroy`, `start`, `console`, cmd).   | BastilleBSD (exclusivo FreeBSD; bloqueado dentro de container)                            |
-| `illumos-container` / `ilc`                         | Orquestrador nativo de zonas illumos/OmniOS (`create`, `bootstrap`, `destroy`, `start`, `console`). | `zoneadm` / `zlogin` (nativo OmniOS; bloqueado dentro de zona)                            |
+| `illumos-container` / `ixc`                         | Orquestrador nativo de zonas illumos/OmniOS (`create`, `bootstrap`, `destroy`, `start`, `console`). | `zoneadm` / `zlogin` (nativo OmniOS; bloqueado dentro de zona)                            |
 | `linux-container` / `lxc`                           | Orquestrador universal de containers Linux (`create`, `bootstrap`, `destroy`, `start`, `console`).  | Devuan ou Alpine + OpenRC via Linuxulator (FreeBSD) ou LX-zone (OmniOS), e Incus (Linux)  |
-| `virt`                                              | Despachante unificado de VM nativa do SO do host (`--pwd`/`-C` opt-in; padrão `$HOME`).             | `fb` (FreeBSD), `lx` (Linux/macOS/Windows), `ob` (OpenBSD), `nb` (NetBSD), `il` (illumos) |
-| `container` / `cntr`                                | Despachante unificado de containers de sistema conforme o SO do host (`--pwd`/`-C` opt-in).         | `fbc` (FreeBSD), `ilc` (illumos/OmniOS), `lxc` (Linux), Apple `container` (macOS)         |
+| `virt`                                              | Despachante unificado de VM nativa do SO do host (`--pwd`/`-C` opt-in; padrão `$HOME`).             | `fb` (FreeBSD), `lx` (Linux/macOS/Windows), `ob` (OpenBSD), `nb` (NetBSD), `ix` (illumos) |
+| `container` / `cntr`                                | Despachante unificado de containers de sistema conforme o SO do host (`--pwd`/`-C` opt-in).         | `fbc` (FreeBSD), `ixc` (illumos/OmniOS), `lxc` (Linux), Apple `container` (macOS)         |
 
 ---
 
@@ -376,4 +376,4 @@ flowchart TD
 | `BHYVE_LINUX_IP` / `BHYVE_LINUX_USER` / `BHYVE_LINUX_VM` / `BHYVE_LINUX_WORKDIR`         | Override opcional de endereço, usuário, VM Bhyve e workdir no `target/freebsd/bhyve.sh`.                   | Auto-resolvido via `~/.local/state/shell/vms/` (padrão `192.168.8.2`) e `$HOME` como workdir       |
 | `OPENBSD_HOST_IP` / `OPENBSD_VM_NAME`                                                    | Override opcional de IP e nome da VM OpenBSD (`ob`).                                                       | Descoberto dinamicamente em `~/.local/state/shell/vms/` (override via ambiente se necessário)      |
 | `NETBSD_HOST_IP` / `NETBSD_VM_NAME`                                                      | Override opcional de IP e nome da VM NetBSD (`nb`).                                                        | Descoberto dinamicamente em `~/.local/state/shell/vms/` (override via ambiente se necessário)      |
-| `ILLUMOS_HOST_IP` / `ILLUMOS_VM_NAME`                                                    | Override opcional de IP e nome da VM illumos/OmniOS (`il`).                                                | Descoberto dinamicamente em `~/.local/state/shell/vms/` (override via ambiente se necessário)      |
+| `ILLUMOS_HOST_IP` / `ILLUMOS_VM_NAME`                                                    | Override opcional de IP e nome da VM illumos/OmniOS (`ix`).                                                | Descoberto dinamicamente em `~/.local/state/shell/vms/` (override via ambiente se necessário)      |

@@ -100,9 +100,9 @@ _hyp_default_vm_name() {
 		fb) printf '%s\n' "${FREEBSD_VM_NAME:-FreeBSD}" ;;
 		ob) printf '%s\n' "${OPENBSD_VM_NAME:-OpenBSD}" ;;
 		nb) printf '%s\n' "${NETBSD_VM_NAME:-NetBSD}" ;;
-		il) printf '%s\n' "${ILLUMOS_VM_NAME:-OmniOS}" ;;
+		ix) printf '%s\n' "${ILLUMOS_VM_NAME:-OmniOS}" ;;
 		wn) printf '%s\n' "${WINDOWS_VM_NAME:-windows}" ;;
-		mo) printf '%s\n' "${MACOS_VM_NAME:-macos}" ;;
+		mx) printf '%s\n' "${MACOS_VM_NAME:-macos}" ;;
 		*)  printf '%s\n' "$1" ;;
 	esac
 }
@@ -113,9 +113,9 @@ _hyp_default_vm_user() {
 		fb) printf '%s\n' "${FREEBSD_HOST_USER:-${FREEBSD_USER:-freebsd}}" ;;
 		ob) printf '%s\n' "${OPENBSD_HOST_USER:-${OPENBSD_USER:-openbsd}}" ;;
 		nb) printf '%s\n' "${NETBSD_HOST_USER:-${NETBSD_USER:-netbsd}}" ;;
-		il) printf '%s\n' "${ILLUMOS_HOST_USER:-${OMNIOS_USER:-omnios}}" ;;
+		ix) printf '%s\n' "${ILLUMOS_HOST_USER:-${OMNIOS_USER:-omnios}}" ;;
 		wn) printf '%s\n' "${WINDOWS_HOST_USER:-${WINDOWS_USER:-gabrielf}}" ;;
-		mo) printf '%s\n' "${MACOS_HOST_USER:-${MACOS_USER:-gabrielf}}" ;;
+		mx) printf '%s\n' "${MACOS_HOST_USER:-${MACOS_USER:-gabrielf}}" ;;
 		*)  printf '%s\n' "${USER:-root}" ;;
 	esac
 }
@@ -148,7 +148,7 @@ _hyp_default_vm_ip() {
 			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
 			fi
 			;;
-		il)
+		ix)
 			if [ -n "${ILLUMOS_HOST_IP:-${OMNIOS_IP:-}}" ]; then printf '%s\n' "${ILLUMOS_HOST_IP:-${OMNIOS_IP:-}}"
 			elif [ "${_host_os}" = "freebsd" ] || [ "${_host_os}" = "illumos" ]; then printf '%s\n' "192.168.8.6"
 			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
@@ -160,7 +160,7 @@ _hyp_default_vm_ip() {
 			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
 			fi
 			;;
-		mo)
+		mx)
 			if [ -n "${MACOS_HOST_IP:-${MACOS_IP:-}}" ]; then printf '%s\n' "${MACOS_HOST_IP:-${MACOS_IP:-}}"
 			elif [ "${_host_os}" = "freebsd" ] || [ "${_host_os}" = "illumos" ]; then printf '%s\n' "192.168.8.8"
 			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then printf '%s\n' "127.0.0.1"
@@ -483,7 +483,7 @@ _hyp_vm_exists() {
 			command -v virsh > "/dev/null" 2>&1 && _hyp_virsh_cmd dominfo "${_vm_name}" > "/dev/null" 2>&1
 			;;
 		macos|netbsd)
-			if [ "${_host_os}" = "macos" ] && [ "${_guest_id}" = "mo" ]; then
+			if [ "${_host_os}" = "macos" ] && [ "${_guest_id}" = "mx" ]; then
 				if command -v lume > "/dev/null" 2>&1; then
 					lume get "${_vm_name}" > "/dev/null" 2>&1
 				elif command -v tart > "/dev/null" 2>&1; then
@@ -931,18 +931,18 @@ _hyp_guess_vm_type() {
 	if [ "${_raw}" = "$(_hyp_default_vm_name fb)" ]; then printf '%s\n' "fb"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name ob)" ]; then printf '%s\n' "ob"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name nb)" ]; then printf '%s\n' "nb"; return 0; fi
-	if [ "${_raw}" = "$(_hyp_default_vm_name il)" ]; then printf '%s\n' "il"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name ix)" ]; then printf '%s\n' "ix"; return 0; fi
 	if [ "${_raw}" = "$(_hyp_default_vm_name wn)" ]; then printf '%s\n' "wn"; return 0; fi
-	if [ "${_raw}" = "$(_hyp_default_vm_name mo)" ]; then printf '%s\n' "mo"; return 0; fi
+	if [ "${_raw}" = "$(_hyp_default_vm_name mx)" ]; then printf '%s\n' "mx"; return 0; fi
 	local _low="$(printf '%s' "${_raw}" | tr '[:upper:]' '[:lower:]')"
 	case "${_low}" in
 		*debian*|*ubuntu*|*linux*|*arch*|*fedora*|*rocky*|lx|lx[-_]*) printf '%s\n' "lx" ;;
 		*freebsd*|fb|fb[-_]*)                                 printf '%s\n' "fb" ;;
 		*openbsd*|ob|ob[-_]*)                                 printf '%s\n' "ob" ;;
 		*netbsd*|nb|nb[-_]*)                                  printf '%s\n' "nb" ;;
-		*omnios*|*illumos*|il|il[-_]*)                        printf '%s\n' "il" ;;
+		*omnios*|*illumos*|ix|ix[-_]*)                        printf '%s\n' "ix" ;;
 		*windows*|wn|wn[-_]*)                                 printf '%s\n' "wn" ;;
-		*macos*|*darwin*|mo|mo[-_]*)                          printf '%s\n' "mo" ;;
+		*macos*|*darwin*|mx|mx[-_]*)                          printf '%s\n' "mx" ;;
 		*)                                                    printf '%s\n' "vm" ;;
 	esac
 }
@@ -1056,7 +1056,7 @@ _hyp_list_containers_rows() {
 		illumos)
 			command -v zoneadm > "/dev/null" 2>&1 || return 0
 			zoneadm list -cp 2> "/dev/null" | awk -F: '$2 != "global" && $6 != "bhyve" { print $2 "|" $3 "|" $6 }' | while IFS='|' read -r _name _state _rel; do
-				_jid="ilc"
+				_jid="ixc"
 				[ "${_rel}" = "lx" ] && _jid="lxc"
 				[ "${_filter}" != "all" ] && [ "${_filter}" != "${_jid}" ] && continue
 				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_jid}" "zone" "${_state}" "-" "${_rel}"

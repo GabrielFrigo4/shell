@@ -23,7 +23,7 @@ for _env in bare-metal vm wsl container; do
 done
 
 for _blocked_env in vm wsl container; do
-	for _vm_cmd in lx linux fb freebsd ob openbsd nb netbsd wn windows-vm mo macos-vm virt; do
+	for _vm_cmd in lx linux fb freebsd ob openbsd nb netbsd wn windows-vm mx macos-vm virt; do
 		if SHELL_VIRT_ENV_OVERRIDE="${_blocked_env}" "${_vm_cmd}" status > "/dev/null" 2>&1; then
 			printf 'FAIL: %s status should be blocked inside %s\n' "${_vm_cmd}" "${_blocked_env}" >&2
 			exit 1

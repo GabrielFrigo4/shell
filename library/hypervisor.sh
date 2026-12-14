@@ -23,14 +23,14 @@ _shell_load_hypervisor() {
 			_hyp_base="${HOME}/.shell"
 		fi
 	fi
-	for _hyp_part in common.sh backends.sh managers.sh containers.sh; do
+	for _hyp_part in common.sh ops.sh backends.sh managers.sh containers.sh; do
 		[ -f "${_hyp_base}/library/hypervisor/${_hyp_part}" ] && . "${_hyp_base}/library/hypervisor/${_hyp_part}"
 	done
 	_SHELL_HYPERVISOR_LOADED=1
 	unset _hyp_base _hyp_part
 }
 
-unalias lx fb ob nb il wn mo virt vms fbc lxc ilc container cntr 2> "/dev/null" || true
+unalias lx fb ob nb ix wn mx virt vms fbc lxc ixc container cntr 2> "/dev/null" || true
 
 linux()             { _shell_load_hypervisor && linux "$@"; }
 lx()                { _shell_load_hypervisor && lx "$@"; }
@@ -41,11 +41,11 @@ ob()                { _shell_load_hypervisor && ob "$@"; }
 netbsd()            { _shell_load_hypervisor && netbsd "$@"; }
 nb()                { _shell_load_hypervisor && nb "$@"; }
 illumos()           { _shell_load_hypervisor && illumos "$@"; }
-il()                { _shell_load_hypervisor && il "$@"; }
+ix()                { _shell_load_hypervisor && ix "$@"; }
 windows-vm()        { _shell_load_hypervisor && windows-vm "$@"; }
 wn()                { _shell_load_hypervisor && wn "$@"; }
 macos-vm()          { _shell_load_hypervisor && macos-vm "$@"; }
-mo()                { _shell_load_hypervisor && mo "$@"; }
+mx()                { _shell_load_hypervisor && mx "$@"; }
 virt()              { _shell_load_hypervisor && virt "$@"; }
 vms()               { _shell_load_hypervisor && vms "$@"; }
 freebsd-container() { _shell_load_hypervisor && freebsd-container "$@"; }
@@ -53,6 +53,6 @@ fbc()               { _shell_load_hypervisor && fbc "$@"; }
 linux-container()   { _shell_load_hypervisor && linux-container "$@"; }
 lxc()               { _shell_load_hypervisor && lxc "$@"; }
 illumos-container() { _shell_load_hypervisor && illumos-container "$@"; }
-ilc()               { _shell_load_hypervisor && ilc "$@"; }
+ixc()               { _shell_load_hypervisor && ixc "$@"; }
 container()         { _shell_load_hypervisor && container "$@"; }
 cntr()              { _shell_load_hypervisor && cntr "$@"; }

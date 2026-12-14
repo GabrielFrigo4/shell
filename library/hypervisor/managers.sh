@@ -85,7 +85,11 @@ _hyp_print_vm_help() {
 	  --status, status, info     Exibe status detalhado do backend nativo
 	  --console, console         Abre o console serial direto da VM
 	  ip                         Exibe o IP resolvido da VM
-	  snapshot [nome]            Cria snapshot/checkpoint da VM
+	  snapshot [create|list|restore|delete] [nome]  Gerencia snapshots
+	  push|pull|cp <orig> <dest> Copia arquivos (use ':' no remoto em cp)
+	  forward <porta|l:r>        Abre túnel SSH para porta da VM
+	  clone <novo> | resize      Clona via CoW ou redimensiona RAM/CPU/disco
+	  gui | prune                Abre viewer VNC/SPICE ou limpa cache
 	  ssh [...]                  Conecta via SSH ou executa comando remoto
 	  --pwd, -C [cmd...]         Abre sincronizado no \$PWD do host (opt-in; padrão: \$HOME)
 	  [cmd...]                   Sem argumentos abre shell; com argumentos executa
@@ -245,24 +249,24 @@ illumos() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			-h|--help|help)
-				_hyp_print_vm_help "il" "illumos" "OmniOS (illumos)"
+				_hyp_print_vm_help "ix" "illumos" "OmniOS (illumos)"
 				return 0
 				;;
 		esac
 	fi
 
-	_hyp_require_bare_metal "il" || return 1
+	_hyp_require_bare_metal "ix" || return 1
 
 	local _hyp_custom_name="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
-	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name il)}"
-	local _il_user="$(_hyp_resolve_vm_user il "${_vm_name}")"
-	local _il_ip="$(_hyp_resolve_vm_ip il "${_vm_name}")"
-	_hyp_vm_dispatch "il" "OmniOS" "${_vm_name}" "${_il_user}" "${_il_ip}" "$@"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name ix)}"
+	local _il_user="$(_hyp_resolve_vm_user ix "${_vm_name}")"
+	local _il_ip="$(_hyp_resolve_vm_ip ix "${_vm_name}")"
+	_hyp_vm_dispatch "ix" "OmniOS" "${_vm_name}" "${_il_user}" "${_il_ip}" "$@"
 }
-unalias il > "/dev/null" 2>&1 || true
-il() { illumos "$@"; }
+unalias ix > "/dev/null" 2>&1 || true
+ix() { illumos "$@"; }
 
 ### ================================
 ### WINDOWS VM
@@ -355,7 +359,7 @@ macos-vm() {
 		case "$1" in
 			-h|--help|help)
 				cat <<- 'EOF'
-				Uso: mo [subcomando] [argumentos...] (alias: macos-vm)
+				Uso: mx [subcomando] [argumentos...] (alias: macos-vm)
 
 				Orquestrador nativo de Máquina Virtual macOS (exclusivo macOS bare-metal):
 				  • Engine: Apple Virtualization.framework (IPSW oficial automático, sem --iso)
@@ -384,22 +388,22 @@ macos-vm() {
 
 	local _host_os="$(_hyp_get_os)"
 	if [ "${_host_os}" != "macos" ]; then
-		_ui_err "mo (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: '${_host_os}')."
+		_ui_err "mx (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: '${_host_os}')."
 		return 1
 	fi
 
-	_hyp_require_bare_metal "mo" || return 1
+	_hyp_require_bare_metal "mx" || return 1
 
 	local _hyp_custom_name="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
-	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name mo)}"
-	local _vm_user="$(_hyp_resolve_vm_user mo "${_vm_name}")"
-	local _vm_ip="$(_hyp_resolve_vm_ip mo "${_vm_name}")"
-	_hyp_vm_dispatch "mo" "macOS" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name mx)}"
+	local _vm_user="$(_hyp_resolve_vm_user mx "${_vm_name}")"
+	local _vm_ip="$(_hyp_resolve_vm_ip mx "${_vm_name}")"
+	_hyp_vm_dispatch "mx" "macOS" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@"
 }
-unalias mo > "/dev/null" 2>&1 || true
-mo() { macos-vm "$@"; }
+unalias mx > "/dev/null" 2>&1 || true
+mx() { macos-vm "$@"; }
 
 ### ================================
 ### VISAO GERAL DE VMS E CONTAINERS
@@ -432,7 +436,7 @@ virt() {
 
 			Despachante unificado da VM nativa do SO atual (bare-metal):
 			  • FreeBSD -> fb       • Linux   -> lx      • OpenBSD -> ob
-			  • NetBSD  -> nb       • illumos -> il      • macOS   -> mo
+			  • NetBSD  -> nb       • illumos -> ix      • macOS   -> mx
 			  • Windows -> wn
 			EOF
 			return 0

@@ -119,7 +119,7 @@ _hyp_bhyve_dispatch() {
 		--stop|--close|-c|-k|stop|down|poweroff)
 			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Desligando VM ${_label} no Bhyve (${_vm_name})..."
-			if [ "${_guest_id}" = "il" ] && [ -n "${_vm_ip}" ]; then
+			if [ "${_guest_id}" = "ix" ] && [ -n "${_vm_ip}" ]; then
 				ssh -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_vm_user}@${_vm_ip}" "pfexec poweroff" > "/dev/null" 2>&1 || true
 			fi
 			_as_root vm stop "${_vm_name}" > "/dev/null" 2>&1 || true
@@ -756,12 +756,62 @@ _hyp_vm_dispatch() {
 			shift 1
 			;;
 	esac
+	case "${1:-}" in
+		prune|clean)
+			_hyp_prune_all
+			return $?
+			;;
+		gui|vnc)
+			_hyp_vm_require_existing "${_host_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_hyp_vm_gui_open "${_host_os}" "${_guest_id}" "${_vm_name}"
+			return $?
+			;;
+		clone)
+			shift 1
+			_hyp_vm_require_existing "${_host_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_hyp_vm_clone_op "${_host_os}" "${_guest_id}" "${_vm_name}" "$@"
+			return $?
+			;;
+		resize)
+			shift 1
+			_hyp_vm_require_existing "${_host_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_hyp_vm_resize_op "${_host_os}" "${_vm_name}" "$@"
+			return $?
+			;;
+		snapshot|snap)
+			shift 1
+			_hyp_vm_require_existing "${_host_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			_hyp_vm_snapshot_op "${_host_os}" "${_vm_name}" "$@"
+			return $?
+			;;
+		push|pull|cp|forward|ports)
+			local _op="$1"; shift 1
+			_hyp_vm_require_existing "${_host_os}" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			local _tip="${_vm_ip}" _tport="22"
+			if [ "${_host_os}" = "linux" ]; then
+				_tip="$(_hyp_resolve_kvm_ip "${_vm_name}" "${_vm_ip}")"
+			elif [ "${_host_os}" = "macos" ] && [ "${_guest_id}" = "mx" ]; then
+				local _mtool="$(_hyp_find_setup_vm_tool "backend-macos-vz.sh" || true)"
+				[ -n "${_mtool}" ] && _tip="$(sh "${_mtool}" ip "${_vm_name}" 2> "/dev/null" || true)"
+			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then
+				local _qtool="$(_hyp_find_setup_vm_tool "backend-qemu.sh" || true)"
+				_tip="127.0.0.1"
+				[ -n "${_qtool}" ] && _tport="$(sh "${_qtool}" port "${_vm_name}" "${_guest_id}" 2> "/dev/null" || echo 22)"
+			fi
+			if [ "${_op}" = "forward" ] || [ "${_op}" = "ports" ]; then
+				_hyp_vm_forward_op "${_vm_user}" "${_tip}" "${_tport}" "$@"
+			else
+				_hyp_vm_copy_op "${_op}" "${_vm_user}" "${_tip}" "${_tport}" "$@"
+			fi
+			return $?
+			;;
+	esac
 	case "${_host_os}" in
 		freebsd)       _hyp_bhyve_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		illumos)       _hyp_illumos_bhyve_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		linux)         _hyp_kvm_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		macos)
-			if [ "${_guest_id}" = "mo" ]; then
+			if [ "${_guest_id}" = "mx" ]; then
 				_hyp_macos_vz_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@"
 			else
 				_hyp_qemu_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@"
