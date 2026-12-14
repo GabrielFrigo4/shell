@@ -1556,6 +1556,8 @@ function Invoke-GuestVm {
 		"fb" = @{ Name = $(if ($env:FREEBSD_VM_NAME) { $env:FREEBSD_VM_NAME } else { "FreeBSD" }); User = $(if ($env:FREEBSD_HOST_USER) { $env:FREEBSD_HOST_USER } else { "freebsd" }); Ip = $env:FREEBSD_HOST_IP }
 		"ob" = @{ Name = $(if ($env:OPENBSD_VM_NAME) { $env:OPENBSD_VM_NAME } else { "OpenBSD" }); User = $(if ($env:OPENBSD_HOST_USER) { $env:OPENBSD_HOST_USER } else { "openbsd" }); Ip = $env:OPENBSD_HOST_IP }
 		"nb" = @{ Name = $(if ($env:NETBSD_VM_NAME) { $env:NETBSD_VM_NAME } else { "NetBSD" }); User = $(if ($env:NETBSD_HOST_USER) { $env:NETBSD_HOST_USER } else { "netbsd" }); Ip = $env:NETBSD_HOST_IP }
+		"il" = @{ Name = $(if ($env:ILLUMOS_VM_NAME) { $env:ILLUMOS_VM_NAME } else { "OmniOS" }); User = $(if ($env:ILLUMOS_HOST_USER) { $env:ILLUMOS_HOST_USER } else { "omnios" }); Ip = $env:ILLUMOS_HOST_IP }
+		"wn" = @{ Name = $(if ($env:WINDOWS_VM_NAME) { $env:WINDOWS_VM_NAME } else { "Windows" }); User = $(if ($env:WINDOWS_HOST_USER) { $env:WINDOWS_HOST_USER } else { "Administrator" }); Ip = $env:WINDOWS_HOST_IP }
 	}
 	$meta = $vmMap[$GuestId]
 	if (-not $meta) { _ui_err "Guest desconhecido: $GuestId"; return }
@@ -1583,7 +1585,7 @@ function Invoke-GuestVm {
 			Write-Output "Uso: $GuestId [subcomando] [argumentos...]"
 			Write-Output "Subcomandos: create | bootstrap | destroy | start | stop | restart | status | console | ip | snapshot | ssh"
 			Write-Output "Perfis: --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest"
-			$extraOpt = if ($GuestId -eq "lx") { "--distro <debian|rocky> | " } elseif ($GuestId -eq "fb") { "--fs <ufs|zfs> | " } else { "" }
+			$extraOpt = if ($GuestId -eq "lx") { "--distro <debian|rocky> | " } elseif ($GuestId -eq "fb") { "--fs <ufs|zfs> | " } elseif ($GuestId -eq "wn") { "--iso <caminho> | " } else { "" }
 			Write-Output "Opções: $extraOpt--setup [perfil] | --with <camadas> | --vault | --share | --share-ro | --no-share"
 			return
 		}
@@ -1629,7 +1631,18 @@ function netbsd { Invoke-GuestVm "nb" @args }
 function nb { Invoke-GuestVm "nb" @args }
 function illumos { Invoke-GuestVm "il" @args }
 function il { Invoke-GuestVm "il" @args }
-function virt { Invoke-GuestVm "lx" @args }
+function windows-vm { Invoke-GuestVm "wn" @args }
+function wn { Invoke-GuestVm "wn" @args }
+function macos-vm {
+	if ($args.Count -gt 0 -and $args[0] -in @("-h", "--help", "help")) {
+		Write-Output "Uso: mo [subcomando] [argumentos...] (exclusivo macOS bare-metal via Virtualization.framework)"
+		return
+	}
+	_ui_err "mo (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: 'windows')."
+	$global:LASTEXITCODE = 1
+}
+function mo { macos-vm @args }
+function virt { Invoke-GuestVm "wn" @args }
 function restore-point {
 	param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)
 	$sub = if ($Rest -and $Rest.Count -gt 0) { $Rest[0] } else { "agent" }

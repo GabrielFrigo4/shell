@@ -646,6 +646,86 @@ _hyp_illumos_bhyve_dispatch() {
 }
 
 ### ================================
+### BACKEND MACOS VIRTUALIZATION
+### ================================
+_hyp_macos_vz_dispatch() {
+	local _guest_id="$1"
+	local _label="$2"
+	local _vm_name="$3"
+	local _vm_user="$4"
+	local _vm_ip="$5"
+	local _action="${6:-}"
+	local _tool="" _target_ip=""
+	[ "$#" -ge 6 ] && shift 6
+
+	if [ "${_action}" = "create" ] || [ "${_action}" = "init" ]; then
+		_hyp_vm_run_create_resolved "${_guest_id}" "${_vm_name}" "$@"
+		return $?
+	fi
+
+	_tool="$(_hyp_find_setup_vm_tool "backend-macos-vz.sh" || true)"
+	[ -n "${_tool}" ] || { _ui_err "Backend macOS 'common/vm/backend-macos-vz.sh' não encontrado no Setup."; return 1; }
+
+	case "${_action}" in
+		--start|-s|start|up)
+			_hyp_vm_require_or_prompt "macos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" start "${_vm_name}"
+			;;
+		--stop|--close|-c|-k|stop|down|poweroff)
+			_hyp_vm_require_existing "macos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" stop "${_vm_name}"
+			;;
+		--restart|-r|restart|reboot)
+			_hyp_vm_require_existing "macos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" restart "${_vm_name}"
+			;;
+		--list|-l|list|ps|-ps|--ps)
+			local _flt="${_guest_id}"
+			[ "${1:-}" = "-a" ] || [ "${1:-}" = "--all" ] && _flt="all"
+			_hyp_list_vms_table "macos" "${_flt}"
+			;;
+		--status|status|info) sh "${_tool}" status "${_vm_name}" ;;
+		--console|console)
+			_hyp_vm_require_existing "macos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" console "${_vm_name}"
+			;;
+		destroy|rm|delete)
+			case "${1:-}" in ""|-*) ;; *) _vm_name="$1"; shift 1 ;; esac
+			sh "${_tool}" destroy "${_vm_name}" "$@"
+			;;
+		ip) sh "${_tool}" ip "${_vm_name}" ;;
+		bootstrap)
+			_hyp_vm_require_or_prompt "macos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" ensure "${_vm_name}" || return 1
+			_target_ip="$(sh "${_tool}" ip "${_vm_name}" 2> "/dev/null" || true)"
+			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido."; return 1; }
+			_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_target_ip}" "$@"
+			;;
+		ssh)
+			_hyp_vm_require_or_prompt "macos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" ensure "${_vm_name}" || return 1
+			_target_ip="$(sh "${_tool}" ip "${_vm_name}" 2> "/dev/null" || true)"
+			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido."; return 1; }
+			_hyp_ssh_connect "${_vm_user}" "${_target_ip}" "$@"
+			;;
+		"")
+			_hyp_vm_require_or_prompt "macos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" ensure "${_vm_name}" || return 1
+			_target_ip="$(sh "${_tool}" ip "${_vm_name}" 2> "/dev/null" || true)"
+			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido."; return 1; }
+			_hyp_ssh_connect "${_vm_user}" "${_target_ip}"
+			;;
+		*)
+			_hyp_vm_require_or_prompt "macos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
+			sh "${_tool}" ensure "${_vm_name}" || return 1
+			_target_ip="$(sh "${_tool}" ip "${_vm_name}" 2> "/dev/null" || true)"
+			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido."; return 1; }
+			_hyp_ssh_connect "${_vm_user}" "${_target_ip}" "${_action}" "$@"
+			;;
+	esac
+}
+
+### ================================
 ### ROTEADOR UNIFICADO DE VMS
 ### ================================
 _hyp_vm_dispatch() {
@@ -663,7 +743,14 @@ _hyp_vm_dispatch() {
 		freebsd)       _hyp_bhyve_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		illumos)       _hyp_illumos_bhyve_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		linux)         _hyp_kvm_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
-		macos|netbsd)  _hyp_qemu_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
+		macos)
+			if [ "${_guest_id}" = "mo" ]; then
+				_hyp_macos_vz_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@"
+			else
+				_hyp_qemu_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@"
+			fi
+			;;
+		netbsd)        _hyp_qemu_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		openbsd)       _hyp_vmm_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		windows)       _hyp_hyperv_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		*)

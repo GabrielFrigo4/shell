@@ -2923,7 +2923,36 @@ alias sw-wifi = net-switch wifi;
 alias use-auto = net-switch auto;
 alias sw-auto = net-switch auto;
 
+def --wrapped _unix_vm_dispatch [entry: string, ...args: string] {
+	let home_dir = ($nu.home-dir? | default ($env.HOME? | default ""))
+	let candidates = [
+		($env.SHELL_REPO_DIR? | default ""),
+		"/usr/local/share/shell",
+		([$home_dir, ".local", "share", "shell"] | path join),
+		([$home_dir, "Workspace", "Environment", "Shell"] | path join)
+	]
+	let repo = ($candidates | where { |d| ($d | is-not-empty) and ([$d, "library", "hypervisor.sh"] | path join | path exists) } | first | default "")
+	if ($repo | is-empty) {
+		_ui_err "Repositório Shell não encontrado para executar hypervisor."
+		return
+	}
+	^sh -c '
+		_repo="$1"; _fn="$2"; shift 2
+		export SHELL_REPO_DIR="${_repo}"
+		[ -f "${_repo}/core/detect.sh" ] && . "${_repo}/core/detect.sh" 2> "/dev/null" || true
+		[ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
+		[ -f "${_repo}/core/elevate.sh" ] && . "${_repo}/core/elevate.sh" 2> "/dev/null" || true
+		[ -f "${_repo}/target/freebsd/bhyve.sh" ] && [ "$(uname -s 2> "/dev/null")" = "FreeBSD" ] && . "${_repo}/target/freebsd/bhyve.sh" 2> "/dev/null" || true
+		. "${_repo}/library/hypervisor.sh"
+		"${_fn}" "$@"
+	' _ $repo $entry ...$args
+}
+
 def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
+	if $guest == "mo" {
+		_ui_err "mo (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: 'windows')."
+		return
+	}
 	let pw = (_win_pwsh)
 	let vm_name = (match $guest {
 		"lx" => ($env.LINUX_VM_NAME? | default "debian"),
@@ -2931,6 +2960,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 		"ob" => ($env.OPENBSD_VM_NAME? | default "OpenBSD"),
 		"nb" => ($env.NETBSD_VM_NAME? | default "NetBSD"),
 		"il" => ($env.ILLUMOS_VM_NAME? | default "OmniOS"),
+		"wn" => ($env.WINDOWS_VM_NAME? | default "Windows"),
 		_    => $guest
 	})
 	let vm_user = (match $guest {
@@ -2939,10 +2969,40 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 		"ob" => ($env.OPENBSD_HOST_USER? | default "openbsd"),
 		"nb" => ($env.NETBSD_HOST_USER? | default "netbsd"),
 		"il" => ($env.ILLUMOS_HOST_USER? | default "omnios"),
+		"wn" => ($env.WINDOWS_HOST_USER? | default "Administrator"),
 		_    => "root"
 	})
 	let action = (if ($args | is-empty) { "" } else { ($args | first) })
 	let rest = (if ($args | length) > 1 { ($args | skip 1) } else { [] })
+	if $action in ["create", "init", "bootstrap"] {
+		let sh_candidates = [
+			(if (which sh | is-not-empty) { (which sh | get 0.path) } else { "" }),
+			([$env.MSYS2_ROOT? | default "C:\\msys64", "usr", "bin", "sh.exe"] | path join)
+		]
+		let sh_exe = ($sh_candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | first | default "")
+		if ($sh_exe | is-empty) {
+			_ui_err $"MSYS2/POSIX sh necessário para ($action)."
+			return
+		}
+		let home_dir = ($nu.home-dir? | default ($env.HOME? | default ($env.USERPROFILE? | default "")))
+		let setup_candidates = [
+			($env.SETUP_DIR? | default ""),
+			([$home_dir, ".local", "share", "setup"] | path join),
+			([$home_dir, "Workspace", "Environment", "Setup"] | path join)
+		]
+		let setup_dir = ($setup_candidates | where { |d| ($d | is-not-empty) and ([$d, "common", "vm", "vm-create.sh"] | path join | path exists) } | first | default "")
+		if ($setup_dir | is-empty) {
+			_ui_err "Setup (common/vm/vm-create.sh) não encontrado."
+			return
+		}
+		if $action == "bootstrap" {
+			let ip_val = (^$pw -NoProfile -ExecutionPolicy Bypass -File ([$setup_dir, "common", "vm", "backend-hyperv.ps1"] | path join) "ip" $vm_name | str trim)
+			^$sh_exe ([$setup_dir, "common", "vm", "bootstrap.sh"] | path join) $guest $vm_user $ip_val ...$rest
+		} else {
+			^$sh_exe ([$setup_dir, "common", "vm", "vm-create.sh"] | path join) $guest --name $vm_name ...$rest
+		}
+		return
+	}
 	let setup_candidates = [
 		($env.SETUP_DIR? | default ""),
 		([$env.USERPROFILE? | default "", ".local", "share", "setup"] | path join),
@@ -2986,17 +3046,51 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 	}
 }
 
-def --wrapped linux [...args: string] { _win_vm_dispatch "lx" ...$args }
-def --wrapped lx [...args: string] { _win_vm_dispatch "lx" ...$args }
-def --wrapped virt [...args: string] { _win_vm_dispatch "lx" ...$args }
-def --wrapped freebsd [...args: string] { _win_vm_dispatch "fb" ...$args }
-def --wrapped fb [...args: string] { _win_vm_dispatch "fb" ...$args }
-def --wrapped openbsd [...args: string] { _win_vm_dispatch "ob" ...$args }
-def --wrapped ob [...args: string] { _win_vm_dispatch "ob" ...$args }
-def --wrapped netbsd [...args: string] { _win_vm_dispatch "nb" ...$args }
-def --wrapped nb [...args: string] { _win_vm_dispatch "nb" ...$args }
-def --wrapped illumos [...args: string] { _win_vm_dispatch "il" ...$args }
-def --wrapped il [...args: string] { _win_vm_dispatch "il" ...$args }
+def --wrapped _vm_dispatch [guest: string, ...args: string] {
+	if $nu.os-info.name == "windows" {
+		_win_vm_dispatch $guest ...$args
+	} else {
+		_unix_vm_dispatch $guest ...$args
+	}
+}
+
+def _native_virt_guest [] {
+	match $nu.os-info.name {
+		"windows" => "wn",
+		"macos"   => "mo",
+		"freebsd" => "fb",
+		"openbsd" => "ob",
+		"netbsd"  => "nb",
+		"linux"   => "lx",
+		"illumos" | "solaris" => "il",
+		_         => "lx"
+	}
+}
+
+def --wrapped linux [...args: string] { _vm_dispatch "lx" ...$args }
+def --wrapped lx [...args: string] { _vm_dispatch "lx" ...$args }
+def --wrapped virt [...args: string] { _vm_dispatch (_native_virt_guest) ...$args }
+def --wrapped freebsd [...args: string] { _vm_dispatch "fb" ...$args }
+def --wrapped fb [...args: string] { _vm_dispatch "fb" ...$args }
+def --wrapped openbsd [...args: string] { _vm_dispatch "ob" ...$args }
+def --wrapped ob [...args: string] { _vm_dispatch "ob" ...$args }
+def --wrapped netbsd [...args: string] { _vm_dispatch "nb" ...$args }
+def --wrapped nb [...args: string] { _vm_dispatch "nb" ...$args }
+def --wrapped illumos [...args: string] { _vm_dispatch "il" ...$args }
+def --wrapped il [...args: string] { _vm_dispatch "il" ...$args }
+def --wrapped windows-vm [...args: string] { _vm_dispatch "wn" ...$args }
+def --wrapped wn [...args: string] { _vm_dispatch "wn" ...$args }
+def --wrapped macos-vm [...args: string] { _vm_dispatch "mo" ...$args }
+def --wrapped mo [...args: string] { _vm_dispatch "mo" ...$args }
+def --wrapped freebsd-container [...args: string] { _unix_vm_dispatch "freebsd-container" ...$args }
+def --wrapped fbc [...args: string] { _unix_vm_dispatch "fbc" ...$args }
+def --wrapped linux-container [...args: string] { _unix_vm_dispatch "linux-container" ...$args }
+def --wrapped lxc [...args: string] { _unix_vm_dispatch "lxc" ...$args }
+def --wrapped illumos-container [...args: string] { _unix_vm_dispatch "ilc" ...$args }
+def --wrapped ilc [...args: string] { _unix_vm_dispatch "ilc" ...$args }
+def --wrapped container [...args: string] { _unix_vm_dispatch "container" ...$args }
+def --wrapped cntr [...args: string] { _unix_vm_dispatch "cntr" ...$args }
+def --wrapped vms [...args: string] { _unix_vm_dispatch "vms" ...$args }
 
 
 def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "ssh", "snapshot", "--pwd", "-C", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--distro", "--setup", "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--version", "--fs", "--name", "-n", "--force", "--help"] }

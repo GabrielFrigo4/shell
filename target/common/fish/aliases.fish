@@ -2146,6 +2146,11 @@ function cntr -d "Despachante unificado de containers (Incus/Bastille)"; _hyperv
 function virt -d "Despachante unificado de VM nativa do SO do host"; _hypervisor_posix_dispatch virt $argv; end
 function il -d "Orquestrador da VM illumos/OmniOS (bare-metal)"; _hypervisor_posix_dispatch il $argv; end
 function illumos -d "Orquestrador da VM illumos/OmniOS (bare-metal)"; _hypervisor_posix_dispatch il $argv; end
+function windows-vm -d "Orquestrador da VM Windows (bare-metal)"; _hypervisor_posix_dispatch windows-vm $argv; end
+function wn -d "Orquestrador da VM Windows (bare-metal)"; _hypervisor_posix_dispatch wn $argv; end
+function macos-vm -d "Orquestrador da VM macOS (exclusivo macOS bare-metal)"; _hypervisor_posix_dispatch macos-vm $argv; end
+function mo -d "Orquestrador da VM macOS (exclusivo macOS bare-metal)"; _hypervisor_posix_dispatch mo $argv; end
+function vms -d "Visão geral de VMs e containers"; _hypervisor_posix_dispatch vms $argv; end
 function ilc -d "Orquestrador de Zones illumos/OmniOS"; _hypervisor_posix_dispatch ilc $argv; end
 function restore-point -d "Pontos de restauração multi-SO/FS (1-para-1)"; _hypervisor_posix_dispatch restore-point $argv; end
 function rp -d "Atalho para restore-point"; _hypervisor_posix_dispatch restore-point $argv; end
