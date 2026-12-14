@@ -18,7 +18,9 @@
 				["--all", "Limpa todos os slots env-auto-* inativos (com clean)"],
 				["-a", "Atalho para --all"],
 				["--help", "Exibe ajuda do comando"],
-				["-h", "Atalho para --help"]
+				["-h", "Atalho para --help"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"vm_manager": {
@@ -121,7 +123,9 @@
 				["--all", "Inclui todos os tipos de VM (com ps/list)"],
 				["--help", "Exibe ajuda do comando"],
 				["-h", "Atalho para --help"],
-				["--distro", "Distro Linux da VM (debian|rocky)"]
+				["--distro", "Distro Linux da VM (debian|rocky)"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			],
 			"flag_values": {
 				"--distro": [
@@ -148,7 +152,9 @@
 			],
 			"flags": [
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"container_manager": {
@@ -211,7 +217,9 @@
 				["--force", "Força remoção sem confirmação (com destroy)"],
 				["--help", "Exibe ajuda"],
 				["-h", "Exibe ajuda"],
-				["--distro", "Distro Linux do container (devuan|alpine)"]
+				["--distro", "Distro Linux do container (devuan|alpine)"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			],
 			"flag_values": {
 				"--distro": [
@@ -265,7 +273,7 @@
 				["--fit", "Recorta automaticamente excedentes para caber no orçamento"],
 				["-x", "Padrão extra para excluir"],
 				["--exclude", "Padrão extra para excluir"],
-				["-i", "Padrão extra para incluir"],
+				["-I", "Padrão extra para incluir"],
 				["--include", "Padrão extra para incluir"],
 				["--only", "Restringe a seleção a um subcaminho relativo (pode repetir)"],
 				["-a", "Inclui arquivos ignorados (sem .git)"],
@@ -275,7 +283,9 @@
 				["-q", "Modo silencioso"],
 				["--quiet", "Modo silencioso"],
 				["-h", "Exibe ajuda"],
-				["--help", "Exibe ajuda"]
+				["--help", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"userland": {
@@ -288,7 +298,9 @@
 			],
 			"flags": [
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"runtime": {
@@ -304,7 +316,9 @@
 			],
 			"flags": [
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"runtime_exec": {
@@ -314,7 +328,9 @@
 				["-m", "Força modo (native, compat, container, vm, kvm, vz, wsl)"],
 				["--mode", "Força modo de execução"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"setup_ecosystem": {
@@ -336,7 +352,9 @@
 			"flags": [
 				["--dry-run", "Simula execução sem alterar sistema"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"vault_ecosystem": {
@@ -369,7 +387,9 @@
 				["--force", "Força operação sem validação extra"],
 				["-f", "Atalho para --force"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"profile_ecosystem": {
@@ -392,7 +412,9 @@
 			"flags": [
 				["--dry-run", "Simula sincronização"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"system_updates": {
@@ -495,7 +517,9 @@
 				["--yes", "Confirma automaticamente"],
 				["-y", "Confirma automaticamente"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"agy_export": {
@@ -511,7 +535,9 @@
 				["--include-empty", "Mostra sessões vazias em --list"],
 				["--output", "Define arquivo de saída"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"agy_cli": {
@@ -542,7 +568,9 @@
 				["-c", "Retoma última conversa"],
 				["--dangerously-skip-permissions", "Auto-aprova ferramentas"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"firewall_and_net": {
@@ -561,7 +589,9 @@
 			"subcommands": ["wifi", "eth", "status", "auto"],
 			"flags": [
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"display_and_editors": {
@@ -616,7 +646,9 @@
 				["-m", "Tema MATE"],
 				["-c", "Tema Cinnamon"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
 		},
 		"vcs_helpers": {
@@ -654,8 +686,261 @@
 				["--dry-run", "Modo dry-run"],
 				["--all", "Aplica em todos os repositórios"],
 				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"]
+				["-h", "Exibe ajuda"],
+				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
+				["-i", "Atalho para --info"]
 			]
+		}
+	},
+	"info_meta": {
+		"groups": {
+			"restore_point": {
+				"title": "ZFS Boot Environment Restore Point",
+				"category": "System / ZFS",
+				"summary": "Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)"
+			},
+			"vm_manager": {
+				"title": "Virtual Machine Manager",
+				"category": "Hypervisor / VM",
+				"summary": "Orquestrador multiplataforma de máquinas virtuais bare-metal"
+			},
+			"vms_overview": {
+				"title": "Unified VM & Container Overview",
+				"category": "Hypervisor / Overview",
+				"summary": "Lista em tabela unificada todas as VMs e containers do host"
+			},
+			"container_manager": {
+				"title": "Container Manager",
+				"category": "Container",
+				"summary": "Orquestrador nativo de containers e Jails/Zones"
+			},
+			"archive_maker": {
+				"title": "Universal Archive Maker & Extractor",
+				"category": "Files / Archive",
+				"summary": "Empacotador e extrator inteligente respeitando .gitignore"
+			},
+			"userland": {
+				"title": "Universal Shell Userland Selector",
+				"category": "Shell / Runtime",
+				"summary": "Alterna perfil de ferramentas (default/minimal/full)"
+			},
+			"runtime": {
+				"title": "Universal Shell Runtime Selector",
+				"category": "Shell / Runtime",
+				"summary": "Alterna engine de runtime do Universal Shell"
+			},
+			"runtime_exec": {
+				"title": "Universal Shell Runtime Executor",
+				"category": "Shell / Runtime",
+				"summary": "Executa comandos isolados sob um runtime específico"
+			},
+			"setup_ecosystem": {
+				"title": "Universal Setup Ecosystem",
+				"category": "Ecosystem / Setup",
+				"summary": "Provisionamento declarativo multi-SO e atualizações do Setup"
+			},
+			"vault_ecosystem": {
+				"title": "Universal Vault Secrets Manager",
+				"category": "Ecosystem / Security",
+				"summary": "Cofre criptográfico (git-crypt + SSH) e sincronização"
+			},
+			"profile_ecosystem": {
+				"title": "Universal Profile Dotfiles Manager",
+				"category": "Ecosystem / Profile",
+				"summary": "Sincronização declarativa de dotfiles, editores e agentes"
+			},
+			"system_updates": {
+				"title": "Universal Lifecycle & Package Updater",
+				"category": "Lifecycle / Updates",
+				"summary": "Atualização atômica do sistema, ferramentas, pacotes e ambiente"
+			},
+			"agy_export": {
+				"title": "Antigravity Workspace Exporter",
+				"category": "AI / AGY",
+				"summary": "Exporta sessões e artefatos do Antigravity CLI"
+			},
+			"agy_cli": {
+				"title": "Antigravity CLI Dispatcher",
+				"category": "AI / AGY",
+				"summary": "Orquestrador do Antigravity CLI em host, VM ou container"
+			},
+			"firewall_and_net": {
+				"title": "Network & Firewall Controller",
+				"category": "System / Network",
+				"summary": "Gestão unificada de interfaces, DNS, VPN e firewall (pf/nft)"
+			},
+			"display_and_editors": {
+				"title": "Desktop, Display & Editor Helpers",
+				"category": "Desktop / Editors",
+				"summary": "Controle de sessão gráfica, monitores, clipboard e editores"
+			},
+			"vcs_helpers": {
+				"title": "Universal VCS Helpers (Git / Got)",
+				"category": "VCS / Git & Got",
+				"summary": "Atalhos portáteis entre Git e Game of Trees (Got)"
+			}
+		},
+		"commands": {
+			"lx": {
+				"title": "Linux (Debian | Rocky Linux)",
+				"category": "Hypervisor / VM",
+				"summary": "VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)"
+			},
+			"linux": {
+				"title": "Linux (Debian | Rocky Linux)",
+				"category": "Hypervisor / VM",
+				"summary": "VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)"
+			},
+			"fb": {
+				"title": "FreeBSD",
+				"category": "Hypervisor / VM",
+				"summary": "VM FreeBSD (Bhyve/KVM/Hyper-V/QEMU/vmm)"
+			},
+			"freebsd": {
+				"title": "FreeBSD",
+				"category": "Hypervisor / VM",
+				"summary": "VM FreeBSD (Bhyve/KVM/Hyper-V/QEMU/vmm)"
+			},
+			"ob": {
+				"title": "OpenBSD",
+				"category": "Hypervisor / VM",
+				"summary": "VM OpenBSD via PXE/HTTP autoinstall (serial --cli)"
+			},
+			"openbsd": {
+				"title": "OpenBSD",
+				"category": "Hypervisor / VM",
+				"summary": "VM OpenBSD via PXE/HTTP autoinstall (serial --cli)"
+			},
+			"nb": {
+				"title": "NetBSD",
+				"category": "Hypervisor / VM",
+				"summary": "VM NetBSD via console serial / QEMU"
+			},
+			"netbsd": {
+				"title": "NetBSD",
+				"category": "Hypervisor / VM",
+				"summary": "VM NetBSD via console serial / QEMU"
+			},
+			"ix": {
+				"title": "illumos UNIX (OmniOS)",
+				"category": "Hypervisor / VM",
+				"summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/Hyper-V/QEMU)"
+			},
+			"illumos": {
+				"title": "illumos UNIX (OmniOS)",
+				"category": "Hypervisor / VM",
+				"summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/Hyper-V/QEMU)"
+			},
+			"wn": {
+				"title": "Windows",
+				"category": "Hypervisor / VM",
+				"summary": "VM Windows unattended (PowerShell 7 + MSYS2 + Environment)"
+			},
+			"windows-vm": {
+				"title": "Windows",
+				"category": "Hypervisor / VM",
+				"summary": "VM Windows unattended (PowerShell 7 + MSYS2 + Environment)"
+			},
+			"mx": {
+				"title": "macOS XNU",
+				"category": "Hypervisor / VM",
+				"summary": "VM macOS XNU via Apple Virtualization.framework (lume/tart)"
+			},
+			"macos-vm": {
+				"title": "macOS XNU",
+				"category": "Hypervisor / VM",
+				"summary": "VM macOS XNU via Apple Virtualization.framework (lume/tart)"
+			},
+			"ad": {
+				"title": "Android (Waydroid | Emulator | x86)",
+				"category": "Hypervisor / VM",
+				"summary": "Runtime Android multi-engine (Waydroid / AVD Emulator / Android-x86)"
+			},
+			"android": {
+				"title": "Android (Waydroid | Emulator | x86)",
+				"category": "Hypervisor / VM",
+				"summary": "Runtime Android multi-engine (Waydroid / AVD Emulator / Android-x86)"
+			},
+			"virt": {
+				"title": "Native Host Virtual Machine",
+				"category": "Hypervisor / VM",
+				"summary": "Despachante automático para a VM nativa do SO hospedeiro"
+			},
+			"fbc": {
+				"title": "FreeBSD Jails (BastilleBSD)",
+				"category": "Container",
+				"summary": "Containers FreeBSD nativos via BastilleBSD"
+			},
+			"freebsd-container": {
+				"title": "FreeBSD Jails (BastilleBSD)",
+				"category": "Container",
+				"summary": "Containers FreeBSD nativos via BastilleBSD"
+			},
+			"lxc": {
+				"title": "Linux Containers (Incus | Linuxulator | LX Zone)",
+				"category": "Container",
+				"summary": "Containers Linux cross-OS (Devuan/Alpine OpenRC ou Incus)"
+			},
+			"linux-container": {
+				"title": "Linux Containers (Incus | Linuxulator | LX Zone)",
+				"category": "Container",
+				"summary": "Containers Linux cross-OS (Devuan/Alpine OpenRC ou Incus)"
+			},
+			"ixc": {
+				"title": "illumos UNIX Zones (OmniOS)",
+				"category": "Container",
+				"summary": "Zones nativas sparse/lipkg no OmniOS/illumos UNIX"
+			},
+			"illumos-container": {
+				"title": "illumos UNIX Zones (OmniOS)",
+				"category": "Container",
+				"summary": "Zones nativas sparse/lipkg no OmniOS/illumos UNIX"
+			},
+			"upall": {
+				"title": "Update All (Environment + System + Tools + Packages)",
+				"category": "Lifecycle / Updates",
+				"summary": "Orquestrador raiz de atualização completa + limpeza"
+			},
+			"update-all": {
+				"title": "Update All (Environment + System + Tools + Packages)",
+				"category": "Lifecycle / Updates",
+				"summary": "Orquestrador raiz de atualização completa + limpeza"
+			},
+			"upsys": {
+				"title": "Update System Packages & OS",
+				"category": "Lifecycle / Updates",
+				"summary": "Atualiza pacotes nativos e kernel/base do SO"
+			},
+			"uptls": {
+				"title": "Update Developer & CLI Tools",
+				"category": "Lifecycle / Updates",
+				"summary": "Atualiza npm, uv, pipx, rustup, cargo, gem, deno, composer, agy, wsl"
+			},
+			"uppm": {
+				"title": "Update Extra Package Managers",
+				"category": "Lifecycle / Updates",
+				"summary": "Atualiza gerenciadores extras (brew, flatpak, snap, appimage)"
+			},
+			"upenv": {
+				"title": "Update Universal Environment",
+				"category": "Lifecycle / Updates",
+				"summary": "Sincroniza Setup, Shell, Profile, Vault e Editores"
+			},
+			"mkar": {
+				"title": "Universal Archive Maker",
+				"category": "Files / Archive",
+				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
+			},
+			"make-archive": {
+				"title": "Universal Archive Maker",
+				"category": "Files / Archive",
+				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
+			},
+			"rp": {
+				"title": "ZFS Boot Environment Restore Point",
+				"category": "System / ZFS",
+				"summary": "Ponto de restauração atômico ZFS via bectl/beadm"
+			}
 		}
 	}
 }

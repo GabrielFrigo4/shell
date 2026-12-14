@@ -154,7 +154,7 @@ test:
 				ln -s app.sh "$${_git_proj}/link.sh"; \
 				_dry="$$(make-archive -f zip -n -q "$${_git_proj}")"; \
 				printf "%s\n" "$${_dry}" | grep -q "git_proj/app.sh"; \
-				make-archive -f zip -q -i "secret.env" -x "docs/skip.txt" -o "$${_tmp}/git_out.zip" "$${_git_proj}"; \
+				make-archive -f zip -q -I "secret.env" -x "docs/skip.txt" -o "$${_tmp}/git_out.zip" "$${_git_proj}"; \
 				_out_git="$${_tmp}/out_git"; \
 				extract-archive -q -C "$${_out_git}" "$${_tmp}/git_out.zip"; \
 				[ -f "$${_out_git}/git_proj/app.sh" ]; \

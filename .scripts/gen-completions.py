@@ -486,6 +486,91 @@ def gen_emacs_aweshell(spec):
     return "\n".join(lines)
 
 
+def _resolve_info_entries(spec):
+    meta = spec.get("info_meta", {})
+    g_meta = meta.get("groups", {})
+    c_meta = meta.get("commands", {})
+    entries = {}
+    for gname, gdata in spec["groups"].items():
+        ginfo = g_meta.get(gname, {"title": gname, "category": "Shell", "summary": ""})
+        cmds = gdata.get("commands", [])
+        aliases_str = ", ".join(cmds)
+        for cmd in cmds:
+            info = c_meta.get(cmd, ginfo)
+            entries[cmd] = (
+                info.get("title", ginfo.get("title", cmd)),
+                info.get("category", ginfo.get("category", "Shell")),
+                info.get("summary", ginfo.get("summary", "")),
+                aliases_str,
+            )
+    return entries
+
+
+def gen_cmd_info_posix(spec):
+    entries = _resolve_info_entries(spec)
+    lines = [
+        "# ----------------------------------------------------------------",
+        "# Core: Standardized Command Identity Card (--info / -i)",
+        "# ----------------------------------------------------------------",
+        "",
+        "### ================================",
+        "### CARTAO DE IDENTIDADE",
+        "### ================================",
+        "_shell_cmd_info() {",
+        '\tlocal _cmd="${1:-}" _title="" _cat="" _sum="" _als=""',
+        '\tcase "${_cmd}" in',
+    ]
+    for cmd, (title, cat, summary, aliases_str) in entries.items():
+        t_e = _esc_single(title)
+        c_e = _esc_single(cat)
+        s_e = _esc_single(summary)
+        a_e = _esc_single(aliases_str)
+        lines.append(f"\t\t'{_esc_single(cmd)}') _title='{t_e}'; _cat='{c_e}'; _sum='{s_e}'; _als='{a_e}' ;;")
+    lines.extend([
+        "\t\t*) _title=\"${_cmd}\"; _cat='Universal Shell'; _sum='Comando do ecossistema Universal Shell'; _als=\"${_cmd}\" ;;",
+        "\tesac",
+        '\tprintf "%s (%s)\\n" "${_title}" "${_cmd}"',
+        '\tprintf "  Categoria : %s\\n" "${_cat}"',
+        '\tprintf "  Aliases   : %s\\n" "${_als}"',
+        '\t[ -n "${_sum}" ] && printf "  Resumo    : %s\\n" "${_sum}"',
+        "\treturn 0",
+        "}",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def gen_cmd_info_pwsh(spec):
+    entries = _resolve_info_entries(spec)
+    lines = [
+        "# ----------------------------------------------------------------",
+        "# Library: Standardized Command Identity Card (--info / -i)",
+        "# ----------------------------------------------------------------",
+        "",
+        "function Show-ShellCmdInfo {",
+        '\tparam([string]$Cmd = "")',
+        "\tswitch ($Cmd) {",
+    ]
+    for cmd, (title, cat, summary, aliases_str) in entries.items():
+        t_e = title.replace("'", "''")
+        c_e = cat.replace("'", "''")
+        s_e = summary.replace("'", "''")
+        a_e = aliases_str.replace("'", "''")
+        c_k = cmd.replace("'", "''")
+        lines.append(f"\t\t'{c_k}' {{ $title = '{t_e}'; $cat = '{c_e}'; $sum = '{s_e}'; $als = '{a_e}' }}")
+    lines.extend([
+        "\t\tdefault { $title = $Cmd; $cat = 'Universal Shell'; $sum = 'Comando do ecossistema Universal Shell'; $als = $Cmd }",
+        "\t}",
+        '\tWrite-Output "$title ($Cmd)"',
+        '\tWrite-Output "  Categoria : $cat"',
+        '\tWrite-Output "  Aliases   : $als"',
+        '\tif ($sum) { Write-Output "  Resumo    : $sum" }',
+        "}",
+        "",
+    ])
+    return "\n".join(lines)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Generate or verify Universal Shell completions.")
     ap.add_argument("--check", action="store_true", help="Verify generated files are up to date")
@@ -501,6 +586,8 @@ def main():
         SHELL_ROOT / "completions" / "nu" / "universal-shell.nu": gen_nushell(spec),
         SHELL_ROOT / "completions" / "cmd" / "universal-shell.lua": gen_clink_lua(spec),
         SHELL_ROOT / "completions" / "emacs" / "aweshell-completions.el": emacs_content,
+        SHELL_ROOT / "core" / "cmd-info.sh": gen_cmd_info_posix(spec),
+        SHELL_ROOT / "target" / "windows" / "powershell" / "lib" / "cmd-info.ps1": gen_cmd_info_pwsh(spec),
     }
     if EMACS_AWESHELL_DIR.is_dir():
         targets[EMACS_AWESHELL_DIR / "aweshell-completions.el"] = emacs_content

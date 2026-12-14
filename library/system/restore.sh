@@ -363,6 +363,10 @@ restore-point() {
 			EOF
 			return 0
 			;;
+		-i|--info)
+			_shell_cmd_info "rp"
+			return 0
+			;;
 		backend)
 			_backend="$(_rp_detect_backend || true)"
 			echo "${_backend:-none}"

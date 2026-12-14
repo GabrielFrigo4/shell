@@ -12,6 +12,7 @@ clean-system() {
 				_ui_info "Simulação: pacotes órfãos e caches de sistema seriam limpos."
 				return 0
 				;;
+			--info|-i) _shell_cmd_info "cleansys"; return 0 ;;
 			--help|-h)
 				cat <<- 'EOF'
 				Uso: clean-system [opções] (alias: cleansys, sysclean, syscls, clear-system, clearsys)
@@ -205,6 +206,7 @@ update-packages() {
 	local _arg="" _mode="update" _count=0 _fails=0
 	for _arg in "$@"; do
 		case "${_arg}" in
+			--info|-i) _shell_cmd_info "uppm"; return 0 ;;
 			--help|-h)
 				cat <<- 'EOF'
 				Uso: update-packages [opções] (alias: uppm)
@@ -296,6 +298,7 @@ update-environment() {
 	local _arg="" _count=0 _fails=0
 	for _arg in "$@"; do
 		case "${_arg}" in
+			--info|-i) _shell_cmd_info "upenv"; return 0 ;;
 			--help|-h)
 				cat <<- 'EOF'
 				Uso: update-environment [opções] (alias: upenv)
@@ -358,6 +361,7 @@ update-all() {
 	local _arg="" _is_query=0 _ZFS_CP_DONE_SYSTEM=0
 	for _arg in "$@"; do
 		case "${_arg}" in
+			--info|-i) _shell_cmd_info "upall"; return 0 ;;
 			--help|-h)
 				cat <<- 'EOF'
 				Uso: update-all [opções] (alias: upall, u)

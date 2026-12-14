@@ -113,6 +113,7 @@ linux() {
 				_hyp_print_vm_help "lx" "linux" "Linux (Debian | Rocky Linux)"
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "lx"; return 0 ;;
 		esac
 	fi
 
@@ -174,6 +175,7 @@ freebsd() {
 				_hyp_print_vm_help "fb" "freebsd" "FreeBSD"
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "fb"; return 0 ;;
 		esac
 	fi
 
@@ -200,6 +202,7 @@ openbsd() {
 				_hyp_print_vm_help "ob" "openbsd" "OpenBSD"
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "ob"; return 0 ;;
 		esac
 	fi
 
@@ -226,6 +229,7 @@ netbsd() {
 				_hyp_print_vm_help "nb" "netbsd" "NetBSD"
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "nb"; return 0 ;;
 		esac
 	fi
 
@@ -249,9 +253,10 @@ illumos() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			-h|--help|help)
-				_hyp_print_vm_help "ix" "illumos" "OmniOS (illumos)"
+				_hyp_print_vm_help "ix" "illumos" "illumos UNIX (OmniOS)"
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "ix"; return 0 ;;
 		esac
 	fi
 
@@ -278,6 +283,7 @@ windows-vm() {
 				_hyp_print_vm_help "wn" "windows-vm" "Windows"
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "wn"; return 0 ;;
 		esac
 	fi
 
@@ -318,6 +324,7 @@ android() {
 				EOF
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "ad"; return 0 ;;
 		esac
 	fi
 
@@ -361,7 +368,7 @@ macos-vm() {
 				cat <<- 'EOF'
 				Uso: mx [subcomando] [argumentos...] (alias: macos-vm)
 
-				Orquestrador nativo de Máquina Virtual macOS (exclusivo macOS bare-metal):
+				Orquestrador nativo de Máquina Virtual macOS XNU (exclusivo macOS bare-metal):
 				  • Engine: Apple Virtualization.framework (IPSW oficial automático, sem --iso)
 
 				Subcomandos:
@@ -383,6 +390,7 @@ macos-vm() {
 				EOF
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "mx"; return 0 ;;
 		esac
 	fi
 
@@ -419,6 +427,7 @@ vms() {
 			EOF
 			return 0
 			;;
+		-i|--info) _shell_cmd_info "vms"; return 0 ;;
 	esac
 	_hyp_require_not_container "vms" || return 1
 	_hyp_list_all_table
@@ -441,6 +450,7 @@ virt() {
 			EOF
 			return 0
 			;;
+		-i|--info) _shell_cmd_info "virt"; return 0 ;;
 	esac
 	local _host_os="$(_hyp_get_os)"
 	case "${_host_os}" in

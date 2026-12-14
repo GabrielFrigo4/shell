@@ -30,11 +30,12 @@ _mkar_print_help() {
 		                         aborta com diagnóstico Pareto/percentual dos culpados
 		  --fit                  Com -B, prioriza código/docs e corta excedentes até caber
 		  -x, --exclude <glob>   Exclusão extra pontual (pode repetir)
-		  -i, --include <glob>   Inclusão extra pontual mesmo se ignorado (pode repetir)
+		  -I, --include <glob>   Inclusão extra pontual mesmo se ignorado (pode repetir)
 		  --only <subcaminho>    Restringe a seleção a um subcaminho relativo (pode repetir)
 		  -a, --all              Ignora filtros e inclui tudo exceto .git e auto-inclusão
 		  -n, --dry-run          Lista arquivos selecionados sem gerar pacote
 		  -q, --quiet            Reduz saída informativa no sucesso
+		  -i, --info             Exibe cartão de identidade do comando
 		  -h, --help             Exibe esta ajuda
 	EOF
 }
@@ -1050,6 +1051,11 @@ make-archive() {
 					_mkar_print_help
 					exit 0
 					;;
+				-i|--info)
+					command -v _shell_cmd_info > "/dev/null" 2>&1 || { [ -f "${_SHELL_ROOT:-${SHELL_REPO_DIR:-.}}/core/cmd-info.sh" ] && . "${_SHELL_ROOT:-${SHELL_REPO_DIR:-.}}/core/cmd-info.sh"; }
+					_shell_cmd_info "${_cmd_name:-make-archive}"
+					exit 0
+					;;
 				-f|--format)
 					if [ "$#" -lt 2 ]; then
 						_ui_err "A opção '$1' requer um argumento de formato."
@@ -1092,7 +1098,7 @@ make-archive() {
 					printf '%s\n' "${1#--exclude=}" >> "${_exclude_file}"
 					shift
 					;;
-				-i|--include)
+				-I|--include)
 					if [ "$#" -lt 2 ]; then
 						_ui_err "A opção '$1' requer um padrão."
 						exit 1
@@ -1431,6 +1437,7 @@ _extract_print_help() {
 		Opções:
 		  -C, --directory <dir>  Diretório de destino (padrão: diretório atual)
 		  -q, --quiet            Reduz saída informativa no sucesso
+		  -i, --info             Exibe cartão de identidade do comando
 		  -h, --help             Exibe esta ajuda
 	EOF
 }
@@ -1937,6 +1944,11 @@ extract-archive() {
 		case "$1" in
 			-h|--help)
 				_extract_print_help
+				return 0
+				;;
+			-i|--info)
+				command -v _shell_cmd_info > "/dev/null" 2>&1 || { [ -f "${_SHELL_ROOT:-${SHELL_REPO_DIR:-.}}/core/cmd-info.sh" ] && . "${_SHELL_ROOT:-${SHELL_REPO_DIR:-.}}/core/cmd-info.sh"; }
+				_shell_cmd_info "extract-archive"
 				return 0
 				;;
 			-C|--directory)

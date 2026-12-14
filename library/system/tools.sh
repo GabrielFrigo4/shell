@@ -10,6 +10,7 @@ _ut_detect_mode() {
 	for _arg in "$@"; do
 		case "${_arg}" in
 			--help|-h)    printf 'help\n'; return 0 ;;
+			--info|-i)    printf 'info\n'; return 0 ;;
 			--status|-s)  _mode="status" ;;
 			--dry-run|-n) _mode="dry-run" ;;
 			--yes|-y)     ;;
@@ -75,6 +76,7 @@ _ut_is_real_pnpm() {
 update-npm() {
 	local _mode="" _prefix="" _root=0 _ver="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-npm [opções] (alias: upnpm)
@@ -116,6 +118,7 @@ update-npm() {
 update-pnpm() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-pnpm [opções] (alias: uppnpm)
@@ -157,6 +160,7 @@ update-pnpm() {
 update-bun() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-bun [opções] (alias: upbun)
@@ -191,6 +195,7 @@ update-bun() {
 update-deno() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-deno [opções] (alias: updeno)
@@ -228,6 +233,7 @@ update-deno() {
 update-uv() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-uv [opções] (alias: upuv)
@@ -266,6 +272,7 @@ update-uv() {
 update-pipx() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-pipx [opções] (alias: uppipx)
@@ -304,6 +311,7 @@ update-pipx() {
 update-rustup() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-rustup [opções] (aliases: uprust, uprustup)
@@ -339,6 +347,7 @@ update-rustup() {
 update-cargo() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-cargo [opções] (alias: upcargo)
@@ -377,6 +386,7 @@ update-cargo() {
 update-go() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-go [opções] (alias: upgo)
@@ -416,6 +426,7 @@ update-go() {
 update-zig() {
 	local _mode="" _zig_mgr="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-zig [opções] (alias: upzig)
@@ -472,6 +483,7 @@ update-zig() {
 update-gem() {
 	local _mode="" _gemdir="" _root=0 _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-gem [opções] (alias: upgem)
@@ -511,6 +523,7 @@ update-gem() {
 update-composer() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-composer [opções] (alias: upcomposer)
@@ -548,6 +561,7 @@ update-composer() {
 update-mise() {
 	local _mode="" _ret=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-mise [opções] (alias: upmise)
@@ -588,6 +602,7 @@ update-mise() {
 update-tools() {
 	local _mode="" _count=0 _fails=0
 	_mode="$(_ut_detect_mode "$@")"
+	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
 	if [ "${_mode}" = "help" ]; then
 		cat <<- 'EOF'
 		Uso: update-tools [opções] (alias: uptls)

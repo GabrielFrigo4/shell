@@ -1541,6 +1541,11 @@ function Invoke-GuestVm {
 		[Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest
 	)
 	$action = if ($Rest -and $Rest.Count -gt 0) { $Rest[0] } else { "" }
+	if ($action -in @("-i", "--info")) {
+		$cmdInfoLib = _Resolve-PwshLib 'cmd-info.ps1'
+		if ($cmdInfoLib) { . $cmdInfoLib; Show-ShellCmdInfo $GuestId }
+		return
+	}
 	if ($action -in @("-h", "--help", "help")) {
 		Write-Output "Uso: $GuestId [create|bootstrap|destroy|start|stop|restart|status|console|ip|snapshot|ssh|<cmd...>] (Windows Hyper-V, bare-metal)"
 		return
@@ -1634,6 +1639,11 @@ function ix { Invoke-GuestVm "ix" @args }
 function windows-vm { Invoke-GuestVm "wn" @args }
 function wn { Invoke-GuestVm "wn" @args }
 function macos-vm {
+	if ($args.Count -gt 0 -and $args[0] -in @("-i", "--info")) {
+		$cmdInfoLib = _Resolve-PwshLib 'cmd-info.ps1'
+		if ($cmdInfoLib) { . $cmdInfoLib; Show-ShellCmdInfo 'mx' }
+		return
+	}
 	if ($args.Count -gt 0 -and $args[0] -in @("-h", "--help", "help")) {
 		Write-Output "Uso: mx [subcomando] [argumentos...] (exclusivo macOS bare-metal via Virtualization.framework)"
 		return
@@ -1643,6 +1653,11 @@ function macos-vm {
 }
 function mx { macos-vm @args }
 function android {
+	if ($args.Count -gt 0 -and $args[0] -in @("-i", "--info")) {
+		$cmdInfoLib = _Resolve-PwshLib 'cmd-info.ps1'
+		if ($cmdInfoLib) { . $cmdInfoLib; Show-ShellCmdInfo 'ad' }
+		return
+	}
 	$tool = _hyp_find_setup_vm_tool "backend-android.sh"
 	if (-not $tool) { _ui_err "Backend Android não encontrado no Setup."; return }
 	$sh = @("C:\msys64\usr\bin\sh.exe", (Get-Command sh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
@@ -1656,6 +1671,11 @@ function virt { Invoke-GuestVm "wn" @args }
 function restore-point {
 	param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)
 	$sub = if ($Rest -and $Rest.Count -gt 0) { $Rest[0] } else { "agent" }
+	if ($sub -in @("-i", "--info")) {
+		$cmdInfoLib = _Resolve-PwshLib 'cmd-info.ps1'
+		if ($cmdInfoLib) { . $cmdInfoLib; Show-ShellCmdInfo 'rp' }
+		return
+	}
 	switch ($sub) {
 		"backend" { Write-Output "ntfs-vss" }
 		{ $_ -in @("status","list") } { Get-ComputerRestorePoint | Format-Table -AutoSize }

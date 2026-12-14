@@ -400,6 +400,7 @@ freebsd-container() {
 				EOF
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "fbc"; return 0 ;;
 		esac
 	fi
 
@@ -883,6 +884,7 @@ linux-container() {
 				EOF
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "lxc"; return 0 ;;
 		esac
 	fi
 
@@ -1056,7 +1058,7 @@ illumos-container() {
 				cat <<- 'EOF'
 				Uso: ixc [subcomando] [argumentos...] (alias: illumos-container)
 
-				Orquestrador nativo de illumos Zones (exclusivo OmniOS/illumos):
+				Orquestrador nativo de illumos UNIX Zones (exclusivo OmniOS/illumos):
 
 				Subcomandos:
 				  create [nome] [brand] [opções]  Cria Zone nativa (padrão: sparse/lipkg)
@@ -1077,6 +1079,7 @@ illumos-container() {
 				EOF
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "ixc"; return 0 ;;
 		esac
 	fi
 

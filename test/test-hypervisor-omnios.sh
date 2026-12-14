@@ -66,9 +66,9 @@ assert_eq "${_hyp_prov_share_dir}" "/etc" "share-ro dir parsed"
 ### ================================
 ### 4. HELP & CROSS-OS DISPATCH
 ### ================================
-ix --help | grep -q "OmniOS (illumos)"
+ix --help | grep -q "illumos UNIX (OmniOS)"
 ix --help | grep -q "OmniOS/illumos: Bhyve"
-ixc --help | grep -q "illumos Zones"
+ixc --help | grep -q "illumos UNIX Zones"
 lxc --help | grep -qi "devuan.*OpenRC"
 lxc --help | grep -q "Linuxulator"
 lxc --help | grep -q "LX-branded Zone"

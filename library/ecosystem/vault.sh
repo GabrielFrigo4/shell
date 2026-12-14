@@ -46,6 +46,7 @@ vault-run() {
 			EOF
 			return 0
 			;;
+		-i|--info) _shell_cmd_info "vault"; return 0 ;;
 	esac
 	local _target _exec_sh
 	_target="$(_vault_find_repo || true)"

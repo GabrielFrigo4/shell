@@ -18,11 +18,11 @@ _ushell_bash_restore_point() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--all -a --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--all -a --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "system agent save status list restore activate clean backend --all -a --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "system agent save status list restore activate clean backend --all -a --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--all -a --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--all -a --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_restore_point restore-point rp checkpoint be-save zfs-checkpoint
@@ -60,11 +60,11 @@ _ushell_bash_vm_manager() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot push pull cp forward ports clone resize gui vnc prune clean ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot push pull cp forward ports clone resize gui vnc prune clean ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos ix windows-vm wn macos-vm mx android ad virt
@@ -82,11 +82,11 @@ _ushell_bash_vms_overview() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "ps --list --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "ps --list --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_vms_overview vms
@@ -124,11 +124,11 @@ _ushell_bash_container_manager() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip ssh -n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip ssh -n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_container_manager freebsd-container fbc linux-container lxc illumos-container ixc container cntr
@@ -146,11 +146,11 @@ _ushell_bash_archive_maker() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -i --include --only -a --all -n --dry-run -q --quiet -h --help" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet -h --help --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -i --include --only -a --all -n --dry-run -q --quiet -h --help" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet -h --help --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -i --include --only -a --all -n --dry-run -q --quiet -h --help" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet -h --help --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_archive_maker make-archive mkar mkzip mktar mktgz mktxz mktbz2 mktzst mktlz4 mktbr mktlz mktlzma mktlzo mktZ
@@ -168,11 +168,11 @@ _ushell_bash_userland() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "gnu bsd default status --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "gnu bsd default status --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_userland userland
@@ -190,11 +190,11 @@ _ushell_bash_runtime() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "auto native compat container vm status exec --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "auto native compat container vm status exec --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_runtime runtime
@@ -212,11 +212,11 @@ _ushell_bash_runtime_exec() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-m --mode --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-m --mode --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "-m --mode --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-m --mode --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-m --mode --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-m --mode --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_runtime_exec runtime-exec rt
@@ -234,11 +234,11 @@ _ushell_bash_setup_ecosystem() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--dry-run --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "base server dev-host desktop virtualization --dry-run --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "base server dev-host desktop virtualization --dry-run --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--dry-run --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_setup_ecosystem setup update-setup upstp upsetup Invoke-Setup Update-Setup
@@ -256,11 +256,11 @@ _ushell_bash_vault_ecosystem() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--force -f --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--force -f --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "status lock unlock perms keys ssh-config audit backup --force -f --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "status lock unlock perms keys ssh-config audit backup --force -f --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--force -f --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--force -f --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_vault_ecosystem vault vlt update-vault upvt Update-Vault vault-status vault-lock vault-unlock vault-perms vault-keys vault-ssh-config vault-audit vault-backup
@@ -278,11 +278,11 @@ _ushell_bash_profile_ecosystem() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--dry-run --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "sync export import --dry-run --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "sync export import --dry-run --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--dry-run --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_profile_ecosystem update-profile uprc upprofile sync-profile Update-Profile sync-extensions upext update-extensions Sync-Extensions
@@ -300,11 +300,11 @@ _ushell_bash_system_updates() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_system_updates update-all upall u Update-All update-system upsys Update-System update-packages uppm Update-Packages update-tools uptls Update-Tools update-environment upenv Update-Environment update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upaur update-flatpak update-snap update-brew update-ports upp upport upprts update-wifi update-network update-linux
@@ -322,11 +322,11 @@ _ushell_bash_agy_export() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_agy_export agy-export agy-exp agye
@@ -344,11 +344,11 @@ _ushell_bash_agy_cli() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-c --dangerously-skip-permissions --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-c --dangerously-skip-permissions --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "update -c --dangerously-skip-permissions --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "update -c --dangerously-skip-permissions --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-c --dangerously-skip-permissions --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-c --dangerously-skip-permissions --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_agy_cli agy agy-native agy-compat agy-cp agy-bhyve agy-lx agy-container agy-ct agy-kvm agy-vz agy-wsl agy-continue agyc agy-auto agy-danger agya agyd agy-continue-auto agyca agycd
@@ -366,11 +366,11 @@ _ushell_bash_firewall_and_net() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "wifi eth status auto --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "wifi eth status auto --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_firewall_and_net net-switch net-use nsw netsw net-heal pf-status pf-open pf-close pf-log pf-unban
@@ -388,11 +388,11 @@ _ushell_bash_display_and_editors() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-g -k -x -m -c --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-g -k -x -m -c --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "sway labwc river hyprland niri openbox cwm fvwm3 fluxbox dwm -g -k -x -m -c --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "sway labwc river hyprland niri openbox cwm fvwm3 fluxbox dwm -g -k -x -m -c --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-g -k -x -m -c --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-g -k -x -m -c --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_display_and_editors window-manager wm win win-man window window-manager-wayland wwm way wayland window-manager-x11 xwm xorg x11 graphical-launcher gui graphical-launcher-wayland wgui graphical-launcher-x11 xgui emacs-window-manager ewm ew emacs-window-manager-wayland wewm wew emacs-window-manager-x11 xewm xew exwm exw
@@ -410,11 +410,11 @@ _ushell_bash_vcs_helpers() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --dry-run --all --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --dry-run --all --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "-n --dry-run --all --help -h" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --dry-run --all --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --dry-run --all --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --dry-run --all --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_vcs_helpers vcs-status gs vcs-diff gd vcs-commit gcm vcs-pull gl vcs-push gp vcs-switch gsw vcs-branch gbr vcs-add vcs-revert vcs-log glog update-git upgit plgit pull-git Update-Git push-git psgit Push-Git

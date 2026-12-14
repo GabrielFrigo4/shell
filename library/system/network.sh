@@ -1703,6 +1703,7 @@ net-heal() {
 				EOF
 				return 0
 				;;
+			-i|--info) _shell_cmd_info "net-heal"; return 0 ;;
 		esac
 	done
 

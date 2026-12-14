@@ -189,6 +189,7 @@ update-agy() {
 	local _mode="update" _arg="" _agy_bin="" _cand="" _os="" _need_root=0 _agy_dir="" _agy_ver="" _ret=0 _esc_bin=""
 	for _arg in "$@"; do
 		case "${_arg}" in
+			--info|-i) _shell_cmd_info "upagy"; return 0 ;;
 			--help|-h)
 				cat <<- 'EOF'
 				Uso: update-agy [opções] (alias: upagy)
