@@ -620,7 +620,7 @@ alias bsh="bench-shell" shell-bench="bench-shell"
 ### --------------------------------
 ### UNIVERSAL UPDATE ALIASES
 ### --------------------------------
-alias u="update-all" upall="update-all" upsys="update-system" uptls="update-tools" upagy="update-agy"
+alias u="update-all" upall="update-all" upsys="update-system" uppm="update-packages" uptls="update-tools" upenv="update-environment" upagy="update-agy"
 alias upsh="update-shell" uped="update-editors" upmodes="update-emacs-modes"
 alias upstp="update-setup" upsetup="update-setup" setup="setup-run"
 alias uprc="update-profile" upprofile="update-profile" sync-profile="update-profile"

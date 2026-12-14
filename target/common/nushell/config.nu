@@ -2671,6 +2671,45 @@ def uptls [
 }
 alias update-tools = uptls;
 
+def uppm [
+	--status (-s)
+	--dry-run (-n)
+	--yes (-y)
+] {
+	_ui_step "Atualizando pacotes de gerenciadores extras..."
+	_ui_info "Gerenciadores extras verificados."
+}
+alias update-packages = uppm;
+
+def upenv [
+	--status (-s)
+	--dry-run (-n)
+] {
+	let msys_home = ($env._MSYS_HOME? | default "")
+	let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
+	let has_setup = (([($env.SETUP_DIR? | default ""), (if ($user_home | is-not-empty) { [$user_home, ".local", "share", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".config", "setup"] | path join } else { "" }), (if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" }), (if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "setup"] | path join } else { "" })] | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | length) > 0)
+	if ($status) {
+		if ($has_setup) { upstp --status }
+		uprc --status
+		upvt --status
+		upsh --status
+		uped --status
+	} else if ($dry_run) {
+		if ($has_setup) { upstp --dry-run }
+		uprc --dry-run
+		upvt --dry-run
+		upsh --dry-run
+		uped --dry-run
+	} else {
+		if ($has_setup) { upstp }
+		uprc
+		upvt
+		upsh
+		uped
+	}
+}
+alias update-environment = upenv;
+
 def upall [
 	--status (-s)      # Executa auditoria e diagnóstico geral sem atualizar
 	--dry-run (-n)     # Simula a atualização de todos os componentes

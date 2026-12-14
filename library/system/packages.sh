@@ -9,22 +9,39 @@ update-pacman() {
 	command -v pacman > "/dev/null" 2>&1 || { _ui_err "pacman não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via pacman..."
 	if [ "$(_detect_os)" = "windows" ]; then
-		command pacman --noconfirm -Syu "$@"
+		command pacman --noconfirm -Syu "$@" || return $?
+		local _orphans=""
+		_orphans="$(pacman -Qtdq 2> "/dev/null" || true)"
+		if [ -n "${_orphans}" ]; then
+			# shellcheck disable=SC2086
+			command pacman -Rns --noconfirm ${_orphans} > "/dev/null" 2>&1 || true
+		fi
 	else
-		_as_root pacman --noconfirm -Syu "$@"
+		_as_root pacman --noconfirm -Syu "$@" || return $?
+		local _orphans=""
+		_orphans="$(pacman -Qtdq 2> "/dev/null" || true)"
+		if [ -n "${_orphans}" ]; then
+			# shellcheck disable=SC2086
+			_as_root pacman -Rns --noconfirm ${_orphans} > "/dev/null" 2>&1 || true
+		fi
+		command -v paccache > "/dev/null" 2>&1 && _as_root paccache -r > "/dev/null" 2>&1 || true
 	fi
 }
 
 update-apt() {
 	command -v apt > "/dev/null" 2>&1 || { _ui_err "apt não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via apt..."
-	_as_root apt update && _as_root apt full-upgrade --yes "$@"
+	_as_root apt update && _as_root apt full-upgrade --yes "$@" || return $?
+	_as_root apt autoremove --yes > "/dev/null" 2>&1 || true
+	_as_root apt clean > "/dev/null" 2>&1 || true
 }
 
 update-dnf() {
 	command -v dnf > "/dev/null" 2>&1 || { _ui_err "dnf não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via dnf..."
-	_as_root dnf upgrade --assumeyes "$@"
+	_as_root dnf upgrade --assumeyes "$@" || return $?
+	_as_root dnf autoremove --assumeyes > "/dev/null" 2>&1 || true
+	_as_root dnf clean packages > "/dev/null" 2>&1 || true
 }
 
 update-zypper() {
@@ -36,19 +53,23 @@ update-zypper() {
 update-xbps() {
 	command -v xbps-install > "/dev/null" 2>&1 || { _ui_err "xbps-install não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via xbps..."
-	_as_root xbps-install --yes -Su "$@"
+	_as_root xbps-install --yes -Su "$@" || return $?
+	_as_root xbps-remove --yes --remove-orphans --clean-cache > "/dev/null" 2>&1 || true
 }
 
 update-apk() {
 	command -v apk > "/dev/null" 2>&1 || { _ui_err "apk não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via apk..."
-	_as_root apk update && _as_root apk upgrade "$@"
+	_as_root apk update && _as_root apk upgrade "$@" || return $?
+	_as_root apk cache clean > "/dev/null" 2>&1 || true
 }
 
 update-pkg() {
 	command -v pkg > "/dev/null" 2>&1 || { _ui_err "pkg não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via pkg (FreeBSD)..."
-	_as_root pkg update && _as_root pkg upgrade --yes "$@"
+	_as_root pkg update && _as_root pkg upgrade --yes "$@" || return $?
+	_as_root pkg autoremove --yes > "/dev/null" 2>&1 || true
+	_as_root pkg clean --yes > "/dev/null" 2>&1 || true
 }
 
 update-aur() {
@@ -67,7 +88,8 @@ update-aur() {
 update-flatpak() {
 	command -v flatpak > "/dev/null" 2>&1 || { _ui_err "flatpak não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via Flatpak..."
-	command flatpak update --assumeyes "$@"
+	command flatpak update --assumeyes "$@" || return $?
+	command flatpak uninstall --unused --assumeyes > "/dev/null" 2>&1 || true
 }
 
 update-snap() {
@@ -80,13 +102,16 @@ update-pkg-add() {
 	command -v pkg_add > "/dev/null" 2>&1 || { _ui_err "pkg_add não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via pkg_add (OpenBSD)..."
 	command -v syspatch > "/dev/null" 2>&1 && _as_root syspatch
-	_as_root pkg_add -u "$@"
+	_as_root pkg_add -u "$@" || return $?
+	command -v pkg_delete > "/dev/null" 2>&1 && _as_root pkg_delete -a > "/dev/null" 2>&1 || true
 }
 
 update-pkgin() {
 	command -v pkgin > "/dev/null" 2>&1 || { _ui_err "pkgin não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via pkgin..."
-	_as_root pkgin -y update && _as_root pkgin -y upgrade "$@"
+	_as_root pkgin -y update && _as_root pkgin -y upgrade "$@" || return $?
+	_as_root pkgin -y autoremove > "/dev/null" 2>&1 || true
+	_as_root pkgin -y clean > "/dev/null" 2>&1 || true
 }
 
 update-ips() {
@@ -98,7 +123,8 @@ update-ips() {
 update-brew() {
 	command -v brew > "/dev/null" 2>&1 || { _ui_err "brew não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via Homebrew..."
-	brew update && brew upgrade "$@"
+	brew update && brew upgrade "$@" || return $?
+	brew cleanup --prune=all > "/dev/null" 2>&1 || true
 }
 
 update-mas() {
@@ -309,6 +335,9 @@ update-system() {
 						[ "${_ZFS_CP_DONE_SYSTEM:-0}" -eq 1 ] && _cp_need=0
 						[ "${_cp_need}" -eq 1 ] && command -v zfs-checkpoint > "/dev/null" 2>&1 && zfs-checkpoint system || true
 						update-pkg "$@" || _ret=$?
+						if [ -d "/usr/ports/.git" ] || [ -d "/usr/local/ports/.git" ] || { [ -n "${PORTSDIR:-}" ] && [ -d "${PORTSDIR:-}/.git" ]; }; then
+							update-ports "$@" || _ret=$?
+						fi
 					else
 						_handled=0
 					fi

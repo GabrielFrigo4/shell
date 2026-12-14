@@ -199,40 +199,183 @@ alias syscls="clean-system"
 alias clear-system="clean-system"
 
 ### --------------------------------
-### UPDATE ALL PACKAGES
+### UPDATE PACKAGES & ENVIRONMENT
 ### --------------------------------
-update-all() {
+update-packages() {
+	local _arg="" _mode="update" _count=0 _fails=0
 	for _arg in "$@"; do
 		case "${_arg}" in
 			--help|-h)
 				cat <<- 'EOF'
-				Uso: update-all [opções] (alias: upall, u)
+				Uso: update-packages [opções] (alias: uppm)
 
-				Atualização geral e coordenada de todo o ecossistema e pacotes do sistema.
-
-				Componentes sincronizados:
-				  1. Gerenciadores de pacotes do SO (upsys: pacman, apt, dnf, pkg, brew, etc.)
-				  2. Extras do sistema (AUR, Linuxbrew, Flatpak, Snap, MAS, Ports)
-				  3. Ferramentas globais & CLIs (uptls: npm, uv, rustup, cargo, go, gem, agy, etc.)
-				  4. Universal Setup (~/.local/share/setup)
-				  5. Universal Shell (/usr/local/share/shell ou ~/.local/share/shell)
-				  6. Universal Vault (~/.local/share/vault)
-				  7. Suíte de Editores (Emacs, Helix, NeoVim, Vim)
-				  8. Universal Profile (~/.local/share/profile)
+				Atualiza gerenciadores de pacotes extras não pertencentes ao sistema base
+				(AUR, Linuxbrew, Flatpak, Snap, Mac App Store e AppImage/zap).
 
 				Opções:
-				  -s, --status        Executa auditoria e diagnóstico geral sem atualizar
-				  -n, --dry-run       Simula a atualização de todos os componentes
-				  -h, --help          Exibe esta ajuda
+				  -s, --status    Audita gerenciadores extras disponíveis sem atualizar
+				  -n, --dry-run   Simula a atualização sem modificar pacotes
+				  -y, --yes       Confirma automaticamente
+				  -h, --help      Exibe esta ajuda
+				EOF
+				return 0
+				;;
+			--status|-s)  _mode="status" ;;
+			--dry-run|-n) _mode="dry-run" ;;
+		esac
+	done
+
+	_ui_step "Atualizando pacotes de gerenciadores extras..."
+
+	if command -v paru > "/dev/null" 2>&1 || command -v yay > "/dev/null" 2>&1; then
+		_count=$((_count + 1))
+		if [ "${_mode}" = "update" ]; then
+			update-aur "$@" || _fails=$((_fails + 1))
+		else
+			_ui_sub "[${_mode}] AUR (paru/yay)"
+		fi
+	fi
+
+	if [ "$(_detect_os)" != "macos" ] && command -v brew > "/dev/null" 2>&1; then
+		_count=$((_count + 1))
+		if [ "${_mode}" = "update" ]; then
+			update-brew "$@" || _fails=$((_fails + 1))
+		else
+			_ui_sub "[${_mode}] Linuxbrew (brew upgrade)"
+		fi
+	fi
+
+	if command -v flatpak > "/dev/null" 2>&1; then
+		_count=$((_count + 1))
+		if [ "${_mode}" = "update" ]; then
+			update-flatpak "$@" || _fails=$((_fails + 1))
+		else
+			_ui_sub "[${_mode}] Flatpak (flatpak update)"
+		fi
+	fi
+
+	if command -v snap > "/dev/null" 2>&1; then
+		_count=$((_count + 1))
+		if [ "${_mode}" = "update" ]; then
+			update-snap "$@" || _fails=$((_fails + 1))
+		else
+			_ui_sub "[${_mode}] Snap (snap refresh)"
+		fi
+	fi
+
+	if command -v mas > "/dev/null" 2>&1; then
+		_count=$((_count + 1))
+		if [ "${_mode}" = "update" ]; then
+			update-mas "$@" || _fails=$((_fails + 1))
+		else
+			_ui_sub "[${_mode}] Mac App Store (mas upgrade)"
+		fi
+	fi
+
+	if command -v zap > "/dev/null" 2>&1; then
+		_count=$((_count + 1))
+		if [ "${_mode}" = "update" ]; then
+			command zap update || _fails=$((_fails + 1))
+		else
+			_ui_sub "[${_mode}] AppImage (zap update)"
+		fi
+	fi
+
+	if [ "${_count}" -eq 0 ]; then
+		_ui_info "Nenhum gerenciador de pacotes extra detectado."
+	elif [ "${_fails}" -gt 0 ]; then
+		_ui_warn "update-packages concluído com ${_fails} falha(s) em ${_count} gerenciador(es)."
+		return 1
+	else
+		_ui_ok "Gerenciadores extras (${_count}) processados com sucesso!"
+	fi
+	return 0
+}
+
+update-environment() {
+	local _arg="" _count=0 _fails=0
+	for _arg in "$@"; do
+		case "${_arg}" in
+			--help|-h)
+				cat <<- 'EOF'
+				Uso: update-environment [opções] (alias: upenv)
+
+				Sincroniza os repositórios residentes do Universal Environment
+				(Setup, Shell, Vault, Editores e Profile).
+
+				Opções:
+				  -s, --status    Audita o status Git de cada componente
+				  -n, --dry-run   Simula a sincronização sem alterar arquivos
+				  -h, --help      Exibe esta ajuda
 				EOF
 				return 0
 				;;
 		esac
 	done
 
-	_is_query=0
+	_ui_step "Sincronizando componentes do Universal Environment..."
+
+	if [ -e "${HOME}/.local/share/setup/.git" ] || [ -e "${HOME}/.config/setup/.git" ] || [ -e "${HOME}/.setup/.git" ] || [ -e "/usr/local/share/setup/.git" ]; then
+		_count=$((_count + 1))
+		update-setup "$@" || _fails=$((_fails + 1))
+	fi
+
+	if [ -e "${HOME}/.local/share/shell/.git" ] || [ -e "${HOME}/.config/shell/.git" ] || [ -e "/usr/local/share/shell/.git" ] || [ -e "${HOME}/.shell/.git" ]; then
+		_count=$((_count + 1))
+		update-shell "$@" || _fails=$((_fails + 1))
+	fi
+
+	if [ -e "${HOME}/.local/share/vault/.git" ] || [ -e "${HOME}/.config/vault/.git" ] || [ -e "${HOME}/.vault/.git" ]; then
+		_count=$((_count + 1))
+		update-vault "$@" || _fails=$((_fails + 1))
+	fi
+
+	if [ -e "${HOME}/.emacs.d/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/emacs/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/nvim/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/helix/.git" ] || [ -e "${HOME}/vimfiles/.git" ] || [ -e "${HOME}/.vim/.git" ]; then
+		_count=$((_count + 1))
+		update-editors "$@" || _fails=$((_fails + 1))
+	fi
+
+	if [ -e "${HOME}/.local/share/profile/.git" ] || [ -e "${HOME}/.config/profile/.git" ]; then
+		_count=$((_count + 1))
+		update-profile "$@" || _fails=$((_fails + 1))
+	fi
+
+	if [ "${_count}" -eq 0 ]; then
+		_ui_info "Nenhum componente residente do Universal Environment detectado."
+	elif [ "${_fails}" -gt 0 ]; then
+		_ui_warn "update-environment concluído com ${_fails} falha(s) em ${_count} componente(s)."
+		return 1
+	else
+		_ui_ok "Componentes do ecossistema (${_count}) sincronizados com sucesso!"
+	fi
+	return 0
+}
+
+### --------------------------------
+### UPDATE ALL PACKAGES
+### --------------------------------
+update-all() {
+	local _arg="" _is_query=0 _ZFS_CP_DONE_SYSTEM=0
 	for _arg in "$@"; do
 		case "${_arg}" in
+			--help|-h)
+				cat <<- 'EOF'
+				Uso: update-all [opções] (alias: upall, u)
+
+				Árvore de atualização coordenada do sistema operacional e ecossistema:
+				  1. update-system      (upsys) — Pacotes nativos do SO (+ Ports no FreeBSD)
+				  2. update-packages    (uppm)  — Extras (AUR, Linuxbrew, Flatpak, Snap, MAS, AppImage)
+				  3. update-tools       (uptls) — Ferramentas globais (npm, uv, rustup, cargo, go, agy...)
+				  4. update-environment (upenv) — Repositórios residentes (Setup, Shell, Vault, Editores, Profile)
+
+				Opções:
+				  -s, --status        Executa auditoria e diagnóstico geral sem atualizar
+				  -n, --dry-run       Simula a atualização de todos os componentes
+				  -y, --yes           Confirma automaticamente
+				  -h, --help          Exibe esta ajuda
+				EOF
+				return 0
+				;;
 			--status|-s|--dry-run|-n) _is_query=1 ;;
 		esac
 	done
@@ -241,90 +384,28 @@ update-all() {
 		_ui_banner "Diagnóstico & Auditoria Global do Ecossistema"
 	else
 		_ui_banner "Iniciando Atualização Geral do Ecossistema"
-		_ZFS_CP_DONE_SYSTEM=0
 		if command -v zfs-checkpoint > "/dev/null" 2>&1 && zfs-checkpoint system; then
 			_ZFS_CP_DONE_SYSTEM=1
 		fi
 		update-system "$@"
-
-		if command -v paru > "/dev/null" 2>&1 || command -v yay > "/dev/null" 2>&1; then
-			echo ""
-			update-aur "$@" && _ui_ok "Pacotes AUR atualizados!"
-		fi
-
-		if [ "$(_detect_os)" != "macos" ] && command -v brew > "/dev/null" 2>&1; then
-			echo ""
-			update-brew "$@" && _ui_ok "Pacotes Linuxbrew atualizados!"
-		fi
-
-		if command -v flatpak > "/dev/null" 2>&1; then
-			echo ""
-			update-flatpak "$@" && _ui_ok "Pacotes Flatpak atualizados!"
-		fi
-
-		if command -v snap > "/dev/null" 2>&1; then
-			echo ""
-			update-snap "$@" && _ui_ok "Pacotes Snap atualizados!"
-		fi
-
-		if command -v mas > "/dev/null" 2>&1; then
-			echo ""
-			update-mas "$@" && _ui_ok "Pacotes Mac App Store atualizados!"
-		fi
-
-		if [ "$(_detect_os)" = "freebsd" ]; then
-			_has_ports="0"
-			[ -d "/usr/ports/.git" ] && _has_ports="1"
-			[ -d "/usr/local/ports/.git" ] && _has_ports="1"
-			[ -n "${PORTSDIR:-}" ] && [ -d "${PORTSDIR:-}/.git" ] && _has_ports="1"
-			if [ "${_has_ports}" = "1" ]; then
-				echo ""
-				update-ports "$@"
-			fi
-			if command -v vm > "/dev/null" 2>&1 && _as_root vm list 2> "/dev/null" | grep -q "debian"; then
-				echo ""
-				update-linux "$@"
-			fi
-		fi
-
-		echo ""
-		clean-system
 	fi
 
-	if [ -e "${HOME}/.local/share/setup/.git" ] || [ -e "${HOME}/.config/setup/.git" ] || [ -e "${HOME}/.setup/.git" ] || [ -e "/usr/local/share/setup/.git" ]; then
-		echo ""
-		update-setup "$@"
-	fi
-
-	if [ -e "${HOME}/.local/share/shell/.git" ] || [ -e "${HOME}/.config/shell/.git" ] || [ -e "/usr/local/share/shell/.git" ] || [ -e "${HOME}/.shell/.git" ]; then
-		echo ""
-		update-shell "$@"
-	fi
-
-	if [ -e "${HOME}/.local/share/vault/.git" ] || [ -e "${HOME}/.config/vault/.git" ] || [ -e "${HOME}/.vault/.git" ]; then
-		echo ""
-		update-vault "$@"
-	fi
-
-	if [ -e "${HOME}/.emacs.d/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/emacs/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/nvim/.git" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/helix/.git" ] || [ -e "${HOME}/vimfiles/.git" ] || [ -e "${HOME}/.vim/.git" ]; then
-		echo ""
-		update-editors "$@"
-	fi
-
-	if [ -e "${HOME}/.local/share/profile/.git" ] || [ -e "${HOME}/.config/profile/.git" ]; then
-		echo ""
-		update-profile "$@"
-	fi
+	echo ""
+	update-packages "$@"
 
 	echo ""
 	update-tools "$@"
 
-	if [ "${_is_query}" -eq 1 ]; then
-		_ui_banner "Diagnóstico & Auditoria Global Concluídos!"
-	else
+	echo ""
+	update-environment "$@"
+
+	if [ "${_is_query}" -eq 0 ]; then
+		echo ""
+		clean-system
 		_ui_banner "Atualização Geral Concluída com Sucesso!"
+	else
+		_ui_banner "Diagnóstico & Auditoria Global Concluídos!"
 	fi
-	unset _is_query _arg _ZFS_CP_DONE_SYSTEM
 }
 
 ### --------------------------------

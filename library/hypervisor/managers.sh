@@ -270,28 +270,24 @@ windows-vm() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			-h|--help|help)
-				_hyp_print_vm_help "winvm" "windows-vm" "Windows"
+				_hyp_print_vm_help "wn" "windows-vm" "Windows"
 				return 0
 				;;
 		esac
 	fi
 
-	_hyp_require_bare_metal "winvm" || return 1
+	_hyp_require_bare_metal "wn" || return 1
 
-	_hyp_custom_name=""
-	_hyp_name_shift=0
+	local _hyp_custom_name="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
-	_hyp_vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name winvm)}"
-	_hyp_vm_user="$(_hyp_resolve_vm_user winvm "${_hyp_vm_name}")"
-	_hyp_vm_ip="$(_hyp_resolve_vm_ip winvm "${_hyp_vm_name}")"
-	_hyp_vm_dispatch "winvm" "Windows" "${_hyp_vm_name}" "${_hyp_vm_user}" "${_hyp_vm_ip}" "$@"
-	_hyp_rc=$?
-	unset _hyp_custom_name _hyp_name_shift _hyp_vm_name _hyp_vm_user _hyp_vm_ip
-	return "${_hyp_rc}"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name wn)}"
+	local _vm_user="$(_hyp_resolve_vm_user wn "${_vm_name}")"
+	local _vm_ip="$(_hyp_resolve_vm_ip wn "${_vm_name}")"
+	_hyp_vm_dispatch "wn" "Windows" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@"
 }
-unalias winvm > "/dev/null" 2>&1 || true
-winvm() { windows-vm "$@"; }
+unalias wn > "/dev/null" 2>&1 || true
+wn() { windows-vm "$@"; }
 
 ### ================================
 ### MACOS VM
@@ -300,28 +296,24 @@ macos-vm() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			-h|--help|help)
-				_hyp_print_vm_help "macvm" "macos-vm" "macOS"
+				_hyp_print_vm_help "mo" "macos-vm" "macOS"
 				return 0
 				;;
 		esac
 	fi
 
-	_hyp_require_bare_metal "macvm" || return 1
+	_hyp_require_bare_metal "mo" || return 1
 
-	_hyp_custom_name=""
-	_hyp_name_shift=0
+	local _hyp_custom_name="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
-	_hyp_vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name macvm)}"
-	_hyp_vm_user="$(_hyp_resolve_vm_user macvm "${_hyp_vm_name}")"
-	_hyp_vm_ip="$(_hyp_resolve_vm_ip macvm "${_hyp_vm_name}")"
-	_hyp_vm_dispatch "macvm" "macOS" "${_hyp_vm_name}" "${_hyp_vm_user}" "${_hyp_vm_ip}" "$@"
-	_hyp_rc=$?
-	unset _hyp_custom_name _hyp_name_shift _hyp_vm_name _hyp_vm_user _hyp_vm_ip
-	return "${_hyp_rc}"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name mo)}"
+	local _vm_user="$(_hyp_resolve_vm_user mo "${_vm_name}")"
+	local _vm_ip="$(_hyp_resolve_vm_ip mo "${_vm_name}")"
+	_hyp_vm_dispatch "mo" "macOS" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@"
 }
-unalias macvm > "/dev/null" 2>&1 || true
-macvm() { macos-vm "$@"; }
+unalias mo > "/dev/null" 2>&1 || true
+mo() { macos-vm "$@"; }
 
 ### ================================
 ### VISAO GERAL DE VMS E CONTAINERS
@@ -354,14 +346,14 @@ virt() {
 
 			Despachante unificado da VM nativa do SO atual (bare-metal):
 			  • FreeBSD -> fb       • Linux   -> lx      • OpenBSD -> ob
-			  • NetBSD  -> nb       • illumos -> il      • macOS   -> macvm
-			  • Windows -> winvm
+			  • NetBSD  -> nb       • illumos -> il      • macOS   -> mo
+			  • Windows -> wn
 			EOF
 			return 0
 			;;
 	esac
-	_hyp_virt_os="$(_hyp_get_os)"
-	case "${_hyp_virt_os}" in
+	local _host_os="$(_hyp_get_os)"
+	case "${_host_os}" in
 		freebsd) freebsd "$@" ;;
 		linux)   linux "$@" ;;
 		openbsd) openbsd "$@" ;;
@@ -369,9 +361,6 @@ virt() {
 		illumos) illumos "$@" ;;
 		macos)   macos-vm "$@" ;;
 		windows) windows-vm "$@" ;;
-		*) _ui_err "Despachante virt indisponível para '${_hyp_virt_os}'."; unset _hyp_virt_os; return 1 ;;
+		*) _ui_err "Despachante virt indisponível para '${_host_os}'."; return 1 ;;
 	esac
-	_hyp_rc=$?
-	unset _hyp_virt_os
-	return "${_hyp_rc}"
 }

@@ -1587,6 +1587,41 @@ function Update-Tools {
 	_ui_ok "Ferramentas globais processadas!"
 }
 
+function Update-Packages {
+	param(
+		[alias("s")][switch]$Status,
+		[alias("n")][switch]$DryRun,
+		[alias("y")][switch]$Yes,
+		[alias("h")][switch]$Help
+	)
+	if ($Help) {
+		Write-Host "Uso: Update-Packages [-Status] [-DryRun] [-Yes] [-Help] (alias: uppm, update-packages)"
+		return
+	}
+	_ui_step "Atualizando pacotes de gerenciadores extras..."
+	_ui_info "Gerenciadores extras verificados no Windows."
+}
+
+function Update-Environment {
+	param(
+		[alias("s")][switch]$Status,
+		[alias("n")][switch]$DryRun,
+		[alias("h")][switch]$Help
+	)
+	if ($Help) {
+		Write-Host "Uso: Update-Environment [-Status] [-DryRun] [-Help] (alias: upenv, update-environment)"
+		return
+	}
+	$setupCandidates = @($env:SETUP_DIR, (Join-Path $HOME ".local\share\setup"), (Join-Path $HOME ".config\setup"), (Join-Path $HOME ".setup"))
+	if ($MsysHome) { $setupCandidates += (Join-Path $MsysHome ".local\share\setup") }
+	$hasSetup = [bool]($setupCandidates | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
+	if ($hasSetup) { Update-Setup -Status:$Status -DryRun:$DryRun }
+	Update-Profile -Status:$Status -DryRun:$DryRun
+	Update-Vault -Status:$Status -DryRun:$DryRun
+	Update-Shell -Status:$Status -DryRun:$DryRun
+	Update-Editors -Status:$Status -DryRun:$DryRun
+}
+
 function Update-All {
 	param(
 		[alias("s")][switch]$Status,

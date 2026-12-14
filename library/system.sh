@@ -129,8 +129,10 @@ _shell_load_system_lifecycle() {
 	_shell_load_system_module "lifecycle.sh" && _SHELL_SYSTEM_LIFECYCLE_LOADED=1
 }
 
-clean-system() { _shell_load_system_lifecycle && clean-system "$@"; }
-update-all()   { _shell_load_system_lifecycle && update-all "$@"; }
+clean-system()       { _shell_load_system_lifecycle && clean-system "$@"; }
+update-packages()    { _shell_load_system_lifecycle && update-packages "$@"; }
+update-environment() { _shell_load_system_lifecycle && update-environment "$@"; }
+update-all()         { _shell_load_system_lifecycle && update-all "$@"; }
 poweroff()     { _shell_load_system_lifecycle && poweroff "$@"; }
 reboot()       { _shell_load_system_lifecycle && reboot "$@"; }
 

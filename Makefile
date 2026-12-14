@@ -283,7 +283,7 @@ audit: test
 
 prettier: format
 
-format:
+format: completions
 	$(UI) step "Formatando arquivos com Prettier..."
 	if command -v prettier > "/dev/null" 2>&1; then \
 		prettier --write --ignore-unknown .; \
@@ -296,7 +296,7 @@ format:
 bench:
 	sh benchmark.sh
 
-install:
+install: completions
 	sh install.sh
 
 hooks:

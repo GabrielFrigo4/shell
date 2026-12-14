@@ -67,7 +67,7 @@ _ushell_bash_vm_manager() {
     COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos il windows-vm winvm macos-vm macvm virt
+complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos il windows-vm wn macos-vm mo virt
 
 _ushell_bash_vms_overview() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -307,7 +307,7 @@ _ushell_bash_system_updates() {
     COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_system_updates update-all upall u Update-All update-system upsys Update-System update-tools uptls Update-Tools update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upaur update-flatpak update-snap update-brew update-ports upp upport upprts update-wifi update-network update-linux
+complete -o default -F _ushell_bash_system_updates update-all upall u Update-All update-system upsys Update-System update-packages uppm Update-Packages update-tools uptls Update-Tools update-environment upenv Update-Environment update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upaur update-flatpak update-snap update-brew update-ports upp upport upprts update-wifi update-network update-linux
 
 _ushell_bash_agy_export() {
   local cur="${COMP_WORDS[COMP_CWORD]}"

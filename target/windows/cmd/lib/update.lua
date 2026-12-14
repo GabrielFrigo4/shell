@@ -1079,6 +1079,14 @@ local function cmd_uptls(args)
 	os.execute(build_ps_invoke_args_cmd("Update-Tools", nil, args))
 end
 
+local function cmd_uppm(args)
+	os.execute(build_ps_invoke_args_cmd("Update-Packages", nil, args))
+end
+
+local function cmd_upenv(args)
+	os.execute(build_ps_invoke_args_cmd("Update-Environment", nil, args))
+end
+
 local function cmd_upall(args)
 	local flags = args and trim(args) or ""
 	if flags:find("%-%-help") or flags:find("%-h") then
@@ -1172,6 +1180,10 @@ local updater_commands = {
 	["update-npm"] = cmd_upnpm,
 	["uptls"] = cmd_uptls,
 	["update-tools"] = cmd_uptls,
+	["uppm"] = cmd_uppm,
+	["update-packages"] = cmd_uppm,
+	["upenv"] = cmd_upenv,
+	["update-environment"] = cmd_upenv,
 	["upwsl"] = cmd_upwsl,
 	["update-wsl"] = cmd_upwsl,
 	["upall"] = cmd_upall,

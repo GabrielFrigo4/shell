@@ -15,7 +15,7 @@ Esta pasta fornece o runtime modular compartilhado (`0644`, carregado via `sourc
     - **`system/tools.sh`**: Orquestrador oportunista de ferramentas globais de linguagem e CLIs (`update-tools`/`uptls`, `update-npm`/`upnpm`, `update-pnpm`/`uppnpm`, `update-bun`/`upbun`, `update-deno`/`updeno`, `update-uv`/`upuv`, `update-pipx`/`uppipx`, `update-rustup`/`uprust`, `update-cargo`/`upcargo`, `update-go`/`upgo`, `update-zig`/`upzig`, `update-gem`/`upgem`, `update-composer`/`upcomposer`, `update-mise`/`upmise`).
     - **`system/network.sh`**: Conectividade, credenciais Wi-Fi (`update-wifi`, `update-network`), alternador multiplataforma de uplink (`net-switch` / `net-use` / `nsw`, `use-*` / `sw-*`), atualização da árvore FreeBSD Ports (`update-ports`) e VM Bhyve Linux (`update-linux` / `uplx` / `updeb`).
     - **`system/firewall.sh`**: Gestão interativa do firewall PF no FreeBSD/OpenBSD, âncoras efêmeras de laboratório `dev/*`, inspeção `pflog0` e tabela `<bruteforce>` (`pf-status`, `pf-open`, `pf-close`, `pf-log`, `pf-unban`).
-    - **`system/lifecycle.sh`**: Orquestração e ciclo de energia (`update-all` / `upall`, `clean-system`, `poweroff`, `reboot`).
+    - **`system/lifecycle.sh`**: Orquestração em árvore (`update-all` / `upall`, `update-packages` / `uppm`, `update-environment` / `upenv`, `clean-system`, `poweroff`, `reboot`).
 - **`ecosystem.sh`** ➔ `library/ecosystem/`
     - **`ecosystem/setup.sh`**: Atualização e despacho do Universal Setup (`update-setup` / `upstp`, `setup-run` / `setup`).
     - **`ecosystem/shell.sh`**: Auto-atualização, reinstalação e benchmark do Shell (`update-shell`, `reinstall-shell`, `bench-shell`).

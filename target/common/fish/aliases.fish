@@ -1288,8 +1288,38 @@ function update-tools -d "Orquestrador oportunista de ferramentas globais e CLIs
 end
 alias uptls="update-tools"
 
-function update-all -d "Orquestra atualização completa do sistema e ecossistema"
-    _ui_banner "Atualização Global do Ecossistema e Sistema"
+function update-packages -d "Atualiza gerenciadores de pacotes extras não-sistema"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-packages [opções] (alias: uppm)"
+                return 0
+        end
+    end
+    _ui_step "Atualizando pacotes de gerenciadores extras..."
+    set -l count 0
+    if type -q paru; or type -q yay; set count (math $count + 1); update-aur $argv; or true; end
+    if test (uname -s) != "Darwin"; and type -q brew; set count (math $count + 1); update-brew $argv; or true; end
+    if type -q flatpak; set count (math $count + 1); update-flatpak $argv; or true; end
+    if type -q snap; set count (math $count + 1); update-snap $argv; or true; end
+    if type -q mas; set count (math $count + 1); update-mas $argv; or true; end
+    if test $count -eq 0
+        _ui_info "Nenhum gerenciador de pacotes extra detectado."
+    else
+        _ui_ok "Gerenciadores extras ($count) processados!"
+    end
+end
+alias uppm="update-packages"
+
+function update-environment -d "Sincroniza repositórios residentes do Universal Environment"
+    for arg in $argv
+        switch $arg
+            case '-h' '--help'
+                echo "Uso: update-environment [opções] (alias: upenv)"
+                return 0
+        end
+    end
+    _ui_step "Sincronizando componentes do Universal Environment..."
     for cand in "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
         if test -n "$cand" -a -e "$cand/.git"
             update-setup $argv
@@ -1300,7 +1330,15 @@ function update-all -d "Orquestra atualização completa do sistema e ecossistem
     update-profile $argv
     update-vault $argv
     update-editors $argv
+    _ui_ok "Componentes do ecossistema sincronizados!"
+end
+alias upenv="update-environment"
+
+function update-all -d "Orquestra atualização completa do sistema e ecossistema"
+    _ui_banner "Atualização Global do Ecossistema e Sistema"
+    update-packages $argv
     update-tools $argv
+    update-environment $argv
     clean-system $argv
     _ui_banner "Atualização Global Concluída com Sucesso"
 end

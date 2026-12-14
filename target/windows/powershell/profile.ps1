@@ -395,6 +395,8 @@ function Clean-System { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Clea
 function Update-Agy { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Agy @args } }
 function Update-Npm { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Npm @args } }
 function Update-Tools { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Tools @args } }
+function Update-Packages { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Packages @args } }
+function Update-Environment { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Environment @args } }
 function Update-Wsl { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Wsl @args } }
 function Update-Setup { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Update-Setup @args } }
 function Invoke-Setup { $p = _Resolve-PwshLib 'update.ps1'; if ($p) { . $p; Invoke-Setup @args } }
@@ -441,6 +443,10 @@ Set-Alias "upnpm" "Update-Npm" -Force -Option AllScope
 Set-Alias "update-npm" "Update-Npm" -Force -Option AllScope
 Set-Alias "uptls" "Update-Tools" -Force -Option AllScope
 Set-Alias "update-tools" "Update-Tools" -Force -Option AllScope
+Set-Alias "uppm" "Update-Packages" -Force -Option AllScope
+Set-Alias "update-packages" "Update-Packages" -Force -Option AllScope
+Set-Alias "upenv" "Update-Environment" -Force -Option AllScope
+Set-Alias "update-environment" "Update-Environment" -Force -Option AllScope
 Set-Alias "upagy" "Update-Agy" -Force -Option AllScope
 Set-Alias "upwsl" "Update-Wsl" -Force -Option AllScope
 Set-Alias "upsh" "Update-Shell" -Force -Option AllScope

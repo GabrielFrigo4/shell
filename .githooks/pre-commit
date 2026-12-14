@@ -482,5 +482,17 @@ if [ -f ".scripts/audit/all.py" ] && command -v python3 > "/dev/null" 2>&1; then
 	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/audit/all.py
 fi
 
+# template:sync:local:start
+### --------------------------------
+### AUTO-REGENERATE COMPLETIONS
+### --------------------------------
+if [ -f ".scripts/gen-completions.py" ] && command -v python3 > "/dev/null" 2>&1; then
+	if ! PYTHONDONTWRITEBYTECODE=1 python3 .scripts/gen-completions.py --check > "/dev/null" 2>&1; then
+		PYTHONDONTWRITEBYTECODE=1 python3 .scripts/gen-completions.py || exit 1
+		git add completions/ 2> "/dev/null" || true
+	fi
+fi
+# template:sync:local:end
+
 echo "✅ [pre-commit] Quality gates passed cleanly!"
 exit 0
