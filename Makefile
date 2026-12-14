@@ -48,14 +48,14 @@ help:
 test:
 	$(UI) step "Validando sintaxe dos scripts do Shell..."
 	if command -v zsh > "/dev/null" 2>&1; then \
-		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/bash/*" ! -name "bash.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do zsh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/bash/*" ! -name "bash.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do zsh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 		zsh -n .scripts/emacs-client || exit 1; \
 	fi
 	if command -v bash > "/dev/null" 2>&1; then \
-		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/zsh/*" ! -name "zsh.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do bash -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/zsh/*" ! -name "zsh.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do bash -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 		bash -n .scripts/emacs-client || exit 1; \
 	elif sh -c 'f-f() { :; }' 2> "/dev/null"; then \
-		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/Open Source/*" ! -path "*/OSS/*" ! -path "*/zsh/*" ! -name "zsh.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do sh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
+		find . -name "*.sh" ! -path "*/.git/*" ! -path "*/zsh/*" ! -name "zsh.sh" ! -path "*/ksh/*" ! -name "ksh.sh" -exec sh -c 'for _f in "$$@"; do sh -n "$${_f}" || exit 1; done' sh {} + || exit 1; \
 		sh -n .scripts/emacs-client || exit 1; \
 	fi
 	if command -v ksh > "/dev/null" 2>&1; then \

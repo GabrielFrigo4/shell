@@ -281,6 +281,15 @@ O carregamento interativo do shell (`shell.sh`, `init.sh`, `core/*`, `library/*`
 
 ---
 
+## 🌐 Matriz de Plataformas & Classes de Shells
+
+- **7 SOs Cidadãos de Primeira Classe (Out-of-the-Box):** `Linux`, `FreeBSD`, `Windows`, `macOS`, `OpenBSD`, `NetBSD` e `illumos`.
+- **2 Classes de Shells:**
+    - **Classe Ouro (Nativos POSIX/BSD):** `zsh`, `bash`, FreeBSD `sh` e OpenBSD `ksh` — todos os módulos `.sh` funcionam integralmente, com uso normal de `local` dentro de funções e zero vazamento de escopo (`dash`, `ksh93` do illumos e NetBSD `sh` estão fora de escopo).
+    - **Classe Alternativa (Paridade Funcional):** `fish`, `nushell`, `pwsh` (PowerShell 7+) e `cmd` + Clink, além do `aweshell` sincronizado.
+
+---
+
 ## 🚀 Setup do Projeto & Ganchos Git
 
 Para configurar o ambiente de desenvolvimento local, ativar os quality gates automáticos e validar a integridade do repositório (`make hooks`, `make test`, `make bench`, `make format` / `make prettier`, `make ci`):
