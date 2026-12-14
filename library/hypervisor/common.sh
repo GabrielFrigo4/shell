@@ -416,7 +416,7 @@ _hyp_kvm_ensure_up() {
 	fi
 
 	_wait_count=0
-	while [ "${_wait_count}" -lt 20 ]; do
+	while [ "${_wait_count}" -lt 90 ]; do
 		_target_ip="$(_hyp_resolve_kvm_ip "${_vm_name}" "${_vm_ip}")"
 		if [ -n "${_target_ip}" ] && command -v nc > "/dev/null" 2>&1; then
 			if nc -z -w 1 "${_target_ip}" 22 > "/dev/null" 2>&1; then
