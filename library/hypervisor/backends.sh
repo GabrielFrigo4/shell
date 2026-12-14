@@ -122,14 +122,16 @@ _hyp_bhyve_dispatch() {
 			_as_root vm stop "${_vm_name}" > "/dev/null" 2>&1 || true
 			local _stop_wait=0
 			while [ "${_stop_wait}" -lt 20 ]; do
-				if ! _as_root vm list 2> "/dev/null" | awk -v v="${_vm_name}" '$1 == v { print $0 }' | grep -qi "Running" && ! pgrep -f "bhyve.*${_vm_name}" > "/dev/null" 2>&1; then
+				if ! _as_root vm list 2> "/dev/null" | awk -v v="${_vm_name}" '$1 == v { print $0 }' | grep -qiE "Running|Locked" && ! pgrep -f "bhyve.*${_vm_name}" > "/dev/null" 2>&1; then
 					break
 				fi
 				sleep 1
 				_stop_wait=$(( _stop_wait + 1 ))
 			done
-			if _as_root vm list 2> "/dev/null" | awk -v v="${_vm_name}" '$1 == v { print $0 }' | grep -qi "Running" || pgrep -f "bhyve.*${_vm_name}" > "/dev/null" 2>&1; then
+			if _as_root vm list 2> "/dev/null" | awk -v v="${_vm_name}" '$1 == v { print $0 }' | grep -qiE "Running|Locked" || pgrep -f "bhyve.*${_vm_name}" > "/dev/null" 2>&1; then
 				_as_root vm poweroff -f "${_vm_name}" > "/dev/null" 2>&1 || true
+				[ -e "/dev/vmm/${_vm_name}" ] && _as_root bhyvectl --destroy --vm="${_vm_name}" > "/dev/null" 2>&1 || true
+				_as_root rm -f "${VM_ROOT:-/zroot/vm}/${_vm_name}/run.lock" 2> "/dev/null" || true
 			fi
 			;;
 		--restart|-r|restart|reboot)

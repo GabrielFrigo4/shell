@@ -296,10 +296,38 @@ macos-vm() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			-h|--help|help)
-				_hyp_print_vm_help "mo" "macos-vm" "macOS"
+				cat <<- 'EOF'
+				Uso: mo [subcomando] [argumentos...] (alias: macos-vm)
+
+				Orquestrador nativo de Máquina Virtual macOS (exclusivo macOS bare-metal):
+				  • Engine: Apple Virtualization.framework (IPSW oficial automático, sem --iso)
+
+				Subcomandos:
+				  create [opções]            Baixa IPSW oficial, cria VM e aplica perfil selecionado
+				  bootstrap [opções]         Provisiona perfil modular na VM existente
+				  destroy [--force]          Remove a VM e seu armazenamento
+				  --start, -s, start, up     Inicia a VM sob demanda
+				  --stop, -c, stop, down     Desliga a VM
+				  --restart, -r, restart     Reinicia a VM
+				  ps, -ps, --list [-a]       Lista VMs em tabela
+				  --status, status, info     Exibe status detalhado
+				  --console, console         Abre o console serial da VM
+				  ip                         Exibe o IP resolvido da VM
+				  ssh [...]                  Conecta via SSH ou executa comando remoto
+
+				Perfis (create/bootstrap):
+				  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest
+				  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
+				EOF
 				return 0
 				;;
 		esac
+	fi
+
+	local _host_os="$(_hyp_get_os)"
+	if [ "${_host_os}" != "macos" ]; then
+		_ui_err "mo (macOS VM) é exclusivo do macOS (Virtualization.framework / IPSW automático; SO atual: '${_host_os}')."
+		return 1
 	fi
 
 	_hyp_require_bare_metal "mo" || return 1

@@ -382,7 +382,7 @@ _hyp_bhyve_ensure_up() {
 	fi
 
 	_wait_count=0
-	while [ "${_wait_count}" -lt 60 ]; do
+	while [ "${_wait_count}" -lt 90 ]; do
 		if command -v nc > "/dev/null" 2>&1; then
 			if nc -z -w 1 "${_vm_ip}" 22 > "/dev/null" 2>&1; then
 				if ssh -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_vm_user}@${_vm_ip}" true > "/dev/null" 2>&1; then
