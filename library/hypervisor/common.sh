@@ -482,8 +482,18 @@ _hyp_vm_exists() {
 			command -v virsh > "/dev/null" 2>&1 && _hyp_virsh_cmd dominfo "${_vm_name}" > "/dev/null" 2>&1
 			;;
 		macos|netbsd)
-			_d="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm_name}"
-			[ -f "${_d}/disk0.qcow2" ] || [ -f "${_d}/disk0.raw" ]
+			if [ "${_host_os}" = "macos" ] && [ "${_guest_id}" = "mo" ]; then
+				if command -v lume > "/dev/null" 2>&1; then
+					lume get "${_vm_name}" > "/dev/null" 2>&1
+				elif command -v tart > "/dev/null" 2>&1; then
+					tart get "${_vm_name}" > "/dev/null" 2>&1
+				else
+					return 1
+				fi
+			else
+				_d="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm_name}"
+				[ -f "${_d}/disk0.qcow2" ] || [ -f "${_d}/disk0.raw" ]
+			fi
 			;;
 		openbsd)
 			if command -v vmctl > "/dev/null" 2>&1 && _as_root vmctl status "${_vm_name}" > "/dev/null" 2>&1; then
