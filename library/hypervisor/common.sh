@@ -212,6 +212,7 @@ _hyp_resolve_vm_user() {
 _hyp_alloc_jail_ip() {
 	local _target_name="${1:-}"
 	local _used=" " _f="" _ip="" _oct=10 _cand=""
+	[ -n "${ZSH_VERSION:-}" ] && eval 'setopt local_options nullglob'
 	for _f in /usr/local/bastille/jails/*/jail.conf; do
 		[ -f "${_f}" ] || continue
 		_ip="$(awk -F= '/ip4\.addr/ { gsub(/[^0-9.]/, "", $2); print $2; exit }' "${_f}" 2> "/dev/null" || true)"
@@ -950,6 +951,7 @@ _hyp_list_vms_rows() {
 	local _host_os="$1"
 	local _filter="${2:-all}"
 	local _name="" _state="" _cpu="" _mem="" _type="" _ip="" _info="" _d="" _line=""
+	[ -n "${ZSH_VERSION:-}" ] && eval 'setopt local_options nullglob'
 	case "${_host_os}" in
 		illumos)
 			if command -v zoneadm > "/dev/null" 2>&1; then
@@ -1028,6 +1030,7 @@ _hyp_list_containers_rows() {
 	local _host_os="$1"
 	local _filter="${2:-all}"
 	local _name="" _state="" _ip="" _rel="" _path="" _jid=""
+	[ -n "${ZSH_VERSION:-}" ] && eval 'setopt local_options nullglob'
 	case "${_host_os}" in
 		freebsd)
 			if { [ "${_filter}" = "all" ] || [ "${_filter}" = "fbc" ]; } && command -v bastille > "/dev/null" 2>&1; then
