@@ -227,8 +227,8 @@ _hyp_lxc_linuxulator_umount_fs() {
 	while [ "${_try}" -lt 4 ]; do
 		_mps="$(mount 2> "/dev/null" | awk -v p="${_jroot}/" '$3 ~ ("^" p) { print $3 }' | sort -r || true)"
 		[ -n "${_mps}" ] || break
-		for _mp in ${_mps}; do
-			_as_root umount -f "${_mp}" 2> "/dev/null" || true
+		printf '%s\n' "${_mps}" | while IFS= read -r _mp; do
+			[ -n "${_mp}" ] && _as_root umount -f "${_mp}" 2> "/dev/null" || true
 		done
 		_try=$(( _try + 1 ))
 		sleep 0.3
