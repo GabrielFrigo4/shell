@@ -119,9 +119,12 @@ _hyp_bhyve_dispatch() {
 		--stop|--close|-c|-k|stop|down|poweroff)
 			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Desligando VM ${_label} no Bhyve (${_vm_name})..."
+			if [ "${_guest_id}" = "il" ] && [ -n "${_vm_ip}" ]; then
+				ssh -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_vm_user}@${_vm_ip}" "pfexec poweroff" > "/dev/null" 2>&1 || true
+			fi
 			_as_root vm stop "${_vm_name}" > "/dev/null" 2>&1 || true
 			local _stop_wait=0
-			while [ "${_stop_wait}" -lt 20 ]; do
+			while [ "${_stop_wait}" -lt 35 ]; do
 				if ! _as_root vm list 2> "/dev/null" | awk -v v="${_vm_name}" '$1 == v { print $0 }' | grep -qiE "Running|Locked" && ! pgrep -f "bhyve.*${_vm_name}" > "/dev/null" 2>&1; then
 					break
 				fi
