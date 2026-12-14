@@ -986,22 +986,38 @@ function update-npm -d "Atualiza pacotes globais via npm"
 end
 alias upnpm="update-npm"
 
+function _ut_is_real_pnpm
+    set -l pnpm_bin (command -v pnpm 2>/dev/null)
+    test -n "$pnpm_bin"; or return 1
+    if test -L "$pnpm_bin"
+        set -l lnk (command readlink "$pnpm_bin" 2>/dev/null)
+        string match -q "*corepack*" -- "$lnk"; and return 1
+    end
+    if type -q realpath
+        set -l real_p (command realpath "$pnpm_bin" 2>/dev/null)
+        string match -q "*corepack*" -- "$real_p"; and return 1
+    end
+    return 0
+end
+
 function update-pnpm -d "Atualiza pacotes globais via pnpm"
     for arg in $argv
         switch $arg
             case '-h' '--help'
                 echo "Uso: update-pnpm [opções] (alias: uppnpm)"; return 0
             case '-s' '--status'
-                type -q pnpm; or return 127
-                _ui_ok "pnpm "(command pnpm --version 2>/dev/null; or echo "?")
+                _ut_is_real_pnpm; or begin; _ui_warn "pnpm é apenas um shim do Corepack (não instalado); pulando."; return 0; end
+                _ui_ok "pnpm "(env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 command pnpm --version 2>/dev/null; or echo "?")
                 return 0
             case '-n' '--dry-run'
+                _ut_is_real_pnpm; or begin; _ui_warn "pnpm é apenas um shim do Corepack (não instalado); pulando."; return 0; end
                 _ui_sub "[DRY-RUN] pnpm update -g"; return 0
         end
     end
     type -q pnpm; or begin; _ui_err "pnpm não encontrado."; return 127; end
+    _ut_is_real_pnpm; or begin; _ui_warn "pnpm é apenas um shim do Corepack (não instalado); pulando."; return 0; end
     _ui_step "Atualizando pacotes globais via pnpm..."
-    command pnpm update -g; and _ui_ok "Pacotes globais do pnpm atualizados!"
+    env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 command pnpm update -g; and _ui_ok "Pacotes globais do pnpm atualizados!"
 end
 alias uppnpm="update-pnpm"
 
@@ -1243,7 +1259,7 @@ function update-tools -d "Orquestrador oportunista de ferramentas globais e CLIs
     set -l count 0
     set -l fails 0
     if type -q npm; set count (math $count + 1); update-npm $argv; or set fails (math $fails + 1); end
-    if type -q pnpm; set count (math $count + 1); update-pnpm $argv; or set fails (math $fails + 1); end
+    if _ut_is_real_pnpm; set count (math $count + 1); update-pnpm $argv; or set fails (math $fails + 1); end
     if type -q bun; set count (math $count + 1); update-bun $argv; or set fails (math $fails + 1); end
     if type -q deno; set count (math $count + 1); update-deno $argv; or set fails (math $fails + 1); end
     if type -q uv; set count (math $count + 1); update-uv $argv; or set fails (math $fails + 1); end

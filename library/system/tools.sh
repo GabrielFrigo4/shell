@@ -106,6 +106,25 @@ update-npm() {
 	return "${_ut_ret}"
 }
 
+_ut_is_real_pnpm() {
+	_ut_pnpm_bin="$(command -v pnpm 2> "/dev/null" || true)"
+	[ -n "${_ut_pnpm_bin}" ] || { unset _ut_pnpm_bin; return 1; }
+	if [ -L "${_ut_pnpm_bin}" ]; then
+		_ut_pnpm_lnk="$(command readlink "${_ut_pnpm_bin}" 2> "/dev/null" || true)"
+		case "${_ut_pnpm_lnk}" in
+			*corepack*) unset _ut_pnpm_bin _ut_pnpm_lnk; return 1 ;;
+		esac
+	fi
+	if command -v realpath > "/dev/null" 2>&1; then
+		_ut_pnpm_real="$(command realpath "${_ut_pnpm_bin}" 2> "/dev/null" || true)"
+		case "${_ut_pnpm_real}" in
+			*corepack*) unset _ut_pnpm_bin _ut_pnpm_lnk _ut_pnpm_real; return 1 ;;
+		esac
+	fi
+	unset _ut_pnpm_bin _ut_pnpm_lnk _ut_pnpm_real
+	return 0
+}
+
 update-pnpm() {
 	_ut_parse_mode "$@"
 	if [ "${_ut_mode}" = "help" ]; then
@@ -128,9 +147,14 @@ update-pnpm() {
 		unset _ut_mode _ut_arg
 		return 127
 	}
+	if ! _ut_is_real_pnpm; then
+		_ui_warn "pnpm é apenas um shim do Corepack (não instalado); pulando."
+		unset _ut_mode _ut_arg
+		return 0
+	fi
 	case "${_ut_mode}" in
 		status)
-			_ui_ok "pnpm $(command pnpm --version 2> "/dev/null" || echo "?")"
+			_ui_ok "pnpm $(COREPACK_ENABLE_DOWNLOAD_PROMPT=0 command pnpm --version 2> "/dev/null" || echo "?")"
 			unset _ut_mode _ut_arg
 			return 0
 			;;
@@ -141,7 +165,7 @@ update-pnpm() {
 			;;
 	esac
 	_ui_step "Atualizando pacotes globais via pnpm..."
-	command pnpm update -g
+	COREPACK_ENABLE_DOWNLOAD_PROMPT=0 command pnpm update -g
 	_ut_ret=$?
 	unset _ut_mode _ut_arg
 	[ "${_ut_ret}" -eq 0 ] && _ui_ok "Pacotes globais do pnpm atualizados!"
@@ -688,7 +712,7 @@ update-tools() {
 		_ut_count=$((_ut_count + 1))
 		update-npm "$@" || _ut_fails=$((_ut_fails + 1))
 	fi
-	if command -v pnpm > "/dev/null" 2>&1; then
+	if _ut_is_real_pnpm; then
 		_ut_count=$((_ut_count + 1))
 		update-pnpm "$@" || _ut_fails=$((_ut_fails + 1))
 	fi
