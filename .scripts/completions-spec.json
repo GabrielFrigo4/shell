@@ -37,6 +37,8 @@
 				"wn",
 				"macos-vm",
 				"mo",
+				"android",
+				"ad",
 				"virt"
 			],
 			"subcommands": [
@@ -72,6 +74,13 @@
 				["--disk", "Define tamanho do disco (ex.: 40G)"],
 				["--user", "Define usuário da VM"],
 				["--ip", "Define IP estático"],
+				[
+					"--gui",
+					"Habilita saída gráfica (VNC/SPICE/janela; bloqueado no OpenBSD vmm)"
+				],
+				["-g", "Atalho para --gui"],
+				["--cli", "Modo serial headless sem interface gráfica (padrão)"],
+				["--engine", "Seleciona engine Android (waydroid|emulator|x86)"],
 				["--version", "Define versão específica da imagem"],
 				["--fs", "Define filesystem da imagem (ufs ou zfs no fb)"],
 				["--no-verify", "Ignora verificação de checksum"],

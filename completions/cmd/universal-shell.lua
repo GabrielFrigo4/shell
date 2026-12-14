@@ -6,9 +6,9 @@ local p_restore_point = clink.argmatcher("restore-point", "rp", "checkpoint", "b
 p_restore_point:addarg("system", "agent", "save", "status", "list", "restore", "activate", "clean", "backend")
 p_restore_point:addflags("--all", "-a", "--help", "-h")
 
-local p_vm_manager = clink.argmatcher("linux", "lx", "freebsd", "fb", "openbsd", "ob", "netbsd", "nb", "illumos", "il", "windows-vm", "wn", "macos-vm", "mo", "virt")
+local p_vm_manager = clink.argmatcher("linux", "lx", "freebsd", "fb", "openbsd", "ob", "netbsd", "nb", "illumos", "il", "windows-vm", "wn", "macos-vm", "mo", "android", "ad", "virt")
 p_vm_manager:addarg("create", "init", "bootstrap", "destroy", "start", "stop", "restart", "status", "ps", "list", "console", "ip", "snapshot", "ssh")
-p_vm_manager:addflags("-n", "--pwd", "-C", "--login", "--start", "--stop", "--restart", "--status", "--list", "--console", "--name", "--ram", "--cpus", "--disk", "--user", "--ip", "--version", "--fs", "--no-verify", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--setup" .. clink.argmatcher():addarg("base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"), "--with", "--vault", "--share", "--share-ro", "--no-share", "--keep-image", "--no-bootstrap", "--force", "--dry-run", "--all", "--help", "-h", "--distro" .. clink.argmatcher():addarg("debian", "rocky"))
+p_vm_manager:addflags("-n", "--pwd", "-C", "--login", "--start", "--stop", "--restart", "--status", "--list", "--console", "--name", "--ram", "--cpus", "--disk", "--user", "--ip", "--gui", "-g", "--cli", "--engine", "--version", "--fs", "--no-verify", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--setup" .. clink.argmatcher():addarg("base", "shells", "server", "dev-host", "desktop", "dev", "icpc", "contest"), "--with", "--vault", "--share", "--share-ro", "--no-share", "--keep-image", "--no-bootstrap", "--force", "--dry-run", "--all", "--help", "-h", "--distro" .. clink.argmatcher():addarg("debian", "rocky"))
 
 local p_vms_overview = clink.argmatcher("vms")
 p_vms_overview:addarg("ps", "--list")

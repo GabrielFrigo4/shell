@@ -2150,6 +2150,8 @@ function windows-vm -d "Orquestrador da VM Windows (bare-metal)"; _hypervisor_po
 function wn -d "Orquestrador da VM Windows (bare-metal)"; _hypervisor_posix_dispatch wn $argv; end
 function macos-vm -d "Orquestrador da VM macOS (exclusivo macOS bare-metal)"; _hypervisor_posix_dispatch macos-vm $argv; end
 function mo -d "Orquestrador da VM macOS (exclusivo macOS bare-metal)"; _hypervisor_posix_dispatch mo $argv; end
+function android -d "Orquestrador multi-engine Android (waydroid/emulator/x86)"; _hypervisor_posix_dispatch android $argv; end
+function ad -d "Orquestrador multi-engine Android (waydroid/emulator/x86)"; _hypervisor_posix_dispatch ad $argv; end
 function vms -d "Visão geral de VMs e containers"; _hypervisor_posix_dispatch vms $argv; end
 function ilc -d "Orquestrador de Zones illumos/OmniOS"; _hypervisor_posix_dispatch ilc $argv; end
 function restore-point -d "Pontos de restauração multi-SO/FS (1-para-1)"; _hypervisor_posix_dispatch restore-point $argv; end

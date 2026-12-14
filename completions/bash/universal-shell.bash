@@ -60,14 +60,14 @@ _ushell_bash_vm_manager() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos il windows-vm wn macos-vm mo virt
+complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos il windows-vm wn macos-vm mo android ad virt
 
 _ushell_bash_vms_overview() {
   local cur="${COMP_WORDS[COMP_CWORD]}"

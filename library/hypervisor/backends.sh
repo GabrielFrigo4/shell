@@ -742,6 +742,20 @@ _hyp_vm_dispatch() {
 	_hyp_require_bare_metal "${_guest_id}" || return 1
 
 	local _host_os="$(_hyp_get_os)"
+	case "${1:-}" in
+		--gui|-g)
+			if [ "${_host_os}" = "openbsd" ]; then
+				_ui_err "OpenBSD vmm(4)/vmd(8) não suporta framebuffer gráfico (--gui); use modo --cli (serial)."
+				return 1
+			fi
+			export VM_GUI=1
+			shift 1
+			;;
+		--cli)
+			export VM_GUI=0
+			shift 1
+			;;
+	esac
 	case "${_host_os}" in
 		freebsd)       _hyp_bhyve_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		illumos)       _hyp_illumos_bhyve_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;

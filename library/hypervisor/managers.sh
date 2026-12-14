@@ -93,6 +93,7 @@ _hyp_print_vm_help() {
 	Perfis (create/bootstrap):
 	  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest
 	  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap
+	  --gui, -g | --cli          Modo gráfico (VNC/SPICE) ou serial headless (padrão: --cli)
 	  ${_extra_opts}
 	  --share [dir] | --share-ro [dir] | --no-share (alias: --no-nfs)
 	EOF
@@ -288,6 +289,63 @@ windows-vm() {
 }
 unalias wn > "/dev/null" 2>&1 || true
 wn() { windows-vm "$@"; }
+
+### ================================
+### ANDROID RUNTIME / VM
+### ================================
+android() {
+	if [ "$#" -gt 0 ]; then
+		case "$1" in
+			-h|--help|help)
+				cat <<- 'EOF'
+				Uso: ad [subcomando] [argumentos...] (alias: android)
+
+				Orquestrador multi-engine de Android (exclusivo bare-metal):
+				  • Linux:   waydroid (padrão) | emulator | x86
+				  • Windows: emulator (padrão) | x86
+				  • macOS:   emulator (padrão) | x86
+				  • FreeBSD / NetBSD / illumos / OpenBSD: x86 (OpenBSD apenas --cli)
+
+				Subcomandos:
+				  create | start | stop | restart | status | console | adb | ip | destroy
+				  --engine <waydroid|emulator|x86>   Seleciona engine explícita
+				  --gui, -g | --cli                  Interface gráfica ou headless (padrão: --cli)
+				  --name NOME | --ram 4G | --cpus 4 | --disk 32G | --iso CAMINHO | --dry-run
+				EOF
+				return 0
+				;;
+		esac
+	fi
+
+	_hyp_require_bare_metal "ad" || return 1
+
+	local _hyp_custom_name="" _hyp_name_shift=0
+	_hyp_extract_name_flag "$@" || return 1
+	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name ad 2> "/dev/null" || echo "${ANDROID_VM_NAME:-Android}")}"
+	local _tool=""
+	_tool="$(_hyp_find_setup_vm_tool "backend-android.sh" || true)"
+	if [ -z "${_tool}" ]; then
+		_ui_err "Backend Android 'common/vm/backend-android.sh' não encontrado no Setup."
+		return 1
+	fi
+	local _act="${1:-status}"
+	[ "$#" -ge 1 ] && shift 1 || true
+	case "${_act}" in
+		--start|-s|up)     _act="start" ;;
+		--stop|-c|down)    _act="stop" ;;
+		--restart|-r)      _act="restart" ;;
+		--status|info)     _act="status" ;;
+		--console)         _act="console" ;;
+		--gui|-g)          _act="create"; set -- --gui "$@" ;;
+		--cli)             _act="create"; set -- --cli "$@" ;;
+		init)              _act="create" ;;
+		rm|delete)         _act="destroy" ;;
+	esac
+	sh "${_tool}" "${_act}" "${_vm_name}" "$@"
+}
+unalias ad > "/dev/null" 2>&1 || true
+ad() { android "$@"; }
 
 ### ================================
 ### MACOS VM

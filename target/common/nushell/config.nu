@@ -3082,6 +3082,8 @@ def --wrapped windows-vm [...args: string] { _vm_dispatch "wn" ...$args }
 def --wrapped wn [...args: string] { _vm_dispatch "wn" ...$args }
 def --wrapped macos-vm [...args: string] { _vm_dispatch "mo" ...$args }
 def --wrapped mo [...args: string] { _vm_dispatch "mo" ...$args }
+def --wrapped android [...args: string] { _unix_vm_dispatch "android" ...$args }
+def --wrapped ad [...args: string] { _unix_vm_dispatch "ad" ...$args }
 def --wrapped freebsd-container [...args: string] { _unix_vm_dispatch "freebsd-container" ...$args }
 def --wrapped fbc [...args: string] { _unix_vm_dispatch "fbc" ...$args }
 def --wrapped linux-container [...args: string] { _unix_vm_dispatch "linux-container" ...$args }

@@ -1642,6 +1642,16 @@ function macos-vm {
 	$global:LASTEXITCODE = 1
 }
 function mo { macos-vm @args }
+function android {
+	$tool = _hyp_find_setup_vm_tool "backend-android.sh"
+	if (-not $tool) { _ui_err "Backend Android não encontrado no Setup."; return }
+	$sh = @("C:\msys64\usr\bin\sh.exe", (Get-Command sh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+	if (-not $sh) { _ui_err "sh (MSYS2) não encontrado para executar backend-android.sh."; return }
+	$act = if ($args.Count -gt 0) { $args[0] } else { "status" }
+	$rest = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
+	& $sh $tool $act "Android" @rest
+}
+function ad { android @args }
 function virt { Invoke-GuestVm "wn" @args }
 function restore-point {
 	param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)
