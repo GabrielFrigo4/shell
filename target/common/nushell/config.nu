@@ -2931,7 +2931,9 @@ def _resolve_unix_vm_ctx [] {
 	let sh_exe = if $nu.os-info.name == "windows" {
 		let sh_cands = [
 			([$msys_root, "usr", "bin", "sh.exe"] | path join),
-			(if (which sh | is-not-empty) { (which sh | get 0.path) } else { "" })
+			(if (which sh.exe | is-not-empty) { (which sh.exe | get 0.path) } else { "" }),
+			(if (which sh | is-not-empty) { (which sh | get 0.path) } else { "" }),
+			"C:\\Program Files\\Git\\usr\\bin\\sh.exe"
 		]
 		($sh_cands | where { |p| ($p | is-not-empty) and ($p | path exists) } | first | default "")
 	} else {
@@ -2940,6 +2942,8 @@ def _resolve_unix_vm_ctx [] {
 	if ($sh_exe | is-empty) { return null }
 	let candidates = [
 		($env.SHELL_REPO_DIR? | default ""),
+		($env.PWD? | default ""),
+		([$env.PWD? | default "", ".."] | path join),
 		"/usr/local/share/shell",
 		([$home_dir, ".local", "share", "shell"] | path join),
 		([$user_prof, ".local", "share", "shell"] | path join),
@@ -3000,6 +3004,12 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 	})
 	let action = (if ($args | is-empty) { "" } else { ($args | first) })
 	let rest = (if ($args | length) > 1 { ($args | skip 1) } else { [] })
+	if $action in ["-h", "--help", "help"] {
+		return $"Uso: ($guest) [create|bootstrap|destroy|start|stop|restart|status|console|ip|snapshot|ssh] \(Windows Hyper-V\)"
+	}
+	if $action in ["-i", "--info"] {
+		return $"($vm_name) \(($guest)\)"
+	}
 	if $action in ["create", "init", "bootstrap"] {
 		let sh_candidates = [
 			(if (which sh | is-not-empty) { (which sh | get 0.path) } else { "" }),

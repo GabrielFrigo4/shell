@@ -43,8 +43,16 @@ with-env { RESTORE_WIN_ADMIN_OVERRIDE: "0" } {
 	checkpoint | ignore
 }
 
-assert-true (ob --help | str contains "Orquestrador multiplataforma") "ob --help must use unified hypervisor help"
-assert-true (ob --info | str contains "OpenBSD") "ob --info must return OpenBSD info"
+let repo_root = ([$env.FILE_PWD, ".."] | path join | path expand)
+with-env { SHELL_REPO_DIR: $repo_root } {
+	if (_resolve_unix_vm_ctx) != null {
+		assert-true (ob --help | str contains "Orquestrador multiplataforma") "ob --help must use unified hypervisor help"
+		assert-true (ob --info | str contains "OpenBSD") "ob --info must return OpenBSD info"
+	} else {
+		assert-true (ob --help | str contains "Uso: ob") "ob --help fallback must return usage"
+		assert-true (ob --info | str contains "OpenBSD") "ob --info fallback must return OpenBSD"
+	}
+}
 
 rm -rf $tmp
 print "OK: test-windows-nu.nu"
