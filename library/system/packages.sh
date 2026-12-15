@@ -67,7 +67,7 @@ update-apk() {
 update-pkg() {
 	command -v pkg > "/dev/null" 2>&1 || { _ui_err "pkg não encontrado no sistema."; return 127; }
 	_ui_step "Executando atualização de pacotes via pkg (FreeBSD)..."
-	_as_root pkg update && _as_root pkg upgrade --yes "$@" || return $?
+	_as_root pkg update && _as_root pkg upgrade -U --yes "$@" || return $?
 	_as_root pkg autoremove --yes > "/dev/null" 2>&1 || true
 	_as_root pkg clean --yes > "/dev/null" 2>&1 || true
 }

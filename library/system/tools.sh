@@ -102,12 +102,12 @@ update-npm() {
 			return 0
 			;;
 		dry-run)
-			_ut_dry_run_msg "${_root}" npm update -g
+			_ut_dry_run_msg "${_root}" npm update -g --ignore-scripts
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando pacotes globais via npm (${_prefix:-global})..."
-	_ut_exec "${_root}" npm update -g || _ret=$?
+	_ut_exec "${_root}" npm update -g --ignore-scripts || _ret=$?
 	if [ "${_ret}" -eq 0 ]; then
 		_ut_exec "${_root}" npm cache verify > "/dev/null" 2>&1 || true
 		_ui_ok "Pacotes globais do npm atualizados!"
