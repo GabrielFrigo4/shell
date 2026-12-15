@@ -779,7 +779,7 @@ eval 'agy() {
 }'
 
 alias a="agy"
-alias aa="agy --dangerously-skip-permissions" ad="agy --dangerously-skip-permissions"
+alias aa="agy --dangerously-skip-permissions"
 alias agy-continue="agy -c" agyc="agy -c"
 alias agy-return="agy -c" agyr="agy -c"
 alias agy-auto="agy --dangerously-skip-permissions" agy-danger="agy --dangerously-skip-permissions"

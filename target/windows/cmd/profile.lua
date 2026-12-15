@@ -1225,7 +1225,6 @@ local aliases = {
 	["agy-wsl"] = [[wsl.exe --cd "%CD%" -- agy]],
 	["a"] = [[agy]],
 	["aa"] = [[agy --dangerously-skip-permissions]],
-	["ad"] = [[agy --dangerously-skip-permissions]],
 	["agy-continue"] = [[agy -c]],
 	["agyc"] = [[agy -c]],
 	["agyr"] = [[agy -c]],

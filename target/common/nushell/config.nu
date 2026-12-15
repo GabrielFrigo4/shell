@@ -1165,7 +1165,6 @@ alias agy-danger = agy --dangerously-skip-permissions;
 alias agya = agy --dangerously-skip-permissions;
 alias agyd = agy --dangerously-skip-permissions;
 alias aa = agy --dangerously-skip-permissions;
-alias ad = agy --dangerously-skip-permissions;
 
 alias agy-continue-auto = agy -c --dangerously-skip-permissions;
 alias agy-continue-danger = agy -c --dangerously-skip-permissions;

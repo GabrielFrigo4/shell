@@ -281,6 +281,28 @@ update-agy() {
 ### UPDATE SYSTEM
 ### --------------------------------
 update-system() {
+	local _arg=""
+	for _arg in "$@"; do
+		case "${_arg}" in
+			--info|-i) _shell_cmd_info "upsys"; return 0 ;;
+			--help|-h)
+				cat <<- 'EOF'
+				Uso: update-system [opções] (alias: upsys)
+
+				Atualiza pacotes nativos do sistema operacional (dnf, apt, pacman, pkg, brew, etc.).
+
+				Opções:
+				  -s, --status        Audita atualizações disponíveis sem instalar
+				  -n, --dry-run       Simula a atualização sem aplicar alterações
+				  -y, --yes           Confirma automaticamente
+				  -h, --help          Exibe esta ajuda
+				  -i, --info          Exibe metadados do comando
+				EOF
+				return 0
+				;;
+		esac
+	done
+
 	_ui_step "Atualizando pacotes do sistema operacional..."
 	local _ret=0 _handled=1
 

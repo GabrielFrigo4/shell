@@ -1878,7 +1878,6 @@ end
 
 alias a="agy"
 alias aa="agy --dangerously-skip-permissions"
-alias ad="agy --dangerously-skip-permissions"
 alias agy-continue="agy -c"
 alias agyc="agy -c"
 alias agy-return="agy -c"

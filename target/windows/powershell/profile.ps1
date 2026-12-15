@@ -1491,7 +1491,6 @@ function agy-danger { agy --dangerously-skip-permissions @args }
 function agya { agy --dangerously-skip-permissions @args }
 function agyd { agy --dangerously-skip-permissions @args }
 function aa { agy --dangerously-skip-permissions @args }
-function ad { agy --dangerously-skip-permissions @args }
 
 function agy-continue-auto { agy -c --dangerously-skip-permissions @args }
 function agy-continue-danger { agy -c --dangerously-skip-permissions @args }

@@ -334,7 +334,6 @@ doskey agy-ct=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT
 doskey agy-wsl=wsl.exe --cd "%CD%" -- agy $*
 doskey a=agy $*
 doskey aa=agy --dangerously-skip-permissions $*
-doskey ad=agy --dangerously-skip-permissions $*
 doskey agy-continue=agy -c $*
 doskey agyc=agy -c $*
 doskey agyr=agy -c $*
