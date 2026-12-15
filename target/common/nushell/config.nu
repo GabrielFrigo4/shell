@@ -2923,29 +2923,55 @@ alias sw-wifi = net-switch wifi;
 alias use-auto = net-switch auto;
 alias sw-auto = net-switch auto;
 
-def --wrapped _unix_vm_dispatch [entry: string, ...args: string] {
+def _resolve_unix_vm_ctx [] {
 	let home_dir = ($nu.home-dir? | default ($env.HOME? | default ""))
+	let user_prof = ($env.USERPROFILE? | default $home_dir)
+	let msys_root = ($env.MSYS2_ROOT? | default "C:\\msys64")
+	let user_name = ($env.USERNAME? | default ($env.USER? | default ""))
+	let sh_exe = if $nu.os-info.name == "windows" {
+		let sh_cands = [
+			([$msys_root, "usr", "bin", "sh.exe"] | path join),
+			(if (which sh | is-not-empty) { (which sh | get 0.path) } else { "" })
+		]
+		($sh_cands | where { |p| ($p | is-not-empty) and ($p | path exists) } | first | default "")
+	} else {
+		if (which sh | is-not-empty) { (which sh | get 0.path) } else { "" }
+	}
+	if ($sh_exe | is-empty) { return null }
 	let candidates = [
 		($env.SHELL_REPO_DIR? | default ""),
 		"/usr/local/share/shell",
 		([$home_dir, ".local", "share", "shell"] | path join),
+		([$user_prof, ".local", "share", "shell"] | path join),
+		(if ($user_name | is-not-empty) { ([$msys_root, "home", $user_name, ".local", "share", "shell"] | path join) } else { "" }),
 		([$home_dir, "Workspace", "Environment", "Shell"] | path join)
 	]
 	let repo = ($candidates | where { |d| ($d | is-not-empty) and ([$d, "library", "hypervisor.sh"] | path join | path exists) } | first | default "")
-	if ($repo | is-empty) {
-		_ui_err "Repositório Shell não encontrado para executar hypervisor."
+	if ($repo | is-empty) { return null }
+	{ sh: $sh_exe, repo: $repo }
+}
+
+def --wrapped _unix_vm_dispatch [entry: string, ...args: string] {
+	let ctx = (_resolve_unix_vm_ctx)
+	if $ctx == null {
+		_ui_err "Repositório Shell ou 'sh' POSIX não encontrado para executar hypervisor."
 		return
 	}
-	^sh -c '
+	^$ctx.sh -c '
 		_repo="$1"; _fn="$2"; shift 2
-		export SHELL_REPO_DIR="${_repo}"
+		if command -v cygpath > "/dev/null" 2>&1; then
+			_repo="$(cygpath -u "${_repo}" 2> "/dev/null" || printf "%s" "${_repo}")"
+		fi
+		[ -d "/usr/bin" ] && PATH="/usr/bin:${PATH}"
+		export PATH SHELL_REPO_DIR="${_repo}"
 		[ -f "${_repo}/core/detect.sh" ] && . "${_repo}/core/detect.sh" 2> "/dev/null" || true
 		[ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
 		[ -f "${_repo}/core/elevate.sh" ] && . "${_repo}/core/elevate.sh" 2> "/dev/null" || true
+		[ -f "${_repo}/core/cmd-info.sh" ] && . "${_repo}/core/cmd-info.sh" 2> "/dev/null" || true
 		[ -f "${_repo}/target/freebsd/bhyve.sh" ] && [ "$(uname -s 2> "/dev/null")" = "FreeBSD" ] && . "${_repo}/target/freebsd/bhyve.sh" 2> "/dev/null" || true
 		. "${_repo}/library/hypervisor.sh"
 		"${_fn}" "$@"
-	' _ $repo $entry ...$args
+	' _ $ctx.repo $entry ...$args
 }
 
 def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
@@ -3047,10 +3073,13 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 }
 
 def --wrapped _vm_dispatch [guest: string, ...args: string] {
-	if $nu.os-info.name == "windows" {
+	let ctx = (_resolve_unix_vm_ctx)
+	if $ctx != null {
+		_unix_vm_dispatch $guest ...$args
+	} else if $nu.os-info.name == "windows" {
 		_win_vm_dispatch $guest ...$args
 	} else {
-		_unix_vm_dispatch $guest ...$args
+		_ui_err "Repositório Shell ou 'sh' POSIX não encontrado para executar hypervisor."
 	}
 }
 

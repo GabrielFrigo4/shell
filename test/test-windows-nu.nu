@@ -43,5 +43,8 @@ with-env { RESTORE_WIN_ADMIN_OVERRIDE: "0" } {
 	checkpoint | ignore
 }
 
+assert-true (ob --help | str contains "Orquestrador multiplataforma") "ob --help must use unified hypervisor help"
+assert-true (ob --info | str contains "OpenBSD") "ob --info must return OpenBSD info"
+
 rm -rf $tmp
 print "OK: test-windows-nu.nu"

@@ -1535,11 +1535,38 @@ function _Resolve-HyperVScript {
 	return (_Resolve-SetupVmTool "backend-hyperv.ps1")
 }
 
+function _Resolve-PosixHypervisor {
+	$sh = @("C:\msys64\usr\bin\sh.exe", (Get-Msys2Shell), (Get-Command sh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+	if (-not $sh) { return $null }
+	$repoCands = @(
+		$env:SHELL_REPO_DIR,
+		$(if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot "..\..\..") -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ProviderPath) }),
+		(Join-Path $HOME ".local\share\shell")
+	)
+	if ($MsysHome) { $repoCands += (Join-Path $MsysHome ".local\share\shell") }
+	$repo = $repoCands | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ "library\hypervisor.sh")) } | Select-Object -First 1
+	if (-not $repo) { return $null }
+	return @{ Sh = $sh; Repo = $repo }
+}
+
+function _Invoke-PosixHypervisor {
+	param(
+		[Parameter(Mandatory=$true)][hashtable]$Ctx,
+		[Parameter(Mandatory=$true)][string]$EntryFunc,
+		[string[]]$ForwardArgs = @()
+	)
+	$shScript = '_repo="$1"; _fn="$2"; shift 2; if command -v cygpath > "/dev/null" 2>&1; then _repo="$(cygpath -u "${_repo}" 2> "/dev/null" || printf "%s" "${_repo}")"; fi; [ -d "/usr/bin" ] && PATH="/usr/bin:${PATH}"; export PATH SHELL_REPO_DIR="${_repo}"; [ -f "${_repo}/core/detect.sh" ] && . "${_repo}/core/detect.sh" 2> "/dev/null" || true; [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true; [ -f "${_repo}/core/elevate.sh" ] && . "${_repo}/core/elevate.sh" 2> "/dev/null" || true; [ -f "${_repo}/core/cmd-info.sh" ] && . "${_repo}/core/cmd-info.sh" 2> "/dev/null" || true; . "${_repo}/library/hypervisor.sh"; "${_fn}" "$@"'
+	& $Ctx.Sh -c $shScript _ $Ctx.Repo $EntryFunc @ForwardArgs
+	$global:LASTEXITCODE = $LASTEXITCODE
+}
+
 function Invoke-GuestVm {
 	param(
 		[Parameter(Mandatory=$true)][string]$GuestId,
 		[Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest
 	)
+	$hypCtx = _Resolve-PosixHypervisor
+	if ($hypCtx) { _Invoke-PosixHypervisor $hypCtx $GuestId $Rest; return }
 	$action = if ($Rest -and $Rest.Count -gt 0) { $Rest[0] } else { "" }
 	if ($action -in @("-i", "--info")) {
 		$cmdInfoLib = _Resolve-PwshLib 'cmd-info.ps1'
@@ -1586,14 +1613,6 @@ function Invoke-GuestVm {
 	if (-not $hvScript) { _ui_err "Script Setup\common\vm\backend-hyperv.ps1 não encontrado."; $global:LASTEXITCODE = 1; return }
 
 	switch ($action) {
-		{ $_ -in @("-h", "--help", "help") } {
-			Write-Output "Uso: $GuestId [subcomando] [argumentos...]"
-			Write-Output "Subcomandos: create | bootstrap | destroy | start | stop | restart | status | console | ip | snapshot | ssh"
-			Write-Output "Perfis: --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest"
-			$extraOpt = if ($GuestId -eq "lx") { "--distro <debian|rocky> | " } elseif ($GuestId -eq "fb") { "--fs <ufs|zfs> | " } elseif ($GuestId -eq "wn") { "--iso <caminho> | " } else { "" }
-			Write-Output "Opções: $extraOpt--setup [perfil] | --with <camadas> | --vault | --share | --share-ro | --no-share"
-			return
-		}
 		{ $_ -in @("--start", "-s", "start", "up") }      { & $hvScript start $meta.Name; return }
 		{ $_ -in @("--stop", "--close", "-c", "-k", "stop", "down", "poweroff") } { & $hvScript stop $meta.Name; return }
 		{ $_ -in @("--restart", "-r", "restart", "reboot") } { & $hvScript restart $meta.Name; return }
@@ -1653,6 +1672,8 @@ function macos-vm {
 }
 function mx { macos-vm @args }
 function android {
+	$hypCtx = _Resolve-PosixHypervisor
+	if ($hypCtx) { _Invoke-PosixHypervisor $hypCtx "ad" $args; return }
 	if ($args.Count -gt 0 -and $args[0] -in @("-i", "--info")) {
 		$cmdInfoLib = _Resolve-PwshLib 'cmd-info.ps1'
 		if ($cmdInfoLib) { . $cmdInfoLib; Show-ShellCmdInfo 'ad' }
@@ -1679,7 +1700,11 @@ function android {
 	& $sh $tool $act $vmName @rest
 }
 function ad { android @args }
-function virt { Invoke-GuestVm "wn" @args }
+function virt {
+	$hypCtx = _Resolve-PosixHypervisor
+	if ($hypCtx) { _Invoke-PosixHypervisor $hypCtx "virt" $args; return }
+	Invoke-GuestVm "wn" @args
+}
 function _Test-WinAdmin {
 	if (-not [string]::IsNullOrEmpty($env:RESTORE_WIN_ADMIN_OVERRIDE)) {
 		return ($env:RESTORE_WIN_ADMIN_OVERRIDE -eq "1")

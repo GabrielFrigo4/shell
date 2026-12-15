@@ -53,6 +53,9 @@ uptls --dry-run | Out-Null
 upall --dry-run | Out-Null
 upsys --help | Out-Null
 upall --info | Out-Null
+Assert-True (((ob --help) -join "`n") -match 'Orquestrador multiplataforma') "ob --help must use unified hypervisor help"
+Assert-True (((ob --info) -join "`n") -match 'OpenBSD') "ob --info must return OpenBSD info"
+Assert-True (((virt --info) -join "`n") -match 'Native Host Virtual Machine|Windows') "virt --info must return host VM info"
 
 $tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("shell_ps_test_" + [System.Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null

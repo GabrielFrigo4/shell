@@ -30,7 +30,7 @@ _shell_load_hypervisor() {
 	unset _hyp_base _hyp_part
 }
 
-unalias lx fb ob nb ix wn mx virt vms fbc lxc ixc container cntr 2> "/dev/null" || true
+unalias lx fb ob nb ix wn mx android ad virt vms fbc lxc ixc container cntr 2> "/dev/null" || true
 
 linux()             { _shell_load_hypervisor && linux "$@"; }
 lx()                { _shell_load_hypervisor && lx "$@"; }
@@ -46,6 +46,8 @@ windows-vm()        { _shell_load_hypervisor && windows-vm "$@"; }
 wn()                { _shell_load_hypervisor && wn "$@"; }
 macos-vm()          { _shell_load_hypervisor && macos-vm "$@"; }
 mx()                { _shell_load_hypervisor && mx "$@"; }
+android()           { _shell_load_hypervisor && android "$@"; }
+ad()                { _shell_load_hypervisor && ad "$@"; }
 virt()              { _shell_load_hypervisor && virt "$@"; }
 vms()               { _shell_load_hypervisor && vms "$@"; }
 freebsd-container() { _shell_load_hypervisor && freebsd-container "$@"; }
