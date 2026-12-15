@@ -252,17 +252,26 @@ _hyp_alloc_jail_ip() {
 ### ================================
 ### HELPERS DE TRANSPORTE SSH
 ### ================================
+_HYP_VIRSH_MODE=""
+_HYP_VIRSH_URI=""
+
 _hyp_virsh_cmd() {
 	local _uri="${LIBVIRT_DEFAULT_URI:-qemu:///system}"
-	if virsh -c "${_uri}" list > "/dev/null" 2>&1; then
-		virsh -c "${_uri}" "$@"
-	elif virsh list > "/dev/null" 2>&1; then
-		virsh "$@"
-	elif command -v _as_root > "/dev/null" 2>&1; then
-		_as_root virsh -c "${_uri}" "$@"
-	else
-		sudo virsh -c "${_uri}" "$@"
+	if [ "${_HYP_VIRSH_URI}" != "${_uri}" ] || [ -z "${_HYP_VIRSH_MODE}" ]; then
+		_HYP_VIRSH_URI="${_uri}"
+		if [ "$(id -u)" -eq 0 ] || { command -v timeout > "/dev/null" 2>&1 && timeout 2 virsh -c "${_uri}" list > "/dev/null" 2>&1; }; then
+			_HYP_VIRSH_MODE="direct"
+		elif command -v _as_root > "/dev/null" 2>&1; then
+			_HYP_VIRSH_MODE="as_root"
+		else
+			_HYP_VIRSH_MODE="sudo"
+		fi
 	fi
+	case "${_HYP_VIRSH_MODE}" in
+		direct) virsh -c "${_uri}" "$@" ;;
+		as_root) _as_root virsh -c "${_uri}" "$@" ;;
+		*) sudo virsh -c "${_uri}" "$@" ;;
+	esac
 }
 
 _hyp_resolve_kvm_ip() {
