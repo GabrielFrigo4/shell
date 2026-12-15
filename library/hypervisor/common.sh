@@ -56,11 +56,17 @@ _hyp_find_setup_vm_tool() {
 	local _script_name="$1"
 	local _ws_root="${WORKSPACE_DIR:-${HOME}/Workspace}"
 	local _cand=""
+	local _win_home=""
+	if [ -n "${USERPROFILE:-}" ]; then
+		command -v cygpath > "/dev/null" 2>&1 && _win_home="$(cygpath -u "${USERPROFILE}" 2> "/dev/null" || true)"
+	fi
 	for _cand in \
 		"${SETUP_DIR:-}/common/vm/${_script_name}" \
 		"${HOME}/.local/share/setup/common/vm/${_script_name}" \
+		"${_win_home:+${_win_home}/.local/share/setup/common/vm/${_script_name}}" \
 		"${_ws_root}/Environment/Setup/common/vm/${_script_name}" \
 		"${HOME}/Workspace/Environment/Setup/common/vm/${_script_name}" \
+		"${_win_home:+${_win_home}/Workspace/Environment/Setup/common/vm/${_script_name}}" \
 		"/usr/local/share/setup/common/vm/${_script_name}" \
 		"${HOME}/.config/setup/common/vm/${_script_name}" \
 		"${HOME}/.setup/common/vm/${_script_name}"; do
@@ -84,9 +90,23 @@ _hyp_find_setup_vm_tool() {
 }
 
 _hyp_find_pwsh() {
-	local _exe=""
+	local _exe="" _la=""
 	for _exe in pwsh.exe pwsh; do
 		if command -v "${_exe}" > "/dev/null" 2>&1; then
+			printf '%s\n' "${_exe}"
+			return 0
+		fi
+	done
+	if [ -n "${LOCALAPPDATA:-}" ] && command -v cygpath > "/dev/null" 2>&1; then
+		_la="$(cygpath -u "${LOCALAPPDATA}" 2> "/dev/null" || true)"
+	fi
+	for _exe in \
+		"${_la:+${_la}/Microsoft/WindowsApps/pwsh.exe}" \
+		"/c/Program Files/PowerShell/7/pwsh.exe" \
+		"powershell.exe" \
+		"/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"; do
+		[ -n "${_exe}" ] || continue
+		if [ -x "${_exe}" ] || command -v "${_exe}" > "/dev/null" 2>&1; then
 			printf '%s\n' "${_exe}"
 			return 0
 		fi
@@ -268,9 +288,9 @@ _hyp_virsh_cmd() {
 		fi
 	fi
 	case "${_HYP_VIRSH_MODE}" in
-		direct) virsh -c "${_uri}" "$@" ;;
-		as_root) _as_root virsh -c "${_uri}" "$@" ;;
-		*) sudo virsh -c "${_uri}" "$@" ;;
+		direct) LC_ALL=C virsh -c "${_uri}" "$@" ;;
+		as_root) _as_root env LC_ALL=C virsh -c "${_uri}" "$@" ;;
+		*) sudo env LC_ALL=C virsh -c "${_uri}" "$@" ;;
 	esac
 }
 
