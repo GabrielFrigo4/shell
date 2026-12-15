@@ -1367,8 +1367,14 @@ Parâmetros:
 	$wslBin = $wslCmd.Source
 	if ($Status) {
 		_ui_step "Status do WSL ($wslBin)..."
-		& $wslBin --version 2>$null
-		& $wslBin -l -v 2>$null
+		$prevWslUtf8 = $env:WSL_UTF8
+		$env:WSL_UTF8 = "1"
+		try {
+			& $wslBin --version 2>$null
+			& $wslBin -l -v 2>$null
+		} finally {
+			$env:WSL_UTF8 = $prevWslUtf8
+		}
 		return
 	}
 	if ($DryRun) {

@@ -97,8 +97,8 @@ update-wsl() {
 
 	if [ "${_mode}" = "status" ]; then
 		_ui_step "Status do WSL (${_wsl_bin})..."
-		"${_wsl_bin}" --version 2> "/dev/null" || true
-		"${_wsl_bin}" -l -v 2> "/dev/null" || true
+		WSL_UTF8=1 "${_wsl_bin}" --version 2> "/dev/null" | tr -d '\000\r' || true
+		WSL_UTF8=1 "${_wsl_bin}" -l -v 2> "/dev/null" | tr -d '\000\r' || true
 		return 0
 	elif [ "${_mode}" = "dry-run" ]; then
 		_ui_sub "[DRY-RUN] ${_wsl_bin} --update"
@@ -107,8 +107,8 @@ update-wsl() {
 
 	_ui_step "Atualizando WSL (${_wsl_bin} --update)..."
 	local _wsl_out="" _wsl_tmp="${TMPDIR:-/tmp}/.upwsl_$$.log" _winget_bin="" _wg_ret=0
-	"${_wsl_bin}" --update >| "${_wsl_tmp}" 2>&1 || _ret=$?
-	_wsl_out="$(tr -d '\000' < "${_wsl_tmp}" 2> "/dev/null" || true)"
+	WSL_UTF8=1 "${_wsl_bin}" --update >| "${_wsl_tmp}" 2>&1 || _ret=$?
+	_wsl_out="$(tr -d '\000\r' < "${_wsl_tmp}" 2> "/dev/null" || true)"
 	rm -f "${_wsl_tmp}" 2> "/dev/null" || true
 	[ -n "${_wsl_out}" ] && printf '%s\n' "${_wsl_out}"
 	if [ "${_ret}" -eq 0 ]; then

@@ -69,6 +69,24 @@ _rp_ps_bin() {
 	return 1
 }
 
+_rp_win_is_admin() {
+	if [ -n "${RESTORE_WIN_ADMIN_OVERRIDE:-}" ]; then
+		[ "${RESTORE_WIN_ADMIN_OVERRIDE}" = "1" ]
+		return $?
+	fi
+	if [ -n "${RESTORE_BACKEND_OVERRIDE:-}" ]; then
+		return 0
+	fi
+	if command -v net.exe > "/dev/null" 2>&1; then
+		net.exe session > "/dev/null" 2>&1
+		return $?
+	elif command -v net > "/dev/null" 2>&1; then
+		net session > "/dev/null" 2>&1
+		return $?
+	fi
+	return 1
+}
+
 _rp_detect_backend() {
 	local _os="" _venv="" _root_ds=""
 	_venv="$(_rp_virt_env)"
@@ -212,7 +230,7 @@ _rp_prune_slot() {
 			[ -z "${_keep}" ] && _rp_elev tmutil thinlocalsnapshots / 10000000000 1 > "/dev/null" 2>&1 || true
 			;;
 		ntfs-vss)
-			if [ -z "${_keep}" ] && command -v vssadmin > "/dev/null" 2>&1; then
+			if [ -z "${_keep}" ] && _rp_win_is_admin && command -v vssadmin > "/dev/null" 2>&1; then
 				vssadmin delete shadows /for=C: /oldest /quiet > "/dev/null" 2>&1 || true
 			fi
 			;;
@@ -236,6 +254,10 @@ _rp_list() {
 			;;
 		apfs-tmutil) tmutil listlocalsnapshots / ;;
 		ntfs-vss)
+			if ! _rp_win_is_admin; then
+				_ui_warn "Listar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				return 1
+			fi
 			_ps="$(_rp_ps_bin)"
 			"${_ps}" -NoProfile -Command "Get-ComputerRestorePoint | Format-Table SequenceNumber, CreationTime, Description -AutoSize"
 			;;
@@ -281,6 +303,18 @@ _rp_create() {
 			_rp_elev tmutil localsnapshot || { _ui_err "Falha ao criar snapshot local APFS."; return 1; }
 			;;
 		ntfs-vss)
+			if ! _rp_win_is_admin; then
+				case "${_slot}" in
+					system|agent)
+						_ui_info "Ponto de restauração [ntfs-vss] ignorado (requer shell elevado como Administrador)."
+						return 0
+						;;
+					*)
+						_ui_warn "Ponto de restauração [ntfs-vss] requer shell elevado (Administrador)."
+						return 1
+						;;
+				esac
+			fi
 			_ps="$(_rp_ps_bin)"
 			_ui_step "Criando ponto de restauração [ntfs-vss] (${_new})..."
 			"${_ps}" -NoProfile -Command "Checkpoint-Computer -Description '${_new}' -RestorePointType 'MODIFY_SETTINGS'" || { _ui_err "Falha ao criar ponto de restauração VSS '${_new}'."; return 1; }
@@ -325,6 +359,10 @@ _rp_restore() {
 			return 0
 			;;
 		ntfs-vss)
+			if ! _rp_win_is_admin; then
+				_ui_err "Restaurar ponto [ntfs-vss] requer shell elevado (Administrador)."
+				return 1
+			fi
 			_ps="$(_rp_ps_bin)"
 			_ui_step "Iniciando restauração [ntfs-vss] para ponto #${_target}..."
 			"${_ps}" -NoProfile -Command "Restore-Computer -RestorePoint ${_target}"

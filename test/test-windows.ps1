@@ -25,6 +25,13 @@ function Assert-True([bool]$Cond, [string]$Msg) {
 	}
 }
 
+foreach ($selfAlias in @("update-npm", "update-tools", "update-packages", "update-environment")) {
+	Assert-True (-not (Get-Alias -Name $selfAlias -ErrorAction SilentlyContinue)) "self-referencing alias '$selfAlias' must not exist"
+}
+foreach ($cmdName in @("Update-Tools", "Update-Npm", "Update-Packages", "Update-Environment", "uptls")) {
+	& $cmdName -Help | Out-Null
+}
+
 $tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("shell_ps_test_" + [System.Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
 

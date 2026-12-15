@@ -249,6 +249,27 @@ EOF
 	_tmp_bin="$(mktemp -d)"
 	_state_dir="$(mktemp -d)"
 	trap 'rm -rf "${_tmp_bin}" "${_state_dir}"' EXIT INT TERM
+	cat << EOF >| "${_tmp_bin}/powershell.exe"
+#!/bin/sh
+echo "\$*" >> "${_state_dir}/ps.log"
+EOF
+	chmod 0755 "${_tmp_bin}/powershell.exe"
+	PATH="${_tmp_bin}:${PATH}"
+	export SHELL_VIRT_ENV_OVERRIDE="bare-metal"
+	export RESTORE_BACKEND_OVERRIDE="ntfs-vss"
+	export RESTORE_WIN_ADMIN_OVERRIDE="0"
+
+	restore-point system > "/dev/null" 2>&1 || { printf 'FAIL: ntfs-vss non-admin system should succeed\n' >&2; exit 1; }
+	if restore-point manual > "/dev/null" 2>&1; then printf 'FAIL: ntfs-vss non-admin manual should fail\n' >&2; exit 1; fi
+	if restore-point status > "/dev/null" 2>&1; then printf 'FAIL: ntfs-vss non-admin status should fail\n' >&2; exit 1; fi
+	if restore-point restore 42 > "/dev/null" 2>&1; then printf 'FAIL: ntfs-vss non-admin restore should fail\n' >&2; exit 1; fi
+	[ ! -s "${_state_dir}/ps.log" ] || { printf 'FAIL: ntfs-vss non-admin must not invoke powershell.exe\n' >&2; exit 1; }
+) || exit 1
+
+(
+	_tmp_bin="$(mktemp -d)"
+	_state_dir="$(mktemp -d)"
+	trap 'rm -rf "${_tmp_bin}" "${_state_dir}"' EXIT INT TERM
 	cat << EOF >| "${_tmp_bin}/tmutil"
 #!/bin/sh
 echo "\$*" >> "${_state_dir}/tm.log"

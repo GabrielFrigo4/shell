@@ -440,13 +440,9 @@ Set-Alias "upscp" "Update-Scoop" -Force -Option AllScope
 Set-Alias "upcho" "Update-Choco" -Force -Option AllScope
 Set-Alias "upsys" "Update-System" -Force -Option AllScope
 Set-Alias "upnpm" "Update-Npm" -Force -Option AllScope
-Set-Alias "update-npm" "Update-Npm" -Force -Option AllScope
 Set-Alias "uptls" "Update-Tools" -Force -Option AllScope
-Set-Alias "update-tools" "Update-Tools" -Force -Option AllScope
 Set-Alias "uppm" "Update-Packages" -Force -Option AllScope
-Set-Alias "update-packages" "Update-Packages" -Force -Option AllScope
 Set-Alias "upenv" "Update-Environment" -Force -Option AllScope
-Set-Alias "update-environment" "Update-Environment" -Force -Option AllScope
 Set-Alias "upagy" "Update-Agy" -Force -Option AllScope
 Set-Alias "upwsl" "Update-Wsl" -Force -Option AllScope
 Set-Alias "upsh" "Update-Shell" -Force -Option AllScope
