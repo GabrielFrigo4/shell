@@ -4,11 +4,17 @@
 		"restore_point": {
 			"commands": ["restore-point", "rp", "checkpoint", "be-save", "zfs-checkpoint"],
 			"subcommands": [
+				["manual", "Cria checkpoint manual no slot manual (padrão do checkpoint)"],
 				["system", "Cria checkpoint no slot de atualizações do sistema"],
 				["agent", "Cria checkpoint no slot de Setup/agente IA"],
 				["save", "Cria checkpoint em um slot nomeado"],
+				["stage", "Cria BE nomeado e ativa temporariamente (-t) para o próximo boot"],
+				["next", "Alias para stage"],
+				["promote", "Promove o BE atual (N) ou <nome> para permanente (NR)"],
+				["confirm", "Alias para promote"],
+				["rename", "Renomeia um Boot Environment existente (<antigo> <novo>)"],
 				["status", "Mostra backend detectado e lista checkpoints"],
-				["list", "Lista pontos de restauração existentes"],
+				["list", "Lista pontos de restauração existentes (padrão do rp)"],
 				["restore", "Restaura ou ativa um ponto específico"],
 				["activate", "Ativa Boot Environment para o próximo reboot"],
 				[

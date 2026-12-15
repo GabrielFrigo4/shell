@@ -20,7 +20,7 @@ _ushell_bash_restore_point() {
   if [[ "${cur}" == -* ]]; then
     COMPREPLY=( $(compgen -W "--all -a --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "system agent save status list restore activate clean backend --all -a --help -h --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "manual system agent save stage next promote confirm rename status list restore activate clean backend --all -a --help -h --info -i" -- "${cur}") )
   else
     COMPREPLY=( $(compgen -W "--all -a --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi

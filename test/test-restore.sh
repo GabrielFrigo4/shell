@@ -17,6 +17,7 @@ for _al in rp be-save checkpoint; do
 	alias "${_al}" > "/dev/null" 2>&1 || { printf 'FAIL: missing alias %s\n' "${_al}" >&2; exit 1; }
 done
 restore-point --help > "/dev/null" 2>&1 || exit 1
+restore-point --info > "/dev/null" 2>&1 || exit 1
 
 if restore-point "bad/slot" > "/dev/null" 2>&1; then
 	printf 'FAIL: bad/slot should fail\n' >&2
@@ -54,7 +55,10 @@ case "\$1" in
 		printf '%s\t-\t-\t100M\t2026-12-08\n' "\$2" >> "\${_f}"
 		;;
 	activate)
-		echo "\$2" >| "${_state_dir}/activated"
+		echo "\$*" | sed 's/^activate //' >| "${_state_dir}/activated"
+		;;
+	rename)
+		awk -F '\t' -v o="\$2" -v n="\$3" 'BEGIN{OFS="\t"} \$1==o{\$1=n} {print}' "\${_f}" >| "\${_f}.tmp" && mv "\${_f}.tmp" "\${_f}"
 		;;
 	destroy)
 		_tgt=""; for _x in "\$@"; do _tgt="\${_x}"; done
@@ -72,6 +76,20 @@ EOF
 	export SHELL_VIRT_ENV_OVERRIDE="bare-metal"
 
 	[ "$(restore-point backend)" = "zfs-bectl" ] || { printf 'FAIL: expected zfs-bectl backend\n' >&2; exit 1; }
+
+	zfs-checkpoint > "/dev/null"
+	[ "$(grep -c '^env-auto-manual-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: zfs-checkpoint default should create manual slot\n' >&2; exit 1; }
+	[ "$(grep -c '^env-auto-agent-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: zfs-checkpoint default should not create agent slot\n' >&2; exit 1; }
+
+	restore-point stage 15.3-RELEASE > "/dev/null"
+	grep -q '^15.3-RELEASE[[:space:]]' "${_state_dir}/bes" || { printf 'FAIL: stage did not create 15.3-RELEASE BE\n' >&2; exit 1; }
+	[ "$(cat "${_state_dir}/activated")" = "-t 15.3-RELEASE" ] || { printf 'FAIL: stage did not activate -t\n' >&2; exit 1; }
+
+	restore-point promote > "/dev/null"
+	[ "$(cat "${_state_dir}/activated")" = "default" ] || { printf 'FAIL: promote did not activate current N BE\n' >&2; exit 1; }
+
+	restore-point rename 15.3-RELEASE 15.3-FINAL > "/dev/null"
+	grep -q '^15.3-FINAL[[:space:]]' "${_state_dir}/bes" || { printf 'FAIL: rename did not rename BE\n' >&2; exit 1; }
 
 	restore-point agent > "/dev/null"
 	_c1="$(grep -c '^env-auto-agent-' "${_state_dir}/bes")"

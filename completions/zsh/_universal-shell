@@ -65,7 +65,7 @@ _ushell_comp_restore_point() {
     return 0
   fi
   local -a _subs _flags
-  _subs=('system:Cria checkpoint no slot de atualizações do sistema' 'agent:Cria checkpoint no slot de Setup/agente IA' 'save:Cria checkpoint em um slot nomeado' 'status:Mostra backend detectado e lista checkpoints' 'list:Lista pontos de restauração existentes' 'restore:Restaura ou ativa um ponto específico' 'activate:Ativa Boot Environment para o próximo reboot' 'clean:Remove todos os BEs/pontos inativos exceto N e R (ou só o slot dado)' 'backend:Imprime o backend nativo detectado (ou none)')
+  _subs=('manual:Cria checkpoint manual no slot manual (padrão do checkpoint)' 'system:Cria checkpoint no slot de atualizações do sistema' 'agent:Cria checkpoint no slot de Setup/agente IA' 'save:Cria checkpoint em um slot nomeado' 'stage:Cria BE nomeado e ativa temporariamente (-t) para o próximo boot' 'next:Alias para stage' 'promote:Promove o BE atual (N) ou <nome> para permanente (NR)' 'confirm:Alias para promote' 'rename:Renomeia um Boot Environment existente (<antigo> <novo>)' 'status:Mostra backend detectado e lista checkpoints' 'list:Lista pontos de restauração existentes (padrão do rp)' 'restore:Restaura ou ativa um ponto específico' 'activate:Ativa Boot Environment para o próximo reboot' 'clean:Remove todos os BEs/pontos inativos exceto N e R (ou só o slot dado)' 'backend:Imprime o backend nativo detectado (ou none)')
   _flags=('--all:Limpa todos os BEs/pontos inativos exceto N e R (com clean)' '-a:Atalho para --all' '--help:Exibe ajuda do comando' '-h:Atalho para --help' '--info:Exibe cartão de identidade do comando (nome por extenso e papel)' '-i:Atalho para --info')
   local _has_sub=0 _i=2 _w
   while (( _i < CURRENT )); do

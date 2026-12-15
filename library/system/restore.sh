@@ -332,6 +332,67 @@ _rp_restore() {
 	esac
 }
 
+_rp_stage() {
+	local _backend="$1" _target="${2:-}"
+	if [ -z "${_target}" ] || ! _rp_valid_slot "${_target}"; then
+		_ui_err "Uso: rp stage <nome> (ex.: rp stage 15.3-RELEASE)"
+		return 1
+	fi
+	case "${_backend}" in
+		zfs-bectl)
+			if ! _rp_elev bectl list -H 2> "/dev/null" | awk -F '	' -v n="${_target}" '$1 == n { f=1 } END { exit !f }'; then
+				_ui_step "Criando Boot Environment [zfs-bectl]: ${_target}..."
+				_rp_elev bectl create "${_target}" || return 1
+			fi
+			_rp_elev bectl activate -t "${_target}" && _ui_ok "BE '${_target}' preparado e ativado temporariamente (-t) para o próximo boot!"
+			;;
+		zfs-beadm)
+			if ! _rp_elev beadm list -H 2> "/dev/null" | awk -F ';' -v n="${_target}" '$1 == n { f=1 } END { exit !f }'; then
+				_ui_step "Criando Boot Environment [zfs-beadm]: ${_target}..."
+				_rp_elev beadm create "${_target}" || return 1
+			fi
+			_rp_elev beadm activate "${_target}" && _ui_ok "BE '${_target}' ativado para o próximo boot!"
+			;;
+		*)
+			_ui_err "Subcomando 'stage' requer Boot Environments (zfs-bectl ou zfs-beadm)."
+			return 1
+			;;
+	esac
+}
+
+_rp_promote() {
+	local _backend="$1" _target="${2:-}"
+	case "${_backend}" in
+		zfs-bectl)
+			[ -n "${_target}" ] || _target="$(_rp_elev bectl list -H 2> "/dev/null" | awk -F '	' '$2 ~ /N/ {print $1; exit}')"
+			[ -n "${_target}" ] || { _ui_err "Nenhum BE ativo (N) encontrado para promover."; return 1; }
+			_rp_elev bectl activate "${_target}" && _ui_ok "BE '${_target}' promovido a permanente (NR)!"
+			;;
+		zfs-beadm)
+			[ -n "${_target}" ] || _target="$(_rp_elev beadm list -H 2> "/dev/null" | awk -F ';' '$3 ~ /N/ {print $1; exit}')"
+			[ -n "${_target}" ] || { _ui_err "Nenhum BE ativo (N) encontrado para promover."; return 1; }
+			_rp_elev beadm activate "${_target}" && _ui_ok "BE '${_target}' promovido a permanente (NR)!"
+			;;
+		*)
+			_ui_err "Subcomando 'promote' requer Boot Environments (zfs-bectl ou zfs-beadm)."
+			return 1
+			;;
+	esac
+}
+
+_rp_rename() {
+	local _backend="$1" _old="${2:-}" _new="${3:-}"
+	if [ -z "${_old}" ] || [ -z "${_new}" ] || ! _rp_valid_slot "${_old}" || ! _rp_valid_slot "${_new}"; then
+		_ui_err "Uso: rp rename <antigo> <novo>"
+		return 1
+	fi
+	case "${_backend}" in
+		zfs-bectl) _rp_elev bectl rename "${_old}" "${_new}" && _ui_ok "BE renomeado: '${_old}' -> '${_new}'!" ;;
+		zfs-beadm) _rp_elev beadm rename "${_old}" "${_new}" && _ui_ok "BE renomeado: '${_old}' -> '${_new}'!" ;;
+		*) _ui_err "Subcomando 'rename' requer Boot Environments (zfs-bectl ou zfs-beadm)."; return 1 ;;
+	esac
+}
+
 ### --------------------------------
 ### PUBLIC DISPATCHER & ALIASES
 ### --------------------------------
@@ -340,7 +401,7 @@ restore-point() {
 	case "${_cmd}" in
 		-h|--help|help)
 			cat <<- 'EOF'
-			Uso: restore-point [slot|status|restore <alvo>|clean [slot|--all]|backend]
+			Uso: restore-point [comando|slot]
 			Aliases: rp, checkpoint, be-save, zfs-checkpoint
 
 			Interface unificada de pontos de restauração nativos por SO/FS (1-para-1):
@@ -348,13 +409,15 @@ restore-point() {
 			  macOS (APFS/tmutil) | Windows (NTFS/VSS via Checkpoint-Computer)
 
 			Comandos:
-			  system             Cria checkpoint no slot de atualizações do sistema
-			  agent              Cria checkpoint no slot de Setup/agente IA
-			  <nome> / save <n>  Cria checkpoint em slot livre customizado (ex.: devtest)
-			  status, list       Mostra o backend detectado e lista pontos existentes (padrão do rp)
-			  restore, activate  Restaura ou ativa um ponto específico (<alvo>)
-			  clean [slot|--all] Remove todos os BEs/pontos inativos exceto N e R (ou só o slot dado)
-			  backend            Imprime o backend nativo detectado (ou 'none')
+			  status, list         Lista pontos/BEs existentes (padrão do 'rp' sem argumentos)
+			  manual / save [nome] Cria checkpoint no slot manual (padrão do 'checkpoint') ou <nome>
+			  system / agent       Cria checkpoint nos slots automáticos 'system' ou 'agent'
+			  stage, next <nome>   Cria BE <nome> e ativa temporariamente (-t) só para o próximo boot
+			  promote, confirm [n] Promove o BE atual (N) ou <nome> para permanente/padrão (NR)
+			  rename <old> <new>   Renomeia um Boot Environment existente (ex.: default -> 15.2-RELEASE)
+			  restore, activate    Restaura ou ativa um ponto específico (<alvo>)
+			  clean [slot|--all]   Remove todos os BEs/pontos inativos exceto N e R (ou só o slot dado)
+			  backend              Imprime o backend nativo detectado (ou 'none')
 			EOF
 			return 0
 			;;
@@ -386,6 +449,27 @@ restore-point() {
 			_rp_restore "${_backend}" "${1:-}"
 			return $?
 			;;
+		stage|next)
+			[ "$#" -ge 1 ] && shift 1
+			_backend="$(_rp_detect_backend || true)"
+			[ -n "${_backend}" ] || { _ui_err "Nenhum backend nativo disponível neste ambiente."; return 1; }
+			_rp_stage "${_backend}" "${1:-}"
+			return $?
+			;;
+		promote|confirm)
+			[ "$#" -ge 1 ] && shift 1
+			_backend="$(_rp_detect_backend || true)"
+			[ -n "${_backend}" ] || { _ui_err "Nenhum backend nativo disponível neste ambiente."; return 1; }
+			_rp_promote "${_backend}" "${1:-}"
+			return $?
+			;;
+		rename)
+			[ "$#" -ge 1 ] && shift 1
+			_backend="$(_rp_detect_backend || true)"
+			[ -n "${_backend}" ] || { _ui_err "Nenhum backend nativo disponível neste ambiente."; return 1; }
+			_rp_rename "${_backend}" "${1:-}" "${2:-}"
+			return $?
+			;;
 		clean)
 			_backend="$(_rp_detect_backend || true)"
 			[ -n "${_backend}" ] || return 0
@@ -406,7 +490,7 @@ restore-point() {
 			;;
 		checkpoint|save)
 			[ "$#" -ge 1 ] && shift 1
-			_cmd="${1:-agent}"
+			_cmd="${1:-manual}"
 			;;
 	esac
 
@@ -419,7 +503,7 @@ restore-point() {
 
 zfs-checkpoint() {
 	if [ "$#" -eq 0 ]; then
-		restore-point agent
+		restore-point manual
 	else
 		restore-point "$@"
 	fi

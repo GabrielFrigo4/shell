@@ -3,7 +3,7 @@
 if not clink or not clink.argmatcher then return end
 
 local p_restore_point = clink.argmatcher("restore-point", "rp", "checkpoint", "be-save", "zfs-checkpoint")
-p_restore_point:addarg("system", "agent", "save", "status", "list", "restore", "activate", "clean", "backend")
+p_restore_point:addarg("manual", "system", "agent", "save", "stage", "next", "promote", "confirm", "rename", "status", "list", "restore", "activate", "clean", "backend")
 p_restore_point:addflags("--all", "-a", "--help", "-h", "--info", "-i")
 
 local p_vm_manager = clink.argmatcher("linux", "lx", "freebsd", "fb", "openbsd", "ob", "netbsd", "nb", "illumos", "ix", "windows-vm", "wn", "macos-vm", "mx", "android", "ad", "virt")

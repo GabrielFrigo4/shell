@@ -153,7 +153,7 @@ _shell_load_system_restore() {
 restore-point()  { _shell_load_system_restore && restore-point "$@"; }
 zfs-checkpoint() {
 	_shell_load_system_restore || return $?
-	if [ "$#" -eq 0 ]; then restore-point agent; else restore-point "$@"; fi
+	if [ "$#" -eq 0 ]; then restore-point manual; else restore-point "$@"; fi
 }
 
 alias rp="restore-point"
