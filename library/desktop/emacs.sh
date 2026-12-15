@@ -354,7 +354,7 @@ _emacs_sync_gui_env() {
 	local _var=""
 	local _val=""
 	local _esc=""
-	for _var in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION XDG_SESSION_TYPE DBUS_SESSION_BUS_ADDRESS GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH; do
+	for _var in WAYLAND_DISPLAY DISPLAY XAUTHORITY XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION XDG_SESSION_TYPE DBUS_SESSION_BUS_ADDRESS GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH; do
 		eval "_val=\"\${${_var}:-}\""
 		if [ -n "${_val}" ]; then
 			_esc="$(_emacs_elisp_escape "${_val}")"
@@ -363,7 +363,7 @@ _emacs_sync_gui_env() {
 			_expr="${_expr} (setenv \"${_var}\" nil)"
 		fi
 	done
-	_expr="${_expr})"
+	_expr="${_expr} (setenv \"RAW_TTY\" nil) (setenv \"LC_RAW_TTY\" nil) (setenv \"UNIVERSAL_RAW_TTY\" nil) (setenv \"FORCE_RAW_TTY\" nil))"
 	_emacs_timeout_eval 2 "${_expr}" "${_sock}" || true
 	return 0
 }
@@ -665,12 +665,22 @@ emacs-client() {
 	_live_sock="$(_emacs_live_socket || true)"
 	if [ -n "${_live_sock}" ]; then
 		_emacs_sync_gui_env "${_live_sock}"
-		if [ "$#" -eq 0 ]; then
-			_emacs_with_gui_env emacsclient -s "${_live_sock}" --create-frame -n
-			_status=$?
+		if [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+			if [ "$#" -eq 0 ]; then
+				_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${DISPLAY}" --create-frame -n
+				_status=$?
+			else
+				_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${DISPLAY}" --create-frame "$@"
+				_status=$?
+			fi
 		else
-			_emacs_with_gui_env emacsclient -s "${_live_sock}" --create-frame "$@"
-			_status=$?
+			if [ "$#" -eq 0 ]; then
+				_emacs_with_gui_env emacsclient -s "${_live_sock}" --create-frame -n
+				_status=$?
+			else
+				_emacs_with_gui_env emacsclient -s "${_live_sock}" --create-frame "$@"
+				_status=$?
+			fi
 		fi
 	else
 		_emacs_with_gui_env emacs "$@"

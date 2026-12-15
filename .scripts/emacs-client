@@ -277,7 +277,7 @@ _ec_sync_gui_env() {
 	_ec_expr="(progn"
 	_ec_val=""
 	_ec_esc=""
-	for _ec_var in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION XDG_SESSION_TYPE DBUS_SESSION_BUS_ADDRESS GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH; do
+	for _ec_var in WAYLAND_DISPLAY DISPLAY XAUTHORITY XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION XDG_SESSION_TYPE DBUS_SESSION_BUS_ADDRESS GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH; do
 		eval "_ec_val=\"\${${_ec_var}:-}\""
 		if [ -n "${_ec_val}" ]; then
 			_ec_esc="$(_ec_elisp_escape "${_ec_val}")"
@@ -286,7 +286,7 @@ _ec_sync_gui_env() {
 			_ec_expr="${_ec_expr} (setenv \"${_ec_var}\" nil)"
 		fi
 	done
-	_ec_expr="${_ec_expr})"
+	_ec_expr="${_ec_expr} (setenv \"RAW_TTY\" nil) (setenv \"LC_RAW_TTY\" nil) (setenv \"UNIVERSAL_RAW_TTY\" nil) (setenv \"FORCE_RAW_TTY\" nil))"
 	_ec_timeout_eval "${_ec_sync_sock}" "${_ec_expr}" || true
 	unset _ec_sync_sock _ec_expr _ec_var _ec_val _ec_esc
 	return 0
@@ -640,10 +640,23 @@ if [ -n "${_ec_live_sock}" ] && [ -S "${_ec_live_sock}" ]; then
 fi
 
 if [ -n "${_ec_live_sock}" ] && [ -z "${_ec_explicit_socket}" ] && [ "${_ec_explicit_server_file}" -eq 0 ]; then
+	if [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+		if [ "$#" -eq 0 ]; then
+			_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --display "${DISPLAY}" --create-frame --alternate-editor="" -n
+		fi
+		_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --display "${DISPLAY}" --create-frame --alternate-editor="" "$@"
+	fi
 	if [ "$#" -eq 0 ]; then
 		_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --create-frame --alternate-editor="" -n
 	fi
 	_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --create-frame --alternate-editor="" "$@"
+fi
+
+if [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+	if [ "$#" -eq 0 ]; then
+		_ec_exec_gui_env emacsclient --display "${DISPLAY}" --create-frame --alternate-editor="" -n
+	fi
+	_ec_exec_gui_env emacsclient --display "${DISPLAY}" --create-frame --alternate-editor="" "$@"
 fi
 
 if [ "$#" -eq 0 ]; then
