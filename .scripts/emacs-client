@@ -79,12 +79,15 @@ _ec_is_raw_vt() {
 }
 
 _ec_exec_gui_env() {
+	_ec_gui_term="${TERM:-xterm-256color}"
+	[ "${_ec_gui_term}" = "dumb" ] && _ec_gui_term="xterm-256color"
 	exec env \
 		-u RAW_TTY \
 		-u LC_RAW_TTY \
 		-u UNIVERSAL_RAW_TTY \
 		-u FORCE_RAW_TTY \
 		-u NVIM_NOTTYFAST \
+		TERM="${_ec_gui_term}" \
 		COLORTERM="truecolor" \
 		MICRO_TRUECOLOR="1" \
 		"$@"
@@ -268,12 +271,35 @@ _ec_elisp_escape() {
 	unset _ec_raw _ec_head _ec_out
 }
 
+_ec_sync_xauth() {
+	_ec_home_xauth="${HOME%/}/.Xauthority"
+	if [ -n "${XAUTHORITY:-}" ] && [ -r "${XAUTHORITY}" ] && [ "${XAUTHORITY}" != "${_ec_home_xauth}" ] && command -v xauth > "/dev/null" 2>&1; then
+		[ -e "${_ec_home_xauth}" ] || { : > "${_ec_home_xauth}" 2> "/dev/null" && chmod 0600 "${_ec_home_xauth}" 2> "/dev/null" || true; }
+		command xauth -q -f "${_ec_home_xauth}" merge "${XAUTHORITY}" 2> "/dev/null" || true
+	fi
+	unset _ec_home_xauth
+}
+
+_ec_target_display() {
+	_ec_td_sock="${1:-}"
+	_ec_td_kind=""
+	if [ -n "${_ec_td_sock}" ] && [ -S "${_ec_td_sock}" ] && command -v emacsclient > "/dev/null" 2>&1; then
+		_ec_td_kind="$(command emacsclient -s "${_ec_td_sock}" -e '(if (featurep (quote pgtk)) "pgtk" "x11")' 2> "/dev/null" || true)"
+	fi
+	case "${_ec_td_kind}" in
+		*pgtk*) printf '%s\n' "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ;;
+		*)      printf '%s\n' "${DISPLAY:-${WAYLAND_DISPLAY:-}}" ;;
+	esac
+	unset _ec_td_sock _ec_td_kind
+}
+
 _ec_sync_gui_env() {
 	_ec_sync_sock="${1:-}"
 	if [ -z "${_ec_sync_sock}" ] || [ ! -S "${_ec_sync_sock}" ] || ! command -v emacsclient > "/dev/null" 2>&1; then
 		unset _ec_sync_sock
 		return 0
 	fi
+	_ec_sync_xauth
 	_ec_expr="(progn"
 	_ec_val=""
 	_ec_esc=""
@@ -662,7 +688,7 @@ if [ -n "${_ec_live_sock}" ] && [ -S "${_ec_live_sock}" ]; then
 	_ec_sync_gui_env "${_ec_live_sock}"
 fi
 
-_ec_disp="${WAYLAND_DISPLAY:-${DISPLAY:-}}"
+_ec_disp="$(_ec_target_display "${_ec_live_sock:-}")"
 if [ -n "${_ec_live_sock}" ] && [ -z "${_ec_explicit_socket}" ] && [ "${_ec_explicit_server_file}" -eq 0 ]; then
 	if [ -n "${_ec_disp}" ]; then
 		if [ "$#" -eq 0 ]; then

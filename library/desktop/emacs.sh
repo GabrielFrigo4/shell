@@ -52,12 +52,15 @@ _emacs_is_raw_vt() {
 }
 
 _emacs_with_gui_env() {
+	local _gui_term="${TERM:-xterm-256color}"
+	[ "${_gui_term}" = "dumb" ] && _gui_term="xterm-256color"
 	command env \
 		-u RAW_TTY \
 		-u LC_RAW_TTY \
 		-u UNIVERSAL_RAW_TTY \
 		-u FORCE_RAW_TTY \
 		-u NVIM_NOTTYFAST \
+		TERM="${_gui_term}" \
 		COLORTERM="truecolor" \
 		MICRO_TRUECOLOR="1" \
 		"$@"
@@ -346,10 +349,31 @@ _emacs_elisp_escape() {
 	printf '%s' "${_out}"
 }
 
+_emacs_sync_xauth() {
+	local _home_xauth="${HOME%/}/.Xauthority"
+	if [ -n "${XAUTHORITY:-}" ] && [ -r "${XAUTHORITY}" ] && [ "${XAUTHORITY}" != "${_home_xauth}" ] && _has_bin "xauth"; then
+		[ -e "${_home_xauth}" ] || { : > "${_home_xauth}" 2> "/dev/null" && chmod 0600 "${_home_xauth}" 2> "/dev/null" || true; }
+		command xauth -q -f "${_home_xauth}" merge "${XAUTHORITY}" 2> "/dev/null" || true
+	fi
+}
+
+_emacs_target_display() {
+	local _sock="${1:-}"
+	local _kind=""
+	if [ -n "${_sock}" ] && [ -S "${_sock}" ] && _has_bin "emacsclient"; then
+		_kind="$(command emacsclient -s "${_sock}" -e '(if (featurep (quote pgtk)) "pgtk" "x11")' 2> "/dev/null" || true)"
+	fi
+	case "${_kind}" in
+		*pgtk*) printf '%s\n' "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ;;
+		*)      printf '%s\n' "${DISPLAY:-${WAYLAND_DISPLAY:-}}" ;;
+	esac
+}
+
 _emacs_sync_gui_env() {
 	local _sock="${1:-}"
 	[ -n "${_sock}" ] && [ -S "${_sock}" ] || return 0
 	_has_bin "emacsclient" || return 0
+	_emacs_sync_xauth
 	local _expr="(progn"
 	local _var=""
 	local _val=""
@@ -687,7 +711,7 @@ emacs-client() {
 	_live_sock="$(_emacs_live_socket || true)"
 	if [ -n "${_live_sock}" ]; then
 		_emacs_sync_gui_env "${_live_sock}"
-		local _disp="${WAYLAND_DISPLAY:-${DISPLAY:-}}"
+		local _disp="$(_emacs_target_display "${_live_sock}")"
 		if [ -n "${_disp}" ]; then
 			if [ "$#" -eq 0 ]; then
 				_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${_disp}" --create-frame -n
@@ -706,7 +730,7 @@ emacs-client() {
 			fi
 		fi
 		if [ "${_status}" -ne 0 ] && [ -n "${_disp}" ]; then
-			if _emacs_timeout_eval 2 "(not (seq-some (lambda (b) (and (buffer-file-name b) (buffer-modified-p b))) (buffer-list)))" "${_live_sock}" 2> "/dev/null"; then
+			if _emacs_timeout_eval 2 "(when (seq-some (lambda (b) (and (buffer-file-name b) (buffer-modified-p b))) (buffer-list)) (error \"dirty\"))" "${_live_sock}" 2> "/dev/null"; then
 				_emacs_stop_daemon "daemon" > "/dev/null" 2>&1 || true
 				if _emacs_start_daemon; then
 					_live_sock="$(_emacs_live_socket || true)"
