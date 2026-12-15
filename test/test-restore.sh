@@ -91,14 +91,23 @@ EOF
 	restore-point devtest > "/dev/null"
 	[ "$(grep -c '^env-auto-devtest-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: custom slot devtest missing\n' >&2; exit 1; }
 
-	restore-point clean > "/dev/null"
-	[ "$(grep -c '^env-auto-system-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean did not remove system\n' >&2; exit 1; }
-	[ "$(grep -c '^env-auto-agent-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean did not remove agent\n' >&2; exit 1; }
-	[ "$(grep -c '^env-auto-devtest-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: clean removed custom slot devtest\n' >&2; exit 1; }
+	_bes_before="$(wc -l < "${_state_dir}/bes")"
+	restore-point > "/dev/null"
+	_bes_after="$(wc -l < "${_state_dir}/bes")"
+	[ "${_bes_before}" -eq "${_bes_after}" ] || { printf 'FAIL: restore-point without args should list, not create\n' >&2; exit 1; }
 
-	restore-point clean --all > "/dev/null"
-	[ "$(grep -c '^env-auto-devtest-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean --all did not remove devtest\n' >&2; exit 1; }
-	grep -q '^manual-keep' "${_state_dir}/bes" || { printf 'FAIL: clean --all removed manual-keep\n' >&2; exit 1; }
+	restore-point clean system > "/dev/null"
+	[ "$(grep -c '^env-auto-system-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean system did not remove system\n' >&2; exit 1; }
+	[ "$(grep -c '^env-auto-agent-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: clean system removed agent\n' >&2; exit 1; }
+	[ "$(grep -c '^env-auto-devtest-' "${_state_dir}/bes")" -eq 1 ] || { printf 'FAIL: clean system removed devtest\n' >&2; exit 1; }
+
+	printf 'next-boot\tR\t-\t1G\t2026-12-15\n' >> "${_state_dir}/bes"
+	restore-point clean > "/dev/null"
+	[ "$(grep -c '^env-auto-agent-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean did not remove agent\n' >&2; exit 1; }
+	[ "$(grep -c '^env-auto-devtest-' "${_state_dir}/bes")" -eq 0 ] || { printf 'FAIL: clean did not remove devtest\n' >&2; exit 1; }
+	! grep -q '^manual-keep' "${_state_dir}/bes" || { printf 'FAIL: clean did not remove manual-keep\n' >&2; exit 1; }
+	grep -q '^default' "${_state_dir}/bes" || { printf 'FAIL: clean removed NR default BE\n' >&2; exit 1; }
+	grep -q '^next-boot' "${_state_dir}/bes" || { printf 'FAIL: clean removed R next-boot BE\n' >&2; exit 1; }
 
 	restore-point agent > "/dev/null"
 	_prev="$(grep '^env-auto-agent-' "${_state_dir}/bes" | awk '{print $1}')"

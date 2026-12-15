@@ -145,33 +145,29 @@ _rp_prune_slot() {
 	case "${_backend}" in
 		zfs-bectl)
 			_rp_elev bectl list -H 2> "/dev/null" | while IFS="${_tab}" read -r _name _active _rest; do
-				case "${_name}" in
-					env-auto-*)
-						if [ "${_slot}" != "*" ]; then
-							case "${_name}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac
-						fi
-						[ -n "${_keep}" ] && [ "${_name}" = "${_keep}" ] && continue
-						case "${_active}" in
-							*N*|*R*) _ui_warn "BE anterior '${_name}' (${_active}) está ativo/bootado e foi preservado." ;;
-							*) _rp_elev bectl destroy -o "${_name}" > "/dev/null" 2>&1 || true ;;
-						esac
-						;;
+				case "${_slot}" in
+					ALL) ;;
+					"*") case "${_name}" in env-auto-*) ;; *) continue ;; esac ;;
+					*) case "${_name}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac ;;
+				esac
+				[ -n "${_keep}" ] && [ "${_name}" = "${_keep}" ] && continue
+				case "${_active}" in
+					*N*|*R*) _ui_warn "BE '${_name}' (${_active}) está ativo/agendado e foi preservado." ;;
+					*) _ui_sub "Removendo BE '${_name}'..."; _rp_elev bectl destroy -o "${_name}" > "/dev/null" 2>&1 || true ;;
 				esac
 			done
 			;;
 		zfs-beadm)
 			_rp_elev beadm list -H 2> "/dev/null" | while IFS=';' read -r _name _rest _active _rest; do
-				case "${_name}" in
-					env-auto-*)
-						if [ "${_slot}" != "*" ]; then
-							case "${_name}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac
-						fi
-						[ -n "${_keep}" ] && [ "${_name}" = "${_keep}" ] && continue
-						case "${_active}" in
-							*N*|*R*) _ui_warn "BE anterior '${_name}' (${_active}) está ativo/bootado e foi preservado." ;;
-							*) _rp_elev beadm destroy -F "${_name}" > "/dev/null" 2>&1 || true ;;
-						esac
-						;;
+				case "${_slot}" in
+					ALL) ;;
+					"*") case "${_name}" in env-auto-*) ;; *) continue ;; esac ;;
+					*) case "${_name}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac ;;
+				esac
+				[ -n "${_keep}" ] && [ "${_name}" = "${_keep}" ] && continue
+				case "${_active}" in
+					*N*|*R*) _ui_warn "BE '${_name}' (${_active}) está ativo/agendado e foi preservado." ;;
+					*) _ui_sub "Removendo BE '${_name}'..."; _rp_elev beadm destroy -F "${_name}" > "/dev/null" 2>&1 || true ;;
 				esac
 			done
 			;;
@@ -179,34 +175,33 @@ _rp_prune_slot() {
 			_root_ds="$(_rp_root_zfs)"
 			[ -n "${_root_ds}" ] || return 0
 			_rp_elev zfs list -H -t snapshot -o name "${_root_ds}" 2> "/dev/null" | while IFS= read -r _name; do
-				case "${_name}" in
-					"${_root_ds}@env-auto-"*)
-						if [ "${_slot}" != "*" ]; then
-							case "${_name}" in "${_root_ds}@env-auto-${_slot}-"*) ;; *) continue ;; esac
-						fi
-						[ -n "${_keep}" ] && [ "${_name}" = "${_root_ds}@${_keep}" ] && continue
-						_rp_elev zfs destroy "${_name}" > "/dev/null" 2>&1 || true
-						;;
+				case "${_slot}" in
+					ALL) ;;
+					"*") case "${_name}" in "${_root_ds}@env-auto-"*) ;; *) continue ;; esac ;;
+					*) case "${_name}" in "${_root_ds}@env-auto-${_slot}-"*) ;; *) continue ;; esac ;;
 				esac
+				[ -n "${_keep}" ] && [ "${_name}" = "${_root_ds}@${_keep}" ] && continue
+				_rp_elev zfs destroy "${_name}" > "/dev/null" 2>&1 || true
 			done
 			;;
 		btrfs-snapper)
 			_rp_elev snapper -c root --csvout list --columns number,description 2> "/dev/null" | while IFS=',' read -r _id _desc; do
-				case "${_desc}" in
-					env-auto-*)
-						if [ "${_slot}" != "*" ]; then
-							case "${_desc}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac
-						fi
-						[ -n "${_keep}" ] && [ "${_desc}" = "${_keep}" ] && continue
-						_rp_elev snapper -c root delete "${_id}" > "/dev/null" 2>&1 || true
-						;;
+				case "${_slot}" in
+					ALL) [ "${_id}" = "0" ] && continue ;;
+					"*") case "${_desc}" in env-auto-*) ;; *) continue ;; esac ;;
+					*) case "${_desc}" in "env-auto-${_slot}-"*) ;; *) continue ;; esac ;;
 				esac
+				[ -n "${_keep}" ] && [ "${_desc}" = "${_keep}" ] && continue
+				_rp_elev snapper -c root delete "${_id}" > "/dev/null" 2>&1 || true
 			done
 			;;
 		btrfs-subvol)
 			_bdir="${RESTORE_BTRFS_DIR:-/.snapshots}"
 			[ -d "${_bdir}" ] || return 0
-			if [ "${_slot}" = "*" ]; then _pat="${_bdir}/env-auto-*"; else _pat="${_bdir}/env-auto-${_slot}-*"; fi
+			case "${_slot}" in
+				ALL|"*" ) _pat="${_bdir}/env-auto-*" ;;
+				*) _pat="${_bdir}/env-auto-${_slot}-*" ;;
+			esac
 			for _name in ${_pat}; do
 				[ -e "${_name}" ] || continue
 				[ -n "${_keep}" ] && [ "${_name}" = "${_bdir}/${_keep}" ] && continue
@@ -341,7 +336,7 @@ _rp_restore() {
 ### PUBLIC DISPATCHER & ALIASES
 ### --------------------------------
 restore-point() {
-	local _cmd="${1:-agent}" _backend=""
+	local _cmd="${1:-list}" _backend=""
 	case "${_cmd}" in
 		-h|--help|help)
 			cat <<- 'EOF'
@@ -354,11 +349,11 @@ restore-point() {
 
 			Comandos:
 			  system             Cria checkpoint no slot de atualizações do sistema
-			  agent              Cria checkpoint no slot de Setup/agente IA (padrão)
+			  agent              Cria checkpoint no slot de Setup/agente IA
 			  <nome> / save <n>  Cria checkpoint em slot livre customizado (ex.: devtest)
-			  status, list       Mostra o backend detectado e lista pontos existentes
+			  status, list       Mostra o backend detectado e lista pontos existentes (padrão do rp)
 			  restore, activate  Restaura ou ativa um ponto específico (<alvo>)
-			  clean [slot|--all] Remove checkpoints inativos (sem args: system e agent)
+			  clean [slot|--all] Remove todos os BEs/pontos inativos exceto N e R (ou só o slot dado)
 			  backend            Imprime o backend nativo detectado (ou 'none')
 			EOF
 			return 0
@@ -397,17 +392,16 @@ restore-point() {
 			[ "$#" -ge 1 ] && shift 1
 			if [ -n "${1:-}" ]; then
 				case "$1" in
-					--all|-a) _rp_prune_slot "${_backend}" "*" "" ;;
+					--all|-a) _rp_prune_slot "${_backend}" "ALL" "" ;;
 					*)
 						_rp_valid_slot "$1" || { _ui_err "Slot inválido '$1' (use [a-zA-Z0-9._-]+ ou --all)."; return 1; }
 						_rp_prune_slot "${_backend}" "$1" ""
 						;;
 				esac
 			else
-				_rp_prune_slot "${_backend}" "system" ""
-				_rp_prune_slot "${_backend}" "agent" ""
+				_rp_prune_slot "${_backend}" "ALL" ""
 			fi
-			_ui_ok "Limpeza de pontos automáticos concluída [${_backend}]!"
+			_ui_ok "Limpeza total concluída [${_backend}] (apenas N/R preservados)!"
 			return 0
 			;;
 		checkpoint|save)
@@ -423,9 +417,15 @@ restore-point() {
 	_rp_create "${_backend}" "${_cmd}"
 }
 
-zfs-checkpoint() { restore-point "$@"; }
+zfs-checkpoint() {
+	if [ "$#" -eq 0 ]; then
+		restore-point agent
+	else
+		restore-point "$@"
+	fi
+}
 
 unalias rp be-save checkpoint > "/dev/null" 2>&1 || true
 alias rp="restore-point"
-alias be-save="restore-point"
-alias checkpoint="restore-point"
+alias be-save="zfs-checkpoint"
+alias checkpoint="zfs-checkpoint"
