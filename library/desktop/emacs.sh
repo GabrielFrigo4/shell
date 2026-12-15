@@ -487,6 +487,23 @@ _emacs_stop_daemon() {
 	_emacs_cleanup_socket
 }
 
+_emacs_resolve_runtime_dir() {
+	if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR}" ]; then
+		printf '%s\n' "${XDG_RUNTIME_DIR%/}"
+		return 0
+	fi
+	local _uid="" _user="" _cand=""
+	_uid="$(id -u 2> "/dev/null" || printf '1000')"
+	_user="${USER:-$(id -un 2> "/dev/null" || true)}"
+	for _cand in "/var/run/xdg/${_user}" "/run/user/${_uid}" "/var/run/user/${_uid}"; do
+		if [ -n "${_cand}" ] && [ -d "${_cand}" ]; then
+			printf '%s\n' "${_cand}"
+			return 0
+		fi
+	done
+	return 1
+}
+
 _emacs_start_daemon() {
 	_has_bin "emacs" || { _ui_err "emacs not found."; return 127; }
 	local _std_sock=""
@@ -495,7 +512,10 @@ _emacs_start_daemon() {
 	local _daemon_sock=""
 	local _live_sock=""
 	local _attempt=0
+	local _rdir=""
+	local _xauth="${XAUTHORITY:-${HOME%/}/.Xauthority}"
 
+	_rdir="$(_emacs_resolve_runtime_dir 2> "/dev/null" || true)"
 	_std_sock="$(_emacs_std_socket_dir)/server"
 	_target_sock="$(_emacs_socket_path)"
 
@@ -543,6 +563,8 @@ _emacs_start_daemon() {
 		-u GTK_APPLICATION_PREFER_DARK_THEME \
 		-u XCURSOR_THEME \
 		-u XCURSOR_SIZE \
+		${_rdir:+XDG_RUNTIME_DIR="${_rdir}"} \
+		XAUTHORITY="${_xauth}" \
 		TERM="xterm-256color" \
 		emacs --no-site-file --daemon="${_daemon_sock}" || return $?
 
@@ -665,12 +687,13 @@ emacs-client() {
 	_live_sock="$(_emacs_live_socket || true)"
 	if [ -n "${_live_sock}" ]; then
 		_emacs_sync_gui_env "${_live_sock}"
-		if [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+		local _disp="${WAYLAND_DISPLAY:-${DISPLAY:-}}"
+		if [ -n "${_disp}" ]; then
 			if [ "$#" -eq 0 ]; then
-				_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${DISPLAY}" --create-frame -n
+				_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${_disp}" --create-frame -n
 				_status=$?
 			else
-				_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${DISPLAY}" --create-frame "$@"
+				_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${_disp}" --create-frame "$@"
 				_status=$?
 			fi
 		else
@@ -680,6 +703,24 @@ emacs-client() {
 			else
 				_emacs_with_gui_env emacsclient -s "${_live_sock}" --create-frame "$@"
 				_status=$?
+			fi
+		fi
+		if [ "${_status}" -ne 0 ] && [ -n "${_disp}" ]; then
+			if _emacs_timeout_eval 2 "(not (seq-some (lambda (b) (and (buffer-file-name b) (buffer-modified-p b))) (buffer-list)))" "${_live_sock}" 2> "/dev/null"; then
+				_emacs_stop_daemon "daemon" > "/dev/null" 2>&1 || true
+				if _emacs_start_daemon; then
+					_live_sock="$(_emacs_live_socket || true)"
+					if [ -n "${_live_sock}" ]; then
+						_emacs_sync_gui_env "${_live_sock}"
+						if [ "$#" -eq 0 ]; then
+							_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${_disp}" --create-frame -n
+							_status=$?
+						else
+							_emacs_with_gui_env emacsclient -s "${_live_sock}" --display "${_disp}" --create-frame "$@"
+							_status=$?
+						fi
+					fi
+				fi
 			fi
 		fi
 	else

@@ -292,12 +292,32 @@ _ec_sync_gui_env() {
 	return 0
 }
 
+_ec_resolve_runtime_dir() {
+	if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR}" ]; then
+		printf '%s\n' "${XDG_RUNTIME_DIR%/}"
+		return 0
+	fi
+	_ec_r_uid="$(id -u 2> "/dev/null" || printf '1000')"
+	_ec_r_user="${USER:-$(id -un 2> "/dev/null" || true)}"
+	for _ec_r_cand in "/var/run/xdg/${_ec_r_user}" "/run/user/${_ec_r_uid}" "/var/run/user/${_ec_r_uid}"; do
+		if [ -n "${_ec_r_cand}" ] && [ -d "${_ec_r_cand}" ]; then
+			printf '%s\n' "${_ec_r_cand}"
+			unset _ec_r_uid _ec_r_user _ec_r_cand
+			return 0
+		fi
+	done
+	unset _ec_r_uid _ec_r_user _ec_r_cand
+	return 1
+}
+
 _ec_start_daemon() {
 	command -v emacs > "/dev/null" 2>&1 || return 1
 	_ec_daemon_sock="${_ec_target_sock}"
 	if [ "${_ec_is_default_mode}" -eq 1 ]; then
 		_ec_daemon_sock="${_ec_std_sock}"
 	fi
+	_ec_rdir="$(_ec_resolve_runtime_dir 2> "/dev/null" || true)"
+	_ec_xauth="${XAUTHORITY:-${HOME%/}/.Xauthority}"
 	_ec_ensure_socket_dir "${_ec_daemon_sock}"
 	env \
 		-u EMACS_SOCKET_NAME \
@@ -334,11 +354,14 @@ _ec_start_daemon() {
 		-u GTK_APPLICATION_PREFER_DARK_THEME \
 		-u XCURSOR_THEME \
 		-u XCURSOR_SIZE \
+		${_ec_rdir:+XDG_RUNTIME_DIR="${_ec_rdir}"} \
+		XAUTHORITY="${_ec_xauth}" \
 		TERM="xterm-256color" \
 		emacs --no-site-file --daemon="${_ec_daemon_sock}" > "/dev/null" 2>&1 || {
-			unset _ec_daemon_sock
+			unset _ec_daemon_sock _ec_rdir _ec_xauth
 			return 1
 		}
+	unset _ec_rdir _ec_xauth
 	_ec_wait=0
 	while [ "${_ec_wait}" -lt 25 ]; do
 		if [ -S "${_ec_daemon_sock}" ] && _ec_probe_socket "${_ec_daemon_sock}"; then
@@ -639,12 +662,13 @@ if [ -n "${_ec_live_sock}" ] && [ -S "${_ec_live_sock}" ]; then
 	_ec_sync_gui_env "${_ec_live_sock}"
 fi
 
+_ec_disp="${WAYLAND_DISPLAY:-${DISPLAY:-}}"
 if [ -n "${_ec_live_sock}" ] && [ -z "${_ec_explicit_socket}" ] && [ "${_ec_explicit_server_file}" -eq 0 ]; then
-	if [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+	if [ -n "${_ec_disp}" ]; then
 		if [ "$#" -eq 0 ]; then
-			_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --display "${DISPLAY}" --create-frame --alternate-editor="" -n
+			_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --display "${_ec_disp}" --create-frame --alternate-editor="" -n
 		fi
-		_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --display "${DISPLAY}" --create-frame --alternate-editor="" "$@"
+		_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --display "${_ec_disp}" --create-frame --alternate-editor="" "$@"
 	fi
 	if [ "$#" -eq 0 ]; then
 		_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --create-frame --alternate-editor="" -n
@@ -652,11 +676,11 @@ if [ -n "${_ec_live_sock}" ] && [ -z "${_ec_explicit_socket}" ] && [ "${_ec_expl
 	_ec_exec_gui_env emacsclient -s "${_ec_live_sock}" --create-frame --alternate-editor="" "$@"
 fi
 
-if [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+if [ -n "${_ec_disp}" ]; then
 	if [ "$#" -eq 0 ]; then
-		_ec_exec_gui_env emacsclient --display "${DISPLAY}" --create-frame --alternate-editor="" -n
+		_ec_exec_gui_env emacsclient --display "${_ec_disp}" --create-frame --alternate-editor="" -n
 	fi
-	_ec_exec_gui_env emacsclient --display "${DISPLAY}" --create-frame --alternate-editor="" "$@"
+	_ec_exec_gui_env emacsclient --display "${_ec_disp}" --create-frame --alternate-editor="" "$@"
 fi
 
 if [ "$#" -eq 0 ]; then
