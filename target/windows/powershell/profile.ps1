@@ -1518,17 +1518,21 @@ function _Get-VirtEnv {
 	return "bare-metal"
 }
 
-function _Resolve-HyperVScript {
+function _Resolve-SetupVmTool([string]$ToolName) {
 	$candidates = @(
-		$(if ($env:SETUP_DIR) { Join-Path $env:SETUP_DIR "common\vm\backend-hyperv.ps1" }),
-		(Join-Path $HOME ".local\share\setup\common\vm\backend-hyperv.ps1"),
-		(Join-Path $HOME "Workspace\Environment\Setup\common\vm\backend-hyperv.ps1"),
-		(Join-Path $HOME ".config\setup\common\vm\backend-hyperv.ps1")
+		$(if ($env:SETUP_DIR) { Join-Path $env:SETUP_DIR "common\vm\$ToolName" }),
+		(Join-Path $HOME ".local\share\setup\common\vm\$ToolName"),
+		(Join-Path $HOME "Workspace\Environment\Setup\common\vm\$ToolName"),
+		(Join-Path $HOME ".config\setup\common\vm\$ToolName")
 	)
 	if ($MsysHome) {
-		$candidates += (Join-Path $MsysHome ".local\share\setup\common\vm\backend-hyperv.ps1")
+		$candidates += (Join-Path $MsysHome ".local\share\setup\common\vm\$ToolName")
 	}
 	return ($candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1)
+}
+
+function _Resolve-HyperVScript {
+	return (_Resolve-SetupVmTool "backend-hyperv.ps1")
 }
 
 function Invoke-GuestVm {
@@ -1654,13 +1658,25 @@ function android {
 		if ($cmdInfoLib) { . $cmdInfoLib; Show-ShellCmdInfo 'ad' }
 		return
 	}
-	$tool = _hyp_find_setup_vm_tool "backend-android.sh"
+	if ($args.Count -gt 0 -and $args[0] -in @("-h", "--help", "help")) {
+		Write-Output "Uso: ad [create|start|stop|restart|status|console|ip|adb|destroy] [nome] [--engine emulator|x86] [--gui|--cli] [--dry-run] [--force]"
+		return
+	}
+	$tool = _Resolve-SetupVmTool "backend-android.sh"
 	if (-not $tool) { _ui_err "Backend Android não encontrado no Setup."; return }
-	$sh = @("C:\msys64\usr\bin\sh.exe", (Get-Command sh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+	$sh = Get-Msys2Shell
+	if (-not $sh) {
+		$sh = @("C:\msys64\usr\bin\sh.exe", (Get-Command sh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+	}
 	if (-not $sh) { _ui_err "sh (MSYS2) não encontrado para executar backend-android.sh."; return }
 	$act = if ($args.Count -gt 0) { $args[0] } else { "status" }
-	$rest = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
-	& $sh $tool $act "Android" @rest
+	$rest = if ($args.Count -gt 1) { @($args[1..($args.Count - 1)]) } else { @() }
+	$vmName = if ($env:ANDROID_VM_NAME) { $env:ANDROID_VM_NAME } else { "Android" }
+	if ($rest.Count -gt 0 -and -not $rest[0].StartsWith("-")) {
+		$vmName = $rest[0]
+		$rest = if ($rest.Count -gt 1) { @($rest[1..($rest.Count - 1)]) } else { @() }
+	}
+	& $sh $tool $act $vmName @rest
 }
 function ad { android @args }
 function virt { Invoke-GuestVm "wn" @args }

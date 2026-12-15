@@ -159,7 +159,7 @@ test:
 				extract-archive -q -C "$${_out_git}" "$${_tmp}/git_out.zip"; \
 				[ -f "$${_out_git}/git_proj/app.sh" ]; \
 				[ -f "$${_out_git}/git_proj/secret.env" ]; \
-				[ -L "$${_out_git}/git_proj/link.sh" ]; \
+				if [ -L "$${_git_proj}/link.sh" ]; then [ -L "$${_out_git}/git_proj/link.sh" ]; else [ -f "$${_out_git}/git_proj/link.sh" ]; fi; \
 				[ ! -e "$${_out_git}/git_proj/debug.log" ]; \
 				[ ! -e "$${_out_git}/git_proj/docs/skip.txt" ]; \
 				[ ! -e "$${_out_git}/git_proj/.git" ]; \

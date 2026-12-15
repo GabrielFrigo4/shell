@@ -1234,11 +1234,11 @@ make-archive() {
 			_default_name="${_target_base}"
 		else
 			_common_parent="$(PYTHONDONTWRITEBYTECODE=1 command python3 -c '
-import os, sys
-paths = [ln.rstrip("\n") for ln in open(sys.argv[1], encoding="utf-8") if ln.strip()]
-common = os.path.commonpath(paths)
+import posixpath, sys
+paths = [ln.rstrip("\r\n") for ln in open(sys.argv[1], encoding="utf-8") if ln.strip()]
+common = posixpath.commonpath(paths)
 if common in paths:
-    common = os.path.dirname(common)
+    common = posixpath.dirname(common)
 print(common)
 ' "${_targets_abs}")"
 			if [ -z "${_common_parent}" ] || [ "${_common_parent}" = "/" ]; then

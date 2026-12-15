@@ -46,6 +46,14 @@ try {
 	$env:RESTORE_WIN_ADMIN_OVERRIDE = $oldRpAdmin
 }
 
+ad --help | Out-Null
+ad --info | Out-Null
+upnpm --dry-run | Out-Null
+uptls --dry-run | Out-Null
+upall --dry-run | Out-Null
+upsys --help | Out-Null
+upall --info | Out-Null
+
 $tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("shell_ps_test_" + [System.Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
 

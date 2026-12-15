@@ -1258,7 +1258,43 @@ function Use-NetworkEth { Switch-Network "eth" @args }
 function Use-NetworkWifi { Switch-Network "wifi" @args }
 function Use-NetworkAuto { Switch-Network "auto" @args }
 
+function _Show-UpdateCmdInfo([string]$CmdName) {
+	$cmdInfoLib = _Resolve-PwshLib 'cmd-info.ps1'
+	if ($cmdInfoLib) { . $cmdInfoLib; Show-ShellCmdInfo $CmdName }
+}
+
 function Update-System {
+	param(
+		[alias("s")][switch]$Status,
+		[alias("n")][switch]$DryRun,
+		[alias("h")][switch]$Help,
+		[alias("i")][switch]$Info,
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$ExtraArgs
+	)
+	foreach ($a in $ExtraArgs) {
+		switch ($a) {
+			{ $_ -in @("--help", "-h") } { $Help = $true }
+			{ $_ -in @("--info", "-i") } { $Info = $true }
+			{ $_ -in @("--dry-run", "-n") } { $DryRun = $true }
+			{ $_ -in @("--status", "-s") } { $Status = $true }
+		}
+	}
+	if ($Info) { _Show-UpdateCmdInfo 'upsys'; return }
+	if ($Help) {
+		Write-Host "Uso: Update-System [-Status] [-DryRun] [-Help] (alias: upsys)"
+		return
+	}
+	if ($Status) {
+		_ui_step "Status dos gerenciadores de pacotes do sistema..."
+		if (Get-Command winget -ErrorAction SilentlyContinue) { _ui_ok "winget: $(& winget --version)" }
+		if (Get-Command scoop -ErrorAction SilentlyContinue)  { _ui_ok "scoop disponível" }
+		if (Get-Command choco -ErrorAction SilentlyContinue)  { _ui_ok "choco: $(& choco --version)" }
+		return
+	}
+	if ($DryRun) {
+		_ui_sub "[DRY-RUN] winget upgrade --all / scoop update * / choco upgrade all"
+		return
+	}
 	_ui_step "Atualizando gerenciadores de pacotes do sistema..."
 	$found = $false
 	if (Get-Command winget -ErrorAction SilentlyContinue) { Update-Winget; $found = $true }
@@ -1528,8 +1564,20 @@ function Update-Npm {
 		[alias("s")][switch]$Status,
 		[alias("n")][switch]$DryRun,
 		[alias("y")][switch]$Yes,
-		[alias("h")][switch]$Help
+		[alias("h")][switch]$Help,
+		[alias("i")][switch]$Info,
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$ExtraArgs
 	)
+	foreach ($a in $ExtraArgs) {
+		switch ($a) {
+			{ $_ -in @("--help", "-h") } { $Help = $true }
+			{ $_ -in @("--info", "-i") } { $Info = $true }
+			{ $_ -in @("--dry-run", "-n") } { $DryRun = $true }
+			{ $_ -in @("--status", "-s") } { $Status = $true }
+			{ $_ -in @("--yes", "-y") } { $Yes = $true }
+		}
+	}
+	if ($Info) { _Show-UpdateCmdInfo 'upnpm'; return }
 	if ($Help) {
 		Write-Host "Uso: Update-Npm [-Status] [-DryRun] [-Yes] [-Help] (alias: upnpm, update-npm)"
 		return
@@ -1559,8 +1607,20 @@ function Update-Tools {
 		[alias("s")][switch]$Status,
 		[alias("n")][switch]$DryRun,
 		[alias("y")][switch]$Yes,
-		[alias("h")][switch]$Help
+		[alias("h")][switch]$Help,
+		[alias("i")][switch]$Info,
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$ExtraArgs
 	)
+	foreach ($a in $ExtraArgs) {
+		switch ($a) {
+			{ $_ -in @("--help", "-h") } { $Help = $true }
+			{ $_ -in @("--info", "-i") } { $Info = $true }
+			{ $_ -in @("--dry-run", "-n") } { $DryRun = $true }
+			{ $_ -in @("--status", "-s") } { $Status = $true }
+			{ $_ -in @("--yes", "-y") } { $Yes = $true }
+		}
+	}
+	if ($Info) { _Show-UpdateCmdInfo 'uptls'; return }
 	if ($Help) {
 		Write-Host "Uso: Update-Tools [-Status] [-DryRun] [-Yes] [-Help] (alias: uptls, update-tools)"
 		return
@@ -1598,8 +1658,20 @@ function Update-Packages {
 		[alias("s")][switch]$Status,
 		[alias("n")][switch]$DryRun,
 		[alias("y")][switch]$Yes,
-		[alias("h")][switch]$Help
+		[alias("h")][switch]$Help,
+		[alias("i")][switch]$Info,
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$ExtraArgs
 	)
+	foreach ($a in $ExtraArgs) {
+		switch ($a) {
+			{ $_ -in @("--help", "-h") } { $Help = $true }
+			{ $_ -in @("--info", "-i") } { $Info = $true }
+			{ $_ -in @("--dry-run", "-n") } { $DryRun = $true }
+			{ $_ -in @("--status", "-s") } { $Status = $true }
+			{ $_ -in @("--yes", "-y") } { $Yes = $true }
+		}
+	}
+	if ($Info) { _Show-UpdateCmdInfo 'uppm'; return }
 	if ($Help) {
 		Write-Host "Uso: Update-Packages [-Status] [-DryRun] [-Yes] [-Help] (alias: uppm, update-packages)"
 		return
@@ -1612,8 +1684,19 @@ function Update-Environment {
 	param(
 		[alias("s")][switch]$Status,
 		[alias("n")][switch]$DryRun,
-		[alias("h")][switch]$Help
+		[alias("h")][switch]$Help,
+		[alias("i")][switch]$Info,
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$ExtraArgs
 	)
+	foreach ($a in $ExtraArgs) {
+		switch ($a) {
+			{ $_ -in @("--help", "-h") } { $Help = $true }
+			{ $_ -in @("--info", "-i") } { $Info = $true }
+			{ $_ -in @("--dry-run", "-n") } { $DryRun = $true }
+			{ $_ -in @("--status", "-s") } { $Status = $true }
+		}
+	}
+	if ($Info) { _Show-UpdateCmdInfo 'upenv'; return }
 	if ($Help) {
 		Write-Host "Uso: Update-Environment [-Status] [-DryRun] [-Help] (alias: upenv, update-environment)"
 		return
@@ -1632,8 +1715,19 @@ function Update-All {
 	param(
 		[alias("s")][switch]$Status,
 		[alias("n")][switch]$DryRun,
-		[alias("h")][switch]$Help
+		[alias("h")][switch]$Help,
+		[alias("i")][switch]$Info,
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$ExtraArgs
 	)
+	foreach ($a in $ExtraArgs) {
+		switch ($a) {
+			{ $_ -in @("--help", "-h") } { $Help = $true }
+			{ $_ -in @("--info", "-i") } { $Info = $true }
+			{ $_ -in @("--dry-run", "-n") } { $DryRun = $true }
+			{ $_ -in @("--status", "-s") } { $Status = $true }
+		}
+	}
+	if ($Info) { _Show-UpdateCmdInfo 'upall'; return }
 	if ($Help) {
 		Write-Host @"
 Uso: Update-All [-Status] [-DryRun] [-Help] (alias: upall, u)

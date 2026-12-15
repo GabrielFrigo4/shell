@@ -64,13 +64,14 @@ if command -v git > "/dev/null" 2>&1 && command -v python3 > "/dev/null" 2>&1; t
 	printf '#!/usr/bin/env sh\necho hi\n' > "${_hub}/src/runner"
 	printf 'noisy log line\n' > "${_hub}/src/debug.log"
 	python3 -c '
+import sys
 from pathlib import Path
-p = Path("'"${_hub}"'/src")
+p = Path(sys.argv[1])
 (p / "fake_pdf.xyz").write_bytes(b"%PDF-1.7\n" + b"\x00" * 1024)
 (p / "sound.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 1024)
 (p / "raw.bin").write_bytes(b"\x7fELF\x02\x01\x01\x00" + b"\x00" * 2048)
 (p / "big.txt").write_text("a" * 20000, encoding="utf-8")
-'
+' "${_hub}/src"
 
 	git -C "${_priv}" init -q
 	printf '*.tmp\n' > "${_priv}/.gitignore"
