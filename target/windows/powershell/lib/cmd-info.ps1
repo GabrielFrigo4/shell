@@ -5,11 +5,11 @@
 function Show-ShellCmdInfo {
 	param([string]$Cmd = "")
 	switch ($Cmd) {
-		'restore-point' { $title = 'ZFS Boot Environment Restore Point'; $cat = 'System / ZFS'; $sum = 'Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
-		'rp' { $title = 'ZFS Boot Environment Restore Point'; $cat = 'System / ZFS'; $sum = 'Ponto de restauração atômico ZFS via bectl/beadm'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
-		'checkpoint' { $title = 'ZFS Boot Environment Restore Point'; $cat = 'System / ZFS'; $sum = 'Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
-		'be-save' { $title = 'ZFS Boot Environment Restore Point'; $cat = 'System / ZFS'; $sum = 'Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
-		'zfs-checkpoint' { $title = 'ZFS Boot Environment Restore Point'; $cat = 'System / ZFS'; $sum = 'Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
+		'restore-point' { $title = 'Universal System Restore Point'; $cat = 'System / Restore'; $sum = 'Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
+		'rp' { $title = 'Universal System Restore Point'; $cat = 'System / Restore'; $sum = 'Pontos de restauração nativos multi-SO/FS (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
+		'checkpoint' { $title = 'Universal System Restore Point'; $cat = 'System / Restore'; $sum = 'Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
+		'be-save' { $title = 'Universal System Restore Point'; $cat = 'System / Restore'; $sum = 'Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
+		'zfs-checkpoint' { $title = 'Universal System Restore Point'; $cat = 'System / Restore'; $sum = 'Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; $als = 'restore-point, rp, checkpoint, be-save, zfs-checkpoint' }
 		'linux' { $title = 'Linux (Debian | Rocky Linux)'; $cat = 'Hypervisor / VM'; $sum = 'VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)'; $als = 'linux, lx, freebsd, fb, openbsd, ob, netbsd, nb, illumos, ix, windows-vm, wn, macos-vm, mx, android, ad, virt' }
 		'lx' { $title = 'Linux (Debian | Rocky Linux)'; $cat = 'Hypervisor / VM'; $sum = 'VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)'; $als = 'linux, lx, freebsd, fb, openbsd, ob, netbsd, nb, illumos, ix, windows-vm, wn, macos-vm, mx, android, ad, virt' }
 		'freebsd' { $title = 'FreeBSD'; $cat = 'Hypervisor / VM'; $sum = 'VM FreeBSD (Bhyve/KVM/Hyper-V/QEMU/vmm)'; $als = 'linux, lx, freebsd, fb, openbsd, ob, netbsd, nb, illumos, ix, windows-vm, wn, macos-vm, mx, android, ad, virt' }

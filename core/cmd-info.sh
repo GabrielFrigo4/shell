@@ -8,11 +8,11 @@
 _shell_cmd_info() {
 	local _cmd="${1:-}" _title="" _cat="" _sum="" _als=""
 	case "${_cmd}" in
-		'restore-point') _title='ZFS Boot Environment Restore Point'; _cat='System / ZFS'; _sum='Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
-		'rp') _title='ZFS Boot Environment Restore Point'; _cat='System / ZFS'; _sum='Ponto de restauração atômico ZFS via bectl/beadm'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
-		'checkpoint') _title='ZFS Boot Environment Restore Point'; _cat='System / ZFS'; _sum='Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
-		'be-save') _title='ZFS Boot Environment Restore Point'; _cat='System / ZFS'; _sum='Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
-		'zfs-checkpoint') _title='ZFS Boot Environment Restore Point'; _cat='System / ZFS'; _sum='Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
+		'restore-point') _title='Universal System Restore Point'; _cat='System / Restore'; _sum='Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
+		'rp') _title='Universal System Restore Point'; _cat='System / Restore'; _sum='Pontos de restauração nativos multi-SO/FS (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
+		'checkpoint') _title='Universal System Restore Point'; _cat='System / Restore'; _sum='Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
+		'be-save') _title='Universal System Restore Point'; _cat='System / Restore'; _sum='Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
+		'zfs-checkpoint') _title='Universal System Restore Point'; _cat='System / Restore'; _sum='Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)'; _als='restore-point, rp, checkpoint, be-save, zfs-checkpoint' ;;
 		'linux') _title='Linux (Debian | Rocky Linux)'; _cat='Hypervisor / VM'; _sum='VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)'; _als='linux, lx, freebsd, fb, openbsd, ob, netbsd, nb, illumos, ix, windows-vm, wn, macos-vm, mx, android, ad, virt' ;;
 		'lx') _title='Linux (Debian | Rocky Linux)'; _cat='Hypervisor / VM'; _sum='VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)'; _als='linux, lx, freebsd, fb, openbsd, ob, netbsd, nb, illumos, ix, windows-vm, wn, macos-vm, mx, android, ad, virt' ;;
 		'freebsd') _title='FreeBSD'; _cat='Hypervisor / VM'; _sum='VM FreeBSD (Bhyve/KVM/Hyper-V/QEMU/vmm)'; _als='linux, lx, freebsd, fb, openbsd, ob, netbsd, nb, illumos, ix, windows-vm, wn, macos-vm, mx, android, ad, virt' ;;

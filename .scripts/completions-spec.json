@@ -704,9 +704,9 @@
 	"info_meta": {
 		"groups": {
 			"restore_point": {
-				"title": "ZFS Boot Environment Restore Point",
-				"category": "System / ZFS",
-				"summary": "Cria, lista e restaura snapshots atômicos de boot (bectl/beadm)"
+				"title": "Universal System Restore Point",
+				"category": "System / Restore",
+				"summary": "Cria, lista e restaura pontos de restauração nativos (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)"
 			},
 			"vm_manager": {
 				"title": "Virtual Machine Manager",
@@ -946,9 +946,9 @@
 				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
 			},
 			"rp": {
-				"title": "ZFS Boot Environment Restore Point",
-				"category": "System / ZFS",
-				"summary": "Ponto de restauração atômico ZFS via bectl/beadm"
+				"title": "Universal System Restore Point",
+				"category": "System / Restore",
+				"summary": "Pontos de restauração nativos multi-SO/FS (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)"
 			}
 		}
 	}
