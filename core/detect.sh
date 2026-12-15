@@ -989,6 +989,14 @@ _detect_distro_version() {
 				esac
 				[ -z "${_ver}" ] && _ver="${_uname_v:-$(uname -r 2> "/dev/null" || echo "illumos")}"
 			fi
+			case "${_ver}" in
+				r[0-9][0-9][0-9][0-9][0-9][0-9])
+					local _omni_num="${_ver#r}"
+					local _omni_min="${_omni_num#???}"
+					local _omni_maj="${_omni_num%"${_omni_min}"}"
+					_ver="${_omni_maj}.${_omni_min}"
+					;;
+			esac
 			;;
 		*)
 			case "${_distro}" in
