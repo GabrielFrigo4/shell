@@ -23,30 +23,35 @@ _bhyve_ensure_linux() {
 		return 1
 	fi
 
-	if command -v nc > "/dev/null" 2>&1 && nc -z -w 1 "${_bhyve_ip}" 22 > "/dev/null" 2>&1; then
+	if ! pgrep -f "bhyve.*${_bhyve_vm}" > "/dev/null" 2>&1; then
+		if command -v _hyp_vm_require_or_prompt > "/dev/null" 2>&1; then
+			_hyp_vm_require_or_prompt "freebsd" "lx" "Linux" "${_bhyve_vm}" || return 1
+			if [ "${_hyp_custom_distro:-}" = "rocky" ] && [ "${_bhyve_vm}" = "${LINUX_VM_NAME:-debian}" ]; then
+				_bhyve_vm="${ROCKY_VM_NAME:-rocky}"
+				_bhyve_user="${ROCKY_HOST_USER:-rocky}"
+				_bhyve_ip="$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")"
+			fi
+		fi
+		if ! pgrep -f "bhyve.*${_bhyve_vm}" > "/dev/null" 2>&1; then
+			if ! command -v vm > "/dev/null" 2>&1; then
+				_bhyve_err "Utilitário 'vm' (vm-bhyve) não encontrado para iniciar '${_bhyve_vm}'."
+				return 1
+			fi
+			if command -v _ui_step > "/dev/null" 2>&1; then
+				_ui_step "Iniciando máquina virtual ${_bhyve_vm} no Bhyve sob demanda..."
+			fi
+			if command -v _as_root > "/dev/null" 2>&1; then
+				_as_root vm start "${_bhyve_vm}" > "/dev/null" 2>&1 || true
+			else
+				sudo vm start "${_bhyve_vm}" > "/dev/null" 2>&1 || true
+			fi
+		fi
+	elif command -v nc > "/dev/null" 2>&1 && nc -z -w 1 "${_bhyve_ip}" 22 > "/dev/null" 2>&1; then
 		_probe="$(ssh -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_bhyve_user}@${_bhyve_ip}" true 2>&1 || true)"
 		case "${_probe}" in
 			*nologin*|*"booting up"*) ;;
 			*) return 0 ;;
 		esac
-	fi
-
-	if ! pgrep -f "bhyve.*${_bhyve_vm}" > "/dev/null" 2>&1; then
-		if command -v _hyp_vm_require_or_prompt > "/dev/null" 2>&1; then
-			_hyp_vm_require_or_prompt "freebsd" "lx" "Linux" "${_bhyve_vm}" || return 1
-		fi
-		if ! command -v vm > "/dev/null" 2>&1; then
-			_bhyve_err "Utilitário 'vm' (vm-bhyve) não encontrado para iniciar '${_bhyve_vm}'."
-			return 1
-		fi
-		if command -v _ui_step > "/dev/null" 2>&1; then
-			_ui_step "Iniciando máquina virtual ${_bhyve_vm} no Bhyve sob demanda..."
-		fi
-		if command -v _as_root > "/dev/null" 2>&1; then
-			_as_root vm start "${_bhyve_vm}" > "/dev/null" 2>&1 || true
-		else
-			sudo vm start "${_bhyve_vm}" > "/dev/null" 2>&1 || true
-		fi
 	fi
 
 	_wait_count=0

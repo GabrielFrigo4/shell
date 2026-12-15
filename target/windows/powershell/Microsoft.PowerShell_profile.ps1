@@ -201,7 +201,11 @@ if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected) {
 	}
 	try {
 		if (_Test-ModuleInPath 'PSReadLine') {
-			Set-PSReadLineOption -PredictionSource History -ErrorAction Stop
+			try {
+				Set-PSReadLineOption -PredictionSource HistoryAndPlugin -ErrorAction Stop
+			} catch {
+				Set-PSReadLineOption -PredictionSource History -ErrorAction Stop
+			}
 			Set-PSReadLineOption -PredictionViewStyle InlineView -ErrorAction Stop
 			Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete -ErrorAction Stop
 		}

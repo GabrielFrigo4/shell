@@ -76,18 +76,73 @@ _hyp_container_exists() {
 	esac
 }
 
+_hyp_container_list_candidates() {
+	local _engine="$1" _c="" _d=""
+	case "${_engine}" in
+		linuxulator)
+			for _d in /compat/linux-jails/*; do
+				[ -d "${_d}" ] || continue
+				_c="${_d##*/}"
+				[ -n "${_hyp_custom_distro:-}" ] && case "${_c}" in *"${_hyp_custom_distro}"*) ;; *) continue ;; esac
+				printf '%s\n' "${_c}"
+			done
+			;;
+		incus)
+			incus list -c n -f csv 2> "/dev/null" | while IFS= read -r _c; do
+				[ -n "${_c}" ] || continue
+				[ -n "${_hyp_custom_distro:-}" ] && case "${_c}" in *"${_hyp_custom_distro}"*) ;; *) continue ;; esac
+				printf '%s\n' "${_c}"
+			done
+			;;
+		lxzone|zone)
+			zoneadm list -p 2> "/dev/null" | awk -F: '$2 != "global" && $2 != "" { print $2 }' | while IFS= read -r _c; do
+				[ -n "${_hyp_custom_distro:-}" ] && case "${_c}" in *"${_hyp_custom_distro}"*) ;; *) continue ;; esac
+				printf '%s\n' "${_c}"
+			done
+			;;
+		bastille)
+			_as_root bastille list all 2> "/dev/null" | awk 'NR>1 && $1 != "" { print $1 }'
+			;;
+	esac
+}
+
 _hyp_container_confirm_destroy() {
 	local _engine="$1" _cmd="$2" _label="$3" _default_target="$4"
 	shift 4
 	_hyp_destroy_target="${_default_target}"
-	local _force=0 _arg=""
+	local _force=0 _arg="" _has_pos=0
 	for _arg in "$@"; do
 		case "${_arg}" in
 			-f|--force) _force=1 ;;
 			-*) ;;
-			*) _hyp_destroy_target="${_arg}" ;;
+			*) _hyp_destroy_target="${_arg}"; _has_pos=1 ;;
 		esac
 	done
+	if [ "${_has_pos}" -eq 0 ] && [ -z "${_hyp_custom_name:-}" ] && [ -t 0 ] && [ -t 1 ]; then
+		local _cands="" _c="" _n=0 _opts="" _i=1 _pick=""
+		_cands="$(_hyp_container_list_candidates "${_engine}" | tr '\n' ' ')"
+		for _c in ${_cands}; do _n=$((_n + 1)); done
+		if [ "${_n}" -eq 1 ]; then
+			_hyp_destroy_target="${_cands%% *}"
+		elif [ "${_n}" -gt 1 ]; then
+			printf "Containers %s encontrados:\n" "${_cmd}"
+			for _c in ${_cands}; do
+				_opts="${_opts:+${_opts} }${_i}:${_c}"
+				_i=$((_i + 1))
+			done
+			printf "Qual remover? [%s]: " "${_opts}"
+			read -r _pick || _pick=""
+			[ -n "${_pick}" ] || return 2
+			_i=1
+			for _c in ${_cands}; do
+				if [ "${_pick}" = "${_i}" ] || [ "${_pick}" = "${_c}" ]; then
+					_hyp_destroy_target="${_c}"
+					break
+				fi
+				_i=$((_i + 1))
+			done
+		fi
+	fi
 	if ! _hyp_container_exists "${_engine}" "${_hyp_destroy_target}" && ! { [ "${_engine}" = "linuxulator" ] && [ -d "/compat/linux-jails/${_hyp_destroy_target}" ]; }; then
 		_ui_warn "Container ${_label} ('${_hyp_destroy_target}') não existe neste host (nada a fazer)."
 		_ui_info "Execute '${_cmd} create' para criar este container."
@@ -118,6 +173,25 @@ _hyp_container_require_or_prompt() {
 	read -r _ans || _ans="n"
 	case "${_ans}" in
 		s|S|y|Y)
+			if [ "${_cmd}" = "lxc" ] && [ -z "${_hyp_custom_distro:-}" ] && [ -z "${_hyp_custom_name:-}" ]; then
+				local _d_ans=""
+				if [ "${_engine}" = "incus" ]; then
+					printf "Distro (Linux (lxc)) [1:debian(padrão) 2:rocky 3:alpine]: "
+					read -r _d_ans || _d_ans="1"
+					case "${_d_ans}" in
+						2|rocky)  _hyp_custom_distro="rocky"; _target="${ROCKY_CT_NAME:-rocky}" ;;
+						3|alpine) _hyp_custom_distro="alpine"; _target="${ALPINE_CT_NAME:-alpine}" ;;
+						*)        _hyp_custom_distro="debian"; _target="${DEBIAN_CT_NAME:-debian}" ;;
+					esac
+				else
+					printf "Distro (Linux (lxc)) [1:devuan(padrão) 2:alpine]: "
+					read -r _d_ans || _d_ans="1"
+					case "${_d_ans}" in
+						2|alpine) _hyp_custom_distro="alpine"; _target="${ALPINE_CT_NAME:-alpine}" ;;
+						*)        _hyp_custom_distro="devuan"; _target="${DEVUAN_CT_NAME:-devuan}" ;;
+					esac
+				fi
+			fi
 			if [ -n "${_hyp_custom_distro:-}" ]; then
 				"${_cmd}" create "${_target}" --distro "${_hyp_custom_distro}"
 			else

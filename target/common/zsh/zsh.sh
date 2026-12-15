@@ -368,7 +368,14 @@ if [ -t 0 ] && [ -t 1 ]; then
 		fi
 	}
 
+	_zsh_suggest_clear() {
+		POSTDISPLAY=""
+		(( ${#region_highlight} )) && region_highlight=(${region_highlight:#*memo=zsh-suggest})
+		return 0
+	}
+
 	zle -N zle-line-pre-redraw _zsh_suggest_fetch
+	zle -N zle-line-finish _zsh_suggest_clear
 	zle -N _zsh_suggest_accept
 	zle -N _zsh_suggest_accept_end
 

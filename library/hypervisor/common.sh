@@ -533,6 +533,21 @@ _hyp_vm_require_or_prompt() {
 		read -r _ans || _ans="n"
 		case "${_ans}" in
 			s|S|y|Y)
+				if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ -z "${_hyp_custom_name:-}" ]; then
+					printf "Distro (Linux (lx)) [1:debian(padrão) 2:rocky]: "
+					local _d_ans=""
+					read -r _d_ans || _d_ans="1"
+					case "${_d_ans}" in
+						2|rocky)
+							_hyp_custom_distro="rocky"
+							_vm_name="${ROCKY_VM_NAME:-rocky}"
+							;;
+						*)
+							_hyp_custom_distro="debian"
+							_vm_name="${LINUX_VM_NAME:-debian}"
+							;;
+					esac
+				fi
 				if [ -n "${_hyp_custom_distro:-}" ]; then
 					_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" --distro "${_hyp_custom_distro}"
 				else
@@ -561,6 +576,68 @@ _hyp_vm_require_existing() {
 
 	_ui_warn "VM ${_label} ('${_vm_name}') não existe neste host (nada a fazer)."
 	_ui_info "Execute '${_guest_id} create' para criar esta VM."
+	return 1
+}
+
+_hyp_vm_pick_destroy_target() {
+	local _host_os="$1" _guest_id="$2" _default_name="$3"
+	_hyp_picked_vm="${_default_name}"
+	[ -n "${_hyp_custom_name:-}" ] && return 0
+	[ -t 0 ] && [ -t 1 ] || return 0
+	local _candidates="" _c="" _n=0 _dir=""
+	case "${_host_os}" in
+		freebsd)
+			for _dir in "${VM_ROOT:-/zroot/vm}/"*; do
+				[ -d "${_dir}" ] || continue
+				_c="${_dir##*/}"
+				case "${_guest_id}" in
+					lx)
+						if [ -n "${_hyp_custom_distro:-}" ]; then
+							case "${_c}" in "${_hyp_custom_distro}"*) _candidates="${_candidates:+${_candidates} }${_c}" ;; esac
+						else
+							case "${_c}" in debian*|rocky*|linux*) _candidates="${_candidates:+${_candidates} }${_c}" ;; esac
+						fi
+						;;
+					*)
+						case "${_c}" in "${_default_name}"*) _candidates="${_candidates:+${_candidates} }${_c}" ;; esac
+						;;
+				esac
+			done
+			;;
+		*)
+			if [ "${_guest_id}" = "lx" ]; then
+				for _c in "${LINUX_VM_NAME:-debian}" "${ROCKY_VM_NAME:-rocky}"; do
+					if [ -n "${_hyp_custom_distro:-}" ] && [ "${_c}" != "${_hyp_custom_distro}" ]; then continue; fi
+					_hyp_vm_exists "${_host_os}" "${_c}" "${_guest_id}" && _candidates="${_candidates:+${_candidates} }${_c}"
+				done
+			fi
+			;;
+	esac
+	[ -n "${_candidates}" ] || return 0
+	for _c in ${_candidates}; do _n=$((_n + 1)); done
+	if [ "${_n}" -eq 1 ]; then
+		_hyp_picked_vm="${_candidates}"
+		return 0
+	fi
+	printf "Instâncias %s encontradas:\n" "${_guest_id}"
+	local _i=1 _opts=""
+	for _c in ${_candidates}; do
+		_opts="${_opts:+${_opts} }${_i}:${_c}"
+		_i=$((_i + 1))
+	done
+	printf "Qual remover? [%s]: " "${_opts}"
+	local _pick=""
+	read -r _pick || _pick=""
+	[ -n "${_pick}" ] || return 1
+	_i=1
+	for _c in ${_candidates}; do
+		if [ "${_pick}" = "${_i}" ] || [ "${_pick}" = "${_c}" ]; then
+			_hyp_picked_vm="${_c}"
+			return 0
+		fi
+		_i=$((_i + 1))
+	done
+	_ui_err "Seleção inválida: '${_pick}'."
 	return 1
 }
 
