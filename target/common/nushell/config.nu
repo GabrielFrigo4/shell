@@ -3096,25 +3096,77 @@ def --wrapped vms [...args: string] { _unix_vm_dispatch "vms" ...$args }
 
 
 def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "ssh", "snapshot", "--pwd", "-C", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--distro", "--setup", "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--version", "--fs", "--name", "-n", "--force", "--help"] }
-def ushell-complete-rp [] { ["system", "agent", "save", "status", "list", "restore", "clean", "backend", "--all", "--help"] }
+def ushell-complete-rp [] { ["manual", "system", "agent", "save", "status", "list", "restore", "clean", "backend", "--all", "--help"] }
+def _rp_win_is_admin [] {
+	let ov = ($env.RESTORE_WIN_ADMIN_OVERRIDE? | default "")
+	if ($ov | is-not-empty) { return ($ov == "1") }
+	if (which net.exe | is-not-empty) {
+		return ((^net.exe session | complete).exit_code == 0)
+	}
+	false
+}
 def --wrapped restore-point [...args: string@ushell-complete-rp] {
 	let pw = if (which pwsh | is-not-empty) { "pwsh" } else { "powershell.exe" }
-	let sub = if ($args | is-empty) { "agent" } else { $args | get 0 }
+	let sub = if ($args | is-empty) { "list" } else { $args | get 0 }
 	match $sub {
-		"backend" => { print "ntfs-vss" }
-		"status" | "list" => { ^$pw -NoProfile -Command "Get-ComputerRestorePoint | Format-Table -AutoSize" }
-		"restore" => {
-			let id = if (($args | length) > 1) { $args | get 1 } else { "" }
-			if ($id | is-empty) { print "Uso: rp restore <SequenceNumber>" } else { ^$pw -NoProfile -Command $"Restore-Computer -RestorePoint ($id)" }
+		"-h" | "--help" | "help" => {
+			print "Uso: restore-point [comando|slot] (aliases: rp, checkpoint)\nComandos: status, list, manual, save [nome], system, agent, restore <id>, clean, backend"
+		}
+		"backend" => { "ntfs-vss" }
+		"status" | "list" => {
+			if not (_rp_win_is_admin) {
+				print "  ⚠️  Listar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				return
+			}
+			^$pw -NoProfile -Command "Get-ComputerRestorePoint | Format-Table SequenceNumber, CreationTime, Description -AutoSize"
+		}
+		"restore" | "activate" => {
+			let id = ($args | get 1? | default "")
+			if ($id | is-empty) {
+				print "Uso: rp restore <SequenceNumber>"
+				return
+			}
+			if not (_rp_win_is_admin) {
+				print "  ❌ Restaurar ponto [ntfs-vss] requer shell elevado (Administrador)."
+				return
+			}
+			^$pw -NoProfile -Command $"Restore-Computer -RestorePoint ($id)"
+		}
+		"clean" => {
+			if not (_rp_win_is_admin) {
+				print "  ⚠️  Limpar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				return
+			}
+			if (which vssadmin.exe | is-not-empty) {
+				^vssadmin.exe delete shadows /for=C: /oldest /quiet | ignore
+			}
+			print "  ✅ Limpeza concluída [ntfs-vss]!"
 		}
 		_ => {
-			let slot = if $sub == "save" and (($args | length) > 1) { $args | get 1 } else { $sub }
+			let slot = if ($sub in ["save", "checkpoint"]) {
+				let next = ($args | get 1? | default "")
+				if ($next | is-empty) { "manual" } else { $next }
+			} else { $sub }
+			if ($slot !~ '^[a-zA-Z0-9._-]+$') or ($slot | str starts-with "-") {
+				print $"  ❌ Slot inválido '($slot)'."
+				return
+			}
+			if not (_rp_win_is_admin) {
+				if ($slot in ["system", "agent"]) {
+					print "  ℹ️  Ponto de restauração [ntfs-vss] ignorado (requer shell elevado como Administrador)."
+				} else {
+					print "  ⚠️  Ponto de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				}
+				return
+			}
 			let ts = (date now | format date "%Y%m%d-%H%M%S")
 			^$pw -NoProfile -Command $"Checkpoint-Computer -Description 'env-auto-($slot)-($ts)' -RestorePointType MODIFY_SETTINGS"
 		}
 	}
 }
 def --wrapped rp [...args: string@ushell-complete-rp] { restore-point ...$args }
-def --wrapped checkpoint [...args: string@ushell-complete-rp] { restore-point ...$args }
+def --wrapped checkpoint [...args: string@ushell-complete-rp] {
+	if ($args | is-empty) { restore-point "manual" } else { restore-point ...$args }
+}
 
 # EOF

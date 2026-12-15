@@ -1664,9 +1664,31 @@ function android {
 }
 function ad { android @args }
 function virt { Invoke-GuestVm "wn" @args }
+function _Test-WinAdmin {
+	if (-not [string]::IsNullOrEmpty($env:RESTORE_WIN_ADMIN_OVERRIDE)) {
+		return ($env:RESTORE_WIN_ADMIN_OVERRIDE -eq "1")
+	}
+	return ([Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
 function restore-point {
 	param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)
-	$sub = if ($Rest -and $Rest.Count -gt 0) { $Rest[0] } else { "agent" }
+	$sub = if ($Rest -and $Rest.Count -gt 0) { $Rest[0] } else { "list" }
+	if ($sub -in @("-h", "--help", "help")) {
+		Write-Host @"
+Uso: restore-point [comando|slot]
+Aliases: rp, checkpoint
+
+Comandos:
+  status, list         Lista pontos de restauração existentes (padrão sem argumentos)
+  manual / save [nome] Cria checkpoint no slot manual (padrão do 'checkpoint') ou <nome>
+  system / agent       Cria checkpoint nos slots automáticos 'system' ou 'agent'
+  restore, activate    Restaura um ponto específico (<SequenceNumber>)
+  clean                Remove o shadow copy mais antigo (vssadmin)
+  backend              Imprime o backend nativo (ntfs-vss)
+"@
+		return
+	}
 	if ($sub -in @("-i", "--info")) {
 		$cmdInfoLib = _Resolve-PwshLib 'cmd-info.ps1'
 		if ($cmdInfoLib) { . $cmdInfoLib; Show-ShellCmdInfo 'rp' }
@@ -1674,13 +1696,59 @@ function restore-point {
 	}
 	switch ($sub) {
 		"backend" { Write-Output "ntfs-vss" }
-		{ $_ -in @("status","list") } { Get-ComputerRestorePoint | Format-Table -AutoSize }
-		"restore" { if ($Rest.Count -gt 1) { Restore-Computer -RestorePoint $Rest[1] } else { Write-Warning "Uso: rp restore <SequenceNumber>" } }
-		default { $slot = if ($sub -eq "save" -and $Rest.Count -gt 1) { $Rest[1] } else { $sub }; $ts = Get-Date -Format "yyyyMMdd-HHmmss"; Checkpoint-Computer -Description "env-auto-$slot-$ts" -RestorePointType MODIFY_SETTINGS }
+		{ $_ -in @("status", "list") } {
+			if (-not (_Test-WinAdmin)) {
+				_ui_warn "Listar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				return
+			}
+			_ui_info "Backend detectado: ntfs-vss"
+			Get-ComputerRestorePoint | Format-Table SequenceNumber, CreationTime, Description -AutoSize
+		}
+		{ $_ -in @("restore", "activate") } {
+			if ($Rest.Count -le 1 -or [string]::IsNullOrWhiteSpace($Rest[1])) {
+				Write-Warning "Uso: rp restore <SequenceNumber>"
+				return
+			}
+			if (-not (_Test-WinAdmin)) {
+				_ui_err "Restaurar ponto [ntfs-vss] requer shell elevado (Administrador)."
+				return
+			}
+			Restore-Computer -RestorePoint $Rest[1]
+		}
+		"clean" {
+			if (-not (_Test-WinAdmin)) {
+				_ui_warn "Limpar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				return
+			}
+			if (Get-Command vssadmin.exe -CommandType Application -ErrorAction SilentlyContinue) {
+				& vssadmin.exe delete shadows /for=C: /oldest /quiet | Out-Null
+			}
+			_ui_ok "Limpeza concluída [ntfs-vss]!"
+		}
+		default {
+			$slot = if ($sub -in @("save", "checkpoint")) {
+				if ($Rest.Count -gt 1 -and -not [string]::IsNullOrWhiteSpace($Rest[1])) { $Rest[1] } else { "manual" }
+			} else { $sub }
+			if ($slot -notmatch '^[a-zA-Z0-9._-]+$' -or $slot.StartsWith('-')) {
+				_ui_err "Slot inválido '$slot' (use apenas letras, números, '.', '_' ou '-')."
+				return
+			}
+			if (-not (_Test-WinAdmin)) {
+				if ($slot -in @("system", "agent")) {
+					_ui_info "Ponto de restauração [ntfs-vss] ignorado (requer shell elevado como Administrador)."
+				} else {
+					_ui_warn "Ponto de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				}
+				return
+			}
+			$ts = Get-Date -Format "yyyyMMdd-HHmmss"
+			Checkpoint-Computer -Description "env-auto-$slot-$ts" -RestorePointType MODIFY_SETTINGS
+		}
 	}
 }
 Set-Alias -Name rp -Value restore-point -Force -Option AllScope
-Set-Alias -Name checkpoint -Value restore-point -Force -Option AllScope
+if (Test-Path Alias:checkpoint) { Remove-Item Alias:checkpoint -Force }
+function checkpoint { if ($args.Count -eq 0) { restore-point "manual" } else { restore-point @args } }
 
 $carapaceCmd = Get-Command "carapace" -ErrorAction SilentlyContinue
 if ($carapaceCmd) {

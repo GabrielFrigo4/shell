@@ -32,6 +32,20 @@ foreach ($cmdName in @("Update-Tools", "Update-Npm", "Update-Packages", "Update-
 	& $cmdName -Help | Out-Null
 }
 
+$oldRpAdmin = $env:RESTORE_WIN_ADMIN_OVERRIDE
+try {
+	$env:RESTORE_WIN_ADMIN_OVERRIDE = "0"
+	Assert-True ((restore-point backend) -eq "ntfs-vss") "restore-point backend must return ntfs-vss"
+	restore-point -h | Out-Null
+	restore-point system | Out-Null
+	restore-point status | Out-Null
+	restore-point clean | Out-Null
+	restore-point --bad | Out-Null
+	checkpoint | Out-Null
+} finally {
+	$env:RESTORE_WIN_ADMIN_OVERRIDE = $oldRpAdmin
+}
+
 $tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("shell_ps_test_" + [System.Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
 

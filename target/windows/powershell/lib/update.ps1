@@ -1673,6 +1673,7 @@ Parâmetros:
 		return
 	}
 	_ui_banner "Atualização Global do Ecossistema e Sistema"
+	restore-point system
 	Update-System
 	if ($hasSetup) { Update-Setup }
 	Update-Profile

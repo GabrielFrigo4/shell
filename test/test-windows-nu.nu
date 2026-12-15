@@ -34,5 +34,14 @@ assert-true (not (_is_gitcrypt_locked $plain_f)) "_is_gitcrypt_locked must not f
 
 mkzip -h | ignore
 
+with-env { RESTORE_WIN_ADMIN_OVERRIDE: "0" } {
+	assert-true ((restore-point backend | str trim) == "ntfs-vss") "restore-point backend must return ntfs-vss"
+	restore-point --help | ignore
+	restore-point system | ignore
+	restore-point status | ignore
+	restore-point clean | ignore
+	checkpoint | ignore
+}
+
 rm -rf $tmp
 print "OK: test-windows-nu.nu"
