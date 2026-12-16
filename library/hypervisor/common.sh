@@ -563,27 +563,72 @@ _hyp_vm_exists() {
 	esac
 }
 
+_hyp_is_interactive() {
+	{ [ -t 0 ] && [ -t 1 ]; } || [ "${HYP_FORCE_INTERACTIVE:-0}" = "1" ]
+}
+
+_hyp_pick_from_list() {
+	local _kind="$1" _cmd="$2" _prompt_label="$3" _list="$4" _default_name="$5"
+	local _clean="" _n=0 _opts="" _csv="" _pick="" _match=""
+	_hyp_picked_item="${_default_name}"
+	_hyp_picked_count=0
+	_hyp_was_picked=0
+	_clean="$(printf '%s\n' "${_list}" | awk 'NF && !seen[$0]++')"
+	[ -n "${_clean}" ] || return 0
+	_n="$(printf '%s\n' "${_clean}" | awk 'END { print NR }')"
+	_hyp_picked_count="${_n}"
+	if [ "${_n}" -eq 1 ]; then
+		_hyp_picked_item="${_clean}"
+		return 0
+	fi
+	if ! _hyp_is_interactive; then
+		_csv="$(printf '%s\n' "${_clean}" | awk '{ s = (NR == 1 ? $0 : s ", " $0) } END { print s }')"
+		_ui_err "Múltiplas instâncias (${_kind} / ${_cmd}) disponíveis: ${_csv}. Especifique com '${_cmd} -n <nome>'."
+		return 1
+	fi
+	_opts="$(printf '%s\n' "${_clean}" | awk '{ s = (NR == 1 ? NR ":" $0 : s " " NR ":" $0) } END { print s }')"
+	printf '%s (%s) disponíveis:\n' "${_kind}" "${_cmd}" >&2
+	printf '%s [%s]: ' "${_prompt_label}" "${_opts}" >&2
+	read -r _pick || _pick=""
+	[ -t 0 ] || printf '\n' >&2
+	if [ -z "${_pick}" ]; then
+		_ui_err "Seleção vazia; operação cancelada. Use '${_cmd} -n <nome>' para escolher diretamente."
+		return 1
+	fi
+	_match="$(printf '%s\n' "${_clean}" | _HYP_P="${_pick}" awk 'BEGIN { p = ENVIRON["_HYP_P"] } $0 == p || (p ~ /^[0-9]+$/ && NR == p + 0) { print $0; exit }')"
+	if [ -z "${_match}" ]; then
+		_ui_err "Seleção inválida: '${_pick}'."
+		return 1
+	fi
+	_hyp_picked_item="${_match}"
+	_hyp_was_picked=1
+	return 0
+}
+
 _hyp_vm_require_or_prompt() {
 	local _host_os="$1"
 	local _guest_id="$2"
 	local _label="$3"
 	local _vm_name="$4"
 	local _ans=""
+	_hyp_resolved_vm="${_vm_name}"
 
 	if _hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}"; then
 		return 0
 	fi
 
 	_ui_warn "VM ${_label} ('${_vm_name}') ainda não existe neste host."
-	if { [ -t 0 ] && [ -t 1 ]; } || [ "${HYP_FORCE_INTERACTIVE:-0}" = "1" ]; then
+	if _hyp_is_interactive; then
 		printf "Deseja criar e provisionar '%s' (%s) agora? [s/N]: " "${_vm_name}" "${_guest_id}"
 		read -r _ans || _ans="n"
+		[ -t 0 ] || printf '\n'
 		case "${_ans}" in
 			s|S|y|Y)
 				if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ -z "${_hyp_custom_name:-}" ]; then
 					printf "Distro (Linux (lx)) [1:debian(padrão) 2:rocky]: "
 					local _d_ans=""
 					read -r _d_ans || _d_ans="1"
+					[ -t 0 ] || printf '\n'
 					case "${_d_ans}" in
 						2|rocky)
 							_hyp_custom_distro="rocky"
@@ -594,6 +639,11 @@ _hyp_vm_require_or_prompt() {
 							_vm_name="${LINUX_VM_NAME:-debian}"
 							;;
 					esac
+				fi
+				_hyp_resolved_vm="${_vm_name}"
+				if _hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}"; then
+					_ui_info "VM ${_label} ('${_vm_name}') já existe neste host; reutilizando."
+					return 0
 				fi
 				if [ -n "${_hyp_custom_distro:-}" ]; then
 					_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" --distro "${_hyp_custom_distro}"
@@ -626,66 +676,113 @@ _hyp_vm_require_existing() {
 	return 1
 }
 
-_hyp_vm_pick_destroy_target() {
-	local _host_os="$1" _guest_id="$2" _default_name="$3"
-	_hyp_picked_vm="${_default_name}"
-	[ -n "${_hyp_custom_name:-}" ] && return 0
-	[ -t 0 ] && [ -t 1 ] || return 0
-	local _candidates="" _c="" _n=0 _dir=""
+_hyp_vm_match_candidate() {
+	local _guest_id="$1" _name="$2" _t="" _u="" _low=""
+	[ -n "${_name}" ] || return 1
+	_t="$(_hyp_guess_vm_type "${_name}")"
+	[ "${_t}" = "${_guest_id}" ] || return 1
+	if [ "${_guest_id}" = "lx" ] && [ -n "${_hyp_custom_distro:-}" ]; then
+		_u="$(_hyp_vm_state_read "${_name}" "VM_USER")"
+		_low="$(printf '%s' "${_name}" | tr '[:upper:]' '[:lower:]')"
+		case "${_u}" in "${_hyp_custom_distro}") return 0 ;; esac
+		case "${_low}" in *"${_hyp_custom_distro}"*) return 0 ;; esac
+		return 1
+	fi
+	return 0
+}
+
+_hyp_vm_list_candidates() {
+	local _host_os="$1" _guest_id="$2" _raw="" _c="" _d="" _vroot="" _vdir="" _zds="" _ps_exe=""
+	[ -n "${ZSH_VERSION:-}" ] && eval 'setopt local_options nullglob'
 	case "${_host_os}" in
-		freebsd)
-			for _dir in "${VM_ROOT:-/zroot/vm}/"*; do
-				[ -d "${_dir}" ] || continue
-				_c="${_dir##*/}"
-				case "${_guest_id}" in
-					lx)
-						if [ -n "${_hyp_custom_distro:-}" ]; then
-							case "${_c}" in "${_hyp_custom_distro}"*) _candidates="${_candidates:+${_candidates} }${_c}" ;; esac
-						else
-							case "${_c}" in debian*|rocky*|linux*) _candidates="${_candidates:+${_candidates} }${_c}" ;; esac
-						fi
-						;;
-					*)
-						case "${_c}" in "${_default_name}"*) _candidates="${_candidates:+${_candidates} }${_c}" ;; esac
-						;;
-				esac
-			done
+		linux)
+			command -v virsh > "/dev/null" 2>&1 || return 0
+			_raw="$(LC_ALL=C _hyp_virsh_cmd list --all 2> "/dev/null" | awk 'NR>2 && $2 != "" { print $2 }')"
 			;;
-		*)
-			if [ "${_guest_id}" = "lx" ]; then
-				for _c in "${LINUX_VM_NAME:-debian}" "${ROCKY_VM_NAME:-rocky}"; do
-					if [ -n "${_hyp_custom_distro:-}" ] && [ "${_c}" != "${_hyp_custom_distro}" ]; then continue; fi
-					_hyp_vm_exists "${_host_os}" "${_c}" "${_guest_id}" && _candidates="${_candidates:+${_candidates} }${_c}"
-				done
+		freebsd)
+			if command -v vm > "/dev/null" 2>&1; then
+				_raw="$({ _as_root vm list 2> "/dev/null" || vm list 2> "/dev/null" || true; } | awk 'NR>1 && $1 != "" { print $1 }')"
+			fi
+			if [ -z "${_raw}" ]; then
+				_vroot="${VM_ROOT:-}"
+				if [ -z "${_vroot}" ] && command -v sysrc > "/dev/null" 2>&1; then
+					_vdir="$(sysrc -qn vm_dir 2> "/dev/null" || true)"
+					case "${_vdir}" in
+						zfs:*)
+							_zds="${_vdir#zfs:}"
+							_vroot="$(zfs get -H -o value mountpoint "${_zds}" 2> "/dev/null" || true)"
+							[ -n "${_vroot}" ] && [ "${_vroot}" != "none" ] && [ "${_vroot}" != "legacy" ] || _vroot="/${_zds}"
+							;;
+						/*) _vroot="${_vdir}" ;;
+					esac
+				fi
+				_vroot="${_vroot:-/zroot/vm}"
+				_raw="$(for _d in "${_vroot}"/*; do
+					[ -d "${_d}" ] || continue
+					_c="${_d##*/}"
+					case "${_c}" in .*) continue ;; esac
+					[ -f "${_d}/${_c}.conf" ] && printf '%s\n' "${_c}"
+				done)"
 			fi
 			;;
+		openbsd)
+			_raw="$({
+				if command -v vmctl > "/dev/null" 2>&1; then
+					_as_root vmctl status 2> "/dev/null" | awk 'NR>1 && $NF != "" { print $NF }'
+				fi
+				awk '/^vm[[:space:]]+"[^"]+"/ { split($0, a, "\""); if (a[2] != "") print a[2] }' /etc/vm.conf 2> "/dev/null"
+			})"
+			;;
+		macos|netbsd)
+			if [ "${_host_os}" = "macos" ] && [ "${_guest_id}" = "mx" ]; then
+				if command -v lume > "/dev/null" 2>&1; then
+					_raw="$(lume ls 2> "/dev/null" | awk 'NR>1 && $1 != "" { print $1 }')"
+				elif command -v tart > "/dev/null" 2>&1; then
+					_raw="$(tart list 2> "/dev/null" | awk 'NR>1 && $2 != "" { print $2 }')"
+				fi
+			else
+				_vroot="${XDG_DATA_HOME:-${HOME}/.local/share}/vms"
+				_raw="$(for _d in "${_vroot}"/*; do
+					[ -d "${_d}" ] || continue
+					{ [ -f "${_d}/disk0.qcow2" ] || [ -f "${_d}/disk0.raw" ]; } && printf '%s\n' "${_d##*/}"
+				done)"
+			fi
+			;;
+		illumos)
+			if command -v zadm > "/dev/null" 2>&1; then
+				_raw="$(_as_root zadm list 2> "/dev/null" | awk 'NR>1 && $3=="bhyve" && $1 != "" { print $1 }')"
+			elif command -v zoneadm > "/dev/null" 2>&1; then
+				_raw="$(zoneadm list -cp 2> "/dev/null" | awk -F: '$6=="bhyve" && $2 != "" { print $2 }')"
+			fi
+			;;
+		windows)
+			_ps_exe="$(_hyp_find_pwsh || true)"
+			[ -n "${_ps_exe}" ] || return 0
+			_raw="$("${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -Command "Get-VM | ForEach-Object { \$_.Name }" 2> "/dev/null" | tr -d '\r')"
+			;;
 	esac
-	[ -n "${_candidates}" ] || return 0
-	for _c in ${_candidates}; do _n=$((_n + 1)); done
-	if [ "${_n}" -eq 1 ]; then
-		_hyp_picked_vm="${_candidates}"
-		return 0
-	fi
-	printf "Instâncias %s encontradas:\n" "${_guest_id}"
-	local _i=1 _opts=""
-	for _c in ${_candidates}; do
-		_opts="${_opts:+${_opts} }${_i}:${_c}"
-		_i=$((_i + 1))
+	[ -n "${_raw}" ] || return 0
+	printf '%s\n' "${_raw}" | awk 'NF && !seen[$0]++' | while IFS= read -r _c; do
+		_hyp_vm_match_candidate "${_guest_id}" "${_c}" && printf '%s\n' "${_c}"
 	done
-	printf "Qual remover? [%s]: " "${_opts}"
-	local _pick=""
-	read -r _pick || _pick=""
-	[ -n "${_pick}" ] || return 1
-	_i=1
-	for _c in ${_candidates}; do
-		if [ "${_pick}" = "${_i}" ] || [ "${_pick}" = "${_c}" ]; then
-			_hyp_picked_vm="${_c}"
-			return 0
-		fi
-		_i=$((_i + 1))
-	done
-	_ui_err "Seleção inválida: '${_pick}'."
-	return 1
+}
+
+_hyp_vm_pick_target() {
+	local _host_os="$1" _guest_id="$2" _default_name="$3" _prompt_label="${4:-Qual VM usar?}"
+	local _cands="" _hyp_picked_item="" _hyp_picked_count=0 _hyp_was_picked=0
+	_hyp_picked_vm="${_default_name}"
+	_hyp_vm_was_picked=0
+	[ -n "${_hyp_custom_name:-}" ] && return 0
+	_cands="$(_hyp_vm_list_candidates "${_host_os}" "${_guest_id}")"
+	[ -n "${_cands}" ] || return 0
+	_hyp_pick_from_list "VMs" "${_guest_id}" "${_prompt_label}" "${_cands}" "${_default_name}" || return 1
+	_hyp_picked_vm="${_hyp_picked_item}"
+	_hyp_vm_was_picked="${_hyp_was_picked}"
+	return 0
+}
+
+_hyp_vm_pick_destroy_target() {
+	_hyp_vm_pick_target "$1" "$2" "$3" "Qual VM remover?"
 }
 
 ### ================================

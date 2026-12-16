@@ -66,7 +66,7 @@ _hyp_print_vm_help() {
 		fb) _extra_opts="--fs <ufs|zfs> | --version <ver> | --no-verify" ;;
 	esac
 	cat <<- EOF
-	Uso: ${_cmd} [subcomando] [argumentos...] (alias: ${_alias})
+	Uso: ${_cmd} [-n <nome>] [subcomando] [argumentos...] (alias: ${_alias})
 
 	Orquestrador multiplataforma da Máquina Virtual ${_guest_label} (exclusivo bare-metal):
 	  • FreeBSD: Bhyve (vm-bhyve)     • Linux: KVM/QEMU (virsh)
@@ -93,6 +93,7 @@ _hyp_print_vm_help() {
 	  ssh [...]                  Conecta via SSH ou executa comando remoto
 	  --pwd, -C [cmd...]         Abre sincronizado no \$PWD do host (opt-in; padrão: \$HOME)
 	  [cmd...]                   Sem argumentos abre shell; com argumentos executa
+	  -n, --name <nome>          Seleciona instância (com >1 e sem -n, lista para escolher)
 
 	Perfis (create/bootstrap):
 	  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest
@@ -147,7 +148,7 @@ linux() {
 
 	if [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_custom_distro}" ] && [ "${_host_os}" = "freebsd" ] && command -v linux-host > "/dev/null" 2>&1; then
 		case "${_action}" in
-			create|init|bootstrap|destroy|rm|delete|snapshot|snap|ip|--start|-s|start|up|--stop|--close|-c|-k|stop|down|poweroff|--restart|-r|restart|reboot|--status|--list|-l|status|list|info|ps|-ps|--ps|--console|console)
+			create|init|bootstrap|destroy|rm|delete|snapshot|snap|ip|gui|vnc|clone|resize|push|pull|cp|forward|ports|prune|clean|--gui|-g|--cli|--start|-s|start|up|--stop|--close|-c|-k|stop|down|poweroff|--restart|-r|restart|reboot|--status|--list|-l|status|list|info|ps|-ps|--ps|--console|console)
 				_hyp_vm_dispatch "lx" "Linux" "${_vm_name}" "${_lx_user}" "${_lx_ip}" "$@"
 				;;
 			ssh)
@@ -353,6 +354,28 @@ android() {
 		init)              _act="create" ;;
 		rm|delete)         _act="destroy" ;;
 	esac
+	local _has_ad_name=0 _ad_arg=""
+	[ -n "${_hyp_custom_name:-}" ] && _has_ad_name=1
+	for _ad_arg in "$@"; do
+		case "${_ad_arg}" in -n|--name|--name=*) _has_ad_name=1 ;; esac
+	done
+	if [ "${_act}" != "create" ] && [ "${_has_ad_name}" -eq 0 ]; then
+		[ -n "${ZSH_VERSION:-}" ] && eval 'setopt local_options nullglob'
+		local _ad_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/setup" _ad_f="" _ad_cands="" _ad_b=""
+		_ad_cands="$(for _ad_f in "${_ad_dir}"/android-*.env; do
+			[ -f "${_ad_f}" ] || continue
+			_ad_b="${_ad_f##*/android-}"
+			_ad_b="${_ad_b%.env}"
+			[ -n "${_ad_b}" ] && printf '%s\n' "${_ad_b}"
+		done | LC_ALL=C sort)"
+		if [ -n "${_ad_cands}" ]; then
+			local _ad_prompt="Qual instância Android usar?"
+			[ "${_act}" = "destroy" ] && _ad_prompt="Qual instância Android remover?"
+			local _hyp_picked_item="" _hyp_picked_count=0 _hyp_was_picked=0
+			_hyp_pick_from_list "Instâncias Android" "ad" "${_ad_prompt}" "${_ad_cands}" "${_vm_name}" || return 1
+			_vm_name="${_hyp_picked_item}"
+		fi
+	fi
 	sh "${_tool}" "${_act}" "${_vm_name}" "$@"
 }
 unalias ad > "/dev/null" 2>&1 || true

@@ -160,6 +160,7 @@ printf '%s\n' "${_ct_reuse}" | grep -q '^TARGET:alpine$' || { printf 'FAIL: lxc 
 _ct_exec_missing="$(
 	_hyp_get_os() { printf 'illumos\n'; }
 	_hyp_container_exists() { return 1; }
+	_hyp_container_list_candidates() { :; }
 	zlogin() { printf 'UNEXPECTED_ZLOGIN\n'; return 0; }
 	SHELL_VIRT_ENV_OVERRIDE="bare-metal" ixc < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
 )"
@@ -316,5 +317,154 @@ done
 for _al in setup stp profile prfl vault vlt; do
 	alias "${_al}" > "/dev/null" 2>&1 || { printf 'FAIL: missing alias %s\n' "${_al}" >&2; exit 1; }
 done
+
+
+_vm_multi_tests() (
+	_fake_state="$(mktemp -d)"
+	trap 'rm -rf "${_fake_state}"' EXIT INT TERM
+	export XDG_STATE_HOME="${_fake_state}"
+	mkdir -p "${_fake_state}/shell/vms" "${_fake_state}/setup"
+	_hyp_get_os() { printf 'linux\n'; }
+	virsh() { :; }
+	_hyp_find_setup_vm_tool() { return 1; }
+	_hyp_virsh_cmd() {
+		case "$1" in
+			list) printf ' Id   Name\n------------------\n 1    debian\n 2    rocky\n 3    FreeBSD\n' ;;
+			dominfo) case "$2" in debian|rocky|FreeBSD) return 0 ;; *) return 1 ;; esac ;;
+			shutdown) printf 'SHUTDOWN:%s\n' "$2" ;;
+			destroy) printf 'DESTROY:%s\n' "$2" ;;
+			undefine) printf 'UNDEFINE:%s\n' "$2" ;;
+			start) printf 'START:%s\n' "$2" ;;
+			domifaddr) printf ' vnet0 52:54:00:00:00:01 ipv4 192.168.122.%s/24\n' "$([ "$2" = "rocky" ] && echo 20 || echo 10)" ;;
+			*) return 0 ;;
+		esac
+	}
+
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lx stop < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?")"
+	printf '%s\n' "${_o}" | grep -q 'RC=1' || { printf 'FAIL: lx stop multi non-int should fail closed\n%s\n' "${_o}" >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q 'SHUTDOWN:' && { printf 'FAIL: lx stop multi non-int must not stop\n' >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q 'debian, rocky' || { printf 'FAIL: lx stop multi non-int must list candidates\n%s\n' "${_o}" >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q 'FreeBSD' && { printf 'FAIL: lx stop multi leaked FreeBSD\n' >&2; exit 1; }
+
+	_o="$(printf '2\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lx stop 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^SHUTDOWN:rocky$' || { printf 'FAIL: lx stop numeric pick 2 failed\n%s\n' "${_o}" >&2; exit 1; }
+
+	_o="$(printf 'debian\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lx stop 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^SHUTDOWN:debian$' || { printf 'FAIL: lx stop name pick failed\n%s\n' "${_o}" >&2; exit 1; }
+
+	_o="$(printf '99\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lx stop 2>&1 || printf '\nRC=%s\n' "$?")"
+	printf '%s\n' "${_o}" | grep -q '^RC=1$' || { printf 'FAIL: lx stop invalid pick must fail\n%s\n' "${_o}" >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q 'SHUTDOWN:' && { printf 'FAIL: lx stop invalid pick must not stop\n' >&2; exit 1; }
+
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lx -n rocky stop < "/dev/null" 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^SHUTDOWN:rocky$' || { printf 'FAIL: lx -n bypass failed\n%s\n' "${_o}" >&2; exit 1; }
+
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lx --distro rocky ip < "/dev/null" 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^192\.168\.122\.20$' || { printf 'FAIL: lx --distro filter failed\n%s\n' "${_o}" >&2; exit 1; }
+
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lx destroy -f < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?")"
+	printf '%s\n' "${_o}" | grep -q '^RC=1$' || { printf 'FAIL: lx destroy -f multi non-int must fail closed\n%s\n' "${_o}" >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q 'DESTROY:' && { printf 'FAIL: lx destroy -f multi non-int must not destroy\n' >&2; exit 1; }
+
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lx ps < "/dev/null" 2>&1)"
+	printf '%s\n' "${_o}" | grep -q 'rocky' || { printf 'FAIL: lx ps must not prompt\n%s\n' "${_o}" >&2; exit 1; }
+
+	_hyp_virsh_cmd() {
+		case "$1" in
+			list) printf ' Id   Name\n------------------\n 2    my-rocky\n' ;;
+			dominfo) [ "$2" = "my-rocky" ] ;;
+			shutdown) printf 'SHUTDOWN:%s\n' "$2" ;;
+			*) return 0 ;;
+		esac
+	}
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lx stop < "/dev/null" 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^SHUTDOWN:my-rocky$' || { printf 'FAIL: single non-default VM should auto-select\n%s\n' "${_o}" >&2; exit 1; }
+
+	_hyp_virsh_cmd() {
+		case "$1" in
+			list) printf ' Id   Name\n------------------\n' ;;
+			dominfo) [ -f "${_fake_state}/created-rocky" ] && [ "$2" = "rocky" ] ;;
+			start) printf 'START:%s\n' "$2" ;;
+			*) return 0 ;;
+		esac
+	}
+	_hyp_vm_run_create() { printf 'CREATE:%s\n' "$*"; : > "${_fake_state}/created-rocky"; }
+	_o="$(printf 's\n2\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lx start 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^CREATE:lx --name rocky --distro rocky$' || { printf 'FAIL: lx rocky create failed\n%s\n' "${_o}" >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q '^START:rocky$' || { printf 'FAIL: lx rocky create did not propagate target\n%s\n' "${_o}" >&2; exit 1; }
+
+	: > "${_fake_state}/setup/android-Android.env"
+	: > "${_fake_state}/setup/android-pixel.env"
+	_mock_ad="${_fake_state}/backend-android.sh"
+	printf '#!/bin/sh\nprintf "AD:%%s:%%s\\n" "$1" "$2"\n' >| "${_mock_ad}"
+	chmod 0755 "${_mock_ad}"
+	_hyp_find_setup_vm_tool() { [ "$1" = "backend-android.sh" ] && printf '%s\n' "${_mock_ad}"; }
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 ad status < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?")"
+	printf '%s\n' "${_o}" | grep -q '^RC=1$' || { printf 'FAIL: ad status multi non-int must fail closed\n%s\n' "${_o}" >&2; exit 1; }
+	_o="$(printf '2\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 ad stop 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^AD:stop:pixel$' || { printf 'FAIL: ad stop numeric pick 2 failed\n%s\n' "${_o}" >&2; exit 1; }
+)
+_vm_multi_tests || exit 1
+
+_ct_multi_tests() (
+	_hyp_get_os() { printf 'linux\n'; }
+	incus() {
+		case "$1" in
+			list)
+				if [ "${2:-}" = "-c" ] && [ "${3:-}" = "n" ]; then
+					printf 'debian\nrocky\n'
+				else
+					printf 'debian,RUNNING,10.0.0.2\nrocky,STOPPED,\n'
+				fi
+				;;
+			info) case "$2" in debian|rocky) printf 'Name: %s\nStatus: Stopped\n' "$2" ;; *) return 1 ;; esac ;;
+			stop) printf 'CT_STOP:%s\n' "$2" ;;
+			delete) printf 'CT_DEL:%s\n' "$*" ;;
+			*) return 0 ;;
+		esac
+	}
+
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc stop < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?")"
+	printf '%s\n' "${_o}" | grep -q '^RC=1$' || { printf 'FAIL: lxc stop multi non-int must fail closed\n%s\n' "${_o}" >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q 'CT_STOP:' && { printf 'FAIL: lxc stop multi non-int must not stop\n' >&2; exit 1; }
+
+	_o="$(printf '2\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lxc stop 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^CT_STOP:rocky$' || { printf 'FAIL: lxc stop pick 2 failed\n%s\n' "${_o}" >&2; exit 1; }
+
+	_o="$(printf '2\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lxc status 2>&1)"
+	printf '%s\n' "${_o}" | grep -q '^Name: rocky$' || { printf 'FAIL: lxc status pick 2 should scope to rocky\n%s\n' "${_o}" >&2; exit 1; }
+
+	_o="$(printf '99\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lxc destroy -f 2>&1 || printf '\nRC=%s\n' "$?")"
+	printf '%s\n' "${_o}" | grep -q '^RC=1$' || { printf 'FAIL: lxc destroy invalid pick must return 1\n%s\n' "${_o}" >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q 'CT_DEL:' && { printf 'FAIL: lxc destroy invalid pick must not delete\n' >&2; exit 1; }
+
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc destroy -f < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?")"
+	printf '%s\n' "${_o}" | grep -q '^RC=1$' || { printf 'FAIL: lxc destroy non-int multi must return 1\n%s\n' "${_o}" >&2; exit 1; }
+	printf '%s\n' "${_o}" | grep -q 'CT_DEL:' && { printf 'FAIL: lxc destroy non-int multi must not delete\n' >&2; exit 1; }
+
+	_o="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc ps < "/dev/null" 2>&1)"
+	printf '%s\n' "${_o}" | grep -q 'rocky' || { printf 'FAIL: lxc ps must not prompt\n%s\n' "${_o}" >&2; exit 1; }
+
+	_as_root() { "$@"; }
+	bastille() {
+		printf ' JID  Boot  Prio  State  IP Address  Published Ports  Hostname  Release  Path\n'
+		printf ' 1  on  99  Up  192.168.10.10  -  lab1  15.1-RELEASE  /usr/local/bastille/jails/lab1\n'
+		printf ' 2  on  99  Up  192.168.10.11  -  lab2  15.1-RELEASE  /usr/local/bastille/jails/lab2/root\n'
+	}
+	_b_cands="$(_hyp_container_list_candidates "bastille" | tr '\n' ' ')"
+	[ "${_b_cands}" = "lab1 lab2 " ] || { printf 'FAIL: bastille candidates expected names not JIDs, got [%s]\n' "${_b_cands}" >&2; exit 1; }
+
+	zoneadm() {
+		printf '0:global:running:/::ipkg:shared\n'
+		printf '1:vm1:running:/zones/vm1::bhyve:excl\n'
+		printf '2:devuan:running:/zones/devuan::lx:excl\n'
+		printf '3:omnios:running:/zones/omnios::sparse:excl\n'
+	}
+	_z_lx="$(_hyp_container_list_candidates "lxzone")"
+	_z_ix="$(_hyp_container_list_candidates "zone")"
+	[ "${_z_lx}" = "devuan" ] || { printf 'FAIL: lxzone expected devuan, got [%s]\n' "${_z_lx}" >&2; exit 1; }
+	[ "${_z_ix}" = "omnios" ] || { printf 'FAIL: zone expected omnios, got [%s]\n' "${_z_ix}" >&2; exit 1; }
+)
+_ct_multi_tests || exit 1
 
 printf 'OK: test-hypervisor.sh\n'

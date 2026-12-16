@@ -16,21 +16,22 @@ _bhyve_ensure_linux() {
 		return 1
 	fi
 	local _bhyve_vm="${1}" _bhyve_ip="${2}" _bhyve_user="${3}"
-	local _probe _wait_count
-
-	if [ -z "${_bhyve_ip}" ]; then
-		_bhyve_err "IP da VM Linux Bhyve não configurado (defina BHYVE_LINUX_IP ou LINUX_HOST_IP)."
-		return 1
-	fi
+	local _probe _wait_count _hyp_resolved_vm=""
+	_bhyve_resolved_vm="${_bhyve_vm}"
 
 	if ! pgrep -f "bhyve.*${_bhyve_vm}" > "/dev/null" 2>&1; then
 		if command -v _hyp_vm_require_or_prompt > "/dev/null" 2>&1; then
 			_hyp_vm_require_or_prompt "freebsd" "lx" "Linux" "${_bhyve_vm}" || return 1
-			if [ "${_hyp_custom_distro:-}" = "rocky" ] && [ "${_bhyve_vm}" = "${LINUX_VM_NAME:-debian}" ]; then
-				_bhyve_vm="${ROCKY_VM_NAME:-rocky}"
-				_bhyve_user="${ROCKY_HOST_USER:-rocky}"
+			if [ -n "${_hyp_resolved_vm}" ] && [ "${_hyp_resolved_vm}" != "${_bhyve_vm}" ]; then
+				_bhyve_vm="${_hyp_resolved_vm}"
+				_bhyve_resolved_vm="${_bhyve_vm}"
+				_bhyve_user="$(_hyp_resolve_vm_user lx "${_bhyve_vm}")"
 				_bhyve_ip="$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")"
 			fi
+		fi
+		if [ -z "${_bhyve_ip}" ]; then
+			_bhyve_err "IP da VM Linux Bhyve não configurado (defina BHYVE_LINUX_IP ou LINUX_HOST_IP)."
+			return 1
 		fi
 		if ! pgrep -f "bhyve.*${_bhyve_vm}" > "/dev/null" 2>&1; then
 			if ! command -v vm > "/dev/null" 2>&1; then
@@ -46,6 +47,9 @@ _bhyve_ensure_linux() {
 				sudo vm start "${_bhyve_vm}" > "/dev/null" 2>&1 || true
 			fi
 		fi
+	elif [ -z "${_bhyve_ip}" ]; then
+		_bhyve_err "IP da VM Linux Bhyve não configurado (defina BHYVE_LINUX_IP ou LINUX_HOST_IP)."
+		return 1
 	elif command -v nc > "/dev/null" 2>&1 && nc -z -w 1 "${_bhyve_ip}" 22 > "/dev/null" 2>&1; then
 		_probe="$(ssh -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_bhyve_user}@${_bhyve_ip}" true 2>&1 || true)"
 		case "${_probe}" in
@@ -86,7 +90,12 @@ _bhyve_quote_args() {
 }
 
 _bhyve_ssh_prepare() {
-	_bhyve_vm="${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}"
+	_bhyve_vm="${_bhyve_vm_pre:-${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}}"
+	if [ -z "${_bhyve_vm_pre:-}" ] && [ -z "${BHYVE_LINUX_VM:-}" ] && [ -z "${LINUX_VM_NAME:-}" ] && command -v _hyp_vm_pick_target > "/dev/null" 2>&1; then
+		local _hyp_picked_vm="" _hyp_vm_was_picked=0
+		_hyp_vm_pick_target "freebsd" "lx" "${_bhyve_vm}" "Qual VM Linux usar?" || return 1
+		_bhyve_vm="${_hyp_picked_vm}"
+	fi
 	_bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
 	if [ -z "${_bhyve_user}" ]; then
 		if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
@@ -100,7 +109,12 @@ _bhyve_ssh_prepare() {
 		_bhyve_ip="$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")"
 	fi
 
+	local _bhyve_resolved_vm=""
 	_bhyve_ensure_linux "${_bhyve_vm}" "${_bhyve_ip}" "${_bhyve_user}" || return 1
+	if [ -n "${_bhyve_resolved_vm}" ] && [ "${_bhyve_resolved_vm}" != "${_bhyve_vm}" ]; then
+		_bhyve_vm="${_bhyve_resolved_vm}"
+		command -v _hyp_resolve_vm_user > "/dev/null" 2>&1 && _bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-$(_hyp_resolve_vm_user lx "${_bhyve_vm}")}}"
+	fi
 	if command -v _hyp_resolve_vm_ip > "/dev/null" 2>&1; then
 		_bhyve_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")}}"
 	fi
@@ -181,11 +195,17 @@ linux-host() {
 		return 1
 	fi
 	_bhyve_skip_pwd=0
+	local _bhyve_vm_pre=""
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			--start|-s|start|up)
 				[ "$#" -ge 1 ] && shift 1
 				local _start_vm="${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}"
+				if [ -z "${BHYVE_LINUX_VM:-}" ] && [ -z "${LINUX_VM_NAME:-}" ] && command -v _hyp_vm_pick_target > "/dev/null" 2>&1; then
+					local _hyp_picked_vm="" _hyp_vm_was_picked=0
+					_hyp_vm_pick_target "freebsd" "lx" "${_start_vm}" "Qual VM Linux usar?" || { _bhyve_cleanup_vars; return 1; }
+					_start_vm="${_hyp_picked_vm}"
+				fi
 				local _start_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
 				if [ -z "${_start_user}" ]; then
 					if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
@@ -198,7 +218,10 @@ linux-host() {
 				if [ -z "${_start_ip}" ] && command -v _hyp_resolve_vm_ip > "/dev/null" 2>&1; then
 					_start_ip="$(_hyp_resolve_vm_ip lx "${_start_vm}")"
 				fi
+				local _bhyve_resolved_vm=""
 				_bhyve_ensure_linux "${_start_vm}" "${_start_ip}" "${_start_user}" || { _bhyve_cleanup_vars; return 1; }
+				[ -n "${_bhyve_resolved_vm}" ] && _start_vm="${_bhyve_resolved_vm}"
+				_bhyve_vm_pre="${_start_vm}"
 				if [ "$#" -eq 0 ]; then
 					if command -v _ui_ok > "/dev/null" 2>&1; then
 						_ui_ok "VM ${_start_vm} iniciada e pronta para conexões!"
