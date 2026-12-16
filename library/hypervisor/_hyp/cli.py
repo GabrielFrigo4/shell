@@ -562,6 +562,21 @@ def _handle_help(args: list[str]) -> int:
     )
 
 
+def _configure_utf8_stdio() -> None:
+    """Reconfigure `sys.stdout` and `sys.stderr` to emit UTF-8 when supported.
+
+    Prevents legacy console code pages on Windows pipes from corrupting accented
+    text into invalid UTF-8 byte sequences.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the `_hyp.cli` dispatcher with ARGV (defaulting to `sys.argv[1:]`).
 
@@ -571,6 +586,7 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         Process exit status (`0` on success, `1` on operational or input error).
     """
+    _configure_utf8_stdio()
     tokens = list(sys.argv[1:] if argv is None else argv)
     if not tokens:
         sys.stderr.write("Uso: python3 -m _hyp.cli <grupo> <acao> [args...]\n")

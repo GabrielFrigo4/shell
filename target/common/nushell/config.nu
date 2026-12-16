@@ -2960,21 +2960,23 @@ def --wrapped _unix_vm_dispatch [entry: string, ...args: string] {
 		_ui_err "Repositório Shell ou 'sh' POSIX não encontrado para executar hypervisor."
 		return
 	}
-	^$ctx.sh -c '
-		_repo="$1"; _fn="$2"; shift 2
-		if command -v cygpath > "/dev/null" 2>&1; then
-			_repo="$(cygpath -u "${_repo}" 2> "/dev/null" || printf "%s" "${_repo}")"
-		fi
-		[ -d "/usr/bin" ] && PATH="/usr/bin:${PATH}"
-		export PATH SHELL_REPO_DIR="${_repo}"
-		[ -f "${_repo}/core/detect.sh" ] && . "${_repo}/core/detect.sh" 2> "/dev/null" || true
-		[ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
-		[ -f "${_repo}/core/elevate.sh" ] && . "${_repo}/core/elevate.sh" 2> "/dev/null" || true
-		[ -f "${_repo}/core/cmd-info.sh" ] && . "${_repo}/core/cmd-info.sh" 2> "/dev/null" || true
-		[ -f "${_repo}/target/freebsd/bhyve.sh" ] && [ "$(uname -s 2> "/dev/null")" = "FreeBSD" ] && . "${_repo}/target/freebsd/bhyve.sh" 2> "/dev/null" || true
-		. "${_repo}/library/hypervisor.sh"
-		"${_fn}" "$@"
-	' _ $ctx.repo $entry ...$args
+	with-env { PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" } {
+		^$ctx.sh -c '
+			_repo="$1"; _fn="$2"; shift 2
+			if command -v cygpath > "/dev/null" 2>&1; then
+				_repo="$(cygpath -u "${_repo}" 2> "/dev/null" || printf "%s" "${_repo}")"
+			fi
+			[ -d "/usr/bin" ] && PATH="/usr/bin:${PATH}"
+			export PATH SHELL_REPO_DIR="${_repo}"
+			[ -f "${_repo}/core/detect.sh" ] && . "${_repo}/core/detect.sh" 2> "/dev/null" || true
+			[ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
+			[ -f "${_repo}/core/elevate.sh" ] && . "${_repo}/core/elevate.sh" 2> "/dev/null" || true
+			[ -f "${_repo}/core/cmd-info.sh" ] && . "${_repo}/core/cmd-info.sh" 2> "/dev/null" || true
+			[ -f "${_repo}/target/freebsd/bhyve.sh" ] && [ "$(uname -s 2> "/dev/null")" = "FreeBSD" ] && . "${_repo}/target/freebsd/bhyve.sh" 2> "/dev/null" || true
+			. "${_repo}/library/hypervisor.sh"
+			"${_fn}" "$@"
+		' _ $ctx.repo $entry ...$args
+	}
 }
 
 def --wrapped _win_vm_dispatch [guest: string, ...args: string] {

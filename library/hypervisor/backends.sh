@@ -77,6 +77,10 @@ _hyp_vm_connect_action() {
 
 _hyp_bhyve_is_active() {
 	local _name="$1"
+	if [ "$(_hyp_get_os)" = "freebsd" ]; then
+		_hyp_flua_exec vm-active "${_name}" 2> "/dev/null" && return 0
+		[ -e "/dev/vmm/${_name}" ] && return 0
+	fi
 	_as_root vm list 2> "/dev/null" | _hyp_py listing vm-list-state-matches -- "${_name}" "Running" "Locked" \
 		|| pgrep -f "bhyve.*${_name}" > "/dev/null" 2>&1
 }

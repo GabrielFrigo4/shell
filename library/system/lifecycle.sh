@@ -187,7 +187,20 @@ clean-system() {
 
 	if command -v flatpak > "/dev/null" 2>&1; then
 		_ui_sub "Removendo runtimes órfãos do Flatpak..."
-		command flatpak uninstall --unused --assumeyes 2> "/dev/null" || true
+		if ! command -v _flatpak_prune_unused > "/dev/null" 2>&1 \
+			&& command -v _shell_load_system_packages > "/dev/null" 2>&1; then
+			_shell_load_system_packages || true
+		fi
+		if command -v _flatpak_prune_unused > "/dev/null" 2>&1; then
+			_flatpak_prune_unused
+		else
+			if command flatpak list --system --columns=ref 2> "/dev/null" | grep -q .; then
+				_as_root flatpak --system uninstall --unused --assumeyes > "/dev/null" 2>&1 || true
+			fi
+			if command flatpak list --user --columns=ref 2> "/dev/null" | grep -q .; then
+				command flatpak --user uninstall --unused --assumeyes > "/dev/null" 2>&1 || true
+			fi
+		fi
 	fi
 
 	_ui_ok "Limpeza do sistema concluída com sucesso!"

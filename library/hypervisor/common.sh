@@ -69,7 +69,23 @@ _hyp_py_raw() {
 			return 1
 		fi
 	fi
-	env PYTHONPATH="${_HYP_DIR}" PYTHONDONTWRITEBYTECODE=1 python3 -B -m _hyp.cli "$@"
+	env PYTHONPATH="${_HYP_DIR}" PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 \
+		${ANDROID_VM_NAME+"ANDROID_VM_NAME=${ANDROID_VM_NAME}"} ${BHYVE_LINUX_WORKDIR+"BHYVE_LINUX_WORKDIR=${BHYVE_LINUX_WORKDIR}"} ${DEBIAN_CONTAINER_IMAGE+"DEBIAN_CONTAINER_IMAGE=${DEBIAN_CONTAINER_IMAGE}"} ${DEVUAN_SUITE+"DEVUAN_SUITE=${DEVUAN_SUITE}"} \
+		${FREEBSD_HOST_IP+"FREEBSD_HOST_IP=${FREEBSD_HOST_IP}"} ${FREEBSD_HOST_USER+"FREEBSD_HOST_USER=${FREEBSD_HOST_USER}"} ${FREEBSD_IP+"FREEBSD_IP=${FREEBSD_IP}"} ${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} \
+		${FREEBSD_USER+"FREEBSD_USER=${FREEBSD_USER}"} ${FREEBSD_VM_NAME+"FREEBSD_VM_NAME=${FREEBSD_VM_NAME}"} ${HOME+"HOME=${HOME}"} ${HYP_CPU_ARCH_OVERRIDE+"HYP_CPU_ARCH_OVERRIDE=${HYP_CPU_ARCH_OVERRIDE}"} \
+		${HYP_CPU_FLAGS_OVERRIDE+"HYP_CPU_FLAGS_OVERRIDE=${HYP_CPU_FLAGS_OVERRIDE}"} ${ILLUMOS_HOST_IP+"ILLUMOS_HOST_IP=${ILLUMOS_HOST_IP}"} ${ILLUMOS_HOST_USER+"ILLUMOS_HOST_USER=${ILLUMOS_HOST_USER}"} ${ILLUMOS_VM_NAME+"ILLUMOS_VM_NAME=${ILLUMOS_VM_NAME}"} \
+		${INSIDE_EMACS+"INSIDE_EMACS=${INSIDE_EMACS}"} ${LC_RAW_TTY+"LC_RAW_TTY=${LC_RAW_TTY}"} ${LINUX_HOST_IP+"LINUX_HOST_IP=${LINUX_HOST_IP}"} ${LINUX_HOST_USER+"LINUX_HOST_USER=${LINUX_HOST_USER}"} \
+		${LINUX_VM_NAME+"LINUX_VM_NAME=${LINUX_VM_NAME}"} ${LOCALAPPDATA+"LOCALAPPDATA=${LOCALAPPDATA}"} ${MACOS_HOST_IP+"MACOS_HOST_IP=${MACOS_HOST_IP}"} ${MACOS_HOST_USER+"MACOS_HOST_USER=${MACOS_HOST_USER}"} \
+		${MACOS_IP+"MACOS_IP=${MACOS_IP}"} ${MACOS_USER+"MACOS_USER=${MACOS_USER}"} ${MACOS_VM_NAME+"MACOS_VM_NAME=${MACOS_VM_NAME}"} ${NETBSD_HOST_IP+"NETBSD_HOST_IP=${NETBSD_HOST_IP}"} \
+		${NETBSD_HOST_USER+"NETBSD_HOST_USER=${NETBSD_HOST_USER}"} ${NETBSD_IP+"NETBSD_IP=${NETBSD_IP}"} ${NETBSD_USER+"NETBSD_USER=${NETBSD_USER}"} ${NETBSD_VM_NAME+"NETBSD_VM_NAME=${NETBSD_VM_NAME}"} \
+		${OMNIOS_IP+"OMNIOS_IP=${OMNIOS_IP}"} ${OMNIOS_USER+"OMNIOS_USER=${OMNIOS_USER}"} ${OPENBSD_HOST_IP+"OPENBSD_HOST_IP=${OPENBSD_HOST_IP}"} ${OPENBSD_HOST_USER+"OPENBSD_HOST_USER=${OPENBSD_HOST_USER}"} \
+		${OPENBSD_IP+"OPENBSD_IP=${OPENBSD_IP}"} ${OPENBSD_USER+"OPENBSD_USER=${OPENBSD_USER}"} ${OPENBSD_VM_NAME+"OPENBSD_VM_NAME=${OPENBSD_VM_NAME}"} ${PATH+"PATH=${PATH}"} \
+		${RAW_TTY+"RAW_TTY=${RAW_TTY}"} ${ROCKY_CONTAINER_IMAGE+"ROCKY_CONTAINER_IMAGE=${ROCKY_CONTAINER_IMAGE}"} ${ROCKY_HOST_USER+"ROCKY_HOST_USER=${ROCKY_HOST_USER}"} ${ROCKY_VM_NAME+"ROCKY_VM_NAME=${ROCKY_VM_NAME}"} \
+		${SETUP_DIR+"SETUP_DIR=${SETUP_DIR}"} ${TERM+"TERM=${TERM}"} ${UNIVERSAL_RAW_TTY+"UNIVERSAL_RAW_TTY=${UNIVERSAL_RAW_TTY}"} ${USER+"USER=${USER}"} \
+		${USERPROFILE+"USERPROFILE=${USERPROFILE}"} ${VAULT_DIR+"VAULT_DIR=${VAULT_DIR}"} ${VAULT_KEY_PATH+"VAULT_KEY_PATH=${VAULT_KEY_PATH}"} ${VM_ROOT+"VM_ROOT=${VM_ROOT}"} \
+		${WINDOWS_HOST_IP+"WINDOWS_HOST_IP=${WINDOWS_HOST_IP}"} ${WINDOWS_HOST_USER+"WINDOWS_HOST_USER=${WINDOWS_HOST_USER}"} ${WINDOWS_IP+"WINDOWS_IP=${WINDOWS_IP}"} ${WINDOWS_USER+"WINDOWS_USER=${WINDOWS_USER}"} \
+		${WINDOWS_VM_NAME+"WINDOWS_VM_NAME=${WINDOWS_VM_NAME}"} ${WORKSPACE_DIR+"WORKSPACE_DIR=${WORKSPACE_DIR}"} ${XDG_CACHE_HOME+"XDG_CACHE_HOME=${XDG_CACHE_HOME}"} ${XDG_STATE_HOME+"XDG_STATE_HOME=${XDG_STATE_HOME}"} \
+		python3 -B -m _hyp.cli "$@"
 }
 
 _hyp_py() {
@@ -199,8 +215,81 @@ _hyp_vm_state_read()   { _hyp_py defaults vm-state-read -- "${1:-}" "${2:-}"; }
 _hyp_resolve_vm_ip()   { _hyp_py defaults resolve-vm-ip -- "${1:-}" "${2:-}" "$(_hyp_get_os)"; }
 _hyp_resolve_vm_user() { _hyp_py defaults resolve-vm-user -- "${1:-}" "${2:-}"; }
 
+_hyp_flua_exec() {
+	[ -z "${HYP_DISABLE_FLUA:-}" ] || return 2
+	[ -x "/usr/libexec/flua" ] || return 2
+	if [ -z "${_HYP_DIR:-}" ] || [ ! -r "${_HYP_DIR}/freebsd.lua" ]; then
+		_HYP_DIR="$(_hyp_py_dir || true)"
+		[ -n "${_HYP_DIR}" ] && [ -r "${_HYP_DIR}/freebsd.lua" ] || return 2
+	fi
+	env ${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} \
+		${VM_ROOT+"VM_ROOT=${VM_ROOT}"} \
+		/usr/libexec/flua "${_HYP_DIR}/freebsd.lua" "$@"
+}
+
+_hyp_jail_running() {
+	local _jail="${1:-}" _rc=0
+	[ -n "${_jail}" ] || return 1
+	if [ "$(_hyp_get_os)" = "freebsd" ]; then
+		_hyp_flua_exec jail-exists "${_jail}" 2> "/dev/null" && return 0
+		_rc=$?
+		[ "${_rc}" -eq 1 ] && return 1
+	fi
+	command -v jls > "/dev/null" 2>&1 && jls -j "${_jail}" > "/dev/null" 2>&1
+}
+
+_hyp_jail_ip() {
+	local _jail="${1:-}" _ip="" _rc=0
+	[ -n "${_jail}" ] || return 1
+	if [ "$(_hyp_get_os)" = "freebsd" ]; then
+		_ip="$(_hyp_flua_exec jail-ip "${_jail}" 2> "/dev/null")" || _rc=$?
+		if [ "${_rc}" -eq 0 ] && [ -n "${_ip}" ]; then
+			printf '%s\n' "${_ip}"
+			return 0
+		fi
+		[ "${_rc}" -eq 1 ] && return 1
+	fi
+	if command -v jls > "/dev/null" 2>&1; then
+		_ip="$(jls -j "${_jail}" ip4.addr 2> "/dev/null" | head -n 1 || true)"
+		[ -n "${_ip}" ] && { printf '%s\n' "${_ip}"; return 0; }
+	fi
+	return 1
+}
+
+_hyp_list_linux_jails() {
+	local _root="${1:-/compat/linux-jails}" _distro="${2:-}" _out="" _rc=0
+	if [ "$(_hyp_get_os)" = "freebsd" ]; then
+		_out="$(_hyp_flua_exec linux-jails "${_root}" "${_distro}" 2> "/dev/null")" || _rc=$?
+		if [ "${_rc}" -eq 0 ]; then
+			[ -n "${_out}" ] && printf '%s\n' "${_out}"
+			return 0
+		fi
+	fi
+	_hyp_py listing linux-jails -- "${_root}" "${_distro}"
+}
+
+_hyp_linux_jail_distro() {
+	local _jdir="${1:-}" _out="" _rc=0
+	[ -n "${_jdir}" ] || { printf 'devuan-openrc\n'; return 0; }
+	if [ "$(_hyp_get_os)" = "freebsd" ]; then
+		_out="$(_hyp_flua_exec linux-jail-distro "${_jdir}" 2> "/dev/null")" || _rc=$?
+		if [ "${_rc}" -eq 0 ] && [ -n "${_out}" ]; then
+			printf '%s\n' "${_out}"
+			return 0
+		fi
+	fi
+	_hyp_py listing linux-jail-distro -- "${_jdir}"
+}
+
 _hyp_alloc_jail_ip() {
-	local _target_name="${1:-}"
+	local _target_name="${1:-}" _ip="" _rc=0
+	if [ "$(_hyp_get_os)" = "freebsd" ]; then
+		_ip="$(_hyp_flua_exec alloc-jail-ip "${_target_name}" 2> "/dev/null")" || _rc=$?
+		if [ "${_rc}" -eq 0 ] && [ -n "${_ip}" ]; then
+			printf '%s\n' "${_ip}"
+			return 0
+		fi
+	fi
 	if command -v jls > "/dev/null" 2>&1; then
 		jls ip4.addr 2> "/dev/null" || true
 	fi | _hyp_py defaults alloc-jail-ip -- "${_target_name}"
@@ -339,9 +428,7 @@ _hyp_kvm_ensure_up() {
 
 _hyp_bastille_ensure_up() {
 	local _jail="$1"
-	if command -v jls > "/dev/null" 2>&1; then
-		jls -j "${_jail}" > "/dev/null" 2>&1 && return 0
-	fi
+	_hyp_jail_running "${_jail}" && return 0
 	_ui_step "Iniciando Jail FreeBSD (${_jail}) sob demanda..."
 	_as_root bastille start "${_jail}" > "/dev/null" 2>&1 || true
 }
@@ -558,7 +645,11 @@ _hyp_vm_list_candidates() {
 					esac
 				fi
 				_vroot="$(_hyp_py defaults resolve-vm-dir -- "${_vdir}" "${_zmp}")"
-				_raw="$(_hyp_py listing vm-dirs -- "${_vroot}" || true)"
+				if _raw="$(_hyp_flua_exec vm-dirs "${_vroot}" 2> "/dev/null")"; then
+					:
+				else
+					_raw="$(_hyp_py listing vm-dirs -- "${_vroot}" || true)"
+				fi
 			fi
 			;;
 		openbsd)
@@ -768,14 +859,14 @@ _hyp_list_containers_rows() {
 					| _hyp_py listing format-containers -- bastille "${_filter}"
 			fi
 			if [ "${_filter}" = "all" ] || [ "${_filter}" = "lxc" ]; then
-				_hyp_py listing linux-jails -- "/compat/linux-jails" | while IFS= read -r _name; do
+				_hyp_list_linux_jails "/compat/linux-jails" | while IFS= read -r _name; do
 					[ -n "${_name}" ] || continue
 					_d="/compat/linux-jails/${_name}"
 					_state="stopped"
-					command -v jls > "/dev/null" 2>&1 && jls -j "${_name}" > "/dev/null" 2>&1 && _state="running"
+					_hyp_jail_running "${_name}" && _state="running"
 					_ip="-"
 					[ -f "${_d}/.lxc-ip" ] && _ip="$(cat "${_d}/.lxc-ip" 2> "/dev/null" || echo "-")"
-					_ldistro="$(_hyp_py listing linux-jail-distro -- "${_d}")"
+					_ldistro="$(_hyp_linux_jail_distro "${_d}")"
 					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "linuxul" "${_state}" "${_ip}" "${_ldistro}"
 				done
 			fi

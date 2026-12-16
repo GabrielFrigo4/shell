@@ -518,7 +518,19 @@ _onda1_tests() (
 	printf 'n\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lx ip > "${_p_out}" 2> "${_p_err}" || true
 	[ ! -s "${_p_out}" ] || { printf 'FAIL: lx ip declined prompt leaked to stdout: %s\n' "$(cat "${_p_out}")" >&2; exit 1; }
 
-	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu sse4_2 popcnt" _hyp_cpu_supports_x86_64_v3 && { printf 'FAIL: x86-64-v2 detected as v3\n' >&2; exit 1; }
+	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu sse4_2 popcnt" _hyp_cpu_supports_x86_64_v3 && { printf 'FAIL: x86-64-v2 detected as v3 (flags=%s)\n' "$(HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu sse4_2 popcnt" _hyp_cpu_flags 2>&1 || true)" >&2; exit 1; }
+	(
+		unset HYP_CPU_ARCH_OVERRIDE HYP_CPU_FLAGS_OVERRIDE
+		HYP_CPU_ARCH_OVERRIDE=x86_64
+		HYP_CPU_FLAGS_OVERRIDE="fpu sse4_2 popcnt"
+		! _hyp_cpu_supports_x86_64_v3
+	) || { printf 'FAIL: unexported HYP_CPU_FLAGS_OVERRIDE not forwarded to _hyp.cli\n' >&2; exit 1; }
+	(
+		unset HYP_CPU_ARCH_OVERRIDE HYP_CPU_FLAGS_OVERRIDE
+		HYP_CPU_ARCH_OVERRIDE=x86_64
+		HYP_CPU_FLAGS_OVERRIDE=""
+		_hyp_cpu_supports_x86_64_v3
+	) || { printf 'FAIL: unexported empty HYP_CPU_FLAGS_OVERRIDE not preserved\n' >&2; exit 1; }
 	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu sse4_2" _hyp_warn_x86_64_v3 "Rocky Linux" > "${_p_out}" 2> "${_p_err}"
 	[ ! -s "${_p_out}" ] || { printf 'FAIL: _hyp_warn_x86_64_v3 leaked to stdout\n' >&2; exit 1; }
 	grep -q 'x86-64-v3' "${_p_err}" || { printf 'FAIL: _hyp_warn_x86_64_v3 missing hint\n' >&2; exit 1; }
@@ -533,6 +545,16 @@ _onda1_tests() (
 	XDG_STATE_HOME="${_tmp}/state" XDG_CACHE_HOME="${_tmp}/cache" _hyp_prune_all > "/dev/null" 2>&1
 	[ ! -e "${_tmp}/state/shell/vms/debian.env" ] || { printf 'FAIL: _hyp_prune_all did not clean shell/vms\n' >&2; exit 1; }
 	[ -e "${_tmp}/state/setup/vms/keep.env" ] || { printf 'FAIL: _hyp_prune_all touched setup/vms\n' >&2; exit 1; }
+
+	mkdir -p "${_tmp}/state2/shell/vms" "${_tmp}/cache2/vm-images"
+	: > "${_tmp}/state2/shell/vms/unexp.env"
+	(
+		unset XDG_STATE_HOME XDG_CACHE_HOME
+		XDG_STATE_HOME="${_tmp}/state2"
+		XDG_CACHE_HOME="${_tmp}/cache2"
+		_hyp_prune_all > "/dev/null" 2>&1
+	)
+	[ ! -e "${_tmp}/state2/shell/vms/unexp.env" ] || { printf 'FAIL: unexported XDG_STATE_HOME not forwarded to _hyp_prune_all\n' >&2; exit 1; }
 
 	if [ -n "${_SETUP_DIR}" ] && [ -x "${_SETUP_DIR}/common/cli/python-runtime.sh" ]; then
 		sh "${_SETUP_DIR}/common/cli/python-runtime.sh" > "${_p_out}" 2> "${_p_err}"

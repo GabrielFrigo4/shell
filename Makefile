@@ -272,8 +272,9 @@ test:
 		$(UI) err "__pycache__ ou *.py[cod] encontrados!"; \
 		exit 1; \
 	fi
-	if command -v luac > "/dev/null" 2>&1 && [ -f target/windows/cmd/profile.lua ]; then \
-		luac -p target/windows/cmd/profile.lua || exit 1; \
+	_luac_bin="$$(command -v luac 2> "/dev/null" || command -v luac5.4 2> "/dev/null" || true)"; \
+	if [ -n "$${_luac_bin}" ]; then \
+		find . -path '*/.git' -prune -o -type f -name '*.lua' -exec sh -c '_lc="$$1"; shift; for _f in "$$@"; do "$${_lc}" -p "$${_f}" || exit 1; done' sh "$${_luac_bin}" {} + || exit 1; \
 	fi
 	case "$$(uname -s 2> "/dev/null" || echo "")" in \
 		MINGW*|MSYS*|CYGWIN*) \

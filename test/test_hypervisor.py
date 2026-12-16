@@ -789,6 +789,44 @@ class TestCli(unittest.TestCase):
 
         self.assertFalse(stat.S_ISDIR(Path(cli.__file__).stat().st_mode))
 
+    def test_cli_utf8_stdio_and_subprocess(self) -> None:
+        """Verify `_hyp.cli` reconfigures ASCII streams and emits valid UTF-8."""
+        import io
+        import subprocess
+        import sys
+        from unittest import mock
+
+        raw_out = io.BytesIO()
+        raw_err = io.BytesIO()
+        ascii_out = io.TextIOWrapper(raw_out, encoding="ascii")
+        ascii_err = io.TextIOWrapper(raw_err, encoding="ascii")
+        with mock.patch.object(sys, "stdout", ascii_out), mock.patch.object(sys, "stderr", ascii_err):
+            code = cli.main(["help", "--", "vm", "ob", "openbsd", "OpenBSD"])
+            ascii_out.flush()
+            ascii_err.flush()
+        self.assertEqual(code, 0)
+        decoded = raw_out.getvalue().decode("utf-8")
+        self.assertIn("Orquestrador multiplataforma", decoded)
+        self.assertEqual(raw_err.getvalue(), b"")
+
+        env = dict(
+            os.environ,
+            PYTHONPATH=str(Path(cli.__file__).resolve().parent.parent),
+            PYTHONDONTWRITEBYTECODE="1",
+            PYTHONUTF8="1",
+            PYTHONIOENCODING="utf-8",
+        )
+        proc = subprocess.run(
+            [sys.executable, "-B", "-m", "_hyp.cli", "help", "--", "vm", "ob", "openbsd", "OpenBSD"],
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0)
+        sub_out = proc.stdout.decode("utf-8")
+        self.assertIn("Orquestrador multiplataforma", sub_out)
+        self.assertEqual(proc.stderr, b"")
+
 
 if __name__ == "__main__":
     unittest.main()

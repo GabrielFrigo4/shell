@@ -107,6 +107,31 @@ jobs:
                       ### RUN SHELL TESTS & INSTALLER
                       ### --------------------------------
                       gmake test
+                      if [ -x /usr/libexec/flua ]; then
+                          /usr/libexec/flua -e 'assert(loadfile("library/hypervisor/freebsd.lua"))'
+                          /usr/libexec/flua library/hypervisor/freebsd.lua probe
+                          /usr/libexec/flua library/hypervisor/freebsd.lua --help > "/dev/null"
+                          _flua_tmp="$(mktemp -d)"
+                          mkdir -p "${_flua_tmp}/vm/linux" "${_flua_tmp}/jails/alpine/etc" "${_flua_tmp}/bastille/web"
+                          : > "${_flua_tmp}/vm/linux/linux.conf"
+                          printf '192.168.10.10\n' > "${_flua_tmp}/jails/alpine/.lxc-ip"
+                          printf 'ID=alpine\n' > "${_flua_tmp}/jails/alpine/etc/os-release"
+                          printf 'ip4.addr = 192.168.10.11;\n' > "${_flua_tmp}/bastille/web/jail.conf"
+                          [ "$(/usr/libexec/flua library/hypervisor/freebsd.lua vm-dirs "${_flua_tmp}/vm")" = "linux" ] || exit 1
+                          [ "$(/usr/libexec/flua library/hypervisor/freebsd.lua linux-jails "${_flua_tmp}/jails" alpine)" = "alpine" ] || exit 1
+                          [ "$(/usr/libexec/flua library/hypervisor/freebsd.lua linux-jail-distro "${_flua_tmp}/jails/alpine")" = "alpine-openrc" ] || exit 1
+                          _alloc_ip="$(/usr/libexec/flua library/hypervisor/freebsd.lua alloc-jail-ip "" "${_flua_tmp}/bastille" "${_flua_tmp}/jails")"
+                          case "${_alloc_ip}" in
+                              192.168.10.10|192.168.10.11) echo "FAIL: flua alloc reused ${_alloc_ip}" >&2; exit 1 ;;
+                              192.168.10.*) ;;
+                              *) echo "FAIL: flua alloc invalid ${_alloc_ip}" >&2; exit 1 ;;
+                          esac
+                          if /usr/libexec/flua library/hypervisor/freebsd.lua vm-active "__nonexistent_vm__"; then exit 1; fi
+                          if /usr/libexec/flua library/hypervisor/freebsd.lua jail-exists "__nonexistent_jail__"; then exit 1; fi
+                          rm -rf "${_flua_tmp}"
+                      else
+                          echo "WARN: /usr/libexec/flua ausente neste runner FreeBSD"
+                      fi
                       ./install.sh --pure
 
                       ### --------------------------------

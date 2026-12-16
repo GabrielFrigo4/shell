@@ -2,6 +2,22 @@
 # Module: Fish Shell Ecosystem Orchestration & Update Functions
 # ----------------------------------------------------------------
 
+function _as_root
+    if test (count $argv) -eq 0
+        return 1
+    end
+    if test (id -u) -eq 0
+        command $argv
+    else if type -q doas
+        command doas $argv
+    else if type -q sudo
+        command sudo $argv
+    else
+        _ui_err "Nenhum utilitário de elevação ('doas' ou 'sudo') encontrado."
+        return 1
+    end
+end
+
 function _git_is_prod_clone --argument-names dir
     test -n "$dir"; and test -d "$dir"; or return 1
     set -l real (realpath "$dir" 2>/dev/null; or command sh -c 'CDPATH="" cd -P "$1" 2>/dev/null && pwd -P' _ "$dir"; or echo "$dir")
@@ -761,7 +777,12 @@ function clean-system -d "Limpeza de pacotes órfãos, dependências obsoletas e
 
     if type -q flatpak
         _ui_sub "Removendo runtimes órfãos do Flatpak..."
-        command flatpak uninstall --unused --assumeyes 2>/dev/null
+        if command flatpak list --system --columns=ref 2> "/dev/null" | string match -qr '.'
+            _as_root flatpak --system uninstall --unused --assumeyes > "/dev/null" 2>&1
+        end
+        if command flatpak list --user --columns=ref 2> "/dev/null" | string match -qr '.'
+            command flatpak --user uninstall --unused --assumeyes > "/dev/null" 2>&1
+        end
     end
 
     _ui_ok "Limpeza do sistema concluída com sucesso!"

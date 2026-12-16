@@ -53,7 +53,7 @@ _hyp_container_exists() {
 			_as_root bastille list all 2> "/dev/null" | _hyp_py listing bastille-exists -- "${_target}"
 			;;
 		linuxulator)
-			[ -f "/compat/linux-jails/${_target}/.lxc-ip" ] || jls -j "${_target}" > "/dev/null" 2>&1
+			[ -f "/compat/linux-jails/${_target}/.lxc-ip" ] || _hyp_jail_running "${_target}"
 			;;
 		zone|lxzone)
 			zoneadm -z "${_target}" list > "/dev/null" 2>&1
@@ -69,7 +69,7 @@ _hyp_container_list_candidates() {
 	local _engine="$1"
 	case "${_engine}" in
 		linuxulator)
-			_hyp_py listing linux-jails -- "/compat/linux-jails" "${_hyp_custom_distro:-}"
+			_hyp_list_linux_jails "/compat/linux-jails" "${_hyp_custom_distro:-}"
 			;;
 		incus)
 			LC_ALL=C incus list -c n -f csv 2> "/dev/null" | _hyp_py listing incus-names -- "${_hyp_custom_distro:-}"
@@ -476,7 +476,7 @@ freebsd-container() {
 		--start|-s|start|up)
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			_jail_name="${_hyp_container_target}"
-			if command -v jls > "/dev/null" 2>&1 && jls -j "${_jail_name}" > "/dev/null" 2>&1; then
+			if _hyp_jail_running "${_jail_name}"; then
 				_ui_info "Jail FreeBSD '${_jail_name}' já está em execução."
 			else
 				_ui_step "Iniciando Jail FreeBSD (${_jail_name})..."
@@ -504,7 +504,7 @@ freebsd-container() {
 			_hyp_container_require_existing "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			local _fb_ip=""
 			_fb_ip="$(_hyp_py defaults read-jail-ip -- "${_jail_name}" || true)"
-			[ -n "${_fb_ip}" ] || _fb_ip="$(jls -j "${_jail_name}" ip4.addr 2> "/dev/null" | head -n 1 || true)"
+			[ -n "${_fb_ip}" ] || _fb_ip="$(_hyp_jail_ip "${_jail_name}" || true)"
 			[ -n "${_fb_ip}" ] || _fb_ip="${FREEBSD_JAIL_IP:-}"
 			[ -n "${_fb_ip}" ] || { _ui_err "IP da Jail '${_jail_name}' não resolvido."; return 1; }
 			printf '%s\n' "${_fb_ip}"
@@ -717,7 +717,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			_jroot="/compat/linux-jails/${_ct_name}"
-			if jls -j "${_ct_name}" > "/dev/null" 2>&1; then
+			if _hyp_jail_running "${_ct_name}"; then
 				_ui_info "Linux Jail '${_ct_name}' já está em execução."
 			else
 				_ui_step "Iniciando Linux Jail '${_ct_name}' (OpenRC)..."
@@ -758,7 +758,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_jroot="/compat/linux-jails/${_ct_name}"
 			local _lxc_ip=""
 			[ -f "${_jroot}/.lxc-ip" ] && _lxc_ip="$(cat "${_jroot}/.lxc-ip" 2> "/dev/null" || true)"
-			[ -n "${_lxc_ip}" ] || _lxc_ip="$(jls -j "${_ct_name}" ip4.addr 2> "/dev/null" | head -n 1 || true)"
+			[ -n "${_lxc_ip}" ] || _lxc_ip="$(_hyp_jail_ip "${_ct_name}" || true)"
 			[ "${_lxc_ip}" = "host" ] && _lxc_ip="127.0.0.1"
 			[ -n "${_lxc_ip}" ] || _lxc_ip="127.0.0.1"
 			printf '%s\n' "${_lxc_ip}"
@@ -766,7 +766,7 @@ _hyp_lxc_freebsd_linuxulator() {
 		--console|console|"")
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
-			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
+			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
 			_as_root jexec "${_ct_name}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; cd /root 2> '/dev/null' || true; s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
@@ -774,7 +774,7 @@ _hyp_lxc_freebsd_linuxulator() {
 		--pwd|-C)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
-			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
+			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
 			local _cd="$(_hyp_container_pwd_cd "linuxulator" "${_ct_name}")"
@@ -787,7 +787,7 @@ _hyp_lxc_freebsd_linuxulator() {
 		*)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
-			if ! jls -j "${_ct_name}" > "/dev/null" 2>&1; then
+			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
 			_as_root jexec "${_ct_name}" /bin/sh -c "${_action} $*"

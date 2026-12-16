@@ -85,11 +85,57 @@ update-aur() {
 	fi
 }
 
+_flatpak_has_refs() {
+	command flatpak list "$1" --columns=ref 2> "/dev/null" | grep -q .
+}
+
+_flatpak_prune_scope() {
+	local _scope="$1"
+	_flatpak_has_refs "${_scope}" || return 0
+	if [ "${_scope}" = "--system" ]; then
+		_as_root flatpak --system uninstall --unused --assumeyes > "/dev/null" 2>&1 || true
+	else
+		command flatpak --user uninstall --unused --assumeyes > "/dev/null" 2>&1 || true
+	fi
+}
+
+_flatpak_prune_unused() {
+	command -v flatpak > "/dev/null" 2>&1 || return 0
+	_flatpak_prune_scope --system
+	_flatpak_prune_scope --user
+}
+
 update-flatpak() {
 	command -v flatpak > "/dev/null" 2>&1 || { _ui_err "flatpak não encontrado no sistema."; return 127; }
+	local _arg="" _scope="" _rc=0
+	for _arg in "$@"; do
+		case "${_arg}" in
+			--user) _scope="user" ;;
+			--system) _scope="system" ;;
+		esac
+	done
+	if [ "${_scope}" = "user" ]; then
+		_ui_step "Executando atualização de pacotes via Flatpak (--user)..."
+		command flatpak update --assumeyes "$@" || return $?
+		_flatpak_prune_scope --user
+		return 0
+	fi
+	if [ "${_scope}" = "system" ]; then
+		_ui_step "Executando atualização de pacotes via Flatpak (--system)..."
+		_as_root flatpak update --assumeyes "$@" || return $?
+		_flatpak_prune_scope --system
+		return 0
+	fi
 	_ui_step "Executando atualização de pacotes via Flatpak..."
-	command flatpak update --assumeyes "$@" || return $?
-	command flatpak uninstall --unused --assumeyes > "/dev/null" 2>&1 || true
+	if _flatpak_has_refs --system; then
+		_as_root flatpak --system update --assumeyes "$@" || _rc=$?
+		_flatpak_prune_scope --system
+	fi
+	if _flatpak_has_refs --user; then
+		command flatpak --user update --assumeyes "$@" || _rc=$?
+		_flatpak_prune_scope --user
+	fi
+	return "${_rc}"
 }
 
 update-snap() {
