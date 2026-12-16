@@ -31,9 +31,42 @@ _bhyve_py_dir() {
 	return 1
 }
 
+_bhyve_py_ok() {
+	[ -n "${1:-}" ] && [ -x "${1:-}" ] && "$1" -B -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" > "/dev/null" 2>&1
+}
+
+_bhyve_find_python3() {
+	local _bpy_c="" _bpy_b=""
+	_bpy_c="$(command -v python3 2> "/dev/null" || true)"
+	if _bhyve_py_ok "${_bpy_c}"; then
+		printf '%s\n' "${_bpy_c}"
+		return 0
+	fi
+	if [ "$(uname -s 2> "/dev/null" || true)" = "Darwin" ]; then
+		command -v brew > "/dev/null" 2>&1 && _bpy_b="$(brew --prefix 2> "/dev/null" || true)"
+		for _bpy_c in \
+			"${_bpy_b:+${_bpy_b}/bin/python3}" \
+			"${_bpy_b:+${_bpy_b}/opt/python/libexec/bin/python3}" \
+			"/opt/homebrew/bin/python3" \
+			"/opt/homebrew/opt/python/libexec/bin/python3" \
+			"/usr/local/bin/python3" \
+			"/usr/local/opt/python/libexec/bin/python3"; do
+			if _bhyve_py_ok "${_bpy_c}"; then
+				printf '%s\n' "${_bpy_c}"
+				return 0
+			fi
+		done
+	fi
+	return 1
+}
+
 _bhyve_ensure_python3() {
-	command -v python3 > "/dev/null" 2>&1 && return 0
-	local _bpy_ws="${WORKSPACE_DIR:-${HOME}/Workspace}" _bpy_rt="" _bpy_cand=""
+	local _bpy_bin="" _bpy_ws="${WORKSPACE_DIR:-${HOME}/Workspace}" _bpy_rt="" _bpy_cand="" _bpy_cur="" _bpy_ver=""
+	_bpy_bin="$(_bhyve_find_python3 || true)"
+	if [ -n "${_bpy_bin}" ]; then
+		_BHYVE_PY="${_bpy_bin}"
+		return 0
+	fi
 	for _bpy_cand in \
 		"${SETUP_DIR:+${SETUP_DIR}/common/cli/python-runtime.sh}" \
 		"${HOME:+${HOME}/.local/share/setup/common/cli/python-runtime.sh}" \
@@ -49,9 +82,19 @@ _bhyve_ensure_python3() {
 	done
 	if [ -n "${_bpy_rt}" ]; then
 		sh "${_bpy_rt}" >&2 || return 1
-		command -v python3 > "/dev/null" 2>&1 && return 0
+		_bpy_bin="$(_bhyve_find_python3 || true)"
+		if [ -n "${_bpy_bin}" ]; then
+			_BHYVE_PY="${_bpy_bin}"
+			return 0
+		fi
 	fi
-	_bhyve_err "python3 não encontrado e 'common/cli/python-runtime.sh' indisponível."
+	_bpy_cur="$(command -v python3 2> "/dev/null" || true)"
+	if [ -n "${_bpy_cur}" ]; then
+		_bpy_ver="$("${_bpy_cur}" -B -c "import sys; print('.'.join(map(str, sys.version_info[:3])))" 2> "/dev/null" || printf 'desconhecida')"
+		_bhyve_err "python3 >= 3.11 requerido; encontrado ${_bpy_ver}."
+	else
+		_bhyve_err "python3 >= 3.11 não encontrado e 'common/cli/python-runtime.sh' indisponível."
+	fi
 	return 1
 }
 
@@ -83,7 +126,7 @@ _bhyve_py_raw() {
 		${VM_ROOT+"VM_ROOT=${VM_ROOT}"} ${WINDOWS_HOST_IP+"WINDOWS_HOST_IP=${WINDOWS_HOST_IP}"} ${WINDOWS_HOST_USER+"WINDOWS_HOST_USER=${WINDOWS_HOST_USER}"} ${WINDOWS_IP+"WINDOWS_IP=${WINDOWS_IP}"} \
 		${WINDOWS_USER+"WINDOWS_USER=${WINDOWS_USER}"} ${WINDOWS_VM_NAME+"WINDOWS_VM_NAME=${WINDOWS_VM_NAME}"} ${WORKSPACE_DIR+"WORKSPACE_DIR=${WORKSPACE_DIR}"} ${XDG_CACHE_HOME+"XDG_CACHE_HOME=${XDG_CACHE_HOME}"} \
 		${XDG_STATE_HOME+"XDG_STATE_HOME=${XDG_STATE_HOME}"} \
-		python3 -B -m _hyp.cli "$@"
+		"${_BHYVE_PY:-python3}" -B -m _hyp.cli "$@"
 }
 
 _bhyve_py() {

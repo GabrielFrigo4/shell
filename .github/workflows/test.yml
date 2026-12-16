@@ -371,6 +371,13 @@ jobs:
             - name: Install Shell Interpreters
               run: |
                   HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install bash 2> "/dev/null" || true
+                  if ! command -v python3 > "/dev/null" 2>&1 || ! python3 -B -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2> "/dev/null"; then
+                    HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install python 2> "/dev/null" || true
+                  fi
+                  if command -v brew > "/dev/null" 2>&1; then
+                    _bp="$(brew --prefix 2> "/dev/null" || true)"
+                    [ -x "${_bp}/bin/python3" ] && printf '%s/bin\n' "${_bp}" >> "${GITHUB_PATH}"
+                  fi
 
             - name: Test in macOS Shell (Zsh & Bash)
               run: |

@@ -156,4 +156,17 @@ p = Path(sys.argv[1])
 	[ -f "${_multi_ext}/Beta/deep/b.txt" ] || { printf 'FAIL: extracted multi Beta missing\n' >&2; exit 1; }
 fi
 
+_evil_zip="${_tmp}/evil.zip"
+python3 -B -c '
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as zf:
+    zf.writestr("../escape.txt", "pwn")
+' "${_evil_zip}"
+_evil_ext="${_tmp}/out_evil"
+if extract-archive -q -C "${_evil_ext}" "${_evil_zip}" > "/dev/null" 2>&1; then
+	printf 'FAIL: extract-archive must reject zip-slip traversal\n' >&2
+	exit 1
+fi
+[ ! -e "${_tmp}/escape.txt" ] || { printf 'FAIL: zip-slip escaped target directory\n' >&2; exit 1; }
+
 printf 'OK: test-archive.sh\n'

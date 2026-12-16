@@ -12,10 +12,11 @@ Este diretório provê scripts de inicialização, atalhos, funções auxiliares
 
 ## 📂 Catálogo de Arquivos & Arquitetura Zero-Fork
 
-| Arquivo                                                                | Tipo              | Descrição                                                                                  |
-| :--------------------------------------------------------------------- | :---------------- | :----------------------------------------------------------------------------------------- |
-| [`Microsoft.PowerShell_profile.ps1`](Microsoft.PowerShell_profile.ps1) | PowerShell Script | Entrypoint veloz: `.NET` Registry, `_Test-ModuleInPath`, prompt e lazy Chocolatey          |
-| [`profile.ps1`](profile.ps1)                                           | PowerShell Script | Runtime completo (`PYTHONPYCACHEPREFIX`, `_Find-PathCommands`, Vault, `Set-Alias` e `up*`) |
+| Arquivo                                                                | Tipo              | Descrição                                                                                                                  |
+| :--------------------------------------------------------------------- | :---------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| [`Microsoft.PowerShell_profile.ps1`](Microsoft.PowerShell_profile.ps1) | PowerShell Script | Entrypoint veloz: `.NET` Registry, `_Test-ModuleInPath`, prompt e lazy Chocolatey                                          |
+| [`profile.ps1`](profile.ps1)                                           | PowerShell Script | Runtime completo (`PYTHONPYCACHEPREFIX`, `_Find-PathCommands`, Vault, `Set-Alias` e `up*`)                                 |
+| [`lib/archive.ps1`](lib/archive.ps1)                                   | PowerShell Script | Wrapper fino (_lazy_) que delega `make-archive` e `extract-archive` ao núcleo Python `3.11+` `library/functions/_archive/` |
 
 ### ⚡ Otimizações de Boot & Segurança
 

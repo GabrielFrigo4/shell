@@ -49,15 +49,58 @@ _hyp_find_python_runtime_sh() {
 	return 1
 }
 
+_hyp_py_ok() {
+	[ -n "${1:-}" ] && [ -x "${1:-}" ] && "$1" -B -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" > "/dev/null" 2>&1
+}
+
+_hyp_find_python3() {
+	local _hpy_c="" _hpy_b=""
+	_hpy_c="$(command -v python3 2> "/dev/null" || true)"
+	if _hyp_py_ok "${_hpy_c}"; then
+		printf '%s\n' "${_hpy_c}"
+		return 0
+	fi
+	if [ "$(uname -s 2> "/dev/null" || true)" = "Darwin" ]; then
+		command -v brew > "/dev/null" 2>&1 && _hpy_b="$(brew --prefix 2> "/dev/null" || true)"
+		for _hpy_c in \
+			"${_hpy_b:+${_hpy_b}/bin/python3}" \
+			"${_hpy_b:+${_hpy_b}/opt/python/libexec/bin/python3}" \
+			"/opt/homebrew/bin/python3" \
+			"/opt/homebrew/opt/python/libexec/bin/python3" \
+			"/usr/local/bin/python3" \
+			"/usr/local/opt/python/libexec/bin/python3"; do
+			if _hyp_py_ok "${_hpy_c}"; then
+				printf '%s\n' "${_hpy_c}"
+				return 0
+			fi
+		done
+	fi
+	return 1
+}
+
 _hyp_ensure_python3() {
-	command -v python3 > "/dev/null" 2>&1 && return 0
-	local _hpy_rt=""
+	local _hpy_bin="" _hpy_rt="" _hpy_cur="" _hpy_ver=""
+	_hpy_bin="$(_hyp_find_python3 || true)"
+	if [ -n "${_hpy_bin}" ]; then
+		_HYP_PY="${_hpy_bin}"
+		return 0
+	fi
 	_hpy_rt="$(_hyp_find_python_runtime_sh || true)"
 	if [ -n "${_hpy_rt}" ]; then
 		sh "${_hpy_rt}" >&2 || return 1
-		command -v python3 > "/dev/null" 2>&1 && return 0
+		_hpy_bin="$(_hyp_find_python3 || true)"
+		if [ -n "${_hpy_bin}" ]; then
+			_HYP_PY="${_hpy_bin}"
+			return 0
+		fi
 	fi
-	_ui_err "python3 não encontrado e 'common/cli/python-runtime.sh' indisponível."
+	_hpy_cur="$(command -v python3 2> "/dev/null" || true)"
+	if [ -n "${_hpy_cur}" ]; then
+		_hpy_ver="$("${_hpy_cur}" -B -c "import sys; print('.'.join(map(str, sys.version_info[:3])))" 2> "/dev/null" || printf 'desconhecida')"
+		_ui_err "python3 >= 3.11 requerido; encontrado ${_hpy_ver}."
+	else
+		_ui_err "python3 >= 3.11 não encontrado e 'common/cli/python-runtime.sh' indisponível."
+	fi
 	return 1
 }
 
@@ -89,7 +132,7 @@ _hyp_py_raw() {
 		${VM_ROOT+"VM_ROOT=${VM_ROOT}"} ${WINDOWS_HOST_IP+"WINDOWS_HOST_IP=${WINDOWS_HOST_IP}"} ${WINDOWS_HOST_USER+"WINDOWS_HOST_USER=${WINDOWS_HOST_USER}"} ${WINDOWS_IP+"WINDOWS_IP=${WINDOWS_IP}"} \
 		${WINDOWS_USER+"WINDOWS_USER=${WINDOWS_USER}"} ${WINDOWS_VM_NAME+"WINDOWS_VM_NAME=${WINDOWS_VM_NAME}"} ${WORKSPACE_DIR+"WORKSPACE_DIR=${WORKSPACE_DIR}"} ${XDG_CACHE_HOME+"XDG_CACHE_HOME=${XDG_CACHE_HOME}"} \
 		${XDG_STATE_HOME+"XDG_STATE_HOME=${XDG_STATE_HOME}"} \
-		python3 -B -m _hyp.cli "$@"
+		"${_HYP_PY:-python3}" -B -m _hyp.cli "$@"
 }
 
 _hyp_py() {

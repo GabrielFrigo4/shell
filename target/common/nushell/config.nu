@@ -763,6 +763,7 @@ def --wrapped _archive-dispatch [ps_func: string, sh_func: string, preset_format
 		let user_home = ($env.USERPROFILE? | default ($env.HOME? | default ""))
 		let candidates = [
 			(if ($env.SHELL_REPO_DIR? | is-not-empty) { [$env.SHELL_REPO_DIR, "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
+			(if ($env.XDG_DATA_HOME? | is-not-empty) { [$env.XDG_DATA_HOME, "shell", "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
 			(if ($user_home | is-not-empty) { [$user_home, ".local", "share", "shell", "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
 			(if ($user_home | is-not-empty) { [$user_home, ".config", "shell", "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
 			(if ($user_home | is-not-empty) { [$user_home, ".shell", "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
@@ -773,7 +774,8 @@ def --wrapped _archive-dispatch [ps_func: string, sh_func: string, preset_format
 			let escaped_ps1 = ($ps1_path | str replace -a "'" "''")
 			$". '($escaped_ps1)'"
 		} else {
-			'if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }'
+			let sq = "'"
+			['if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command ', $sq, $ps_func, $sq, ' -ErrorAction SilentlyContinue)) { [Console]::Error.WriteLine(', $sq, 'Módulo target/windows/powershell/lib/archive.ps1 não encontrado.', $sq, '); exit 1 }'] | str join ""
 		})
 		let quoted_args = ($all_args | each { |item|
 			let escaped = (($item | into string) | str replace -a "'" "''")

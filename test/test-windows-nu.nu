@@ -32,7 +32,10 @@ let plain_f = ($tmp | path join "plain.env")
 assert-true (_is_gitcrypt_locked $locked_f) "_is_gitcrypt_locked must detect GITCRYPT header bytes"
 assert-true (not (_is_gitcrypt_locked $plain_f)) "_is_gitcrypt_locked must not flag plaintext file"
 
-mkzip -h | ignore
+let repo_root = ([$env.FILE_PWD, ".."] | path join | path expand)
+with-env { SHELL_REPO_DIR: $repo_root } {
+	assert-true (mkzip -h | str contains "Uso: make-archive") "mkzip -h must print make-archive usage"
+}
 
 with-env { RESTORE_WIN_ADMIN_OVERRIDE: "0" } {
 	assert-true ((restore-point backend | str trim) == "ntfs-vss") "restore-point backend must return ntfs-vss"
@@ -43,7 +46,6 @@ with-env { RESTORE_WIN_ADMIN_OVERRIDE: "0" } {
 	checkpoint | ignore
 }
 
-let repo_root = ([$env.FILE_PWD, ".."] | path join | path expand)
 with-env { SHELL_REPO_DIR: $repo_root } {
 	if (_resolve_unix_vm_ctx) != null {
 		assert-true (ob --help | str contains "Orquestrador multiplataforma") "ob --help must use unified hypervisor help"
