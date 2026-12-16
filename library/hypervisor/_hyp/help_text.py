@@ -1,0 +1,232 @@
+# ----------------------------------------------------------------
+# Module: Hypervisor & Container CLI Help Texts
+# ----------------------------------------------------------------
+"""Canonical help text rendering for hypervisor and container commands."""
+
+from __future__ import annotations
+
+_STATIC_HELP: dict[str, str] = {
+    "ad": (
+        "Uso: ad [subcomando] [argumentos...] (alias: android)\n"
+        "\n"
+        "Orquestrador multi-engine de Android (exclusivo bare-metal):\n"
+        "  • Linux:   waydroid (padrão) | emulator | x86\n"
+        "  • Windows: emulator (padrão) | x86\n"
+        "  • macOS:   emulator (padrão) | x86\n"
+        "  • FreeBSD / NetBSD / illumos / OpenBSD: x86 (OpenBSD apenas --cli)\n"
+        "\n"
+        "Subcomandos:\n"
+        "  create | start | stop | restart | status | console | adb | ip | destroy\n"
+        "  --engine <waydroid|emulator|x86>   Seleciona engine explícita\n"
+        "  --gui, -g | --cli                  Interface gráfica ou headless (padrão: --cli)\n"
+        "  --name NOME | --ram 4G | --cpus 4 | --disk 32G | --iso CAMINHO | --dry-run"
+    ),
+    "mx": (
+        "Uso: mx [subcomando] [argumentos...] (alias: macos-vm)\n"
+        "\n"
+        "Orquestrador nativo de Máquina Virtual macOS XNU (exclusivo macOS bare-metal):\n"
+        "  • Engine: Apple Virtualization.framework (IPSW oficial automático, sem --iso)\n"
+        "\n"
+        "Subcomandos:\n"
+        "  create [opções]            Baixa IPSW oficial, cria VM e aplica perfil selecionado\n"
+        "  bootstrap [opções]         Provisiona perfil modular na VM existente\n"
+        "  destroy [--force]          Remove a VM e seu armazenamento\n"
+        "  --start, -s, start, up     Inicia a VM sob demanda\n"
+        "  --stop, -c, stop, down     Desliga a VM\n"
+        "  --restart, -r, restart     Reinicia a VM\n"
+        "  ps, -ps, --list [-a]       Lista VMs em tabela\n"
+        "  --status, status, info     Exibe status detalhado\n"
+        "  --console, console         Abre o console serial da VM\n"
+        "  ip                         Exibe o IP resolvido da VM\n"
+        "  ssh [...]                  Conecta via SSH ou executa comando remoto\n"
+        "\n"
+        "Perfis (create/bootstrap):\n"
+        "  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest\n"
+        "  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap"
+    ),
+    "vms": (
+        "Uso: vms [ps|--list]\n"
+        "\n"
+        "Lista em tabela unificada todas as VMs e containers do host atual."
+    ),
+    "virt": (
+        "Uso: virt [subcomando] [argumentos...]\n"
+        "\n"
+        "Despachante unificado da VM nativa do SO atual (bare-metal):\n"
+        "  • FreeBSD -> fb       • Linux   -> lx      • OpenBSD -> ob\n"
+        "  • NetBSD  -> nb       • illumos -> ix      • macOS   -> mx\n"
+        "  • Windows -> wn"
+    ),
+    "fbc": (
+        "Uso: fbc [-n <nome>] [subcomando] [argumentos...] (alias: freebsd-container)\n"
+        "\n"
+        "Orquestrador nativo de FreeBSD Jails via BastilleBSD (exclusivo FreeBSD):\n"
+        "\n"
+        "Subcomandos:\n"
+        "  create [nome] [release] [ip] [opções]  Cria Jail FreeBSD configurada\n"
+        "  bootstrap [nome] [opções]              Aplica perfil (shell/profile/setup/vault) na Jail\n"
+        "  destroy [nome]                         Remove a Jail Bastille\n"
+        "  --start, -s, start, up                 Inicia a Jail\n"
+        "  --stop, -c, stop, down                 Para a Jail\n"
+        "  --restart, -r, restart                 Reinicia a Jail\n"
+        "  ps, -ps, --list [-l]                   Lista Jails em tabela padronizada\n"
+        "  --status, status, info                 Status nativo completo do Bastille\n"
+        "  --console, console                     Abre console da Jail\n"
+        "  ip, --ip                               Exibe o IP resolvido da Jail\n"
+        "  ssh [...]                              Conecta via SSH na Jail\n"
+        "  [cmd...]                               Sem args abre console; com args executa\n"
+        "  -n, --name <nome>                      Seleciona Jail (com >1 e sem -n, lista para escolher)\n"
+        "\n"
+        "Perfis e Compartilhamento (opt-in em containers):\n"
+        "  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest\n"
+        "  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap\n"
+        "  --share [dir] (nullfs RW) | --share-ro [dir] (nullfs RO) | --no-share"
+    ),
+    "lxc": (
+        "Uso: lxc [-n <nome>] [--distro <d>] [subcomando] [argumentos...] (alias: linux-container)\n"
+        "\n"
+        "Orquestrador cross-OS de containers Linux (out-of-the-box):\n"
+        "  • Linux:   Incus (debian [padrão], rocky ou alpine — dinâmico)\n"
+        "  • FreeBSD: Linux Jail via Linuxulator (devuan [padrão] ou alpine + OpenRC, zero systemd)\n"
+        "  • OmniOS:  LX-branded Zone (brand=lx, devuan [padrão] ou alpine + OpenRC, zero systemd)\n"
+        "\n"
+        "Subcomandos:\n"
+        "  create [nome] [imagem] [opções]  Cria container Linux\n"
+        "  bootstrap [nome] [opções]        Aplica perfil (shell/profile/setup/vault)\n"
+        "  destroy [nome]                   Remove container\n"
+        "  --start, -s, start, up           Inicia o container\n"
+        "  --stop, -c, stop, down           Para o container\n"
+        "  --restart, -r, restart           Reinicia o container\n"
+        "  ps, -ps, --list [-l]             Lista containers em tabela padronizada\n"
+        "  --status, status, info           Status nativo completo\n"
+        "  --console, console               Abre console interativo do container\n"
+        "  ip, --ip                         Exibe o IP resolvido do container\n"
+        "  ssh [...]                        Conecta via SSH no container\n"
+        "  [cmd...]                         Sem args abre shell; com args executa\n"
+        "  -n, --name <nome>                Seleciona container (com >1 e sem -n, lista para escolher)\n"
+        "\n"
+        "Perfis e Compartilhamento (opt-in em containers):\n"
+        "  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest\n"
+        "  --distro <debian|rocky|alpine> (Linux) | <devuan|alpine> (FreeBSD/OmniOS)\n"
+        "  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap\n"
+        "  --share [dir] (RW) | --share-ro [dir] (RO) | --no-share"
+    ),
+    "ixc": (
+        "Uso: ixc [-n <nome>] [subcomando] [argumentos...] (alias: illumos-container)\n"
+        "\n"
+        "Orquestrador nativo de illumos UNIX Zones (exclusivo OmniOS/illumos):\n"
+        "\n"
+        "Subcomandos:\n"
+        "  create [nome] [brand] [opções]  Cria Zone nativa (padrão: sparse/lipkg)\n"
+        "  bootstrap [nome] [opções]       Aplica perfil (shell/profile/setup/vault) na Zone\n"
+        "  destroy [nome]                  Remove a Zone\n"
+        "  --start, -s, start, up          Inicia a Zone\n"
+        "  --stop, -c, stop, down          Para a Zone\n"
+        "  --restart, -r, restart          Reinicia a Zone\n"
+        "  ps, -ps, --list [-l]            Lista Zones em tabela padronizada\n"
+        "  --status, status, info          Status nativo completo (zoneadm/zadm)\n"
+        "  --console, console              Abre login interativo na Zone (zlogin)\n"
+        "  [cmd...]                        Sem args abre login; com args executa\n"
+        "  -n, --name <nome>               Seleciona Zone (com >1 e sem -n, lista para escolher)\n"
+        "\n"
+        "Perfis e Compartilhamento (opt-in em containers):\n"
+        "  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest\n"
+        "  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap\n"
+        "  --share [dir] (lofs RW) | --share-ro [dir] (lofs RO) | --no-share"
+    ),
+    "container": (
+        "Uso: container [subcomando] [argumentos...] (alias: cntr)\n"
+        "\n"
+        "Despachante unificado de containers de sistema:\n"
+        "  • No Linux:          Incus (lxc)\n"
+        "  • No FreeBSD:        BastilleBSD (fbc) e Linuxulator (lxc)\n"
+        "  • No OmniOS/illumos: Zones nativas (ixc) e LX-branded Zones (lxc)\n"
+        "  • No macOS:          Apple container CLI (quando presente)\n"
+        "\n"
+        "Execute 'lxc --help', 'fbc --help' ou 'ixc --help' para opções detalhadas."
+    ),
+}
+
+_VM_EXTRA_OPTS: dict[str, str] = {
+    "lx": "--distro <debian|rocky> | --version <ver> | --no-verify",
+    "fb": "--fs <ufs|zfs> | --version <ver> | --no-verify",
+}
+
+
+def _render_vm_help(cmd: str, alias: str, label: str) -> str:
+    """Format the shared multi-platform VM orchestrator usage block.
+
+    Args:
+        cmd: Short command name (`lx`, `fb`, `ob`, `nb`, `ix`, `wn`).
+        alias: Long command alias (for example, `linux` or `illumos`).
+        label: Human-readable guest OS label shown in the header.
+
+    Returns:
+        Formatted help text without a trailing newline.
+    """
+    extra_opts = _VM_EXTRA_OPTS.get(cmd, "--version <ver> | --no-verify")
+    return (
+        f"Uso: {cmd} [-n <nome>] [subcomando] [argumentos...] (alias: {alias})\n"
+        "\n"
+        f"Orquestrador multiplataforma da Máquina Virtual {label} (exclusivo bare-metal):\n"
+        "  • FreeBSD: Bhyve (vm-bhyve)     • Linux: KVM/QEMU (virsh)\n"
+        "  • Windows: Hyper-V              • macOS: QEMU (-accel hvf)\n"
+        "  • OpenBSD: vmm(4) (vmctl)       • NetBSD: QEMU (-accel nvmm)\n"
+        "  • OmniOS/illumos: Bhyve (zadm)\n"
+        "\n"
+        "Subcomandos:\n"
+        "  create [opções]            Baixa imagem oficial, cria VM e aplica perfil selecionado\n"
+        "  bootstrap [opções]         Provisiona perfil modular na VM existente\n"
+        "  destroy [--force]          Remove a VM e seu armazenamento\n"
+        "  --start, -s, start, up     Inicia a VM sob demanda\n"
+        "  --stop, -c, stop, down     Desliga a VM\n"
+        "  --restart, -r, restart     Reinicia a VM\n"
+        "  ps, -ps, --list [-a]       Lista VMs em tabela (-a inclui outros tipos)\n"
+        "  --status, status, info     Exibe status detalhado do backend nativo\n"
+        "  --console, console         Abre o console serial direto da VM\n"
+        "  ip                         Exibe o IP resolvido da VM\n"
+        "  snapshot [create|list|restore|delete] [nome]  Gerencia snapshots\n"
+        "  push|pull|cp <orig> <dest> Copia arquivos (use ':' no remoto em cp)\n"
+        "  forward <porta|l:r>        Abre túnel SSH para porta da VM\n"
+        "  clone <novo> | resize      Clona via CoW ou redimensiona RAM/CPU/disco\n"
+        "  gui | prune                Abre viewer VNC/SPICE ou limpa cache\n"
+        "  ssh [...]                  Conecta via SSH ou executa comando remoto\n"
+        "  --pwd, -C [cmd...]         Abre sincronizado no $PWD do host (opt-in; padrão: $HOME)\n"
+        "  [cmd...]                   Sem argumentos abre shell; com argumentos executa\n"
+        "  -n, --name <nome>          Seleciona instância (com >1 e sem -n, lista para escolher)\n"
+        "\n"
+        "Perfis (create/bootstrap):\n"
+        "  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest\n"
+        "  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap\n"
+        "  --gui, -g | --cli          Modo gráfico (VNC/SPICE) ou serial headless (padrão: --cli)\n"
+        f"  {extra_opts}\n"
+        "  --share [dir] | --share-ro [dir] | --no-share (alias: --no-nfs)"
+    )
+
+
+def render_help(
+    topic: str, cmd: str = "", alias: str = "", label: str = ""
+) -> str:
+    """Render the help text for TOPIC.
+
+    Args:
+        topic: Help topic key (`vm`, `ad`, `mx`, `vms`, `virt`, `fbc`, `lxc`,
+            `ixc`, or `container`).
+        cmd: Short command name required when TOPIC is `vm`.
+        alias: Long alias name required when TOPIC is `vm`.
+        label: Guest OS label required when TOPIC is `vm`.
+
+    Returns:
+        Formatted help string without a trailing newline.
+
+    Raises:
+        ValueError: When TOPIC is unknown or `vm` lacks CMD, ALIAS, or LABEL.
+    """
+    if topic == "vm":
+        if not cmd or not alias or not label:
+            raise ValueError("Tópico 'vm' exige cmd, alias e label.")
+        return _render_vm_help(cmd, alias, label)
+    text = _STATIC_HELP.get(topic)
+    if text is None:
+        raise ValueError(f"Tópico de ajuda desconhecido: '{topic}'.")
+    return text

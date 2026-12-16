@@ -7,19 +7,8 @@
 ### ================================
 _hyp_vm_copy_op() {
 	local _mode="$1" _user="$2" _ip="$3" _port="${4:-22}" _src="${5:-}" _dst="${6:-}"
-	[ -n "${_src}" ] && [ -n "${_dst}" ] || { _ui_err "Uso: ${_mode} <origem> <destino> (em cp use ':' no lado remoto)"; return 1; }
+	_hyp_py_eval ops resolve-vm-copy -- "${_mode}" "${_src}" "${_dst}" || return 1
 	[ -n "${_ip}" ] || { _ui_err "IP da VM não resolvido para transferência."; return 1; }
-	if [ "${_mode}" = "cp" ]; then
-		case "${_src}" in
-			:*) _mode="pull"; _src="${_src#:}" ;;
-			*)
-				case "${_dst}" in
-					:*) _mode="push"; _dst="${_dst#:}" ;;
-					*)  _ui_err "Em 'cp', marque o caminho remoto com ':' (ex: cp ./arq :/tmp/ ou cp :/tmp/arq .)."; return 1 ;;
-				esac
-				;;
-		esac
-	fi
 	case "${_mode}" in
 		push) scp -r -P "${_port}" -o StrictHostKeyChecking=accept-new "${_src}" "${_user}@${_ip}:${_dst}" ;;
 		pull) scp -r -P "${_port}" -o StrictHostKeyChecking=accept-new "${_user}@${_ip}:${_src}" "${_dst}" ;;
@@ -28,18 +17,7 @@ _hyp_vm_copy_op() {
 
 _hyp_ct_copy_op() {
 	local _engine="$1" _ct="$2" _mode="$3" _src="${4:-}" _dst="${5:-}" _root=""
-	[ -n "${_src}" ] && [ -n "${_dst}" ] || { _ui_err "Uso: ${_mode} <origem> <destino> (em cp use ':' no lado do container)"; return 1; }
-	if [ "${_mode}" = "cp" ]; then
-		case "${_src}" in
-			:*) _mode="pull"; _src="${_src#:}" ;;
-			*)
-				case "${_dst}" in
-					:*) _mode="push"; _dst="${_dst#:}" ;;
-					*)  _ui_err "Em 'cp', marque o caminho do container com ':' (ex: cp ./arq :/tmp/ ou cp :/tmp/arq .)."; return 1 ;;
-				esac
-				;;
-		esac
-	fi
+	_hyp_py_eval ops resolve-ct-copy -- "${_mode}" "${_src}" "${_dst}" "${_engine}" "${_ct}" || return 1
 	if [ "${_engine}" = "incus" ]; then
 		case "${_mode}" in
 			push) incus file push -r "${_src}" "${_ct}${_dst}" ;;
@@ -47,12 +25,6 @@ _hyp_ct_copy_op() {
 		esac
 		return $?
 	fi
-	case "${_engine}" in
-		bastille)    _root="/usr/local/bastille/jails/${_ct}/root" ;;
-		linuxulator) _root="/compat/linux-jails/${_ct}" ;;
-		lxzone|zone) _root="/zones/${_ct}/root" ;;
-		*) _ui_err "Cópia não suportada para engine '${_engine}'."; return 1 ;;
-	esac
 	[ -d "${_root}" ] || { _ui_err "Rootfs do container '${_ct}' não encontrado em ${_root}."; return 1; }
 	case "${_mode}" in
 		push) _as_root cp -R "${_src}" "${_root}/${_dst#/}" ;;
@@ -63,51 +35,48 @@ _hyp_ct_copy_op() {
 ### ================================
 ### SNAPSHOTS COMPLETOS
 ### ================================
+_hyp_zroot_dataset() {
+	_hyp_py listing zroot-dataset -- "$(sysrc -qn vm_dir 2> "/dev/null" || true)"
+}
+
 _hyp_vm_snapshot_op() {
 	local _hos="$1" _vm="$2" _sub="${3:-create}" _snap="${4:-}"
-	case "${_sub}" in
-		list|ls|l) ;;
-		restore|rollback|delete|rm) [ -n "${_snap}" ] || { _ui_err "Informe o nome do snapshot."; return 1; } ;;
-		create) [ -n "${_snap}" ] || _snap="snap-$(date +%Y%m%d-%H%M%S)" ;;
-		*) _snap="${_sub}"; _sub="create" ;;
-	esac
+	_hyp_py_eval ops normalize-snapshot -- "${_sub}" "${_snap}" || return 1
 	case "${_hos}" in
 		freebsd)
-			local _zroot="$(sysrc -qn vm_dir 2> "/dev/null" | sed 's|^zfs:||; s|^/||' || true)"
-			[ -n "${_zroot}" ] || _zroot="zroot/vm"
-			local _ds="${_zroot}/${_vm}"
+			local _ds="$(_hyp_zroot_dataset)/${_vm}"
 			case "${_sub}" in
-				list|ls|l) zfs list -t snapshot -r "${_ds}" ;;
-				create)    _as_root zfs snapshot "${_ds}@${_snap}" && _ui_ok "Snapshot '${_ds}@${_snap}' criado!" ;;
+				list|ls|l)        zfs list -t snapshot -r "${_ds}" ;;
+				create)           _as_root zfs snapshot "${_ds}@${_snap}" && _ui_ok "Snapshot '${_ds}@${_snap}' criado!" ;;
 				restore|rollback) _as_root vm stop "${_vm}" > "/dev/null" 2>&1 || true; _as_root zfs rollback -r "${_ds}@${_snap}" && _ui_ok "Rollback para '${_snap}' concluído!" ;;
-				delete|rm) _as_root zfs destroy "${_ds}@${_snap}" && _ui_ok "Snapshot '${_snap}' removido!" ;;
+				delete|rm)        _as_root zfs destroy "${_ds}@${_snap}" && _ui_ok "Snapshot '${_snap}' removido!" ;;
 			esac
 			;;
 		linux)
 			case "${_sub}" in
-				list|ls|l) _hyp_virsh_cmd snapshot-list "${_vm}" ;;
-				create)    _hyp_virsh_cmd snapshot-create-as "${_vm}" "${_snap}" ;;
+				list|ls|l)        _hyp_virsh_cmd snapshot-list "${_vm}" ;;
+				create)           _hyp_virsh_cmd snapshot-create-as "${_vm}" "${_snap}" ;;
 				restore|rollback) _hyp_virsh_cmd snapshot-revert "${_vm}" "${_snap}" ;;
-				delete|rm) _hyp_virsh_cmd snapshot-delete "${_vm}" "${_snap}" ;;
+				delete|rm)        _hyp_virsh_cmd snapshot-delete "${_vm}" "${_snap}" ;;
 			esac
 			;;
 		macos|netbsd)
 			local _q="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm}/disk0.qcow2"
 			case "${_sub}" in
-				list|ls|l) qemu-img snapshot -l "${_q}" ;;
-				create)    qemu-img snapshot -c "${_snap}" "${_q}" ;;
+				list|ls|l)        qemu-img snapshot -l "${_q}" ;;
+				create)           qemu-img snapshot -c "${_snap}" "${_q}" ;;
 				restore|rollback) qemu-img snapshot -a "${_snap}" "${_q}" ;;
-				delete|rm) qemu-img snapshot -d "${_snap}" "${_q}" ;;
+				delete|rm)        qemu-img snapshot -d "${_snap}" "${_q}" ;;
 			esac
 			;;
 		illumos)
 			local _pool="$(zpool list -H -o name 2> "/dev/null" | head -n 1 || echo "rpool")"
 			local _ds="${_pool}/zones/${_vm}/root"
 			case "${_sub}" in
-				list|ls|l) zfs list -t snapshot -r "${_ds}" ;;
-				create)    _as_root zfs snapshot "${_ds}@${_snap}" ;;
+				list|ls|l)        zfs list -t snapshot -r "${_ds}" ;;
+				create)           _as_root zfs snapshot "${_ds}@${_snap}" ;;
 				restore|rollback) _as_root zfs rollback -r "${_ds}@${_snap}" ;;
-				delete|rm) _as_root zfs destroy "${_ds}@${_snap}" ;;
+				delete|rm)        _as_root zfs destroy "${_ds}@${_snap}" ;;
 			esac
 			;;
 		*) _ui_err "Snapshots indisponíveis em '${_hos}'."; return 1 ;;
@@ -119,11 +88,7 @@ _hyp_vm_snapshot_op() {
 ### ================================
 _hyp_vm_forward_op() {
 	local _user="$1" _ip="$2" _port="${3:-22}" _spec="${4:-}" _lp="" _rp=""
-	[ -n "${_spec}" ] || { _ui_err "Uso: forward <porta|local:remota>"; return 1; }
-	case "${_spec}" in
-		*:*) _lp="${_spec%%:*}"; _rp="${_spec#*:}" ;;
-		*)   _lp="${_spec}"; _rp="${_spec}" ;;
-	esac
+	_hyp_py_eval ops parse-forward -- "${_spec}" || return 1
 	_ui_step "Túnel SSH ativo 127.0.0.1:${_lp} -> ${_ip}:${_rp} (Ctrl+C para encerrar)..."
 	ssh -N -L "127.0.0.1:${_lp}:127.0.0.1:${_rp}" -p "${_port}" -o ExitOnForwardFailure=yes "${_user}@${_ip}"
 }
@@ -133,8 +98,7 @@ _hyp_vm_clone_op() {
 	[ -n "${_new}" ] || { _ui_err "Uso: clone <novo_nome>"; return 1; }
 	case "${_hos}" in
 		freebsd)
-			local _zroot="$(sysrc -qn vm_dir 2> "/dev/null" | sed 's|^zfs:||; s|^/||' || true)"
-			[ -n "${_zroot}" ] || _zroot="zroot/vm"
+			local _zroot="$(_hyp_zroot_dataset)"
 			local _snap="clone-$(date +%Y%m%d-%H%M%S)"
 			_as_root zfs snapshot "${_zroot}/${_vm}@${_snap}" || return 1
 			_as_root zfs clone "${_zroot}/${_vm}@${_snap}" "${_zroot}/${_new}" || return 1
@@ -155,16 +119,10 @@ _hyp_vm_clone_op() {
 }
 
 _hyp_vm_resize_op() {
-	local _hos="$1" _vm="$2"; shift 2
+	local _hos="$1" _vm="$2"
+	shift 2
 	local _ram="" _cpus="" _disk=""
-	while [ "$#" -gt 0 ]; do
-		case "$1" in
-			--ram)  [ "$#" -ge 2 ] || return 1; _ram="$2"; shift 2 ;;
-			--cpus) [ "$#" -ge 2 ] || return 1; _cpus="$2"; shift 2 ;;
-			--disk) [ "$#" -ge 2 ] || return 1; _disk="$2"; shift 2 ;;
-			*) _ui_err "Uso: resize [--ram 4G] [--cpus 4] [--disk +10G]"; return 1 ;;
-		esac
-	done
+	_hyp_py_eval ops parse-resize -- "$@" || return 1
 	case "${_hos}" in
 		freebsd)
 			local _cfg="${VM_ROOT:-/zroot/vm}/${_vm}/${_vm}.conf"
@@ -183,8 +141,7 @@ _hyp_vm_resize_op() {
 			;;
 		macos|netbsd)
 			local _vdir="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm}"
-			[ -n "${_ram}" ] && sed -i.bak "s/^VM_RAM=.*/VM_RAM=\"${_ram}\"/" "${_vdir}/vm.env" 2> "/dev/null" || true
-			[ -n "${_cpus}" ] && sed -i.bak "s/^VM_CPUS=.*/VM_CPUS=\"${_cpus}\"/" "${_vdir}/vm.env" 2> "/dev/null" || true
+			_hyp_py ops update-env-file -- "${_vdir}/vm.env" "VM_RAM=${_ram}" "VM_CPUS=${_cpus}" || true
 			[ -n "${_disk}" ] && qemu-img resize "${_vdir}/disk0.qcow2" "${_disk}"
 			;;
 		*) _ui_err "Resize não suportado em '${_hos}'."; return 1 ;;
@@ -199,7 +156,7 @@ _hyp_vm_gui_open() {
 	fi
 	case "${_hos}" in
 		freebsd)
-			local _vnc="$(_as_root vm info "${_vm}" 2> "/dev/null" | awk '/vnc:/ {print $2; exit}' || true)"
+			local _vnc="$(_as_root vm info "${_vm}" 2> "/dev/null" | _hyp_py listing vm-info-vnc || true)"
 			[ -n "${_vnc}" ] || _vnc="127.0.0.1:5900"
 			if command -v vncviewer > "/dev/null" 2>&1; then vncviewer "${_vnc}" &
 			elif command -v remote-viewer > "/dev/null" 2>&1; then remote-viewer "vnc://${_vnc}" &
@@ -210,18 +167,20 @@ _hyp_vm_gui_open() {
 			else _ui_info "Instale 'virt-viewer' ou conecte via SPICE/VNC em '${_vm}'."; fi
 			;;
 		windows) command -v vmconnect.exe > "/dev/null" 2>&1 && vmconnect.exe localhost "${_vm}" || _ui_info "Abra o Gerenciador do Hyper-V para '${_vm}'." ;;
-		macos)   [ "${_gid}" = "mx" ] && { _tool="$(_hyp_find_setup_vm_tool "backend-macos-vz.sh" || true)"; [ -n "${_tool}" ] && VM_GUI=1 sh "${_tool}" console "${_vm}"; } || _ui_info "Use 'create --gui' no QEMU." ;;
-		*)       _ui_info "Inicie a VM com '--gui' para habilitar o framebuffer." ;;
+		macos)
+			if [ "${_gid}" = "mx" ]; then
+				local _tool="$(_hyp_find_setup_vm_tool "backend-macos-vz.sh" || true)"
+				[ -n "${_tool}" ] && VM_GUI=1 sh "${_tool}" console "${_vm}"
+			else
+				_ui_info "Use 'create --gui' no QEMU."
+			fi
+			;;
+		*) _ui_info "Inicie a VM com '--gui' para habilitar o framebuffer." ;;
 	esac
 }
 
 _hyp_prune_all() {
-	local _cdir="${XDG_CACHE_HOME:-${HOME}/.cache}/vm-images"
-	local _sdir="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/vms"
 	_ui_step "Limpando cache de imagens e estados órfãos..."
-	[ -d "${_cdir}" ] && rm -rf "${_cdir:?}"/* && rmdir "${_cdir}" 2> "/dev/null" || true
-	if [ -d "${_sdir}" ]; then
-		find "${_sdir}" -type f -name '*.env' -exec rm -f {} + 2> "/dev/null" || true
-	fi
+	_hyp_py ops prune-all || return 1
 	_ui_ok "Cache de imagens e estados temporários limpos!"
 }

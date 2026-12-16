@@ -10,13 +10,125 @@ _bhyve_err() {
 	fi
 }
 
+_bhyve_py_dir() {
+	if [ -n "${_HYP_DIR:-}" ] && [ -d "${_HYP_DIR}/_hyp" ]; then
+		printf '%s\n' "${_HYP_DIR}"
+		return 0
+	fi
+	local _bpy_cand=""
+	for _bpy_cand in \
+		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/hypervisor}" \
+		"./library/hypervisor" \
+		"/usr/local/share/shell/library/hypervisor" \
+		"${HOME:+${HOME}/.local/share/shell/library/hypervisor}" \
+		"${HOME:+${HOME}/.config/shell/library/hypervisor}" \
+		"${HOME:+${HOME}/.shell/library/hypervisor}"; do
+		if [ -n "${_bpy_cand}" ] && [ -d "${_bpy_cand}/_hyp" ]; then
+			cd "${_bpy_cand}" 2> "/dev/null" && pwd || printf '%s\n' "${_bpy_cand}"
+			return 0
+		fi
+	done
+	return 1
+}
+
+_bhyve_ensure_python3() {
+	command -v python3 > "/dev/null" 2>&1 && return 0
+	local _bpy_ws="${WORKSPACE_DIR:-${HOME}/Workspace}" _bpy_rt="" _bpy_cand=""
+	for _bpy_cand in \
+		"${SETUP_DIR:+${SETUP_DIR}/common/cli/python-runtime.sh}" \
+		"${HOME:+${HOME}/.local/share/setup/common/cli/python-runtime.sh}" \
+		"${_bpy_ws}/Environment/Setup/common/cli/python-runtime.sh" \
+		"${HOME:+${HOME}/Workspace/Environment/Setup/common/cli/python-runtime.sh}" \
+		"/usr/local/share/setup/common/cli/python-runtime.sh" \
+		"${HOME:+${HOME}/.config/setup/common/cli/python-runtime.sh}" \
+		"${HOME:+${HOME}/.setup/common/cli/python-runtime.sh}"; do
+		if [ -n "${_bpy_cand}" ] && [ -f "${_bpy_cand}" ]; then
+			_bpy_rt="${_bpy_cand}"
+			break
+		fi
+	done
+	if [ -n "${_bpy_rt}" ]; then
+		sh "${_bpy_rt}" >&2 || return 1
+		command -v python3 > "/dev/null" 2>&1 && return 0
+	fi
+	_bhyve_err "python3 não encontrado e 'common/cli/python-runtime.sh' indisponível."
+	return 1
+}
+
+_bhyve_py_raw() {
+	if [ -z "${_HYP_DIR:-}" ] || [ ! -d "${_HYP_DIR}/_hyp" ]; then
+		_HYP_DIR="$(_bhyve_py_dir || true)"
+		if [ -z "${_HYP_DIR}" ]; then
+			_bhyve_err "Módulo interno '_hyp' não encontrado em library/hypervisor."
+			return 1
+		fi
+	fi
+	env PYTHONPATH="${_HYP_DIR}" PYTHONDONTWRITEBYTECODE=1 python3 -B -m _hyp.cli "$@"
+}
+
+_bhyve_py() {
+	if command -v _hyp_py > "/dev/null" 2>&1; then
+		_hyp_py "$@"
+		return $?
+	fi
+	_bhyve_ensure_python3 || return 1
+	_bhyve_py_raw "$@"
+}
+
+_bhyve_py_eval() {
+	if command -v _hyp_py_eval > "/dev/null" 2>&1; then
+		_hyp_py_eval "$@"
+		return $?
+	fi
+	_bhyve_ensure_python3 || return 1
+	local _bpy_out="" _bpy_rc=0
+	_bpy_out="$(_bhyve_py_raw "$@" 2>&1)" || _bpy_rc=$?
+	if [ "${_bpy_rc}" -ne 0 ]; then
+		[ -n "${_bpy_out}" ] && _bhyve_err "${_bpy_out}"
+		return "${_bpy_rc}"
+	fi
+	eval "${_bpy_out}"
+}
+
+_bhyve_ssh_ready() {
+	local _user="$1" _ip="$2" _probe=""
+	command -v nc > "/dev/null" 2>&1 && nc -z -w 1 "${_ip}" 22 > "/dev/null" 2>&1 || return 1
+	_probe="$(ssh -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_user}@${_ip}" true 2>&1 || true)"
+	case "${_probe}" in
+		*nologin*|*"booting up"*) return 1 ;;
+		*) return 0 ;;
+	esac
+}
+
+_bhyve_resolve_target() {
+	local _pre="${1:-}"
+	_bhyve_vm="${_pre:-${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}}"
+	if [ -z "${_pre}" ] && [ -z "${BHYVE_LINUX_VM:-}" ] && [ -z "${LINUX_VM_NAME:-}" ] && command -v _hyp_vm_pick_target > "/dev/null" 2>&1; then
+		local _hyp_picked_vm="" _hyp_vm_was_picked=0
+		_hyp_vm_pick_target "freebsd" "lx" "${_bhyve_vm}" "Qual VM Linux usar?" || return 1
+		_bhyve_vm="${_hyp_picked_vm}"
+	fi
+	_bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
+	if [ -z "${_bhyve_user}" ]; then
+		if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
+			_bhyve_user="$(_hyp_resolve_vm_user lx "${_bhyve_vm}")"
+		else
+			_bhyve_user="debian"
+		fi
+	fi
+	_bhyve_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}"
+	if [ -z "${_bhyve_ip}" ] && command -v _hyp_resolve_vm_ip > "/dev/null" 2>&1; then
+		_bhyve_ip="$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")"
+	fi
+}
+
 _bhyve_ensure_linux() {
 	if command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
 		_bhyve_err "Gerenciamento de VM Bhyve bloqueado: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
 		return 1
 	fi
 	local _bhyve_vm="${1}" _bhyve_ip="${2}" _bhyve_user="${3}"
-	local _probe _wait_count _hyp_resolved_vm=""
+	local _wait_count=0 _hyp_resolved_vm=""
 	_bhyve_resolved_vm="${_bhyve_vm}"
 
 	if ! pgrep -f "bhyve.*${_bhyve_vm}" > "/dev/null" 2>&1; then
@@ -50,23 +162,12 @@ _bhyve_ensure_linux() {
 	elif [ -z "${_bhyve_ip}" ]; then
 		_bhyve_err "IP da VM Linux Bhyve não configurado (defina BHYVE_LINUX_IP ou LINUX_HOST_IP)."
 		return 1
-	elif command -v nc > "/dev/null" 2>&1 && nc -z -w 1 "${_bhyve_ip}" 22 > "/dev/null" 2>&1; then
-		_probe="$(ssh -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_bhyve_user}@${_bhyve_ip}" true 2>&1 || true)"
-		case "${_probe}" in
-			*nologin*|*"booting up"*) ;;
-			*) return 0 ;;
-		esac
+	elif _bhyve_ssh_ready "${_bhyve_user}" "${_bhyve_ip}"; then
+		return 0
 	fi
 
-	_wait_count=0
 	while [ "${_wait_count}" -lt 30 ]; do
-		if command -v nc > "/dev/null" 2>&1 && nc -z -w 1 "${_bhyve_ip}" 22 > "/dev/null" 2>&1; then
-			_probe="$(ssh -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_bhyve_user}@${_bhyve_ip}" true 2>&1 || true)"
-			case "${_probe}" in
-				*nologin*|*"booting up"*) ;;
-				*) return 0 ;;
-			esac
-		fi
+		_bhyve_ssh_ready "${_bhyve_user}" "${_bhyve_ip}" && return 0
 		sleep 1
 		_wait_count=$(( _wait_count + 1 ))
 	done
@@ -77,37 +178,12 @@ _bhyve_ensure_linux() {
 
 _bhyve_quote_args() {
 	_bhyve_quoted_args=""
-	local _arg _escaped_arg
-	for _arg in "$@"; do
-		_escaped_arg="${_arg}"
-		case "${_escaped_arg}" in
-			*"'"*)
-				_escaped_arg="$(printf '%s' "${_escaped_arg}" | sed "s/'/'\\\\''/g")"
-				;;
-		esac
-		_bhyve_quoted_args="${_bhyve_quoted_args:+${_bhyve_quoted_args} }'${_escaped_arg}'"
-	done
+	[ "$#" -gt 0 ] || return 0
+	_bhyve_quoted_args="$(_bhyve_py defaults shell-quote -- "$@")"
 }
 
 _bhyve_ssh_prepare() {
-	_bhyve_vm="${_bhyve_vm_pre:-${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}}"
-	if [ -z "${_bhyve_vm_pre:-}" ] && [ -z "${BHYVE_LINUX_VM:-}" ] && [ -z "${LINUX_VM_NAME:-}" ] && command -v _hyp_vm_pick_target > "/dev/null" 2>&1; then
-		local _hyp_picked_vm="" _hyp_vm_was_picked=0
-		_hyp_vm_pick_target "freebsd" "lx" "${_bhyve_vm}" "Qual VM Linux usar?" || return 1
-		_bhyve_vm="${_hyp_picked_vm}"
-	fi
-	_bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
-	if [ -z "${_bhyve_user}" ]; then
-		if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
-			_bhyve_user="$(_hyp_resolve_vm_user lx "${_bhyve_vm}")"
-		else
-			_bhyve_user="debian"
-		fi
-	fi
-	_bhyve_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}"
-	if [ -z "${_bhyve_ip}" ] && command -v _hyp_resolve_vm_ip > "/dev/null" 2>&1; then
-		_bhyve_ip="$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")"
-	fi
+	_bhyve_resolve_target "${_bhyve_vm_pre:-}" || return 1
 
 	local _bhyve_resolved_vm=""
 	_bhyve_ensure_linux "${_bhyve_vm}" "${_bhyve_ip}" "${_bhyve_user}" || return 1
@@ -119,67 +195,10 @@ _bhyve_ssh_prepare() {
 		_bhyve_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")}}"
 	fi
 
-	_bhyve_target_dir=""
-	if [ "${_bhyve_skip_pwd:-0}" -eq 1 ]; then
-		_bhyve_target_dir=""
-	elif [ -n "${BHYVE_LINUX_WORKDIR:-}" ]; then
-		_bhyve_base="${BHYVE_LINUX_WORKDIR%/}"
-		[ -z "${_bhyve_base}" ] && _bhyve_base="/"
-		case "${PWD}" in
-			"${_bhyve_base}"|"${_bhyve_base}/"*) _bhyve_target_dir="${PWD}" ;;
-			*) _bhyve_target_dir="${BHYVE_LINUX_WORKDIR}" ;;
-		esac
-		unset _bhyve_base
-	elif [ -n "${HOME:-}" ]; then
-		_bhyve_home="${HOME%/}"
-		case "${PWD}" in
-			"${_bhyve_home}"|"${_bhyve_home}/"*) _bhyve_target_dir="${PWD}" ;;
-		esac
-		unset _bhyve_home
-	fi
-
-	_bhyve_tty=""
-	[ -t 0 ] && [ -t 1 ] && _bhyve_tty="-t"
-
-	_bhyve_tty_env="export HOST_OS=FreeBSD; "
-	_bhyve_ssh_opts="-o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=FreeBSD"
-	local _is_raw=0
-	case "${RAW_TTY:-}${LC_RAW_TTY:-}${UNIVERSAL_RAW_TTY:-}" in
-		*1*|*true*|*yes*) _is_raw=1 ;;
-	esac
-	if [ "${_is_raw}" -eq 1 ] || { command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; }; then
-		_is_raw=1
-		_bhyve_tty_env="${_bhyve_tty_env}export RAW_TTY=1 LC_RAW_TTY=1 UNIVERSAL_RAW_TTY=1; unset COLORTERM; "
-		_bhyve_ssh_opts="${_bhyve_ssh_opts} -o SendEnv=LC_RAW_TTY -o SetEnv=LC_RAW_TTY=1"
-	fi
-
-	_bhyve_tty_term=""
-	if [ "${_is_raw}" -eq 1 ]; then
-		_bhyve_tty_term=""
-	elif [ -n "${INSIDE_EMACS:-}" ]; then
-		_bhyve_tty_term="export TERM=xterm-256color COLORTERM=truecolor; "
-	else
-		case "${TERM:-}" in
-			eat*|xterm*|alacritty*|kitty*|foot*|ghostty*|wezterm*|rxvt*|tmux*|screen*|"")
-				_bhyve_tty_term="export TERM=xterm-256color COLORTERM=truecolor; "
-				;;
-			linux|cons25*|wvt25*)
-				_bhyve_tty_term="export COLORTERM=\"\${COLORTERM:-truecolor}\"; "
-				;;
-			*)
-				_bhyve_tty_term="export TERM=xterm-256color COLORTERM=truecolor; "
-				;;
-		esac
-	fi
-
-	_bhyve_path_prefix="${_bhyve_tty_env}${_bhyve_tty_term}export PATH=\"\${HOME}/.local/bin:\${HOME}/.gemini/antigravity-cli/bin:\${HOME}/.cargo/bin:\${PATH}\";"
-	_bhyve_cd_cmd=""
-	if [ "${_bhyve_skip_pwd:-0}" -eq 1 ]; then
-		_bhyve_cd_cmd="cd ~ 2> \"/dev/null\" || true; "
-	elif [ -n "${_bhyve_target_dir}" ]; then
-		_bhyve_quote_args "${_bhyve_target_dir}"
-		_bhyve_cd_cmd="cd -- ${_bhyve_quoted_args} 2> \"/dev/null\" || true; "
-	fi
+	local _is_tty=0 _is_raw=0
+	[ -t 0 ] && [ -t 1 ] && _is_tty=1
+	command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty && _is_raw=1
+	_bhyve_py_eval defaults bhyve-ssh-env -- "${PWD}" "${_bhyve_skip_pwd:-0}" "${_is_tty}" "${_is_raw}" || return 1
 }
 
 _bhyve_cleanup_vars() {
@@ -200,26 +219,9 @@ linux-host() {
 		case "$1" in
 			--start|-s|start|up)
 				[ "$#" -ge 1 ] && shift 1
-				local _start_vm="${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}"
-				if [ -z "${BHYVE_LINUX_VM:-}" ] && [ -z "${LINUX_VM_NAME:-}" ] && command -v _hyp_vm_pick_target > "/dev/null" 2>&1; then
-					local _hyp_picked_vm="" _hyp_vm_was_picked=0
-					_hyp_vm_pick_target "freebsd" "lx" "${_start_vm}" "Qual VM Linux usar?" || { _bhyve_cleanup_vars; return 1; }
-					_start_vm="${_hyp_picked_vm}"
-				fi
-				local _start_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
-				if [ -z "${_start_user}" ]; then
-					if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
-						_start_user="$(_hyp_resolve_vm_user lx "${_start_vm}")"
-					else
-						_start_user="debian"
-					fi
-				fi
-				local _start_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}"
-				if [ -z "${_start_ip}" ] && command -v _hyp_resolve_vm_ip > "/dev/null" 2>&1; then
-					_start_ip="$(_hyp_resolve_vm_ip lx "${_start_vm}")"
-				fi
-				local _bhyve_resolved_vm=""
-				_bhyve_ensure_linux "${_start_vm}" "${_start_ip}" "${_start_user}" || { _bhyve_cleanup_vars; return 1; }
+				_bhyve_resolve_target "" || { _bhyve_cleanup_vars; return 1; }
+				local _start_vm="${_bhyve_vm}" _bhyve_resolved_vm=""
+				_bhyve_ensure_linux "${_bhyve_vm}" "${_bhyve_ip}" "${_bhyve_user}" || { _bhyve_cleanup_vars; return 1; }
 				[ -n "${_bhyve_resolved_vm}" ] && _start_vm="${_bhyve_resolved_vm}"
 				_bhyve_vm_pre="${_start_vm}"
 				if [ "$#" -eq 0 ]; then

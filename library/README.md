@@ -22,8 +22,12 @@ Esta pasta fornece o runtime modular compartilhado (`0644`, carregado via `sourc
     - **`ecosystem/profile.sh`**: Sincronização do Profile e extensões de IDE (`update-profile`, `sync-extensions`).
     - **`ecosystem/editors.sh`**: Atualizadores da Suíte de Editores (`update-editors`, `update-emacs-modes`, gerenciamento automático de junction `.vim` no Windows).
 - **`hypervisor.sh`** ➔ `library/hypervisor/`
-    - **`hypervisor/common.sh`**: Helpers comuns de transporte SSH/TTY, KVM (`virsh`), Bhyve (`vm`), BastilleBSD (`bastille`) e Incus (`incus`).
-    - **`hypervisor/managers.sh`**: Orquestradores multiplataforma por SO (`freebsd`/`fb`, `linux`/`lx`, `openbsd`/`ob`, `netbsd`/`nb`).
+    - **`hypervisor/_hyp/`**: Pacote interno Python 3 (stdlib, `0644`, standalone e sem bytecode) com a lógica pura (`defaults.py`, `cpu.py`, `profile.py`, `ops.py`, `images.py`, `listing.py`, `help_text.py` e `cli.py`), reutilizado também por `target/freebsd/bhyve.sh`.
+    - **`hypervisor/common.sh`**: Ponte Python/Shell (com fallback sob demanda para `Setup/common/cli/python-runtime.sh`), seleção interativa em `stderr` e helpers de transporte SSH/TTY.
+    - **`hypervisor/ops.sh`**: Wrappers finos de cópia (`cp`/`push`/`pull`), snapshots, `forward`, `resize`, atualização de `.env` e `prune`.
+    - **`hypervisor/backends.sh`**: Dispatchers por engine de VM (KVM/`virsh`, Bhyve/`vm`, OpenBSD `vmctl`, QEMU/`lume`/`tart`, illumos `zadm`/`zoneadm` e Hyper-V).
+    - **`hypervisor/managers.sh`**: Orquestradores multiplataforma por SO (`linux`/`lx`, `freebsd`/`fb`, `openbsd`/`ob`, `netbsd`/`nb`, `illumos`/`ix`, `windows`/`wn`, `macos`/`mx`, `android`/`ad`, `vms` e `virt`).
+    - **`hypervisor/containers.sh`**: Orquestradores de containers (`fbc`, `lxc`, `ixc`, `cntr`) sobre BastilleBSD, FreeBSD Linuxulator, Incus e Solaris/illumos Zones (OpenRC e resolução dinâmica de imagens).
 
 ---
 
@@ -41,4 +45,4 @@ O dispatcher **`desktop.sh`** só é carregado pelo bootstrap (`shell.sh`, `inst
     - **`desktop/kiosk.sh`**: Lançadores efêmeros multi-TTY (`graphical-launcher` / `gui`, `wgui`, `xgui`) e sessões Emacs OS (`ewm`, `wewm`, `xewm`).
     - **`desktop/session.sh`**: Orquestração completa de sessões gráficas (`window-manager` / `wm`, `wwm`, `xwm`), barra `wwm-bar`, pipeline tipográfico `_resolve_desktop_font` e cursores `_setup_cursor_env`.
 
-Todos os scripts desta pasta seguem o padrão **POSIX sh** estrito e rodam sem bashisms.
+Os scripts desta pasta mantêm compatibilidade com `zsh`, `bash`, FreeBSD `sh` e OpenBSD `ksh` (sem bashisms); `hypervisor/` delega a lógica pura ao pacote interno `_hyp/` em Python 3 (stdlib) preservando wrappers finos.

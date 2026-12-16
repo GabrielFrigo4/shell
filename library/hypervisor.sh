@@ -5,7 +5,7 @@
 ### ================================
 ### LAZY HYPERVISOR MODULE
 ### ================================
-unset _SHELL_HYPERVISOR_LOADED 2> "/dev/null" || true
+unset _SHELL_HYPERVISOR_LOADED _HYP_DIR 2> "/dev/null" || true
 
 _shell_load_hypervisor() {
 	[ -n "${_SHELL_HYPERVISOR_LOADED:-}" ] && return 0
@@ -22,6 +22,9 @@ _shell_load_hypervisor() {
 		elif [ -d "${HOME}/.shell/library/hypervisor" ]; then
 			_hyp_base="${HOME}/.shell"
 		fi
+	fi
+	if [ -n "${_hyp_base}" ] && [ -d "${_hyp_base}/library/hypervisor" ]; then
+		_HYP_DIR="$(cd "${_hyp_base}/library/hypervisor" 2> "/dev/null" && pwd || printf '%s' "${_hyp_base}/library/hypervisor")"
 	fi
 	for _hyp_part in common.sh ops.sh backends.sh managers.sh containers.sh; do
 		[ -f "${_hyp_base}/library/hypervisor/${_hyp_part}" ] && . "${_hyp_base}/library/hypervisor/${_hyp_part}"

@@ -261,6 +261,17 @@ test:
 			done; \
 		fi; \
 	done
+	if command -v python3 > "/dev/null" 2>&1; then \
+		$(UI) sub "Executando testes unitários Python em test/..."; \
+		PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s test -p "test_*.py" -v || exit 1; \
+	else \
+		$(UI) warn "python3 ausente; pulando testes unitários Python."; \
+	fi
+	$(UI) sub "Verificando ausência de __pycache__ e *.py[cod] no Shell..."
+	if [ -n "$$(find . -path '*/.git' -prune -o \( -type d -name '__pycache__' -o -type f -name '*.py[cod]' \) -print)" ]; then \
+		$(UI) err "__pycache__ ou *.py[cod] encontrados!"; \
+		exit 1; \
+	fi
 	if command -v luac > "/dev/null" 2>&1 && [ -f target/windows/cmd/profile.lua ]; then \
 		luac -p target/windows/cmd/profile.lua || exit 1; \
 	fi

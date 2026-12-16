@@ -104,6 +104,7 @@ Todo componente deste ecossistema (`Shell`, `Setup`, `Profile`, `Vault`, `Templa
 - **Provisionamento completo e multi-instância (`-n <nome>`):** `virt` (despachante nativo), `lx`, `fb`, `ob`, `nb`, `ix` (VMs com IP dinâmico em `192.168.8.10..250`) e `cntr`, `fbc`, `lxc`, `ixc` (containers com IP isolado em `bastille0` `192.168.10.10..250`) auto-instalam dependências de host ausentes, baixam imagens oficiais verificadas, abrem por padrão em `$HOME` (`--pwd`/`-C` opt-in), aplicam o perfil escolhido (`--env`, `--server`, `--dev`, `--icpc`, `--contest`, `--distro`) e transferem/destravam `vault.key` automaticamente quando `--vault` é solicitado.
 - **Autocompletion universal multi-shell:** pipeline único (`completions-spec.json` + `make completions`) gerando completions de subcomandos e flags para Zsh, Bash, Fish, PowerShell, Nushell, CMD/Clink e Emacs Aweshell (`pcomplete`).
 - **Compatibilidade Linux pronta para daemons:** no FreeBSD (Linuxulator) e no OmniOS (LX-branded Zones), `lxc` provisiona **Devuan + OpenRC** (padrão) ou **Alpine + OpenRC** (`--distro alpine`) com bloqueio preventivo contra `systemd`, garantindo que bancos de dados e serviços (`postgresql`, `mariadb`, `mongodb`, `nginx`) subam redondos de primeira via `rc-service`.
+- **Núcleo `hypervisor/` em Python 3 (stdlib):** `library/hypervisor/_hyp/` concentra parsing, perfis, listagem, resolução de imagens e ajuda em Python 3 puro sem gerar bytecode (`PYTHONDONTWRITEBYTECODE=1`), mantendo wrappers finos com carregamento _lazy_ (`_shell_load_hypervisor`) e fallback sob demanda via `Setup/common/cli/python-runtime.sh` quando `python3` está ausente.
 
 ## 🚀 Instalação Rápida
 
@@ -266,7 +267,7 @@ flowchart TD
 - 🐚 **`shell.sh` / `init.sh`**: Interface unificada de componente e entrypoint executável (`0755`) com carregamento condicional de `library/desktop.sh` restrito a `SHELL_CONTEXT=desktop` e sub-módulos _lazy_ (`desktop/{device,kiosk,session}.sh`).
 - 🔧 **`.scripts/`**: Wrappers executáveis (`0755`) como `.scripts/emacs-client` (com probe de saúde `timeout 2` e recuperação automática de socket/daemon).
 - ⚙️ **[core/](core/README.md)**: Os 10 módulos fundacionais e interativos do shell (`detect.sh`, `ui.sh`, `elevate.sh`, `perms.sh`, `path.sh`, `deploy.sh`, `environment.sh` com `PYTHONPYCACHEPREFIX`, `userland.sh`, `runtime.sh` e `vault.sh`).
-- 📚 **[library/](library/README.md)**: Biblioteca padrão (`0644`) organizada em 5 dispatchers de domínio com subpastas especializadas (`desktop/`, `system/`, `functions/`, `ecosystem/`, `hypervisor/`).
+- 📚 **[library/](library/README.md)**: Biblioteca padrão (`0644`) organizada em 5 dispatchers de domínio com subpastas especializadas (`desktop/`, `system/`, `functions/`, `ecosystem/`, `hypervisor/`, este último com núcleo `_hyp/` em Python 3 stdlib e wrappers finos).
 - 🎯 **[context/](context/README.md)**: Orquestrador de perfis operacionais (`desktop`, `server`, `container`).
 - 🖌️ **[theme/](theme/README.md)**: Motores de renderização de prompts (`zsh.sh`, `bash.sh`, `sh.sh`, `ksh.sh`) e paleta `common/`.
 - 🎨 **[target/](target/README.md)**: Configurações por sistema operacional (`linux`, `freebsd`, `openbsd`, `netbsd`, `illumos`, `macos`, `windows`) e runtimes comuns em [target/common/](target/common/README.md) (incluindo `fish/`, `nushell/` e perfis nativos Windows `powershell`, `cmd`).
