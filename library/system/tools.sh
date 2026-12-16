@@ -511,6 +511,12 @@ update-gem() {
 			return 0
 			;;
 	esac
+	local _hdrdir=""
+	_hdrdir="$(command ruby -rrbconfig -e 'print RbConfig::CONFIG["rubyhdrdir"]' 2> "/dev/null" || true)"
+	if [ -n "${_hdrdir}" ] && [ ! -f "${_hdrdir}/ruby.h" ]; then
+		_ui_info "Ruby gems ignoradas: headers ausentes (instale ruby-devel/ruby-dev para compilar extensões nativas)."
+		return 0
+	fi
 	_ui_step "Atualizando Ruby gems..."
 	_ut_exec "${_root}" gem update || _ret=$?
 	if [ "${_ret}" -eq 0 ]; then

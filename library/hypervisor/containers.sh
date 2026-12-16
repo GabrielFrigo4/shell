@@ -1038,6 +1038,7 @@ linux-container() {
 			fi
 			_hyp_prov_prompt "${_target_ct} (lxc)"
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."
+			_hyp_incus_net_compat
 			incus launch "${_image}" "${_target_ct}" || return 1
 			[ "${_hyp_prov_share}" -eq 1 ] && { _hyp_container_attach_share "incus" "${_target_ct}" "${_hyp_prov_share_dir}" "${_hyp_prov_share_mode}" || return 1; }
 			if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then

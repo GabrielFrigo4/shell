@@ -467,11 +467,29 @@ _hyp_bastille_ensure_up() {
 	_as_root bastille start "${_jail}" > "/dev/null" 2>&1 || true
 }
 
+_hyp_incus_net_compat() {
+	local _br="${1:-incusbr0}"
+	[ -d "/sys/class/net/${_br}" ] || return 0
+	if command -v firewall-cmd > "/dev/null" 2>&1 && _as_root firewall-cmd --state > "/dev/null" 2>&1; then
+		if [ "$(_as_root firewall-cmd --get-zone-of-interface="${_br}" 2> "/dev/null" || true)" != "trusted" ]; then
+			_as_root firewall-cmd --zone=trusted --change-interface="${_br}" > "/dev/null" 2>&1 || true
+			_as_root firewall-cmd --zone=trusted --change-interface="${_br}" --permanent > "/dev/null" 2>&1 || true
+		fi
+	fi
+	if command -v iptables > "/dev/null" 2>&1 && _as_root iptables -n -L DOCKER-USER > "/dev/null" 2>&1; then
+		_as_root iptables -C DOCKER-USER -i "${_br}" -j ACCEPT > "/dev/null" 2>&1 \
+			|| _as_root iptables -I DOCKER-USER -i "${_br}" -j ACCEPT > "/dev/null" 2>&1 || true
+		_as_root iptables -C DOCKER-USER -o "${_br}" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT > "/dev/null" 2>&1 \
+			|| _as_root iptables -I DOCKER-USER -o "${_br}" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT > "/dev/null" 2>&1 || true
+	fi
+}
+
 _hyp_incus_ensure_up() {
 	local _ct="$1"
-	if incus info "${_ct}" 2> "/dev/null" | grep -qi "^Status:[[:space:]]*Running"; then
+	if LC_ALL=C incus info "${_ct}" 2> "/dev/null" | grep -qi "^Status:[[:space:]]*Running"; then
 		return 0
 	fi
+	_hyp_incus_net_compat
 	_ui_step "Iniciando container Linux Incus (${_ct}) sob demanda..."
 	incus start "${_ct}" > "/dev/null" 2>&1 || true
 }
@@ -1171,7 +1189,7 @@ _hyp_list_containers_rows() {
 		linux)
 			[ "${_filter}" != "all" ] && [ "${_filter}" != "lxc" ] && return 0
 			command -v incus > "/dev/null" 2>&1 || return 0
-			incus list -c ns4 --format csv 2> "/dev/null" | while IFS=',' read -r _name _state _ip; do
+			LC_ALL=C incus list -c ns4 --format csv 2> "/dev/null" | while IFS=',' read -r _name _state _ip; do
 				[ -n "${_name}" ] || continue
 				_ip="${_ip%% *}"
 				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "incus" "${_state}" "${_ip:-"-"}" "container"
