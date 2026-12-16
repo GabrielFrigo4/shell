@@ -44,7 +44,7 @@ class ProvisionProfile:
     `_hyp_prov_explicit`, `_hyp_prov_shell`, `_hyp_prov_profile`,
     `_hyp_prov_setup_clone`, `_hyp_prov_setup_run`, `_hyp_prov_vault`,
     `_hyp_prov_distro`, `_hyp_prov_share`, `_hyp_prov_share_mode`,
-    `_hyp_prov_share_dir`).
+    `_hyp_prov_share_dir`, `_hyp_prov_user`).
     """
 
     preset: str = "env"
@@ -58,6 +58,7 @@ class ProvisionProfile:
     share: int = 0
     share_mode: str = "rw"
     share_dir: str = ""
+    user: str = ""
 
 
 def valid_setup_profile(name: str) -> bool:
@@ -312,6 +313,20 @@ def parse_args(
             prof.share = 0
             prof.share_dir = ""
             idx += 1
+        elif arg == "--root":
+            prof.user = "root"
+            idx += 1
+        elif arg in ("-u", "--user"):
+            if idx + 1 >= total:
+                raise ValueError(f"Faltou valor para {arg}")
+            prof.user = args[idx + 1]
+            idx += 2
+        elif arg.startswith("--user="):
+            value = arg.split("=", 1)[1]
+            if not value:
+                raise ValueError("Faltou valor para --user=")
+            prof.user = value
+            idx += 1
         elif arg.startswith("-"):
             raise ValueError(f"Opção desconhecida: {arg}")
         else:
@@ -398,6 +413,72 @@ def extract_leading_flags(args: list[str]) -> tuple[str, str, int]:
     return custom_name, custom_distro, idx
 
 
+def extract_entry_flags(
+    args: list[str], allow_distro: bool = False
+) -> tuple[str, str, str, int]:
+    """Extract leading instance name, optional distro, and user flags.
+
+    Stops at the first unrecognized argument so subcommands and trailing flags
+    remain untouched.
+
+    Args:
+        args: Raw argument vector.
+        allow_distro: When True, also recognize `--distro` and `--distro=`.
+
+    Returns:
+        Tuple `(custom_name, custom_distro, custom_user, shift_count)`.
+
+    Raises:
+        ValueError: When a matched flag lacks its required value.
+    """
+    custom_name = ""
+    custom_distro = ""
+    custom_user = ""
+    idx = 0
+    total = len(args)
+    while idx < total:
+        arg = args[idx]
+        if arg in ("-n", "--name"):
+            if idx + 1 >= total:
+                raise ValueError(f"Flag '{arg}' exige o nome da instância.")
+            custom_name = args[idx + 1]
+            idx += 2
+        elif arg.startswith("--name="):
+            value = arg[7:]
+            if not value:
+                raise ValueError("Flag '--name=' exige o nome da instância.")
+            custom_name = value
+            idx += 1
+        elif allow_distro and arg == "--distro":
+            if idx + 1 >= total:
+                raise ValueError("Flag '--distro' exige o nome da distribuição.")
+            custom_distro = args[idx + 1]
+            idx += 2
+        elif allow_distro and arg.startswith("--distro="):
+            value = arg[9:]
+            if not value:
+                raise ValueError("Flag '--distro=' exige o nome da distribuição.")
+            custom_distro = value
+            idx += 1
+        elif arg == "--root":
+            custom_user = "root"
+            idx += 1
+        elif arg in ("-u", "--user"):
+            if idx + 1 >= total:
+                raise ValueError(f"Flag '{arg}' exige o nome do usuário.")
+            custom_user = args[idx + 1]
+            idx += 2
+        elif arg.startswith("--user="):
+            value = arg[7:]
+            if not value:
+                raise ValueError("Flag '--user=' exige o nome do usuário.")
+            custom_user = value
+            idx += 1
+        else:
+            break
+    return custom_name, custom_distro, custom_user, idx
+
+
 def parse_destroy_args(
     args: list[str], default_target: str
 ) -> tuple[str, int, int]:
@@ -472,6 +553,7 @@ def profile_assignments(
         data["_hyp_prov_share"] = prof.share
         data["_hyp_prov_share_mode"] = prof.share_mode
         data["_hyp_prov_share_dir"] = prof.share_dir
+        data["_hyp_prov_user"] = prof.user
     if positionals is not None:
         data["_hyp_pos_1"] = positionals[0]
         data["_hyp_pos_2"] = positionals[1]

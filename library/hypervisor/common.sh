@@ -70,21 +70,25 @@ _hyp_py_raw() {
 		fi
 	fi
 	env PYTHONPATH="${_HYP_DIR}" PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 \
-		${ANDROID_VM_NAME+"ANDROID_VM_NAME=${ANDROID_VM_NAME}"} ${BHYVE_LINUX_WORKDIR+"BHYVE_LINUX_WORKDIR=${BHYVE_LINUX_WORKDIR}"} ${DEBIAN_CONTAINER_IMAGE+"DEBIAN_CONTAINER_IMAGE=${DEBIAN_CONTAINER_IMAGE}"} ${DEVUAN_SUITE+"DEVUAN_SUITE=${DEVUAN_SUITE}"} \
-		${FREEBSD_HOST_IP+"FREEBSD_HOST_IP=${FREEBSD_HOST_IP}"} ${FREEBSD_HOST_USER+"FREEBSD_HOST_USER=${FREEBSD_HOST_USER}"} ${FREEBSD_IP+"FREEBSD_IP=${FREEBSD_IP}"} ${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} \
-		${FREEBSD_USER+"FREEBSD_USER=${FREEBSD_USER}"} ${FREEBSD_VM_NAME+"FREEBSD_VM_NAME=${FREEBSD_VM_NAME}"} ${HOME+"HOME=${HOME}"} ${HYP_CPU_ARCH_OVERRIDE+"HYP_CPU_ARCH_OVERRIDE=${HYP_CPU_ARCH_OVERRIDE}"} \
-		${HYP_CPU_FLAGS_OVERRIDE+"HYP_CPU_FLAGS_OVERRIDE=${HYP_CPU_FLAGS_OVERRIDE}"} ${ILLUMOS_HOST_IP+"ILLUMOS_HOST_IP=${ILLUMOS_HOST_IP}"} ${ILLUMOS_HOST_USER+"ILLUMOS_HOST_USER=${ILLUMOS_HOST_USER}"} ${ILLUMOS_VM_NAME+"ILLUMOS_VM_NAME=${ILLUMOS_VM_NAME}"} \
-		${INSIDE_EMACS+"INSIDE_EMACS=${INSIDE_EMACS}"} ${LC_RAW_TTY+"LC_RAW_TTY=${LC_RAW_TTY}"} ${LINUX_HOST_IP+"LINUX_HOST_IP=${LINUX_HOST_IP}"} ${LINUX_HOST_USER+"LINUX_HOST_USER=${LINUX_HOST_USER}"} \
-		${LINUX_VM_NAME+"LINUX_VM_NAME=${LINUX_VM_NAME}"} ${LOCALAPPDATA+"LOCALAPPDATA=${LOCALAPPDATA}"} ${MACOS_HOST_IP+"MACOS_HOST_IP=${MACOS_HOST_IP}"} ${MACOS_HOST_USER+"MACOS_HOST_USER=${MACOS_HOST_USER}"} \
-		${MACOS_IP+"MACOS_IP=${MACOS_IP}"} ${MACOS_USER+"MACOS_USER=${MACOS_USER}"} ${MACOS_VM_NAME+"MACOS_VM_NAME=${MACOS_VM_NAME}"} ${NETBSD_HOST_IP+"NETBSD_HOST_IP=${NETBSD_HOST_IP}"} \
-		${NETBSD_HOST_USER+"NETBSD_HOST_USER=${NETBSD_HOST_USER}"} ${NETBSD_IP+"NETBSD_IP=${NETBSD_IP}"} ${NETBSD_USER+"NETBSD_USER=${NETBSD_USER}"} ${NETBSD_VM_NAME+"NETBSD_VM_NAME=${NETBSD_VM_NAME}"} \
-		${OMNIOS_IP+"OMNIOS_IP=${OMNIOS_IP}"} ${OMNIOS_USER+"OMNIOS_USER=${OMNIOS_USER}"} ${OPENBSD_HOST_IP+"OPENBSD_HOST_IP=${OPENBSD_HOST_IP}"} ${OPENBSD_HOST_USER+"OPENBSD_HOST_USER=${OPENBSD_HOST_USER}"} \
-		${OPENBSD_IP+"OPENBSD_IP=${OPENBSD_IP}"} ${OPENBSD_USER+"OPENBSD_USER=${OPENBSD_USER}"} ${OPENBSD_VM_NAME+"OPENBSD_VM_NAME=${OPENBSD_VM_NAME}"} ${PATH+"PATH=${PATH}"} \
-		${RAW_TTY+"RAW_TTY=${RAW_TTY}"} ${ROCKY_CONTAINER_IMAGE+"ROCKY_CONTAINER_IMAGE=${ROCKY_CONTAINER_IMAGE}"} ${ROCKY_HOST_USER+"ROCKY_HOST_USER=${ROCKY_HOST_USER}"} ${ROCKY_VM_NAME+"ROCKY_VM_NAME=${ROCKY_VM_NAME}"} \
-		${SETUP_DIR+"SETUP_DIR=${SETUP_DIR}"} ${TERM+"TERM=${TERM}"} ${UNIVERSAL_RAW_TTY+"UNIVERSAL_RAW_TTY=${UNIVERSAL_RAW_TTY}"} ${USER+"USER=${USER}"} \
-		${USERPROFILE+"USERPROFILE=${USERPROFILE}"} ${VAULT_DIR+"VAULT_DIR=${VAULT_DIR}"} ${VAULT_KEY_PATH+"VAULT_KEY_PATH=${VAULT_KEY_PATH}"} ${VM_ROOT+"VM_ROOT=${VM_ROOT}"} \
-		${WINDOWS_HOST_IP+"WINDOWS_HOST_IP=${WINDOWS_HOST_IP}"} ${WINDOWS_HOST_USER+"WINDOWS_HOST_USER=${WINDOWS_HOST_USER}"} ${WINDOWS_IP+"WINDOWS_IP=${WINDOWS_IP}"} ${WINDOWS_USER+"WINDOWS_USER=${WINDOWS_USER}"} \
-		${WINDOWS_VM_NAME+"WINDOWS_VM_NAME=${WINDOWS_VM_NAME}"} ${WORKSPACE_DIR+"WORKSPACE_DIR=${WORKSPACE_DIR}"} ${XDG_CACHE_HOME+"XDG_CACHE_HOME=${XDG_CACHE_HOME}"} ${XDG_STATE_HOME+"XDG_STATE_HOME=${XDG_STATE_HOME}"} \
+		${ALPINE_CONTAINER_NAME+"ALPINE_CONTAINER_NAME=${ALPINE_CONTAINER_NAME}"} ${ALPINE_CONTAINER_USER+"ALPINE_CONTAINER_USER=${ALPINE_CONTAINER_USER}"} ${ANDROID_VM_NAME+"ANDROID_VM_NAME=${ANDROID_VM_NAME}"} ${BHYVE_LINUX_WORKDIR+"BHYVE_LINUX_WORKDIR=${BHYVE_LINUX_WORKDIR}"} \
+		${DEBIAN_CONTAINER_IMAGE+"DEBIAN_CONTAINER_IMAGE=${DEBIAN_CONTAINER_IMAGE}"} ${DEBIAN_CONTAINER_USER+"DEBIAN_CONTAINER_USER=${DEBIAN_CONTAINER_USER}"} ${DEVUAN_CONTAINER_USER+"DEVUAN_CONTAINER_USER=${DEVUAN_CONTAINER_USER}"} ${DEVUAN_SUITE+"DEVUAN_SUITE=${DEVUAN_SUITE}"} \
+		${FREEBSD_CONTAINER_USER+"FREEBSD_CONTAINER_USER=${FREEBSD_CONTAINER_USER}"} ${FREEBSD_HOST_IP+"FREEBSD_HOST_IP=${FREEBSD_HOST_IP}"} ${FREEBSD_HOST_USER+"FREEBSD_HOST_USER=${FREEBSD_HOST_USER}"} ${FREEBSD_IP+"FREEBSD_IP=${FREEBSD_IP}"} \
+		${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} ${FREEBSD_JAIL_USER+"FREEBSD_JAIL_USER=${FREEBSD_JAIL_USER}"} ${FREEBSD_USER+"FREEBSD_USER=${FREEBSD_USER}"} ${FREEBSD_VM_NAME+"FREEBSD_VM_NAME=${FREEBSD_VM_NAME}"} \
+		${HOME+"HOME=${HOME}"} ${HYP_CPU_ARCH_OVERRIDE+"HYP_CPU_ARCH_OVERRIDE=${HYP_CPU_ARCH_OVERRIDE}"} ${HYP_CPU_FLAGS_OVERRIDE+"HYP_CPU_FLAGS_OVERRIDE=${HYP_CPU_FLAGS_OVERRIDE}"} ${ILLUMOS_CONTAINER_USER+"ILLUMOS_CONTAINER_USER=${ILLUMOS_CONTAINER_USER}"} \
+		${ILLUMOS_HOST_IP+"ILLUMOS_HOST_IP=${ILLUMOS_HOST_IP}"} ${ILLUMOS_HOST_USER+"ILLUMOS_HOST_USER=${ILLUMOS_HOST_USER}"} ${ILLUMOS_VM_NAME+"ILLUMOS_VM_NAME=${ILLUMOS_VM_NAME}"} ${ILLUMOS_ZONE_USER+"ILLUMOS_ZONE_USER=${ILLUMOS_ZONE_USER}"} \
+		${INSIDE_EMACS+"INSIDE_EMACS=${INSIDE_EMACS}"} ${LC_RAW_TTY+"LC_RAW_TTY=${LC_RAW_TTY}"} ${LINUX_CONTAINER_NAME+"LINUX_CONTAINER_NAME=${LINUX_CONTAINER_NAME}"} ${LINUX_CONTAINER_USER+"LINUX_CONTAINER_USER=${LINUX_CONTAINER_USER}"} \
+		${LINUX_HOST_IP+"LINUX_HOST_IP=${LINUX_HOST_IP}"} ${LINUX_HOST_USER+"LINUX_HOST_USER=${LINUX_HOST_USER}"} ${LINUX_VM_NAME+"LINUX_VM_NAME=${LINUX_VM_NAME}"} ${LOCALAPPDATA+"LOCALAPPDATA=${LOCALAPPDATA}"} \
+		${MACOS_HOST_IP+"MACOS_HOST_IP=${MACOS_HOST_IP}"} ${MACOS_HOST_USER+"MACOS_HOST_USER=${MACOS_HOST_USER}"} ${MACOS_IP+"MACOS_IP=${MACOS_IP}"} ${MACOS_USER+"MACOS_USER=${MACOS_USER}"} \
+		${MACOS_VM_NAME+"MACOS_VM_NAME=${MACOS_VM_NAME}"} ${NETBSD_HOST_IP+"NETBSD_HOST_IP=${NETBSD_HOST_IP}"} ${NETBSD_HOST_USER+"NETBSD_HOST_USER=${NETBSD_HOST_USER}"} ${NETBSD_IP+"NETBSD_IP=${NETBSD_IP}"} \
+		${NETBSD_USER+"NETBSD_USER=${NETBSD_USER}"} ${NETBSD_VM_NAME+"NETBSD_VM_NAME=${NETBSD_VM_NAME}"} ${OMNIOS_CONTAINER_USER+"OMNIOS_CONTAINER_USER=${OMNIOS_CONTAINER_USER}"} ${OMNIOS_IP+"OMNIOS_IP=${OMNIOS_IP}"} \
+		${OMNIOS_USER+"OMNIOS_USER=${OMNIOS_USER}"} ${OPENBSD_HOST_IP+"OPENBSD_HOST_IP=${OPENBSD_HOST_IP}"} ${OPENBSD_HOST_USER+"OPENBSD_HOST_USER=${OPENBSD_HOST_USER}"} ${OPENBSD_IP+"OPENBSD_IP=${OPENBSD_IP}"} \
+		${OPENBSD_USER+"OPENBSD_USER=${OPENBSD_USER}"} ${OPENBSD_VM_NAME+"OPENBSD_VM_NAME=${OPENBSD_VM_NAME}"} ${PATH+"PATH=${PATH}"} ${RAW_TTY+"RAW_TTY=${RAW_TTY}"} \
+		${ROCKY_CONTAINER_IMAGE+"ROCKY_CONTAINER_IMAGE=${ROCKY_CONTAINER_IMAGE}"} ${ROCKY_CONTAINER_NAME+"ROCKY_CONTAINER_NAME=${ROCKY_CONTAINER_NAME}"} ${ROCKY_CONTAINER_USER+"ROCKY_CONTAINER_USER=${ROCKY_CONTAINER_USER}"} ${ROCKY_HOST_USER+"ROCKY_HOST_USER=${ROCKY_HOST_USER}"} \
+		${ROCKY_VM_NAME+"ROCKY_VM_NAME=${ROCKY_VM_NAME}"} ${SETUP_DIR+"SETUP_DIR=${SETUP_DIR}"} ${TERM+"TERM=${TERM}"} ${UNIVERSAL_RAW_TTY+"UNIVERSAL_RAW_TTY=${UNIVERSAL_RAW_TTY}"} \
+		${USER+"USER=${USER}"} ${USERPROFILE+"USERPROFILE=${USERPROFILE}"} ${VAULT_DIR+"VAULT_DIR=${VAULT_DIR}"} ${VAULT_KEY_PATH+"VAULT_KEY_PATH=${VAULT_KEY_PATH}"} \
+		${VM_ROOT+"VM_ROOT=${VM_ROOT}"} ${WINDOWS_HOST_IP+"WINDOWS_HOST_IP=${WINDOWS_HOST_IP}"} ${WINDOWS_HOST_USER+"WINDOWS_HOST_USER=${WINDOWS_HOST_USER}"} ${WINDOWS_IP+"WINDOWS_IP=${WINDOWS_IP}"} \
+		${WINDOWS_USER+"WINDOWS_USER=${WINDOWS_USER}"} ${WINDOWS_VM_NAME+"WINDOWS_VM_NAME=${WINDOWS_VM_NAME}"} ${WORKSPACE_DIR+"WORKSPACE_DIR=${WORKSPACE_DIR}"} ${XDG_CACHE_HOME+"XDG_CACHE_HOME=${XDG_CACHE_HOME}"} \
+		${XDG_STATE_HOME+"XDG_STATE_HOME=${XDG_STATE_HOME}"} \
 		python3 -B -m _hyp.cli "$@"
 }
 
@@ -213,7 +217,13 @@ _hyp_default_vm_user() { _hyp_py defaults vm-user -- "${1:-}"; }
 _hyp_default_vm_ip()   { _hyp_py defaults vm-ip -- "${1:-}" "$(_hyp_get_os)"; }
 _hyp_vm_state_read()   { _hyp_py defaults vm-state-read -- "${1:-}" "${2:-}"; }
 _hyp_resolve_vm_ip()   { _hyp_py defaults resolve-vm-ip -- "${1:-}" "${2:-}" "$(_hyp_get_os)"; }
-_hyp_resolve_vm_user() { _hyp_py defaults resolve-vm-user -- "${1:-}" "${2:-}"; }
+_hyp_resolve_vm_user()          { _hyp_py defaults resolve-vm-user -- "${1:-}" "${2:-}"; }
+_hyp_default_container_user()   { _hyp_py defaults container-user -- "${1:-}"; }
+_hyp_container_state_read()     { _hyp_py defaults container-state-read -- "${1:-}" "${2:-}" "${3:-}"; }
+_hyp_container_state_save()     { _hyp_py defaults container-state-save -- "${1:-}" "${2:-}" "${3:-}" "${4:-}" "${5:-0}"; }
+_hyp_container_state_delete()   { _hyp_py defaults container-state-delete -- "${1:-}" "${2:-}"; }
+_hyp_resolve_container_distro() { _hyp_py defaults resolve-container-distro -- "${1:-}" "${2:-}" "${3:-}"; }
+_hyp_resolve_container_user()   { _hyp_py defaults resolve-container-user -- "${1:-}" "${2:-}" "${3:-}"; }
 
 _hyp_flua_exec() {
 	[ -z "${HYP_DISABLE_FLUA:-}" ] || return 2
@@ -351,12 +361,30 @@ _hyp_ssh_connect() {
 		_ssh_opts="${_ssh_opts} -o SendEnv=LC_RAW_TTY -o SetEnv=LC_RAW_TTY=1"
 	fi
 	local _want_pwd="${_hyp_bhyve_sync_pwd:-0}"
-	if [ "$#" -gt 0 ]; then
+	while [ "$#" -gt 0 ]; do
 		case "$1" in
 			--pwd|-C)  _want_pwd=1; shift 1 ;;
 			-|--login) _want_pwd=0; shift 1 ;;
+			--root)    _user="root"; shift 1 ;;
+			-u|--user)
+				if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+					_ui_err "Flag '$1' exige o nome do usuário."
+					return 1
+				fi
+				_user="$2"; shift 2
+				;;
+			--user=*)
+				_user="${1#--user=}"
+				if [ -z "${_user}" ]; then
+					_ui_err "Flag '--user=' exige o nome do usuário."
+					return 1
+				fi
+				shift 1
+				;;
+			--) shift 1; break ;;
+			*)  break ;;
 		esac
-	fi
+	done
 	local _cd_prefix=""
 	[ "${_want_pwd}" = "1" ] && _cd_prefix="$(_hyp_bhyve_cd_prefix)"
 	if [ "$#" -gt 0 ]; then
@@ -748,7 +776,7 @@ _hyp_prov_prompt() {
 _hyp_prov_find_vault_dir() { _hyp_py defaults find-vault-dir; }
 
 _hyp_prov_container_vault_push() {
-	local _engine="$1" _target="$2" _dst="$3"
+	local _engine="$1" _target="$2" _dst="$3" _owner="${4:-root}" _home="${5:-}"
 	local _src="" _tmp_bare="" _tmp_b="" _vkey=""
 	_src="$(_hyp_prov_find_vault_dir || true)"
 	if [ -z "${_src}" ]; then
@@ -778,14 +806,14 @@ _hyp_prov_container_vault_push() {
 	fi
 	[ -n "${_tmp_bare}" ] && rm -rf "${_tmp_bare}"
 	_ui_sub "Transferindo clone isolado do Vault para '${_target}' (${_dst})..."
-	local _cmd='set -eu; umask 077; _d="$1"; mkdir -p "${_d%/*}" /tmp; chmod 0700 "${_d%/*}" 2>"/dev/null" || true; cat > /tmp/.vault.bundle; chmod 0600 /tmp/.vault.bundle; rm -rf "${_d}"; git clone /tmp/.vault.bundle "${_d}" >"/dev/null" 2>&1; chmod 0700 "${_d}"; git -C "${_d}" remote set-url origin git@github.com:GabrielFrigo4/vault.git; rm -f /tmp/.vault.bundle'
-	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_cmd}" "${_dst}" < "${_tmp_b}"
+	local _cmd='set -eu; umask 077; _d="$1"; _o="${2:-root}"; _h="${3:-}"; if [ -z "${_h}" ]; then _h="$(while IFS=: read -r _u _ _ _ _ _hd _; do [ "${_u}" = "${_o}" ] && { printf "%s" "${_hd}"; break; }; done < /etc/passwd 2> "/dev/null" || true)"; fi; [ -n "${_h}" ] || { if [ "${_o}" = "root" ]; then _h="/root"; else _h="/home/${_o}"; fi; }; mkdir -p "${_d%/*}" /tmp; if [ "${_o}" = "root" ]; then chmod 0700 "${_d%/*}" 2> "/dev/null" || true; else chown "${_o}" "${_h}/.local" "${_d%/*}" 2> "/dev/null" || true; fi; cat > /tmp/.vault.bundle; chmod 0600 /tmp/.vault.bundle; rm -rf "${_d}"; git clone /tmp/.vault.bundle "${_d}" > "/dev/null" 2>&1; chmod 0700 "${_d}"; git -C "${_d}" remote set-url origin git@github.com:GabrielFrigo4/vault.git; if [ "${_o}" != "root" ]; then chown -R "${_o}" "${_d}" 2> "/dev/null" || true; fi; rm -f /tmp/.vault.bundle'
+	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_cmd}" "${_dst}" "${_owner}" "${_home}" < "${_tmp_b}"
 	rm -f "${_tmp_b}"
 	_vkey="$(_hyp_py defaults find-vault-key || true)"
 	if [ -n "${_vkey}" ]; then
 		_ui_sub "Transferindo vault.key (0700/0600) e destravando Vault em '${_target}'..."
-		local _kcmd='set -eu; umask 077; _d="$1"; mkdir -p /root/.config/vault; chmod 0700 /root/.config/vault; cat > /root/.config/vault/vault.key; chmod 0600 /root/.config/vault/vault.key; if [ -e "${_d}/.git" ] && command -v git-crypt > "/dev/null" 2>&1; then (cd "${_d}" && git-crypt unlock /root/.config/vault/vault.key) > "/dev/null" 2>&1 || true; fi'
-		_hyp_ct_sh_exec "${_engine}" "${_target}" "${_kcmd}" "${_dst}" < "${_vkey}"
+		local _kcmd='set -eu; umask 077; _d="$1"; _o="${2:-root}"; _h="${3:-}"; if [ -z "${_h}" ]; then _h="$(while IFS=: read -r _u _ _ _ _ _hd _; do [ "${_u}" = "${_o}" ] && { printf "%s" "${_hd}"; break; }; done < /etc/passwd 2> "/dev/null" || true)"; fi; [ -n "${_h}" ] || { if [ "${_o}" = "root" ]; then _h="/root"; else _h="/home/${_o}"; fi; }; _kd="${_h}/.config/vault"; mkdir -p "${_kd}"; chmod 0700 "${_kd}"; cat > "${_kd}/vault.key"; chmod 0600 "${_kd}/vault.key"; if [ "${_o}" != "root" ]; then chown "${_o}" "${_h}/.config" 2> "/dev/null" || true; chown -R "${_o}" "${_kd}" 2> "/dev/null" || true; fi; if [ -e "${_d}/.git" ] && command -v git-crypt > "/dev/null" 2>&1; then if [ "${_o}" != "root" ]; then HOME="${_h}" USER="${_o}" LOGNAME="${_o}" _VD="${_d}" _VK="${_kd}/vault.key" su "${_o}" -c "cd \"${_VD}\" && git-crypt unlock \"${_VK}\"" > "/dev/null" 2>&1 || true; chown -R "${_o}" "${_d}" 2> "/dev/null" || true; else (cd "${_d}" && git-crypt unlock "${_kd}/vault.key") > "/dev/null" 2>&1 || true; fi; fi'
+		_hyp_ct_sh_exec "${_engine}" "${_target}" "${_kcmd}" "${_dst}" "${_owner}" "${_home}" < "${_vkey}"
 		_ui_ok "Vault clonado e destravado em '${_dst}'!"
 		return 0
 	fi

@@ -828,5 +828,103 @@ class TestCli(unittest.TestCase):
         self.assertEqual(proc.stderr, b"")
 
 
+class TestOnda2E(unittest.TestCase):
+    """Tests for container user defaults, state files, and entry user flags."""
+
+    def test_container_user_defaults_and_state(self) -> None:
+        """Verify container user resolution, env overrides, and `.env` CRUD."""
+        for distro in ("freebsd", "devuan", "alpine", "debian", "rocky", "omnios"):
+            self.assertEqual(defaults.default_container_user(distro, {}), distro)
+        self.assertEqual(
+            defaults.default_container_user("freebsd", {"FREEBSD_JAIL_USER": "bsddev"}),
+            "bsddev",
+        )
+        self.assertEqual(
+            defaults.default_container_user("devuan", {"LINUX_CONTAINER_USER": "lin"}),
+            "lin",
+        )
+        self.assertEqual(
+            defaults.default_container_user(
+                "alpine",
+                {"ALPINE_CONTAINER_USER": "alp", "LINUX_CONTAINER_USER": "lin"},
+            ),
+            "alp",
+        )
+        self.assertEqual(
+            defaults.default_container_user("omnios", {"OMNIOS_CONTAINER_USER": "zadm"}),
+            "zadm",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"XDG_STATE_HOME": tmp, "ALPINE_CONTAINER_NAME": "mini"}
+            self.assertEqual(defaults.resolve_container_distro("bastille", "j1", "", env), "freebsd")
+            self.assertEqual(defaults.resolve_container_distro("zone", "z1", "", env), "omnios")
+            self.assertEqual(defaults.resolve_container_distro("linuxulator", "mini", "", env), "alpine")
+            self.assertEqual(defaults.resolve_container_distro("lxzone", "box", "", env), "devuan")
+            self.assertEqual(defaults.resolve_container_distro("incus", "rocky-lab", "", env), "rocky")
+            self.assertEqual(defaults.resolve_container_user("incus", "rocky-lab", "", env), "rocky")
+
+            sf = defaults.container_state_save("incus", "web", "alice", "debian", "server", env)
+            self.assertEqual(stat.S_IMODE(sf.stat().st_mode), 0o644)
+            self.assertEqual(defaults.container_state_read("incus", "web", "CT_USER", env), "alice")
+            self.assertEqual(defaults.container_state_read("incus", "web", "CT_DISTRO", env), "debian")
+            self.assertEqual(defaults.container_state_read("incus", "web", "CT_SERVER", env), "1")
+            self.assertEqual(defaults.resolve_container_user("incus", "web", "rocky", env), "alice")
+
+            defaults.container_state_delete("incus", "web", env)
+            self.assertEqual(defaults.container_state_read("incus", "web", "CT_USER", env), "")
+
+            code, out, err = _run_cli(
+                ["defaults", "container-state-save", "--", "bastille", "j9", "bob", "freebsd", "0"],
+                env=env,
+            )
+            self.assertEqual((code, out, err), (0, "", ""))
+            code, out, _ = _run_cli(
+                ["defaults", "resolve-container-user", "--", "bastille", "j9", "freebsd"],
+                env=env,
+            )
+            self.assertEqual((code, out.strip()), (0, "bob"))
+            code, _, _ = _run_cli(
+                ["defaults", "container-state-delete", "--", "bastille", "j9"],
+                env=env,
+            )
+            self.assertEqual(code, 0)
+            self.assertFalse((Path(tmp) / "shell" / "containers" / "bastille-j9.env").exists())
+
+    def test_entry_flags_and_profile_user(self) -> None:
+        """Verify `--root`, `-u`, and `--user` across `profile` and CLI."""
+        self.assertEqual(
+            profile.extract_entry_flags(["-n", "c1", "--root", "shell"], allow_distro=False),
+            ("c1", "", "root", 3),
+        )
+        self.assertEqual(
+            profile.extract_entry_flags(["-u", "alice", "--distro", "alpine", "exec"], allow_distro=True),
+            ("", "alpine", "alice", 4),
+        )
+        self.assertEqual(
+            profile.extract_entry_flags(["--user=bob", "id"], allow_distro=False),
+            ("", "", "bob", 1),
+        )
+        for bad in (["-u"], ["--user"], ["--user="]):
+            with self.assertRaises(ValueError):
+                profile.extract_entry_flags(bad, allow_distro=False)
+            with self.assertRaises(ValueError):
+                profile.parse_args(bad, {"HOME": "/u/demo"})
+
+        prof, _ = profile.parse_args(["--root", "--virgin"], {"HOME": "/u/demo"})
+        self.assertEqual(prof.user, "root")
+        self.assertIn("_hyp_prov_user=root", profile.profile_assignments(prof, include_all=True))
+
+        prof_u, _ = profile.parse_args(["--user=dev"], {"HOME": "/u/demo"})
+        self.assertEqual(prof_u.user, "dev")
+
+        code, out, _ = _run_cli(["profile", "extract-name-flag", "--", "--root", "ssh"])
+        self.assertEqual(code, 0)
+        self.assertIn("_hyp_custom_user=root", out)
+        code, out, _ = _run_cli(["profile", "extract-leading-flags", "--", "-u", "ops", "--distro=alpine", "create"])
+        self.assertEqual(code, 0)
+        self.assertIn("_hyp_custom_user=ops", out)
+        self.assertIn("_hyp_custom_distro=alpine", out)
+
+
 if __name__ == "__main__":
     unittest.main()

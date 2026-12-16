@@ -64,21 +64,25 @@ _bhyve_py_raw() {
 		fi
 	fi
 	env PYTHONPATH="${_HYP_DIR}" PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 \
-		${ANDROID_VM_NAME+"ANDROID_VM_NAME=${ANDROID_VM_NAME}"} ${BHYVE_LINUX_WORKDIR+"BHYVE_LINUX_WORKDIR=${BHYVE_LINUX_WORKDIR}"} ${DEBIAN_CONTAINER_IMAGE+"DEBIAN_CONTAINER_IMAGE=${DEBIAN_CONTAINER_IMAGE}"} ${DEVUAN_SUITE+"DEVUAN_SUITE=${DEVUAN_SUITE}"} \
-		${FREEBSD_HOST_IP+"FREEBSD_HOST_IP=${FREEBSD_HOST_IP}"} ${FREEBSD_HOST_USER+"FREEBSD_HOST_USER=${FREEBSD_HOST_USER}"} ${FREEBSD_IP+"FREEBSD_IP=${FREEBSD_IP}"} ${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} \
-		${FREEBSD_USER+"FREEBSD_USER=${FREEBSD_USER}"} ${FREEBSD_VM_NAME+"FREEBSD_VM_NAME=${FREEBSD_VM_NAME}"} ${HOME+"HOME=${HOME}"} ${HYP_CPU_ARCH_OVERRIDE+"HYP_CPU_ARCH_OVERRIDE=${HYP_CPU_ARCH_OVERRIDE}"} \
-		${HYP_CPU_FLAGS_OVERRIDE+"HYP_CPU_FLAGS_OVERRIDE=${HYP_CPU_FLAGS_OVERRIDE}"} ${ILLUMOS_HOST_IP+"ILLUMOS_HOST_IP=${ILLUMOS_HOST_IP}"} ${ILLUMOS_HOST_USER+"ILLUMOS_HOST_USER=${ILLUMOS_HOST_USER}"} ${ILLUMOS_VM_NAME+"ILLUMOS_VM_NAME=${ILLUMOS_VM_NAME}"} \
-		${INSIDE_EMACS+"INSIDE_EMACS=${INSIDE_EMACS}"} ${LC_RAW_TTY+"LC_RAW_TTY=${LC_RAW_TTY}"} ${LINUX_HOST_IP+"LINUX_HOST_IP=${LINUX_HOST_IP}"} ${LINUX_HOST_USER+"LINUX_HOST_USER=${LINUX_HOST_USER}"} \
-		${LINUX_VM_NAME+"LINUX_VM_NAME=${LINUX_VM_NAME}"} ${LOCALAPPDATA+"LOCALAPPDATA=${LOCALAPPDATA}"} ${MACOS_HOST_IP+"MACOS_HOST_IP=${MACOS_HOST_IP}"} ${MACOS_HOST_USER+"MACOS_HOST_USER=${MACOS_HOST_USER}"} \
-		${MACOS_IP+"MACOS_IP=${MACOS_IP}"} ${MACOS_USER+"MACOS_USER=${MACOS_USER}"} ${MACOS_VM_NAME+"MACOS_VM_NAME=${MACOS_VM_NAME}"} ${NETBSD_HOST_IP+"NETBSD_HOST_IP=${NETBSD_HOST_IP}"} \
-		${NETBSD_HOST_USER+"NETBSD_HOST_USER=${NETBSD_HOST_USER}"} ${NETBSD_IP+"NETBSD_IP=${NETBSD_IP}"} ${NETBSD_USER+"NETBSD_USER=${NETBSD_USER}"} ${NETBSD_VM_NAME+"NETBSD_VM_NAME=${NETBSD_VM_NAME}"} \
-		${OMNIOS_IP+"OMNIOS_IP=${OMNIOS_IP}"} ${OMNIOS_USER+"OMNIOS_USER=${OMNIOS_USER}"} ${OPENBSD_HOST_IP+"OPENBSD_HOST_IP=${OPENBSD_HOST_IP}"} ${OPENBSD_HOST_USER+"OPENBSD_HOST_USER=${OPENBSD_HOST_USER}"} \
-		${OPENBSD_IP+"OPENBSD_IP=${OPENBSD_IP}"} ${OPENBSD_USER+"OPENBSD_USER=${OPENBSD_USER}"} ${OPENBSD_VM_NAME+"OPENBSD_VM_NAME=${OPENBSD_VM_NAME}"} ${PATH+"PATH=${PATH}"} \
-		${RAW_TTY+"RAW_TTY=${RAW_TTY}"} ${ROCKY_CONTAINER_IMAGE+"ROCKY_CONTAINER_IMAGE=${ROCKY_CONTAINER_IMAGE}"} ${ROCKY_HOST_USER+"ROCKY_HOST_USER=${ROCKY_HOST_USER}"} ${ROCKY_VM_NAME+"ROCKY_VM_NAME=${ROCKY_VM_NAME}"} \
-		${SETUP_DIR+"SETUP_DIR=${SETUP_DIR}"} ${TERM+"TERM=${TERM}"} ${UNIVERSAL_RAW_TTY+"UNIVERSAL_RAW_TTY=${UNIVERSAL_RAW_TTY}"} ${USER+"USER=${USER}"} \
-		${USERPROFILE+"USERPROFILE=${USERPROFILE}"} ${VAULT_DIR+"VAULT_DIR=${VAULT_DIR}"} ${VAULT_KEY_PATH+"VAULT_KEY_PATH=${VAULT_KEY_PATH}"} ${VM_ROOT+"VM_ROOT=${VM_ROOT}"} \
-		${WINDOWS_HOST_IP+"WINDOWS_HOST_IP=${WINDOWS_HOST_IP}"} ${WINDOWS_HOST_USER+"WINDOWS_HOST_USER=${WINDOWS_HOST_USER}"} ${WINDOWS_IP+"WINDOWS_IP=${WINDOWS_IP}"} ${WINDOWS_USER+"WINDOWS_USER=${WINDOWS_USER}"} \
-		${WINDOWS_VM_NAME+"WINDOWS_VM_NAME=${WINDOWS_VM_NAME}"} ${WORKSPACE_DIR+"WORKSPACE_DIR=${WORKSPACE_DIR}"} ${XDG_CACHE_HOME+"XDG_CACHE_HOME=${XDG_CACHE_HOME}"} ${XDG_STATE_HOME+"XDG_STATE_HOME=${XDG_STATE_HOME}"} \
+		${ALPINE_CONTAINER_NAME+"ALPINE_CONTAINER_NAME=${ALPINE_CONTAINER_NAME}"} ${ALPINE_CONTAINER_USER+"ALPINE_CONTAINER_USER=${ALPINE_CONTAINER_USER}"} ${ANDROID_VM_NAME+"ANDROID_VM_NAME=${ANDROID_VM_NAME}"} ${BHYVE_LINUX_WORKDIR+"BHYVE_LINUX_WORKDIR=${BHYVE_LINUX_WORKDIR}"} \
+		${DEBIAN_CONTAINER_IMAGE+"DEBIAN_CONTAINER_IMAGE=${DEBIAN_CONTAINER_IMAGE}"} ${DEBIAN_CONTAINER_USER+"DEBIAN_CONTAINER_USER=${DEBIAN_CONTAINER_USER}"} ${DEVUAN_CONTAINER_USER+"DEVUAN_CONTAINER_USER=${DEVUAN_CONTAINER_USER}"} ${DEVUAN_SUITE+"DEVUAN_SUITE=${DEVUAN_SUITE}"} \
+		${FREEBSD_CONTAINER_USER+"FREEBSD_CONTAINER_USER=${FREEBSD_CONTAINER_USER}"} ${FREEBSD_HOST_IP+"FREEBSD_HOST_IP=${FREEBSD_HOST_IP}"} ${FREEBSD_HOST_USER+"FREEBSD_HOST_USER=${FREEBSD_HOST_USER}"} ${FREEBSD_IP+"FREEBSD_IP=${FREEBSD_IP}"} \
+		${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} ${FREEBSD_JAIL_USER+"FREEBSD_JAIL_USER=${FREEBSD_JAIL_USER}"} ${FREEBSD_USER+"FREEBSD_USER=${FREEBSD_USER}"} ${FREEBSD_VM_NAME+"FREEBSD_VM_NAME=${FREEBSD_VM_NAME}"} \
+		${HOME+"HOME=${HOME}"} ${HYP_CPU_ARCH_OVERRIDE+"HYP_CPU_ARCH_OVERRIDE=${HYP_CPU_ARCH_OVERRIDE}"} ${HYP_CPU_FLAGS_OVERRIDE+"HYP_CPU_FLAGS_OVERRIDE=${HYP_CPU_FLAGS_OVERRIDE}"} ${ILLUMOS_CONTAINER_USER+"ILLUMOS_CONTAINER_USER=${ILLUMOS_CONTAINER_USER}"} \
+		${ILLUMOS_HOST_IP+"ILLUMOS_HOST_IP=${ILLUMOS_HOST_IP}"} ${ILLUMOS_HOST_USER+"ILLUMOS_HOST_USER=${ILLUMOS_HOST_USER}"} ${ILLUMOS_VM_NAME+"ILLUMOS_VM_NAME=${ILLUMOS_VM_NAME}"} ${ILLUMOS_ZONE_USER+"ILLUMOS_ZONE_USER=${ILLUMOS_ZONE_USER}"} \
+		${INSIDE_EMACS+"INSIDE_EMACS=${INSIDE_EMACS}"} ${LC_RAW_TTY+"LC_RAW_TTY=${LC_RAW_TTY}"} ${LINUX_CONTAINER_NAME+"LINUX_CONTAINER_NAME=${LINUX_CONTAINER_NAME}"} ${LINUX_CONTAINER_USER+"LINUX_CONTAINER_USER=${LINUX_CONTAINER_USER}"} \
+		${LINUX_HOST_IP+"LINUX_HOST_IP=${LINUX_HOST_IP}"} ${LINUX_HOST_USER+"LINUX_HOST_USER=${LINUX_HOST_USER}"} ${LINUX_VM_NAME+"LINUX_VM_NAME=${LINUX_VM_NAME}"} ${LOCALAPPDATA+"LOCALAPPDATA=${LOCALAPPDATA}"} \
+		${MACOS_HOST_IP+"MACOS_HOST_IP=${MACOS_HOST_IP}"} ${MACOS_HOST_USER+"MACOS_HOST_USER=${MACOS_HOST_USER}"} ${MACOS_IP+"MACOS_IP=${MACOS_IP}"} ${MACOS_USER+"MACOS_USER=${MACOS_USER}"} \
+		${MACOS_VM_NAME+"MACOS_VM_NAME=${MACOS_VM_NAME}"} ${NETBSD_HOST_IP+"NETBSD_HOST_IP=${NETBSD_HOST_IP}"} ${NETBSD_HOST_USER+"NETBSD_HOST_USER=${NETBSD_HOST_USER}"} ${NETBSD_IP+"NETBSD_IP=${NETBSD_IP}"} \
+		${NETBSD_USER+"NETBSD_USER=${NETBSD_USER}"} ${NETBSD_VM_NAME+"NETBSD_VM_NAME=${NETBSD_VM_NAME}"} ${OMNIOS_CONTAINER_USER+"OMNIOS_CONTAINER_USER=${OMNIOS_CONTAINER_USER}"} ${OMNIOS_IP+"OMNIOS_IP=${OMNIOS_IP}"} \
+		${OMNIOS_USER+"OMNIOS_USER=${OMNIOS_USER}"} ${OPENBSD_HOST_IP+"OPENBSD_HOST_IP=${OPENBSD_HOST_IP}"} ${OPENBSD_HOST_USER+"OPENBSD_HOST_USER=${OPENBSD_HOST_USER}"} ${OPENBSD_IP+"OPENBSD_IP=${OPENBSD_IP}"} \
+		${OPENBSD_USER+"OPENBSD_USER=${OPENBSD_USER}"} ${OPENBSD_VM_NAME+"OPENBSD_VM_NAME=${OPENBSD_VM_NAME}"} ${PATH+"PATH=${PATH}"} ${RAW_TTY+"RAW_TTY=${RAW_TTY}"} \
+		${ROCKY_CONTAINER_IMAGE+"ROCKY_CONTAINER_IMAGE=${ROCKY_CONTAINER_IMAGE}"} ${ROCKY_CONTAINER_NAME+"ROCKY_CONTAINER_NAME=${ROCKY_CONTAINER_NAME}"} ${ROCKY_CONTAINER_USER+"ROCKY_CONTAINER_USER=${ROCKY_CONTAINER_USER}"} ${ROCKY_HOST_USER+"ROCKY_HOST_USER=${ROCKY_HOST_USER}"} \
+		${ROCKY_VM_NAME+"ROCKY_VM_NAME=${ROCKY_VM_NAME}"} ${SETUP_DIR+"SETUP_DIR=${SETUP_DIR}"} ${TERM+"TERM=${TERM}"} ${UNIVERSAL_RAW_TTY+"UNIVERSAL_RAW_TTY=${UNIVERSAL_RAW_TTY}"} \
+		${USER+"USER=${USER}"} ${USERPROFILE+"USERPROFILE=${USERPROFILE}"} ${VAULT_DIR+"VAULT_DIR=${VAULT_DIR}"} ${VAULT_KEY_PATH+"VAULT_KEY_PATH=${VAULT_KEY_PATH}"} \
+		${VM_ROOT+"VM_ROOT=${VM_ROOT}"} ${WINDOWS_HOST_IP+"WINDOWS_HOST_IP=${WINDOWS_HOST_IP}"} ${WINDOWS_HOST_USER+"WINDOWS_HOST_USER=${WINDOWS_HOST_USER}"} ${WINDOWS_IP+"WINDOWS_IP=${WINDOWS_IP}"} \
+		${WINDOWS_USER+"WINDOWS_USER=${WINDOWS_USER}"} ${WINDOWS_VM_NAME+"WINDOWS_VM_NAME=${WINDOWS_VM_NAME}"} ${WORKSPACE_DIR+"WORKSPACE_DIR=${WORKSPACE_DIR}"} ${XDG_CACHE_HOME+"XDG_CACHE_HOME=${XDG_CACHE_HOME}"} \
+		${XDG_STATE_HOME+"XDG_STATE_HOME=${XDG_STATE_HOME}"} \
 		python3 -B -m _hyp.cli "$@"
 }
 
@@ -124,12 +128,16 @@ _bhyve_resolve_target() {
 		_hyp_vm_pick_target "freebsd" "lx" "${_bhyve_vm}" "Qual VM Linux usar?" || return 1
 		_bhyve_vm="${_hyp_picked_vm}"
 	fi
-	_bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
-	if [ -z "${_bhyve_user}" ]; then
-		if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
-			_bhyve_user="$(_hyp_resolve_vm_user lx "${_bhyve_vm}")"
-		else
-			_bhyve_user="debian"
+	if [ -n "${_bhyve_user_override:-}" ]; then
+		_bhyve_user="${_bhyve_user_override}"
+	else
+		_bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-}}"
+		if [ -z "${_bhyve_user}" ]; then
+			if command -v _hyp_resolve_vm_user > "/dev/null" 2>&1; then
+				_bhyve_user="$(_hyp_resolve_vm_user lx "${_bhyve_vm}")"
+			else
+				_bhyve_user="debian"
+			fi
 		fi
 	fi
 	_bhyve_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-}}"
@@ -214,7 +222,11 @@ _bhyve_ssh_prepare() {
 	_bhyve_ensure_linux "${_bhyve_vm}" "${_bhyve_ip}" "${_bhyve_user}" || return 1
 	if [ -n "${_bhyve_resolved_vm}" ] && [ "${_bhyve_resolved_vm}" != "${_bhyve_vm}" ]; then
 		_bhyve_vm="${_bhyve_resolved_vm}"
-		command -v _hyp_resolve_vm_user > "/dev/null" 2>&1 && _bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-$(_hyp_resolve_vm_user lx "${_bhyve_vm}")}}"
+		if [ -n "${_bhyve_user_override:-}" ]; then
+			_bhyve_user="${_bhyve_user_override}"
+		else
+			command -v _hyp_resolve_vm_user > "/dev/null" 2>&1 && _bhyve_user="${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-$(_hyp_resolve_vm_user lx "${_bhyve_vm}")}}"
+		fi
 	fi
 	if command -v _hyp_resolve_vm_ip > "/dev/null" 2>&1; then
 		_bhyve_ip="${BHYVE_LINUX_IP:-${LINUX_HOST_IP:-$(_hyp_resolve_vm_ip lx "${_bhyve_vm}")}}"
@@ -227,7 +239,7 @@ _bhyve_ssh_prepare() {
 }
 
 _bhyve_cleanup_vars() {
-	unset -v _bhyve_ip _bhyve_user _bhyve_vm _bhyve_target_dir _bhyve_tty \
+	unset -v _bhyve_ip _bhyve_user _bhyve_user_override _bhyve_vm _bhyve_target_dir _bhyve_tty \
 		_bhyve_tty_env _bhyve_ssh_opts _bhyve_tty_term _bhyve_path_prefix \
 		_bhyve_cd_cmd _bhyve_quoted_args _bhyve_skip_pwd
 }
@@ -239,33 +251,62 @@ linux-host() {
 		return 1
 	fi
 	_bhyve_skip_pwd=0
-	local _bhyve_vm_pre=""
-	if [ "$#" -gt 0 ]; then
+	_bhyve_user_override=""
+	local _bhyve_vm_pre="" _bhyve_do_start=0
+	while [ "$#" -gt 0 ]; do
 		case "$1" in
 			--start|-s|start|up)
-				[ "$#" -ge 1 ] && shift 1
-				_bhyve_resolve_target "" || { _bhyve_cleanup_vars; return 1; }
-				local _start_vm="${_bhyve_vm}" _bhyve_resolved_vm=""
-				_bhyve_ensure_linux "${_bhyve_vm}" "${_bhyve_ip}" "${_bhyve_user}" || { _bhyve_cleanup_vars; return 1; }
-				[ -n "${_bhyve_resolved_vm}" ] && _start_vm="${_bhyve_resolved_vm}"
-				_bhyve_vm_pre="${_start_vm}"
-				if [ "$#" -eq 0 ]; then
-					if command -v _ui_ok > "/dev/null" 2>&1; then
-						_ui_ok "VM ${_start_vm} iniciada e pronta para conexões!"
-					fi
-					_bhyve_cleanup_vars
-					return 0
-				fi
+				_bhyve_do_start=1
+				shift 1
 				;;
-		esac
-	fi
-	if [ "$#" -gt 0 ]; then
-		case "$1" in
 			-|--login)
 				_bhyve_skip_pwd=1
-				[ "$#" -ge 1 ] && shift 1
+				shift 1
+				;;
+			--root)
+				_bhyve_user_override="root"
+				shift 1
+				;;
+			-u|--user)
+				if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+					_bhyve_err "Flag '$1' exige o nome do usuário."
+					_bhyve_cleanup_vars
+					return 1
+				fi
+				_bhyve_user_override="$2"
+				shift 2
+				;;
+			--user=*)
+				_bhyve_user_override="${1#--user=}"
+				if [ -z "${_bhyve_user_override}" ]; then
+					_bhyve_err "Flag '--user=' exige o nome do usuário."
+					_bhyve_cleanup_vars
+					return 1
+				fi
+				shift 1
+				;;
+			--)
+				shift 1
+				break
+				;;
+			*)
+				break
 				;;
 		esac
+	done
+	if [ "${_bhyve_do_start}" -eq 1 ]; then
+		_bhyve_resolve_target "" || { _bhyve_cleanup_vars; return 1; }
+		local _start_vm="${_bhyve_vm}" _bhyve_resolved_vm=""
+		_bhyve_ensure_linux "${_bhyve_vm}" "${_bhyve_ip}" "${_bhyve_user}" || { _bhyve_cleanup_vars; return 1; }
+		[ -n "${_bhyve_resolved_vm}" ] && _start_vm="${_bhyve_resolved_vm}"
+		_bhyve_vm_pre="${_start_vm}"
+		if [ "$#" -eq 0 ]; then
+			if command -v _ui_ok > "/dev/null" 2>&1; then
+				_ui_ok "VM ${_start_vm} iniciada e pronta para conexões!"
+			fi
+			_bhyve_cleanup_vars
+			return 0
+		fi
 	fi
 
 	if ! _bhyve_ssh_prepare; then

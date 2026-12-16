@@ -3135,7 +3135,7 @@ def --wrapped cntr [...args: string] { _unix_vm_dispatch "cntr" ...$args }
 def --wrapped vms [...args: string] { _unix_vm_dispatch "vms" ...$args }
 
 
-def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "ssh", "snapshot", "--pwd", "-C", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--distro", "--setup", "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--version", "--fs", "--name", "-n", "--force", "--help"] }
+def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "shell", "exec", "ssh", "snapshot", "--pwd", "-C", "--root", "-u", "--user", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--distro", "--setup", "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--version", "--fs", "--name", "-n", "--force", "--help"] }
 def ushell-complete-rp [] { ["manual", "system", "agent", "save", "status", "list", "restore", "clean", "backend", "--all", "--help"] }
 def _rp_win_is_admin [] {
 	let ov = ($env.RESTORE_WIN_ADMIN_OVERRIDE? | default "")

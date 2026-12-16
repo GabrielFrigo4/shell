@@ -94,6 +94,38 @@ def _handle_defaults(cmd: str, args: list[str]) -> int:
         )
     if cmd == "resolve-vm-user":
         return _emit_line(defaults.resolve_vm_user(_arg(args, 0), _arg(args, 1)))
+    if cmd == "container-user":
+        return _emit_line(defaults.default_container_user(_arg(args, 0)))
+    if cmd == "container-state-read":
+        return _emit_line(
+            defaults.container_state_read(
+                _arg(args, 0), _arg(args, 1), _arg(args, 2)
+            )
+        )
+    if cmd == "container-state-save":
+        defaults.container_state_save(
+            _arg(args, 0),
+            _arg(args, 1),
+            _arg(args, 2),
+            _arg(args, 3),
+            _arg(args, 4, "0"),
+        )
+        return 0
+    if cmd == "container-state-delete":
+        defaults.container_state_delete(_arg(args, 0), _arg(args, 1))
+        return 0
+    if cmd == "resolve-container-distro":
+        return _emit_line(
+            defaults.resolve_container_distro(
+                _arg(args, 0), _arg(args, 1), _arg(args, 2)
+            )
+        )
+    if cmd == "resolve-container-user":
+        return _emit_line(
+            defaults.resolve_container_user(
+                _arg(args, 0), _arg(args, 1), _arg(args, 2)
+            )
+        )
     if cmd == "resolve-lx-target":
         vm_name, vm_user, vm_ip = defaults.resolve_lx_target(
             _arg(args, 0), _arg(args, 1), _arg(args, 2)
@@ -219,19 +251,28 @@ def _handle_profile(cmd: str, args: list[str]) -> int:
             )
         )
     if cmd == "extract-name-flag":
-        name, shift_n = profile.extract_name_flag(args)
+        name, _, user, shift_n = profile.extract_entry_flags(
+            args, allow_distro=False
+        )
         return _emit_line(
             profile.to_shell_assignments(
-                {"_hyp_custom_name": name, "_hyp_name_shift": shift_n}
+                {
+                    "_hyp_custom_name": name,
+                    "_hyp_custom_user": user,
+                    "_hyp_name_shift": shift_n,
+                }
             )
         )
     if cmd == "extract-leading-flags":
-        name, distro, shift_n = profile.extract_leading_flags(args)
+        name, distro, user, shift_n = profile.extract_entry_flags(
+            args, allow_distro=True
+        )
         return _emit_line(
             profile.to_shell_assignments(
                 {
                     "_hyp_custom_name": name,
                     "_hyp_custom_distro": distro,
+                    "_hyp_custom_user": user,
                     "_hyp_lead_shift": shift_n,
                 }
             )

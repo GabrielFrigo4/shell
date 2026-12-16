@@ -94,6 +94,8 @@
 				["--ram", "Define memória RAM (ex.: 4G)"],
 				["--cpus", "Define número de vCPUs"],
 				["--disk", "Define tamanho do disco (ex.: 40G)"],
+				["--root", "Conecta como usuário root"],
+				["-u", "Atalho para --user"],
 				["--user", "Define usuário da VM"],
 				["--ip", "Define IP estático"],
 				[
@@ -189,6 +191,8 @@
 				["ps", "Lista containers em tabela padronizada"],
 				["list", "Lista containers em tabela padronizada"],
 				["console", "Abre console interativo do container"],
+				["shell", "Abre shell interativo do container"],
+				["exec", "Executa comando dentro do container"],
 				["ip", "Exibe o IP resolvido do container"],
 				["ssh", "Conecta via SSH no container"]
 			],
@@ -197,6 +201,9 @@
 				["--name", "Seleciona instância específica por nome"],
 				["--pwd", "Sincroniza $PWD do host ao entrar (opt-in)"],
 				["-C", "Atalho para --pwd"],
+				["--root", "Entra como usuário root"],
+				["-u", "Define usuário do container"],
+				["--user", "Define usuário do container"],
 				["--start", "Inicia o container"],
 				["--stop", "Para o container"],
 				["--restart", "Reinicia o container"],
@@ -226,13 +233,15 @@
 				["--force", "Força remoção sem confirmação (com destroy)"],
 				["--help", "Exibe ajuda"],
 				["-h", "Exibe ajuda"],
-				["--distro", "Distro Linux do container (devuan|alpine)"],
+				["--distro", "Distro Linux do container (debian|rocky|devuan|alpine)"],
 				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
 				["-i", "Atalho para --info"]
 			],
 			"flag_values": {
 				"--distro": [
-					["devuan", "Devuan + OpenRC (padrão)"],
+					["debian", "Debian (Incus padrão)"],
+					["rocky", "Rocky Linux (Incus)"],
+					["devuan", "Devuan + OpenRC (FreeBSD/OmniOS padrão)"],
 					["alpine", "Alpine Linux + OpenRC"]
 				],
 				"--setup": [

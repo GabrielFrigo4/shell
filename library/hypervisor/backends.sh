@@ -21,15 +21,10 @@ _hyp_vm_run_create_resolved() {
 	local _guest_id="$1"
 	local _vm_name="$2"
 	shift 2
-	if [ -n "${_hyp_custom_name:-}" ] && [ -n "${_hyp_custom_distro:-}" ]; then
-		_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" --distro "${_hyp_custom_distro}" "$@"
-	elif [ -n "${_hyp_custom_name:-}" ]; then
-		_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" "$@"
-	elif [ -n "${_hyp_custom_distro:-}" ]; then
-		_hyp_vm_run_create "${_guest_id}" --distro "${_hyp_custom_distro}" "$@"
-	else
-		_hyp_vm_run_create "${_guest_id}" "$@"
-	fi
+	[ -n "${_hyp_custom_user:-}" ] && set -- --user "${_hyp_custom_user}" "$@"
+	[ -n "${_hyp_custom_distro:-}" ] && set -- --distro "${_hyp_custom_distro}" "$@"
+	[ -n "${_hyp_custom_name:-}" ] && set -- --name "${_vm_name}" "$@"
+	_hyp_vm_run_create "${_guest_id}" "$@"
 }
 
 _hyp_vm_run_bootstrap() {
@@ -53,6 +48,9 @@ _hyp_vm_ensure_exists() {
 	if [ -n "${_hyp_resolved_vm}" ] && [ "${_hyp_resolved_vm}" != "${_vm_name}" ]; then
 		_vm_name="${_hyp_resolved_vm}"
 		_vm_user="$(_hyp_resolve_vm_user "${_gid}" "${_vm_name}")"
+		if [ -n "${_hyp_custom_user:-}" ] && [ "${_action:-}" != "bootstrap" ]; then
+			_vm_user="${_hyp_custom_user}"
+		fi
 		_vm_ip="$(_hyp_resolve_vm_ip "${_gid}" "${_vm_name}")"
 	fi
 }
@@ -722,6 +720,9 @@ _hyp_vm_dispatch() {
 			_vm_user="${ROCKY_HOST_USER:-rocky}"
 		fi
 		_vm_ip="$(_hyp_resolve_vm_ip "${_guest_id}" "${_vm_name}")"
+	fi
+	if [ -n "${_hyp_custom_user:-}" ] && [ "${1:-}" != "bootstrap" ]; then
+		_vm_user="${_hyp_custom_user}"
 	fi
 	if [ -n "${_hyp_custom_name:-}" ] || [ "${_hyp_vm_was_picked}" -eq 1 ]; then
 		_hyp_target_scoped=1

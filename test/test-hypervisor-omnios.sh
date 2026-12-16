@@ -36,6 +36,14 @@ assert_eq "$(_hyp_default_vm_user ob)" "openbsd" "ob default user"
 assert_eq "$(_hyp_default_vm_user nb)" "netbsd"  "nb default user"
 assert_eq "$(_hyp_default_vm_user ix)" "omnios"  "ix default user"
 
+unset FREEBSD_JAIL_USER FREEBSD_CONTAINER_USER DEVUAN_CONTAINER_USER ALPINE_CONTAINER_USER DEBIAN_CONTAINER_USER ROCKY_CONTAINER_USER LINUX_CONTAINER_USER ILLUMOS_ZONE_USER ILLUMOS_CONTAINER_USER OMNIOS_CONTAINER_USER
+assert_eq "$(_hyp_default_container_user freebsd)" "freebsd" "freebsd ct user"
+assert_eq "$(_hyp_default_container_user devuan)"  "devuan"  "devuan ct user"
+assert_eq "$(_hyp_default_container_user alpine)"  "alpine"  "alpine ct user"
+assert_eq "$(_hyp_default_container_user debian)"  "debian"  "debian ct user"
+assert_eq "$(_hyp_default_container_user rocky)"   "rocky"   "rocky ct user"
+assert_eq "$(_hyp_default_container_user omnios)"  "omnios"  "omnios ct user"
+
 assert_eq "$(_hyp_default_vm_name ix)" "omnios"  "ix default vm name"
 assert_eq "$(_hyp_guess_vm_type omnios)" "ix"    "guess omnios type"
 assert_eq "$(_hyp_guess_vm_type OmniOS)" "ix"    "guess legacy OmniOS type"
@@ -74,5 +82,9 @@ ixc --help | grep -q "illumos UNIX Zones"
 lxc --help | grep -qi "devuan.*OpenRC"
 lxc --help | grep -q "Linuxulator"
 lxc --help | grep -q "LX-branded Zone"
+ixc --help | grep -q "shell"
+ixc --help | grep -q "exec"
+ixc --help | grep -q -- "--root"
+lxc --help | grep -q -- "--user"
 
 printf 'OK: test-hypervisor-omnios.sh\n'

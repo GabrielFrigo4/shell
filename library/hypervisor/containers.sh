@@ -45,6 +45,292 @@ _hyp_container_pwd_cd() {
 	_hyp_py defaults container-pwd-cd -- "$1" "$2" "${PWD}"
 }
 
+_hyp_container_clear_meta() {
+	local _engine="$1" _target="$2"
+	rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/${_engine}-${_target}.share" 2> "/dev/null" || true
+	_hyp_container_state_delete "${_engine}" "${_target}"
+}
+
+_hyp_container_is_server() {
+	if [ "${_hyp_prov_preset:-}" = "server" ] || [ "${_hyp_prov_setup_run:-}" = "server" ]; then
+		printf '1\n'
+	else
+		printf '0\n'
+	fi
+}
+
+_hyp_container_passwd_entry() {
+	local _engine="$1" _target="$2" _user="$3"
+	local _probe='while IFS=: read -r _u _ _uid _gid _ _home _sh; do if [ "${_u}" = "$1" ]; then printf "%s|%s|%s|%s" "${_uid}" "${_gid}" "${_home}" "${_sh}"; exit 0; fi; done < /etc/passwd'
+	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_probe}" "${_user}" 2> "/dev/null" || true
+}
+
+_hyp_container_setup_user() {
+	local _engine="$1" _target="$2" _distro="$3" _user="$4" _is_server="${5:-0}"
+	case "${_user}" in
+		""|*[[:space:]:/]*)
+			_ui_err "Usuário inválido para container: '${_user}'."
+			return 1
+			;;
+	esac
+	_hyp_container_state_save "${_engine}" "${_target}" "${_user}" "${_distro}" "${_is_server}" || return 1
+	if [ "${_user}" = "root" ]; then
+		return 0
+	fi
+	local _mode_label="nopass"
+	[ "${_is_server}" = "1" ] && _mode_label="persist"
+	_ui_sub "Configurando usuário '${_user}' em '${_target}' (${_engine}, elevação=${_mode_label})..."
+	local _script='
+		set -eu
+		_eng="$1"; _dist="$2"; _u="$3"; _srv="$4"
+		_mw="nopass"
+		[ "${_srv}" = "1" ] && _mw="persist"
+		case "${_eng}" in
+			bastille)
+				if ! pw usershow "${_u}" > "/dev/null" 2>&1; then
+					pw useradd -n "${_u}" -m -G wheel -s /bin/sh
+				else
+					pw groupmod wheel -m "${_u}" > "/dev/null" 2>&1 || true
+				fi
+				if ! command -v doas > "/dev/null" 2>&1; then
+					env ASSUME_ALWAYS_YES=yes pkg bootstrap -f > "/dev/null" 2>&1 || true
+					env ASSUME_ALWAYS_YES=yes pkg install -y security/doas || true
+				fi
+				if command -v doas > "/dev/null" 2>&1; then
+					mkdir -p /usr/local/etc
+					_df="/usr/local/etc/doas.conf"
+					if [ -f "${_df}" ]; then
+						_tmp="${_df}.tmp.$$"
+						grep -v -E "^permit[[:space:]]+(nopass|persist)[[:space:]]+${_u}[[:space:]]+as[[:space:]]+root$" "${_df}" > "${_tmp}" || true
+						printf "permit %s %s as root\n" "${_mw}" "${_u}" >> "${_tmp}"
+						mv "${_tmp}" "${_df}"
+					else
+						printf "permit %s %s as root\n" "${_mw}" "${_u}" > "${_df}"
+					fi
+					chmod 0400 "${_df}"
+				fi
+				;;
+			zone)
+				mkdir -p /export/home
+				if ! id "${_u}" > "/dev/null" 2>&1; then
+					useradd -m -d "/export/home/${_u}" -s /bin/sh "${_u}"
+				fi
+				if [ "${_srv}" = "1" ]; then
+					usermod -P "" "${_u}" > "/dev/null" 2>&1 || true
+				else
+					usermod -P "Primary Administrator" "${_u}"
+				fi
+				;;
+			*)
+				if [ "${_dist}" = "alpine" ] || { [ ! -f /etc/debian_version ] && [ ! -f /etc/redhat-release ] && command -v apk > "/dev/null" 2>&1; }; then
+					if ! id "${_u}" > "/dev/null" 2>&1; then
+						adduser -D -s /bin/sh "${_u}"
+					fi
+					addgroup "${_u}" wheel > "/dev/null" 2>&1 || true
+					if ! command -v doas > "/dev/null" 2>&1; then
+						apk add --no-cache doas || true
+					fi
+					if command -v doas > "/dev/null" 2>&1; then
+						_df="/etc/doas.conf"
+						[ -d /etc/doas.d ] && _df="/etc/doas.d/90-container.conf"
+						printf "permit %s %s as root\n" "${_mw}" "${_u}" > "${_df}"
+						chmod 0440 "${_df}"
+					fi
+				else
+					if ! command -v sudo > "/dev/null" 2>&1; then
+						if command -v apt > "/dev/null" 2>&1; then
+							apt update > "/dev/null" 2>&1 || true
+							DEBIAN_FRONTEND=noninteractive apt install -y sudo || true
+						elif command -v dnf > "/dev/null" 2>&1; then
+							dnf install -y sudo || true
+						elif command -v pacman > "/dev/null" 2>&1; then
+							pacman -Sy --noconfirm sudo || true
+						fi
+					fi
+					_sh_bin="/bin/sh"
+					[ -x /bin/bash ] && _sh_bin="/bin/bash"
+					if ! id "${_u}" > "/dev/null" 2>&1; then
+						useradd -m -s "${_sh_bin}" "${_u}"
+					fi
+					_grp="wheel"
+					grep -q "^sudo:" /etc/group 2> "/dev/null" && _grp="sudo"
+					usermod -aG "${_grp}" "${_u}" > "/dev/null" 2>&1 || true
+					mkdir -p /etc/sudoers.d
+					_sf="/etc/sudoers.d/90-container-${_u}"
+					if [ "${_srv}" = "1" ]; then
+						printf "%s ALL=(ALL:ALL) ALL\n" "${_u}" > "${_sf}"
+					else
+						printf "%s ALL=(ALL:ALL) NOPASSWD: ALL\n" "${_u}" > "${_sf}"
+					fi
+					chmod 0440 "${_sf}"
+				fi
+				;;
+		esac
+	'
+	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_script}" "${_engine}" "${_distro}" "${_user}" "${_is_server}"
+}
+
+_hyp_container_consume_entry_flags() {
+	_hyp_entry_user="${_hyp_custom_user:-}"
+	_hyp_entry_pwd=0
+	_hyp_entry_shift=0
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			--root)
+				_hyp_entry_user="root"
+				_hyp_entry_shift=$(( _hyp_entry_shift + 1 ))
+				shift 1
+				;;
+			-u|--user)
+				if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+					_ui_err "Flag '$1' exige o nome do usuário."
+					return 1
+				fi
+				_hyp_entry_user="$2"
+				_hyp_entry_shift=$(( _hyp_entry_shift + 2 ))
+				shift 2
+				;;
+			--user=*)
+				_hyp_entry_user="${1#--user=}"
+				if [ -z "${_hyp_entry_user}" ]; then
+					_ui_err "Flag '--user=' exige o nome do usuário."
+					return 1
+				fi
+				_hyp_entry_shift=$(( _hyp_entry_shift + 1 ))
+				shift 1
+				;;
+			--pwd|-C)
+				_hyp_entry_pwd=1
+				_hyp_entry_shift=$(( _hyp_entry_shift + 1 ))
+				shift 1
+				;;
+			--)
+				_hyp_entry_shift=$(( _hyp_entry_shift + 1 ))
+				break
+				;;
+			*)
+				break
+				;;
+		esac
+	done
+}
+
+_hyp_container_exec_as() {
+	local _engine="$1" _cmd_name="$2" _target="$3" _user="$4" _cd_prefix="$5"
+	shift 5
+	[ -n "${_user}" ] || _user="$(_hyp_resolve_container_user "${_engine}" "${_target}" "${_hyp_custom_distro:-}")"
+	local _uid="" _gid="" _home="" _shell=""
+	if [ "${_user}" != "root" ]; then
+		local _pw=""
+		_pw="$(_hyp_container_passwd_entry "${_engine}" "${_target}" "${_user}")"
+		if [ -z "${_pw}" ]; then
+			_ui_warn "Usuário '${_user}' ausente em '${_target}' (container legado); entrando como root. Execute '${_cmd_name} -n ${_target} bootstrap' para provisionar."
+			_user="root"
+		else
+			_uid="${_pw%%|*}"; _pw="${_pw#*|}"
+			_gid="${_pw%%|*}"; _pw="${_pw#*|}"
+			_home="${_pw%%|*}"
+			_shell="${_pw#*|}"
+			if [ -z "${_home}" ]; then
+				if [ "${_engine}" = "zone" ]; then _home="/export/home/${_user}"; else _home="/home/${_user}"; fi
+			fi
+			[ -n "${_shell}" ] || _shell="/bin/sh"
+		fi
+	fi
+	local _login_cmd='s="$(command -v zsh 2> "/dev/null" || command -v bash 2> "/dev/null" || echo /bin/sh)"; exec "${s}" -l'
+	if [ "${_user}" = "root" ]; then
+		case "${_engine}" in
+			bastille)
+				if [ "$#" -gt 0 ]; then
+					if [ -n "${_cd_prefix}" ]; then
+						_as_root jexec "${_target}" /bin/sh -c "${_cd_prefix}$*"
+					else
+						_as_root bastille cmd "${_target}" "$@"
+					fi
+				elif [ -n "${_cd_prefix}" ]; then
+					_as_root jexec "${_target}" /bin/sh -c "${_cd_prefix}exec \${SHELL:-/bin/sh} -l"
+				else
+					_as_root bastille console "${_target}"
+				fi
+				;;
+			linuxulator)
+				if [ "$#" -gt 0 ]; then
+					_as_root jexec "${_target}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; ${_cd_prefix}$*"
+				else
+					_as_root jexec "${_target}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; cd /root 2> '/dev/null' || true; ${_cd_prefix}${_login_cmd}"
+				fi
+				;;
+			incus)
+				if [ "$#" -gt 0 ]; then
+					if [ -n "${_cd_prefix}" ]; then
+						incus exec "${_target}" -- /usr/bin/env sh -c "${_cd_prefix}$*"
+					else
+						incus exec "${_target}" -- "$@"
+					fi
+				elif [ -n "${_cd_prefix}" ]; then
+					incus exec "${_target}" -- /usr/bin/env sh -c "${_cd_prefix}${_login_cmd}"
+				else
+					_hyp_incus_login_shell "${_target}"
+				fi
+				;;
+			zone|lxzone)
+				if [ "$#" -gt 0 ]; then
+					_as_root zlogin "${_target}" /bin/sh -c "${_cd_prefix}$*"
+				elif [ -n "${_cd_prefix}" ] || [ "${_engine}" = "lxzone" ]; then
+					_as_root zlogin "${_target}" /bin/sh -c "${_cd_prefix}${_login_cmd}"
+				else
+					_as_root zlogin "${_target}"
+				fi
+				;;
+		esac
+		return $?
+	fi
+	case "${_engine}" in
+		bastille)
+			if [ "$#" -gt 0 ]; then
+				if [ -n "${_cd_prefix}" ]; then
+					_as_root jexec -l -u "${_user}" "${_target}" /bin/sh -c "${_cd_prefix}$*"
+				else
+					_as_root jexec -l -u "${_user}" "${_target}" "$@"
+				fi
+			elif [ -n "${_cd_prefix}" ]; then
+				_as_root jexec -l -u "${_user}" "${_target}" /bin/sh -c "${_cd_prefix}${_login_cmd}"
+			else
+				_as_root jexec -l -u "${_user}" "${_target}"
+			fi
+			;;
+		linuxulator)
+			if [ "$#" -gt 0 ]; then
+				local _qcmd=""
+				_qcmd="$(_hyp_py defaults shell-quote -- "$@")"
+				_as_root jexec "${_target}" /bin/sh -c 'export LANG=C.UTF-8 LC_ALL=C.UTF-8; exec su - "$1" -c "$2"' _ "${_user}" "${_cd_prefix}${_qcmd}"
+			else
+				_as_root jexec "${_target}" /bin/sh -c 'export LANG=C.UTF-8 LC_ALL=C.UTF-8; exec su - "$1" -c "$2"' _ "${_user}" "${_cd_prefix}${_login_cmd}"
+			fi
+			;;
+		incus)
+			if [ "$#" -gt 0 ]; then
+				if [ -n "${_cd_prefix}" ]; then
+					incus exec --user "${_uid}" --group "${_gid}" --cwd "${_home}" --env "HOME=${_home}" --env "USER=${_user}" --env "LOGNAME=${_user}" "${_target}" -- /usr/bin/env sh -c "${_cd_prefix}$*"
+				else
+					incus exec --user "${_uid}" --group "${_gid}" --cwd "${_home}" --env "HOME=${_home}" --env "USER=${_user}" --env "LOGNAME=${_user}" "${_target}" -- "$@"
+				fi
+			else
+				incus exec --user "${_uid}" --group "${_gid}" --cwd "${_home}" --env "HOME=${_home}" --env "USER=${_user}" --env "LOGNAME=${_user}" "${_target}" -- /usr/bin/env sh -c "${_cd_prefix}${_login_cmd}"
+			fi
+			;;
+		zone|lxzone)
+			if [ "$#" -gt 0 ]; then
+				_as_root zlogin -l "${_user}" "${_target}" /bin/sh -c "${_cd_prefix}$*"
+			elif [ -n "${_cd_prefix}" ] || [ "${_engine}" = "lxzone" ]; then
+				_as_root zlogin -l "${_user}" "${_target}" /bin/sh -c "${_cd_prefix}${_login_cmd}"
+			else
+				_as_root zlogin -l "${_user}" "${_target}"
+			fi
+			;;
+	esac
+}
+
 _hyp_container_exists() {
 	local _engine="$1" _target="$2"
 	case "${_engine}" in
@@ -263,14 +549,23 @@ _hyp_lxc_openrc_stop() {
 _hyp_container_apply() {
 	local _engine="$1" _target="$2" _preset="$3"
 	local _p_sh="$4" _p_pr="$5" _p_sc="$6" _p_sr="$7" _p_va="$8"
+	local _ct_user="${9:-root}"
 	if [ "${_p_sh}" -eq 0 ] && [ "${_p_pr}" -eq 0 ] && [ "${_p_sc}" -eq 0 ] && [ "${_p_va}" -eq 0 ]; then
 		_ui_info "Modo virgin: nenhuma camada selecionada para '${_target}'."
 		return 0
 	fi
-	_ui_step "Aplicando perfil '${_preset}' em '${_target}' (${_engine})..."
+	_ui_step "Aplicando perfil '${_preset}' em '${_target}' (${_engine}, usuário=${_ct_user})..."
 	local _payload='
 		set -eu
-		_eng="$1"; _sh="$2"; _pr="$3"; _sc="$4"; _sr="$5"; _va="$6"
+		_eng="$1"; _sh="$2"; _pr="$3"; _sc="$4"; _sr="$5"; _va="$6"; _cu="${7:-root}"
+		_ct_home="/root"
+		if [ "${_cu}" != "root" ]; then
+			_ct_home="$(while IFS=: read -r _u _ _ _ _ _hd _; do [ "${_u}" = "${_cu}" ] && { printf "%s" "${_hd}"; break; }; done < /etc/passwd 2> "/dev/null" || true)"
+			if [ -z "${_ct_home}" ]; then
+				if [ "${_eng}" = "zone" ]; then _ct_home="/export/home/${_cu}"; else _ct_home="/home/${_cu}"; fi
+			fi
+			mkdir -p "${_ct_home}"
+		fi
 		_pkgs=""
 		if [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ] || [ "${_va}" -eq 1 ]; then _pkgs="git"; fi
 		if { [ "${_sh}" -eq 1 ] || [ "${_pr}" -eq 1 ] || [ "${_sc}" -eq 1 ]; } && ! command -v curl > "/dev/null" 2>&1; then _pkgs="${_pkgs:+${_pkgs} }curl"; fi
@@ -299,8 +594,8 @@ _hyp_container_apply() {
 				apk add --no-cache ${_pkgs}
 			fi
 		fi
-		_sh_dir="${HOME}/.local/share/shell"
-		[ "${_eng}" = "bastille" ] && _sh_dir="/usr/local/share/shell"
+		_sh_dir="${_ct_home}/.local/share/shell"
+		[ "${_eng}" = "bastille" ] && [ "${_cu}" = "root" ] && _sh_dir="/usr/local/share/shell"
 		if [ "${_sh}" -eq 1 ]; then
 			mkdir -p "${_sh_dir%/*}"
 			if [ -d "${_sh_dir}/.git" ]; then git -C "${_sh_dir}" pull --ff-only; else git clone https://github.com/GabrielFrigo4/shell.git "${_sh_dir}"; fi
@@ -309,33 +604,73 @@ _hyp_container_apply() {
 		[ "${_sc}" -eq 1 ] && _repos="setup"
 		[ "${_pr}" -eq 1 ] && _repos="${_repos:+${_repos} }profile"
 		if [ -n "${_repos}" ]; then
-			mkdir -p "${HOME}/.local/share"
+			mkdir -p "${_ct_home}/.local/share"
 			for _r in ${_repos}; do
-				_d="${HOME}/.local/share/${_r}"
+				_d="${_ct_home}/.local/share/${_r}"
 				if [ -d "${_d}/.git" ]; then git -C "${_d}" pull --ff-only; else git clone "https://github.com/GabrielFrigo4/${_r}.git" "${_d}"; fi
 			done
 		fi
+		if [ "${_cu}" != "root" ]; then
+			mkdir -p "${_ct_home}/.local/share"
+			chown -R "${_cu}" "${_ct_home}/.local" 2> "/dev/null" || true
+		fi
 		if [ "${_sh}" -eq 1 ]; then
-			if [ -f "${HOME}/.local/share/setup/setup.sh" ]; then
-				SHELL_CONTEXT=container sh "${HOME}/.local/share/setup/setup.sh" shells || true
+			if [ -f "${_ct_home}/.local/share/setup/setup.sh" ]; then
+				if [ "${_cu}" != "root" ]; then
+					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" shells || true
+				else
+					HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" shells || true
+				fi
 			else
 				_tmp_setup="$(mktemp -d)"
 				if git clone --depth 1 "https://github.com/GabrielFrigo4/setup.git" "${_tmp_setup}"; then
-					SHELL_CONTEXT=container sh "${_tmp_setup}/setup.sh" shells || true
+					if [ "${_cu}" != "root" ]; then
+						HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_tmp_setup}/setup.sh" shells || true
+					else
+						HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_tmp_setup}/setup.sh" shells || true
+					fi
 				fi
 				rm -rf "${_tmp_setup}"
 			fi
-			SHELL_CONTEXT=container sh "${_sh_dir}/install.sh"
-		fi
-		if [ "${_pr}" -eq 1 ] && [ -f "${HOME}/.local/share/profile/profile.sh" ]; then
-			sh "${HOME}/.local/share/profile/profile.sh" sync
-		fi
-		if [ -n "${_sr}" ] && [ "${_sr}" != "none" ] && [ -f "${HOME}/.local/share/setup/setup.sh" ]; then
-			if [ "${_sr}" = "dev" ]; then
-				SHELL_CONTEXT=container sh "${HOME}/.local/share/setup/setup.sh" base
-				SHELL_CONTEXT=container sh "${HOME}/.local/share/setup/setup.sh" dev-host
+			if [ "${_cu}" != "root" ]; then
+				HOME="${_ct_home}" USER="${_cu}" LOGNAME="${_cu}" su "${_cu}" -c "export HOME=\"${_ct_home}\" USER=\"${_cu}\" LOGNAME=\"${_cu}\" SHELL_CONTEXT=container; sh \"${_sh_dir}/install.sh\""
 			else
-				SHELL_CONTEXT=container sh "${HOME}/.local/share/setup/setup.sh" "${_sr}"
+				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_sh_dir}/install.sh"
+			fi
+		fi
+		if [ "${_pr}" -eq 1 ] && [ -f "${_ct_home}/.local/share/profile/profile.sh" ]; then
+			if [ "${_cu}" != "root" ]; then
+				HOME="${_ct_home}" USER="${_cu}" LOGNAME="${_cu}" su "${_cu}" -c "export HOME=\"${_ct_home}\" USER=\"${_cu}\" LOGNAME=\"${_cu}\"; sh \"${_ct_home}/.local/share/profile/profile.sh\" sync"
+			else
+				HOME="${_ct_home}" sh "${_ct_home}/.local/share/profile/profile.sh" sync
+			fi
+		fi
+		if [ -n "${_sr}" ] && [ "${_sr}" != "none" ] && [ -f "${_ct_home}/.local/share/setup/setup.sh" ]; then
+			if [ "${_cu}" != "root" ]; then
+				if [ "${_sr}" = "dev" ]; then
+					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" base
+					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" dev-host
+				else
+					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" "${_sr}"
+				fi
+			elif [ "${_sr}" = "dev" ]; then
+				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" base
+				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" dev-host
+			else
+				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" "${_sr}"
+			fi
+		fi
+		if [ "${_cu}" != "root" ]; then
+			chown -R "${_cu}" "${_ct_home}/.local" "${_ct_home}/.config" "${_ct_home}/.cache" 2> "/dev/null" || true
+			if [ "${_sh}" -eq 1 ]; then
+				_zsh_bin="$(command -v zsh 2> "/dev/null" || true)"
+				if [ -n "${_zsh_bin}" ]; then
+					if command -v pw > "/dev/null" 2>&1; then
+						pw usermod "${_cu}" -s "${_zsh_bin}" > "/dev/null" 2>&1 || true
+					elif command -v usermod > "/dev/null" 2>&1; then
+						usermod -s "${_zsh_bin}" "${_cu}" > "/dev/null" 2>&1 || true
+					fi
+				fi
 			fi
 		fi
 		if [ -n "${_pkgs}" ]; then
@@ -353,19 +688,36 @@ _hyp_container_apply() {
 			fi
 		fi
 	'
-	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_payload}" "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" || return 1
+	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_payload}" "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" "${_ct_user}" || return 1
 	if [ "${_p_va}" -eq 1 ]; then
-		_hyp_prov_container_vault_push "${_engine}" "${_target}" "/root/.local/share/vault" || return 1
+		local _vhome="/root"
+		if [ "${_ct_user}" != "root" ]; then
+			local _pw=""
+			_pw="$(_hyp_container_passwd_entry "${_engine}" "${_target}" "${_ct_user}")"
+			if [ -n "${_pw}" ]; then
+				_pw="${_pw#*|*|}"
+				_vhome="${_pw%%|*}"
+			elif [ "${_engine}" = "zone" ]; then
+				_vhome="/export/home/${_ct_user}"
+			else
+				_vhome="/home/${_ct_user}"
+			fi
+		fi
+		_hyp_prov_container_vault_push "${_engine}" "${_target}" "${_vhome}/.local/share/vault" "${_ct_user}" "${_vhome}" || return 1
 	fi
 	return 0
 }
 
 _hyp_container_finish_create() {
 	local _engine="$1" _target="$2" _virgin_msg="$3" _ok_msg="$4"
+	local _distro="${5:-$(_hyp_resolve_container_distro "${_engine}" "${_target}" "${_hyp_custom_distro:-}")}"
+	local _ct_user="${6:-${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_distro}")}}}"
+	local _is_server="$(_hyp_container_is_server)"
+	_hyp_container_setup_user "${_engine}" "${_target}" "${_distro}" "${_ct_user}" "${_is_server}" || return 1
 	if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
 		_ui_info "${_virgin_msg}"
 	else
-		_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" || return 1
+		_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" "${_ct_user}" || return 1
 	fi
 	_ui_ok "${_ok_msg}"
 }
@@ -374,7 +726,7 @@ _hyp_container_run_bootstrap() {
 	local _engine="$1" _cmd="$2" _label="$3" _default_target="$4" _ensure_fn="$5"
 	shift 5
 	local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-	local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+	local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 	_hyp_prov_parse_args "$@" || return 1
 	local _target="${_hyp_pos_1:-${_default_target}}"
 	if [ -z "${_hyp_pos_1}" ] && [ -z "${_hyp_custom_name:-}" ]; then
@@ -385,7 +737,11 @@ _hyp_container_run_bootstrap() {
 	_target="${_hyp_container_target}"
 	[ -n "${_ensure_fn}" ] && "${_ensure_fn}" "${_target}"
 	_hyp_container_maybe_share "${_engine}" "${_target}" || return 1
-	_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}"
+	local _distro="$(_hyp_resolve_container_distro "${_engine}" "${_target}" "${_hyp_prov_distro:-${_hyp_custom_distro:-}}")"
+	local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_resolve_container_user "${_engine}" "${_target}" "${_distro}")}}"
+	local _is_server="$(_hyp_container_is_server)"
+	_hyp_container_setup_user "${_engine}" "${_target}" "${_distro}" "${_ct_user}" "${_is_server}" || return 1
+	_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" "${_ct_user}"
 }
 
 ### ================================
@@ -414,7 +770,7 @@ freebsd-container() {
 		}
 	fi
 
-	local _hyp_custom_name="" _hyp_name_shift=0
+	local _hyp_custom_name="" _hyp_custom_user="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
 	local _jail_name="${_hyp_custom_name:-${FREEBSD_JAIL_NAME:-freebsd}}"
@@ -433,7 +789,7 @@ freebsd-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
 			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || uname -r 2> "/dev/null" | cut -d- -f1,2 || true)}"
@@ -453,9 +809,10 @@ freebsd-container() {
 			_as_root bastille create "${_target_jail}" "${_rel}" "${_jip}" || return 1
 			_as_root bastille start "${_target_jail}" || return 1
 			_hyp_container_maybe_share "bastille" "${_target_jail}" || return 1
+			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "freebsd")}}"
 			_hyp_container_finish_create "bastille" "${_target_jail}" \
 				"Modo virgin: Jail '${_target_jail}' criada sem alterações adicionais." \
-				"Jail '${_target_jail}' pronta!"
+				"Jail '${_target_jail}' pronta!" "freebsd" "${_ct_user}"
 			;;
 		bootstrap)
 			_hyp_container_run_bootstrap "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" "_hyp_bastille_ensure_up" "$@"
@@ -467,7 +824,7 @@ freebsd-container() {
 			_ui_step "Removendo container FreeBSD Jail '${_target_jail}'..."
 			_as_root bastille stop "${_target_jail}" > "/dev/null" 2>&1 || true
 			_as_root bastille destroy -ayf "${_target_jail}" 2> "/dev/null" || _as_root bastille destroy -y "${_target_jail}"
-			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/bastille-${_target_jail}.share" 2> "/dev/null" || true
+			_hyp_container_clear_meta "bastille" "${_target_jail}"
 			if [ -n "${FREEBSD_JAIL_IP:-}" ] && [ -f "${HOME}/.ssh/known_hosts" ] && command -v ssh-keygen > "/dev/null" 2>&1; then
 				ssh-keygen -R "${FREEBSD_JAIL_IP}" > "/dev/null" 2>&1 || true
 			fi
@@ -509,37 +866,55 @@ freebsd-container() {
 			[ -n "${_fb_ip}" ] || { _ui_err "IP da Jail '${_jail_name}' não resolvido."; return 1; }
 			printf '%s\n' "${_fb_ip}"
 			;;
-		--console|console|"")
+		--console|console|shell|"")
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			_jail_name="${_hyp_container_target}"
 			_hyp_bastille_ensure_up "${_jail_name}"
-			_as_root bastille console "${_jail_name}"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "bastille" "${_jail_name}")"
+			_hyp_container_exec_as "bastille" "fbc" "${_jail_name}" "${_hyp_entry_user}" "${_cd}" "$@"
+			;;
+		exec)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			if [ "$#" -eq 0 ]; then
+				_ui_err "Subcomando 'exec' exige um comando."
+				return 1
+			fi
+			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
+			_jail_name="${_hyp_container_target}"
+			_hyp_bastille_ensure_up "${_jail_name}"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "bastille" "${_jail_name}")"
+			_hyp_container_exec_as "bastille" "fbc" "${_jail_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		--pwd|-C)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			_jail_name="${_hyp_container_target}"
 			_hyp_bastille_ensure_up "${_jail_name}"
 			local _cd="$(_hyp_container_pwd_cd "bastille" "${_jail_name}")"
-			if [ "$#" -gt 0 ]; then
-				_as_root jexec "${_jail_name}" /bin/sh -c "${_cd}$*"
-			else
-				_as_root jexec "${_jail_name}" /bin/sh -c "${_cd}exec \${SHELL:-/bin/sh} -l"
-			fi
+			_hyp_container_exec_as "bastille" "fbc" "${_jail_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		ssh)
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			_jail_name="${_hyp_container_target}"
-			local _fb_ip=""
+			local _fb_ip="" _entry_user=""
 			_fb_ip="$(_hyp_py defaults read-jail-ip -- "${_jail_name}" || true)"
 			[ -n "${_fb_ip}" ] || _fb_ip="${FREEBSD_JAIL_IP:-${FREEBSD_HOST_IP:-}}"
 			[ -n "${_fb_ip}" ] || { _ui_err "IP da Jail '${_jail_name}' não resolvido."; return 1; }
-			_hyp_ssh_connect "${FREEBSD_HOST_USER:-freebsd}" "${_fb_ip}" "$@"
+			_entry_user="${_hyp_custom_user:-$(_hyp_resolve_container_user "bastille" "${_jail_name}" "freebsd")}"
+			_hyp_ssh_connect "${_entry_user}" "${_fb_ip}" "$@"
 			;;
 		*)
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			_jail_name="${_hyp_container_target}"
 			_hyp_bastille_ensure_up "${_jail_name}"
-			_as_root bastille cmd "${_jail_name}" "${_action}" "$@"
+			_hyp_container_exec_as "bastille" "fbc" "${_jail_name}" "${_hyp_custom_user}" "" "${_action}" "$@"
 			;;
 	esac
 }
@@ -564,7 +939,7 @@ _hyp_lxc_jail_start() {
 }
 
 _hyp_lxc_freebsd_linuxulator() {
-	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_lead_shift=0
+	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_custom_user="" _hyp_lead_shift=0
 	_hyp_extract_leading_flags "$@" || return 1
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	if [ -n "${_hyp_custom_distro}" ]; then
@@ -597,9 +972,14 @@ _hyp_lxc_freebsd_linuxulator() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _lxc_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
+			case "${_lxc_distro}" in
+				devuan|alpine) ;;
+				*) _ui_err "Distro inválida: '${_lxc_distro}' (use devuan ou alpine)."; return 1 ;;
+			esac
+			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_lxc_distro}")}}"
 			if [ "${_lxc_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
 				_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
 			fi
@@ -642,7 +1022,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				_hyp_container_maybe_share "linuxulator" "${_target}" || return 1
 				_hyp_container_finish_create "linuxulator" "${_target}" \
 					"Modo virgin: Linux Jail '${_target}' (Alpine + OpenRC) criada sem alterações adicionais." \
-					"Linux Jail '${_target}' (Alpine + OpenRC) pronta!"
+					"Linux Jail '${_target}' (Alpine + OpenRC) pronta!" "alpine" "${_ct_user}"
 				return $?
 			fi
 			local _suite="${_hyp_pos_2:-}"
@@ -691,7 +1071,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_hyp_container_maybe_share "linuxulator" "${_target}" || return 1
 			_hyp_container_finish_create "linuxulator" "${_target}" \
 				"Modo virgin: Linux Jail '${_target}' (Devuan + OpenRC) criada sem alterações adicionais." \
-				"Linux Jail '${_target}' (Devuan ${_suite} + OpenRC) pronta!"
+				"Linux Jail '${_target}' (Devuan ${_suite} + OpenRC) pronta!" "devuan" "${_ct_user}"
 			;;
 		bootstrap)
 			_hyp_container_run_bootstrap "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" "" "$@"
@@ -710,7 +1090,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				return 1
 			fi
 			_as_root rm -rf "${_jroot}"
-			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/linuxulator-${_target}.share" 2> "/dev/null" || true
+			_hyp_container_clear_meta "linuxulator" "${_target}"
 			_ui_ok "Container Linux Jail '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
@@ -763,26 +1143,45 @@ _hyp_lxc_freebsd_linuxulator() {
 			[ -n "${_lxc_ip}" ] || _lxc_ip="127.0.0.1"
 			printf '%s\n' "${_lxc_ip}"
 			;;
-		--console|console|"")
+		--console|console|shell|"")
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
-			_as_root jexec "${_ct_name}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; cd /root 2> '/dev/null' || true; s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "linuxulator" "${_ct_name}")"
+			_hyp_container_exec_as "linuxulator" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
+			;;
+		exec)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			if [ "$#" -eq 0 ]; then
+				_ui_err "Subcomando 'exec' exige um comando."
+				return 1
+			fi
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_ct_name="${_hyp_container_target}"
+			if ! _hyp_jail_running "${_ct_name}"; then
+				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
+			fi
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "linuxulator" "${_ct_name}")"
+			_hyp_container_exec_as "linuxulator" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		--pwd|-C)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
 			local _cd="$(_hyp_container_pwd_cd "linuxulator" "${_ct_name}")"
-			if [ "$#" -gt 0 ]; then
-				_as_root jexec "${_ct_name}" /bin/sh -c "${_cd}$*"
-			else
-				_as_root jexec "${_ct_name}" /bin/sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
-			fi
+			_hyp_container_exec_as "linuxulator" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		*)
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
@@ -790,16 +1189,29 @@ _hyp_lxc_freebsd_linuxulator() {
 			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
 			fi
-			_as_root jexec "${_ct_name}" /bin/sh -c "${_action} $*"
+			_hyp_container_exec_as "linuxulator" "lxc" "${_ct_name}" "${_hyp_custom_user}" "" "${_action}" "$@"
 			;;
 	esac
 }
 
 _hyp_lxc_illumos_lxzone() {
-	local _hyp_custom_name="" _hyp_name_shift=0
-	_hyp_extract_name_flag "$@" || return 1
-	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
-	local _ct_name="${_hyp_custom_name:-${LINUX_CONTAINER_NAME:-devuan}}"
+	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_custom_user="" _hyp_lead_shift=0
+	_hyp_extract_leading_flags "$@" || return 1
+	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
+	if [ -n "${_hyp_custom_distro}" ]; then
+		case "${_hyp_custom_distro}" in
+			devuan|alpine) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan ou alpine)."; return 1 ;;
+		esac
+	fi
+	local _ct_name="${_hyp_custom_name:-}"
+	if [ -z "${_ct_name}" ]; then
+		if [ "${_hyp_custom_distro}" = "alpine" ]; then
+			_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
+		else
+			_ct_name="${LINUX_CONTAINER_NAME:-devuan}"
+		fi
+	fi
 	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
@@ -815,12 +1227,21 @@ _hyp_lxc_illumos_lxzone() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
+			local _lx_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
+			case "${_lx_distro}" in
+				devuan|alpine) ;;
+				*) _ui_err "Distro inválida: '${_lx_distro}' (use devuan ou alpine)."; return 1 ;;
+			esac
+			if [ "${_lx_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
+				_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
+			fi
 			local _target="${_hyp_pos_1:-${_ct_name}}"
-			local _img="${_hyp_pos_2:-devuan}"
-			_hyp_prov_prompt "${_target} (lxc/devuan-openrc)"
-			_ui_step "Provisionando LX-branded Zone '${_target}' (Devuan + OpenRC out-of-the-box) no OmniOS..."
+			local _img="${_hyp_pos_2:-${_lx_distro}}"
+			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_lx_distro}")}}"
+			_hyp_prov_prompt "${_target} (lxc/${_lx_distro}-openrc)"
+			_ui_step "Provisionando LX-branded Zone '${_target}' (${_lx_distro} + OpenRC out-of-the-box) no OmniOS..."
 			if ! command -v zadm > "/dev/null" 2>&1; then
 				_ui_sub "zadm ausente: instalando automaticamente via pkg..."
 				_as_root pkg install zadm || { _ui_err "Falha ao instalar zadm no OmniOS."; return 1; }
@@ -828,11 +1249,11 @@ _hyp_lxc_illumos_lxzone() {
 			_as_root zadm create -b lx -i "${_img}" "${_target}" || return 1
 			_hyp_container_maybe_share "lxzone" "${_target}" || return 1
 			_as_root zadm start "${_target}" || return 1
-			_as_root zlogin "${_target}" /bin/sh -c 'mkdir -p /etc/apt/preferences.d; printf "Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n" > /etc/apt/preferences.d/no-systemd; grep -q "rc_sys=" /etc/rc.conf 2> "/dev/null" || printf "rc_sys=\"lxc\"\nrc_provide=\"loopback net\"\n" >> /etc/rc.conf; if ! command -v rc-service > "/dev/null" 2>&1 && command -v apt > "/dev/null" 2>&1; then apt update && apt install -y openrc; fi' > "/dev/null" 2>&1 || true
+			_as_root zlogin "${_target}" /bin/sh -c 'if command -v apt > "/dev/null" 2>&1; then mkdir -p /etc/apt/preferences.d; printf "Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n" > /etc/apt/preferences.d/no-systemd; fi; grep -q "rc_sys=" /etc/rc.conf 2> "/dev/null" || printf "rc_sys=\"lxc\"\nrc_provide=\"loopback net\"\n" >> /etc/rc.conf; if ! command -v rc-service > "/dev/null" 2>&1; then if command -v apk > "/dev/null" 2>&1; then apk add --no-cache openrc ca-certificates; elif command -v apt > "/dev/null" 2>&1; then apt update && apt install -y openrc; fi; fi' > "/dev/null" 2>&1 || true
 			_hyp_lxc_openrc_boot "lxzone" "${_target}"
 			_hyp_container_finish_create "lxzone" "${_target}" \
 				"Modo virgin: LX Zone '${_target}' criada sem alterações adicionais." \
-				"LX-branded Zone '${_target}' pronta!"
+				"LX-branded Zone '${_target}' pronta!" "${_lx_distro}" "${_ct_user}"
 			;;
 		bootstrap)
 			_hyp_container_run_bootstrap "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" "" "$@"
@@ -843,7 +1264,7 @@ _hyp_lxc_illumos_lxzone() {
 			local _target="${_hyp_destroy_target}"
 			_ui_step "Removendo container LX Zone '${_target}'..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
-			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/lxzone-${_target}.share" 2> "/dev/null" || true
+			_hyp_container_clear_meta "lxzone" "${_target}"
 			_ui_ok "Container LX Zone '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
@@ -871,17 +1292,41 @@ _hyp_lxc_illumos_lxzone() {
 			_ct_name="${_hyp_container_target}"
 			_hyp_ct_copy_op "lxzone" "${_ct_name}" "${_action}" "$@"
 			;;
-		--console|console|"")
+		--console|console|shell|"")
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_ct_name="${_hyp_container_target}"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
+			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
+			;;
+		exec)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			if [ "$#" -eq 0 ]; then
+				_ui_err "Subcomando 'exec' exige um comando."
+				return 1
+			fi
+			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_ct_name="${_hyp_container_target}"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
+			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
+			;;
+		--pwd|-C)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			local _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
-			_as_root zlogin "${_ct_name}" /bin/sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo /bin/sh)\"; exec \"\${s}\" -l"
+			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		*)
 			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
-			local _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
-			_as_root zlogin "${_ct_name}" /bin/sh -c "${_cd}${_action} $*"
+			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_custom_user}" "" "${_action}" "$@"
 			;;
 	esac
 }
@@ -922,7 +1367,7 @@ linux-container() {
 		fi
 	fi
 
-	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_lead_shift=0
+	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_custom_user="" _hyp_lead_shift=0
 	_hyp_extract_leading_flags "$@" || return 1
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	if [ -n "${_hyp_custom_distro}" ]; then
@@ -954,7 +1399,7 @@ linux-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _incus_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-debian}}"
 			case "${_incus_distro}" in
@@ -985,9 +1430,10 @@ linux-container() {
 			_hyp_incus_net_compat
 			incus launch "${_image}" "${_target_ct}" || return 1
 			_hyp_container_maybe_share "incus" "${_target_ct}" || return 1
+			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_incus_distro}")}}"
 			_hyp_container_finish_create "incus" "${_target_ct}" \
 				"Modo virgin: container '${_target_ct}' criado sem alterações adicionais." \
-				"Container '${_target_ct}' pronto!"
+				"Container '${_target_ct}' pronto!" "${_incus_distro}" "${_ct_user}"
 			;;
 		bootstrap)
 			_hyp_container_run_bootstrap "incus" "lxc" "Linux Incus" "${_container_name}" "_hyp_incus_ensure_up" "$@"
@@ -999,7 +1445,7 @@ linux-container() {
 			local _ct_ip="$(_hyp_incus_get_ip "${_target_ct}")"
 			_ui_step "Removendo container Linux Incus '${_target_ct}'..."
 			incus delete --force "${_target_ct}"
-			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/incus-${_target_ct}.share" 2> "/dev/null" || true
+			_hyp_container_clear_meta "incus" "${_target_ct}"
 			if [ -n "${_ct_ip}" ] && [ -f "${HOME}/.ssh/known_hosts" ] && command -v ssh-keygen > "/dev/null" 2>&1; then
 				ssh-keygen -R "${_ct_ip}" > "/dev/null" 2>&1 || true
 			fi
@@ -1040,49 +1486,55 @@ linux-container() {
 			[ -n "${_ct_ip}" ] || { _ui_err "IP do container '${_container_name}' não resolvido."; return 1; }
 			printf '%s\n' "${_ct_ip}"
 			;;
-		--console|console)
+		--console|console|shell|"")
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "${_container_name}" || return 1
+			_container_name="${_hyp_container_target}"
+			_hyp_incus_ensure_up "${_container_name}"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
+			_hyp_container_exec_as "incus" "lxc" "${_container_name}" "${_hyp_entry_user}" "${_cd}" "$@"
+			;;
+		exec)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			if [ "$#" -eq 0 ]; then
+				_ui_err "Subcomando 'exec' exige um comando."
+				return 1
+			fi
+			_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "${_container_name}" || return 1
+			_container_name="${_hyp_container_target}"
+			_hyp_incus_ensure_up "${_container_name}"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
+			_hyp_container_exec_as "incus" "lxc" "${_container_name}" "${_hyp_entry_user}" "${_cd}" "$@"
+			;;
+		--pwd|-C)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "${_container_name}" || return 1
 			_container_name="${_hyp_container_target}"
 			_hyp_incus_ensure_up "${_container_name}"
 			local _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
-			if [ "$#" -gt 0 ]; then
-				incus exec "${_container_name}" -- /usr/bin/env sh -c "${_cd}$*"
-			elif [ -n "${_cd}" ]; then
-				incus exec "${_container_name}" -- /usr/bin/env sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo sh)\"; exec \"\${s}\" -l"
-			else
-				_hyp_incus_login_shell "${_container_name}"
-			fi
+			_hyp_container_exec_as "incus" "lxc" "${_container_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		ssh)
 			_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "${_container_name}" || return 1
 			_container_name="${_hyp_container_target}"
 			_hyp_incus_ensure_up "${_container_name}"
-			local _ct_ip="${LINUX_CONTAINER_IP:-${LINUX_HOST_IP:-}}"
+			local _ct_ip="${LINUX_CONTAINER_IP:-${LINUX_HOST_IP:-}}" _entry_user=""
 			[ -n "${_ct_ip}" ] || _ct_ip="$(_hyp_incus_get_ip "${_container_name}")"
 			[ -n "${_ct_ip}" ] || { _ui_err "IP do container '${_container_name}' não resolvido."; return 1; }
-			_hyp_ssh_connect "${LINUX_HOST_USER:-debian}" "${_ct_ip}" "$@"
-			;;
-		"")
-			_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "${_container_name}" || return 1
-			_container_name="${_hyp_container_target}"
-			_hyp_incus_ensure_up "${_container_name}"
-			local _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
-			if [ -n "${_cd}" ]; then
-				incus exec "${_container_name}" -- /usr/bin/env sh -c "${_cd}s=\"\$(command -v zsh 2> '/dev/null' || command -v bash 2> '/dev/null' || echo sh)\"; exec \"\${s}\" -l"
-			else
-				_hyp_incus_login_shell "${_container_name}"
-			fi
+			_entry_user="${_hyp_custom_user:-$(_hyp_resolve_container_user "incus" "${_container_name}" "${_hyp_custom_distro:-}")}"
+			_hyp_ssh_connect "${_entry_user}" "${_ct_ip}" "$@"
 			;;
 		*)
 			_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "${_container_name}" || return 1
 			_container_name="${_hyp_container_target}"
 			_hyp_incus_ensure_up "${_container_name}"
-			local _cd="$(_hyp_container_pwd_cd "incus" "${_container_name}")"
-			if [ -n "${_cd}" ]; then
-				incus exec "${_container_name}" -- /usr/bin/env sh -c "${_cd}${_action} $*"
-			else
-				incus exec "${_container_name}" -- "${_action}" "$@"
-			fi
+			_hyp_container_exec_as "incus" "lxc" "${_container_name}" "${_hyp_custom_user}" "" "${_action}" "$@"
 			;;
 	esac
 }
@@ -1107,7 +1559,7 @@ illumos-container() {
 	fi
 	_hyp_require_not_container "ixc" || return 1
 
-	local _hyp_custom_name="" _hyp_name_shift=0
+	local _hyp_custom_name="" _hyp_custom_user="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
 	local _zone_name="${_hyp_custom_name:-${ILLUMOS_ZONE_NAME:-omnios}}"
@@ -1126,7 +1578,7 @@ illumos-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir=""
+			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target="${_hyp_pos_1:-${_zone_name}}"
 			local _brand="${_hyp_pos_2:-sparse}"
@@ -1149,9 +1601,10 @@ illumos-container() {
 				_ui_err "Nem zadm nem zoneadm encontrados neste host illumos."
 				return 1
 			fi
+			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "omnios")}}"
 			_hyp_container_finish_create "zone" "${_target}" \
 				"Modo virgin: Zone '${_target}' criada sem alterações adicionais." \
-				"Zone '${_target}' pronta!"
+				"Zone '${_target}' pronta!" "omnios" "${_ct_user}"
 			;;
 		bootstrap)
 			_hyp_container_run_bootstrap "zone" "ixc" "illumos Zone" "${_zone_name}" "" "$@"
@@ -1162,7 +1615,7 @@ illumos-container() {
 			local _target="${_hyp_destroy_target}"
 			_ui_step "Removendo container illumos Zone '${_target}'..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
-			rm -f "${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/zone-${_target}.share" 2> "/dev/null" || true
+			_hyp_container_clear_meta "zone" "${_target}"
 			_ui_ok "Container illumos Zone '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
@@ -1192,21 +1645,41 @@ illumos-container() {
 			_zone_name="${_hyp_container_target}"
 			_hyp_ct_copy_op "zone" "${_zone_name}" "${_action}" "$@"
 			;;
-		--console|console|"")
+		--console|console|shell|"")
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_zone_name="${_hyp_container_target}"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
+			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
+			;;
+		exec)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			if [ "$#" -eq 0 ]; then
+				_ui_err "Subcomando 'exec' exige um comando."
+				return 1
+			fi
+			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_zone_name="${_hyp_container_target}"
+			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
+			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
+			;;
+		--pwd|-C)
+			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			_hyp_container_consume_entry_flags "$@" || return 1
+			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			local _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
-			if [ -n "${_cd}" ]; then
-				_as_root zlogin "${_zone_name}" /bin/sh -c "${_cd}exec \${SHELL:-/bin/sh} -l"
-			else
-				_as_root zlogin "${_zone_name}"
-			fi
+			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		*)
 			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
-			local _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
-			_as_root zlogin "${_zone_name}" /bin/sh -c "${_cd}${_action} $*"
+			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_custom_user}" "" "${_action}" "$@"
 			;;
 	esac
 }

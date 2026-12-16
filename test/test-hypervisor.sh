@@ -564,4 +564,89 @@ _onda1_tests() (
 )
 _onda1_tests || exit 1
 
+_onda2e_tests() (
+	_tmp="$(mktemp -d)"
+	trap 'rm -rf "${_tmp}"' EXIT INT TERM
+	export XDG_STATE_HOME="${_tmp}/state"
+	unset FREEBSD_JAIL_USER FREEBSD_CONTAINER_USER DEVUAN_CONTAINER_USER ALPINE_CONTAINER_USER DEBIAN_CONTAINER_USER ROCKY_CONTAINER_USER LINUX_CONTAINER_USER ILLUMOS_ZONE_USER ILLUMOS_CONTAINER_USER OMNIOS_CONTAINER_USER
+	[ "$(_hyp_default_container_user freebsd)" = "freebsd" ] || exit 1
+	[ "$(_hyp_default_container_user alpine)" = "alpine" ] || exit 1
+	(
+		ALPINE_CONTAINER_USER="alpdev"
+		[ "$(_hyp_default_container_user alpine)" = "alpdev" ]
+	) || { printf 'FAIL: unexported ALPINE_CONTAINER_USER not forwarded\n' >&2; exit 1; }
+
+	_ssh_log="${_tmp}/ssh.log"
+	ssh() { printf '%s\n' "$*" >> "${_ssh_log}"; }
+	_hyp_ssh_connect "debian" "192.168.8.2" --root id -u
+	_hyp_ssh_connect "debian" "192.168.8.2" -u bob whoami
+	_hyp_ssh_connect "debian" "192.168.8.2" --user=carol uname
+	grep -q 'root@192.168.8.2 .*id -u$' "${_ssh_log}" || { printf 'FAIL: _hyp_ssh_connect --root mismatch\n' >&2; cat "${_ssh_log}" >&2; exit 1; }
+	grep -q 'bob@192.168.8.2 .*whoami$' "${_ssh_log}" || { printf 'FAIL: _hyp_ssh_connect -u bob mismatch\n' >&2; exit 1; }
+	grep -q 'carol@192.168.8.2 .*uname$' "${_ssh_log}" || { printf 'FAIL: _hyp_ssh_connect --user=carol mismatch\n' >&2; exit 1; }
+	if _hyp_ssh_connect "debian" "192.168.8.2" -u > "/dev/null" 2>&1; then
+		printf 'FAIL: _hyp_ssh_connect -u without value must fail\n' >&2; exit 1
+	fi
+
+	_ct_log="${_tmp}/ct.log"
+	_hyp_ct_sh_exec() { printf 'EXEC:%s|%s|%s|%s|%s\nSCRIPT:%s\n' "$1" "$2" "${4:-}" "${5:-}" "${7:-}" "$3" >> "${_ct_log}"; }
+	_hyp_prov_preset="virgin"; _hyp_prov_shell=0; _hyp_prov_profile=0; _hyp_prov_setup_clone=0; _hyp_prov_setup_run=""; _hyp_prov_vault=0; _hyp_prov_user=""; _hyp_custom_user=""; _hyp_custom_distro=""
+	_hyp_container_finish_create "incus" "deb1" "v" "ok" "debian" "debian" > "/dev/null" 2>&1
+	[ "$(_hyp_container_state_read incus deb1 CT_USER)" = "debian" ] || { printf 'FAIL: virgin container did not save CT_USER\n' >&2; exit 1; }
+	[ "$(_hyp_container_state_read incus deb1 CT_SERVER)" = "0" ] || { printf 'FAIL: virgin container CT_SERVER != 0\n' >&2; exit 1; }
+	grep -q 'NOPASSWD: ALL' "${_ct_log}" || { printf 'FAIL: setup_user missing NOPASSWD branch\n' >&2; exit 1; }
+
+	_hyp_prov_preset="server"; _hyp_prov_setup_run="server"
+	_hyp_container_setup_user "bastille" "srvj" "freebsd" "freebsd" "1" > "/dev/null" 2>&1
+	[ "$(_hyp_container_state_read bastille srvj CT_SERVER)" = "1" ] || { printf 'FAIL: server CT_SERVER != 1\n' >&2; exit 1; }
+	grep -q 'EXEC:bastille|srvj|bastille|freebsd|1' "${_ct_log}" || { printf 'FAIL: server flag not passed to bastille setup_user\n' >&2; exit 1; }
+
+	_inc_log="${_tmp}/incus.log"
+	_hyp_get_os() { printf 'linux\n'; }
+	incus() {
+		case "$1" in
+			info) printf 'Status: Running\n'; return 0 ;;
+			list) printf 'deb1\n'; return 0 ;;
+			delete) printf 'DELETE:%s\n' "$*" >> "${_inc_log}"; return 0 ;;
+			exec) printf 'INCUS_EXEC:%s\n' "$*" >> "${_inc_log}"; return 0 ;;
+			*) return 0 ;;
+		esac
+	}
+	_hyp_container_passwd_entry() { printf ''; }
+	_warn="$(SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc -n deb1 exec id 2>&1)"
+	printf '%s\n' "${_warn}" | grep -q 'legado' || { printf 'FAIL: legacy fallback warning missing\n%s\n' "${_warn}" >&2; exit 1; }
+	grep -q '^INCUS_EXEC:exec deb1 -- id$' "${_inc_log}" || { printf 'FAIL: legacy fallback did not run as root\n' >&2; cat "${_inc_log}" >&2; exit 1; }
+
+	: > "${_inc_log}"
+	_hyp_container_passwd_entry() { printf '1000|1000|/home/debian|/bin/zsh'; }
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc -n deb1 exec id > "/dev/null" 2>&1
+	grep -q '^INCUS_EXEC:exec --user 1000 --group 1000 --cwd /home/debian --env HOME=/home/debian --env USER=debian --env LOGNAME=debian deb1 -- id$' "${_inc_log}" || { printf 'FAIL: non-root incus exec mismatch\n' >&2; cat "${_inc_log}" >&2; exit 1; }
+
+	: > "${_inc_log}"
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc -n deb1 --root exec id > "/dev/null" 2>&1
+	grep -q '^INCUS_EXEC:exec deb1 -- id$' "${_inc_log}" || { printf 'FAIL: --root incus exec mismatch\n' >&2; cat "${_inc_log}" >&2; exit 1; }
+
+	: > "${_inc_log}"
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc -n deb1 shell --root uname > "/dev/null" 2>&1
+	grep -q '^INCUS_EXEC:exec deb1 -- uname$' "${_inc_log}" || { printf 'FAIL: shell --root mismatch\n' >&2; cat "${_inc_log}" >&2; exit 1; }
+
+	if SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc -n deb1 exec > "/dev/null" 2>&1; then
+		printf 'FAIL: lxc exec without command must fail\n' >&2; exit 1
+	fi
+
+	mkdir -p "${_tmp}/state/shell/containers"
+	printf '/home/demo\n' > "${_tmp}/state/shell/containers/incus-deb1.share"
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lxc destroy --force deb1 > "/dev/null" 2>&1
+	[ ! -e "${_tmp}/state/shell/containers/incus-deb1.env" ] || { printf 'FAIL: destroy did not remove .env\n' >&2; exit 1; }
+	[ ! -e "${_tmp}/state/shell/containers/incus-deb1.share" ] || { printf 'FAIL: destroy did not remove .share\n' >&2; exit 1; }
+
+	_as_log="${_tmp}/as.log"
+	_as_root() { printf 'AS:%s\n' "$*" >> "${_as_log}"; }
+	_hyp_container_passwd_entry() { printf '1001|1001|/home/devuan|/bin/sh'; }
+	_hyp_container_exec_as "linuxulator" "lxc" "dev1" "devuan" "" id -u
+	grep -q 'su -' "${_as_log}" || { printf 'FAIL: linuxulator must use su -\n' >&2; cat "${_as_log}" >&2; exit 1; }
+	! grep -q 'jexec -l' "${_as_log}" || { printf 'FAIL: linuxulator must never use jexec -l\n' >&2; cat "${_as_log}" >&2; exit 1; }
+)
+_onda2e_tests || exit 1
+
 printf 'OK: test-hypervisor.sh\n'

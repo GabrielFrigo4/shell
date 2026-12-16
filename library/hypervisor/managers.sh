@@ -4,6 +4,7 @@
 
 _hyp_extract_name_flag() {
 	_hyp_custom_name=""
+	_hyp_custom_user=""
 	_hyp_name_shift=0
 	_hyp_py_eval profile extract-name-flag -- "$@"
 }
@@ -11,6 +12,7 @@ _hyp_extract_name_flag() {
 _hyp_extract_leading_flags() {
 	_hyp_custom_name=""
 	_hyp_custom_distro=""
+	_hyp_custom_user=""
 	_hyp_lead_shift=0
 	_hyp_py_eval profile extract-leading-flags -- "$@"
 }
@@ -29,7 +31,7 @@ _hyp_vm_entry() {
 		esac
 	fi
 	_hyp_require_bare_metal "${_gid}" || return 1
-	local _hyp_custom_name="" _hyp_name_shift=0
+	local _hyp_custom_name="" _hyp_custom_user="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
 	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name "${_gid}")}"
@@ -49,7 +51,7 @@ linux() {
 		esac
 	fi
 	_hyp_require_bare_metal "lx" || return 1
-	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_lead_shift=0
+	local _hyp_custom_name="" _hyp_custom_distro="" _hyp_custom_user="" _hyp_lead_shift=0
 	_hyp_extract_leading_flags "$@" || return 1
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	local _host_os="$(_hyp_get_os)" _vm_name="" _lx_user="" _lx_ip=""
@@ -62,10 +64,18 @@ linux() {
 				;;
 			ssh)
 				[ "$#" -ge 1 ] && shift 1
-				linux-host "$@"
+				if [ -n "${_hyp_custom_user}" ]; then
+					linux-host --user "${_hyp_custom_user}" "$@"
+				else
+					linux-host "$@"
+				fi
 				;;
 			*)
-				linux-host "$@"
+				if [ -n "${_hyp_custom_user}" ]; then
+					linux-host --user "${_hyp_custom_user}" "$@"
+				else
+					linux-host "$@"
+				fi
 				;;
 		esac
 	else
@@ -102,7 +112,7 @@ android() {
 		esac
 	fi
 	_hyp_require_bare_metal "ad" || return 1
-	local _hyp_custom_name="" _hyp_name_shift=0
+	local _hyp_custom_name="" _hyp_custom_user="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
 	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name ad 2> "/dev/null" || echo "${ANDROID_VM_NAME:-android}")}"

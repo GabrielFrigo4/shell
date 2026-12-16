@@ -34,6 +34,22 @@ _USER_DEFAULTS: dict[str, tuple[tuple[str, ...], str]] = {
     "mx": (("MACOS_HOST_USER", "MACOS_USER"), "macos"),
 }
 
+_CONTAINER_USER_DEFAULTS: dict[str, tuple[tuple[str, ...], str]] = {
+    "freebsd": (("FREEBSD_JAIL_USER", "FREEBSD_CONTAINER_USER"), "freebsd"),
+    "devuan": (("DEVUAN_CONTAINER_USER", "LINUX_CONTAINER_USER"), "devuan"),
+    "alpine": (("ALPINE_CONTAINER_USER", "LINUX_CONTAINER_USER"), "alpine"),
+    "debian": (("DEBIAN_CONTAINER_USER", "LINUX_CONTAINER_USER"), "debian"),
+    "rocky": (("ROCKY_CONTAINER_USER", "LINUX_CONTAINER_USER"), "rocky"),
+    "omnios": (
+        (
+            "ILLUMOS_ZONE_USER",
+            "ILLUMOS_CONTAINER_USER",
+            "OMNIOS_CONTAINER_USER",
+        ),
+        "omnios",
+    ),
+}
+
 _IP_DEFAULTS: dict[str, tuple[tuple[str, ...], str, tuple[str, ...]]] = {
     "lx": (("LINUX_HOST_IP",), "192.168.8.2", ("freebsd",)),
     "fb": (("FREEBSD_HOST_IP", "FREEBSD_IP"), "192.168.8.3", ("freebsd",)),
@@ -281,6 +297,211 @@ def resolve_vm_user(
     if guest == "lx" and vm_name == rocky_name:
         return mapping.get("ROCKY_HOST_USER", "") or "rocky"
     return default_vm_user(guest, mapping)
+
+
+def default_container_user(
+    distro: str, env: Mapping[str, str] | None = None
+) -> str:
+    """Return the default non-root container user for DISTRO.
+
+    Args:
+        distro: Canonical distro or OS identifier (`freebsd`, `devuan`,
+            `alpine`, `debian`, `rocky`, `omnios`).
+        env: Optional environment mapping overriding `os.environ`.
+
+    Returns:
+        Configured environment override or lowercase canonical distro name.
+    """
+    mapping = _env_or_os(env)
+    key = distro.strip().lower()
+    spec = _CONTAINER_USER_DEFAULTS.get(key)
+    if spec is not None:
+        return _first_env(spec[0], spec[1], mapping)
+    return key or "debian"
+
+
+def _infer_container_distro(
+    engine: str, target: str, env: Mapping[str, str]
+) -> str:
+    """Infer the canonical container distro from ENGINE and TARGET.
+
+    Args:
+        engine: Container engine (`bastille`, `zone`, `linuxulator`,
+            `lxzone`, `incus`).
+        target: Container instance name.
+        env: Environment mapping to read default name overrides from.
+
+    Returns:
+        Canonical distro identifier matching `_CONTAINER_USER_DEFAULTS`.
+    """
+    eng = engine.strip().lower()
+    if eng == "bastille":
+        return "freebsd"
+    if eng == "zone":
+        return "omnios"
+    lower = target.strip().lower()
+    alpine_name = (env.get("ALPINE_CONTAINER_NAME", "") or "alpine").lower()
+    rocky_name = (env.get("ROCKY_CONTAINER_NAME", "") or "rocky").lower()
+    if eng in ("linuxulator", "lxzone"):
+        if lower == alpine_name or lower.startswith("alpine"):
+            return "alpine"
+        return "devuan"
+    if lower == alpine_name or lower.startswith("alpine"):
+        return "alpine"
+    if lower == rocky_name or lower.startswith("rocky"):
+        return "rocky"
+    return "debian"
+
+
+def container_state_read(
+    engine: str, target: str, key: str, env: Mapping[str, str] | None = None
+) -> str:
+    """Read KEY from the persisted `.env` state file of a container.
+
+    Args:
+        engine: Container engine identifier.
+        target: Container instance name.
+        key: Exact key name preceding the first `=` delimiter.
+        env: Optional environment mapping overriding `os.environ`.
+
+    Returns:
+        Raw value after `=`, or empty string when missing or unreadable.
+    """
+    if not engine or not target or not key:
+        return ""
+    state_file = state_containers_dir(env) / f"{engine}-{target}.env"
+    try:
+        text = state_file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    prefix = f"{key}="
+    for line in text.splitlines():
+        if line.startswith(prefix):
+            return line[len(prefix) :]
+    return ""
+
+
+def container_state_save(
+    engine: str,
+    target: str,
+    user: str,
+    distro: str,
+    server: str = "0",
+    env: Mapping[str, str] | None = None,
+) -> Path:
+    """Persist container user, distro, and server flag to `.env` state.
+
+    Args:
+        engine: Container engine identifier.
+        target: Container instance name.
+        user: Default login user provisioned inside the container.
+        distro: Canonical distro identifier.
+        server: Truthy marker (`1`, `true`, `yes`, `server`) or `0`.
+        env: Optional environment mapping overriding `os.environ`.
+
+    Returns:
+        Path to the written `${state_containers_dir}/<engine>-<target>.env`.
+
+    Raises:
+        ValueError: When ENGINE or TARGET is empty.
+    """
+    if not engine or not target:
+        raise ValueError("Engine e nome do container são obrigatórios.")
+    clean_user = user.replace("\r", "").replace("\n", "")
+    clean_distro = distro.replace("\r", "").replace("\n", "")
+    srv_flag = (
+        "1"
+        if str(server).strip().lower() in ("1", "true", "yes", "server")
+        else "0"
+    )
+    state_dir = state_containers_dir(env)
+    state_dir.mkdir(parents=True, exist_ok=True)
+    state_file = state_dir / f"{engine}-{target}.env"
+    payload = (
+        f"CT_USER={clean_user}\n"
+        f"CT_DISTRO={clean_distro}\n"
+        f"CT_SERVER={srv_flag}\n"
+    )
+    state_file.write_text(payload, encoding="utf-8", newline="\n")
+    try:
+        os.chmod(state_file, 0o644)
+    except OSError:
+        pass
+    return state_file
+
+
+def container_state_delete(
+    engine: str, target: str, env: Mapping[str, str] | None = None
+) -> None:
+    """Remove the persisted `.env` state file of a container if present.
+
+    Args:
+        engine: Container engine identifier.
+        target: Container instance name.
+        env: Optional environment mapping overriding `os.environ`.
+    """
+    if not engine or not target:
+        return
+    try:
+        (state_containers_dir(env) / f"{engine}-{target}.env").unlink()
+    except OSError:
+        pass
+
+
+def resolve_container_distro(
+    engine: str,
+    target: str,
+    distro: str = "",
+    env: Mapping[str, str] | None = None,
+) -> str:
+    """Resolve the canonical distro for a container instance.
+
+    Args:
+        engine: Container engine identifier.
+        target: Container instance name.
+        distro: Optional explicit distro override.
+        env: Optional environment mapping overriding `os.environ`.
+
+    Returns:
+        Explicit distro, saved `CT_DISTRO`, or inferred distro from ENGINE
+        and TARGET.
+    """
+    mapping = _env_or_os(env)
+    chosen = distro.strip().lower()
+    if chosen:
+        return chosen
+    if engine and target:
+        saved = container_state_read(engine, target, "CT_DISTRO", mapping).strip().lower()
+        if saved:
+            return saved
+    return _infer_container_distro(engine, target, mapping)
+
+
+def resolve_container_user(
+    engine: str,
+    target: str,
+    distro: str = "",
+    env: Mapping[str, str] | None = None,
+) -> str:
+    """Resolve the default login user of a container.
+
+    Args:
+        engine: Container engine identifier.
+        target: Container instance name.
+        distro: Optional explicit distro identifier.
+        env: Optional environment mapping overriding `os.environ`.
+
+    Returns:
+        Saved `CT_USER` when present, otherwise `default_container_user` for
+        the resolved distro.
+    """
+    mapping = _env_or_os(env)
+    if engine and target:
+        saved = container_state_read(engine, target, "CT_USER", mapping)
+        if saved:
+            return saved
+    chosen = resolve_container_distro(engine, target, distro, mapping)
+    return default_container_user(chosen, mapping)
 
 
 def resolve_lx_target(

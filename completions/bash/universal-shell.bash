@@ -12,7 +12,7 @@ _ushell_bash_restore_point() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -54,17 +54,17 @@ _ushell_bash_vm_manager() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot push pull cp forward ports clone resize gui vnc prune clean ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot push pull cp forward ports clone resize gui vnc prune clean ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos ix windows-vm wn macos-vm mx android ad virt
@@ -76,7 +76,7 @@ _ushell_bash_vms_overview() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -96,7 +96,7 @@ _ushell_bash_container_manager() {
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
   case "${prev}" in
     --distro)
-      COMPREPLY=( $(compgen -W "devuan alpine" -- "${cur}") )
+      COMPREPLY=( $(compgen -W "debian rocky devuan alpine" -- "${cur}") )
       return 0
       ;;
     --setup)
@@ -118,17 +118,17 @@ _ushell_bash_container_manager() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip ssh -n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console shell exec ip ssh -n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --name --pwd -C --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_container_manager freebsd-container fbc linux-container lxc illumos-container ixc container cntr
@@ -140,7 +140,7 @@ _ushell_bash_archive_maker() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -162,7 +162,7 @@ _ushell_bash_userland() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -184,7 +184,7 @@ _ushell_bash_runtime() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -206,7 +206,7 @@ _ushell_bash_runtime_exec() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -228,7 +228,7 @@ _ushell_bash_setup_ecosystem() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -250,7 +250,7 @@ _ushell_bash_vault_ecosystem() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -272,7 +272,7 @@ _ushell_bash_profile_ecosystem() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -294,7 +294,7 @@ _ushell_bash_system_updates() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -316,7 +316,7 @@ _ushell_bash_agy_export() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -338,7 +338,7 @@ _ushell_bash_agy_cli() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -360,7 +360,7 @@ _ushell_bash_firewall_and_net() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -382,7 +382,7 @@ _ushell_bash_display_and_editors() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -404,7 +404,7 @@ _ushell_bash_vcs_helpers() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro) (( _i += 2 )); continue ;;
+      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac

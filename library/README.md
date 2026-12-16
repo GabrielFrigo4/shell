@@ -27,8 +27,8 @@ Esta pasta fornece o runtime modular compartilhado (`0644`, carregado via `sourc
     - **`hypervisor/common.sh`**: Ponte Python/Shell (UTF-8 forçado, encaminhamento explícito de variáveis de ambiente para compatibilidade com FreeBSD `/bin/sh` e fallback sob demanda para `Setup/common/cli/python-runtime.sh`), ponte `flua`, seleção interativa em `stderr` e helpers de transporte SSH/TTY.
     - **`hypervisor/ops.sh`**: Wrappers finos de cópia (`cp`/`push`/`pull`), snapshots, `forward`, `resize`, atualização de `.env` e `prune`.
     - **`hypervisor/backends.sh`**: Dispatchers por engine de VM (KVM/`virsh`, Bhyve/`vm`, OpenBSD `vmctl`, QEMU/`lume`/`tart`, illumos `zadm`/`zoneadm` e Hyper-V).
-    - **`hypervisor/managers.sh`**: Orquestradores multiplataforma por SO (`linux`/`lx`, `freebsd`/`fb`, `openbsd`/`ob`, `netbsd`/`nb`, `illumos`/`ix`, `windows`/`wn`, `macos`/`mx`, `android`/`ad`, `vms` e `virt`).
-    - **`hypervisor/containers.sh`**: Orquestradores de containers (`fbc`, `lxc`, `ixc`, `cntr`) sobre BastilleBSD, FreeBSD Linuxulator, Incus e Solaris/illumos Zones (OpenRC e resolução dinâmica de imagens).
+    - **`hypervisor/managers.sh`**: Orquestradores multiplataforma por SO (`linux`/`lx`, `freebsd`/`fb`, `openbsd`/`ob`, `netbsd`/`nb`, `illumos`/`ix`, `windows`/`wn`, `macos`/`mx`, `android`/`ad`, `vms` e `virt`), com override de login via `--root` e `-u`/`--user`.
+    - **`hypervisor/containers.sh`**: Orquestradores de containers (`fbc`, `lxc`, `ixc`, `cntr`) sobre BastilleBSD, FreeBSD Linuxulator, Incus e Solaris/illumos Zones (OpenRC, `--distro devuan|alpine` também em LX Zones e resolução dinâmica de imagens). Criam usuário padrão não-root (inclusive em `--virgin`) com elevação nativa sem senha (`sudo`/`doas`/`pfexec`, desabilitada em `--server`), subcomandos `shell`/`exec`, `--pwd`/`-C` opt-in, fallback seguro para `root` em containers legados e override `--root`/`-u`/`--user`.
 
 ---
 
