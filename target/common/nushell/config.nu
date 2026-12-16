@@ -2985,11 +2985,11 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 	let pw = (_win_pwsh)
 	let vm_name = (match $guest {
 		"lx" => ($env.LINUX_VM_NAME? | default "debian"),
-		"fb" => ($env.FREEBSD_VM_NAME? | default "FreeBSD"),
-		"ob" => ($env.OPENBSD_VM_NAME? | default "OpenBSD"),
-		"nb" => ($env.NETBSD_VM_NAME? | default "NetBSD"),
-		"ix" => ($env.ILLUMOS_VM_NAME? | default "OmniOS"),
-		"wn" => ($env.WINDOWS_VM_NAME? | default "Windows"),
+		"fb" => ($env.FREEBSD_VM_NAME? | default "freebsd"),
+		"ob" => ($env.OPENBSD_VM_NAME? | default "openbsd"),
+		"nb" => ($env.NETBSD_VM_NAME? | default "netbsd"),
+		"ix" => ($env.ILLUMOS_VM_NAME? | default "omnios"),
+		"wn" => ($env.WINDOWS_VM_NAME? | default "windows"),
 		_    => $guest
 	})
 	let vm_user = (match $guest {

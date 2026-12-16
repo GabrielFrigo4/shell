@@ -156,18 +156,14 @@ _hyp_container_confirm_destroy() {
 	fi
 	if ! _hyp_container_exists "${_engine}" "${_hyp_destroy_target}" && ! { [ "${_engine}" = "linuxulator" ] && [ -d "/compat/linux-jails/${_hyp_destroy_target}" ]; }; then
 		_ui_warn "Container ${_label} ('${_hyp_destroy_target}') não existe neste host (nada a fazer)."
-		_ui_info "Execute '${_cmd} create ${_hyp_destroy_target}' para criar este container."
+		_ui_info "Execute '${_cmd} create ${_hyp_destroy_target}' para criar este container." >&2
 		return 2
 	fi
 	if [ "${_force}" -eq 0 ] && _hyp_is_interactive; then
-		printf "Remover container %s '%s'? [s/N]: " "${_label}" "${_hyp_destroy_target}"
-		local _ans=""
-		read -r _ans || _ans="n"
-		[ -t 0 ] || printf '\n'
-		case "${_ans}" in
-			s|S|y|Y) ;;
-			*) _ui_info "Cancelado."; return 2 ;;
-		esac
+		if ! _ui_confirm "Remover container ${_label} '${_hyp_destroy_target}'?"; then
+			_ui_info "Cancelado." >&2
+			return 2
+		fi
 	fi
 	return 0
 }
@@ -179,60 +175,48 @@ _hyp_container_require_or_prompt() {
 	_hyp_container_exists "${_engine}" "${_target}" && return 0
 	_ui_warn "Container ${_label} ('${_target}') ainda não existe neste host."
 	if ! _hyp_is_interactive; then
-		_ui_info "Execute '${_cmd} create ${_target}' para criar e provisionar este container."
+		_ui_info "Execute '${_cmd} create ${_target}' para criar e provisionar este container." >&2
 		return 1
 	fi
-	printf "Deseja criar e provisionar '%s' (%s) agora? [s/N]: " "${_target}" "${_cmd}"
-	local _ans=""
-	read -r _ans || _ans="n"
-	[ -t 0 ] || printf '\n'
-	case "${_ans}" in
-		s|S|y|Y)
-			if [ "${_cmd}" = "lxc" ] && [ -z "${_chosen_distro}" ] && [ -z "${_hyp_custom_name:-}" ] && [ -z "${_hyp_pos_1:-}" ]; then
-				local _d_ans=""
-				if [ "${_engine}" = "incus" ]; then
-					printf "Distro (Linux (lxc)) [1:debian(padrão) 2:rocky 3:alpine]: "
-					read -r _d_ans || _d_ans="1"
-					[ -t 0 ] || printf '\n'
-					case "${_d_ans}" in
-						2|rocky)  _chosen_distro="rocky"; _target="${ROCKY_CONTAINER_NAME:-rocky}" ;;
-						3|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
-						*)        _chosen_distro="debian"; _target="${LINUX_CONTAINER_NAME:-debian}" ;;
-					esac
-				else
-					printf "Distro (Linux (lxc)) [1:devuan(padrão) 2:alpine]: "
-					read -r _d_ans || _d_ans="1"
-					[ -t 0 ] || printf '\n'
-					case "${_d_ans}" in
-						2|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
-						*)        _chosen_distro="devuan"; _target="${LINUX_CONTAINER_NAME:-devuan}" ;;
-					esac
-				fi
-			fi
-			_hyp_container_target="${_target}"
-			if _hyp_container_exists "${_engine}" "${_target}"; then
-				_ui_info "Container ${_label} ('${_target}') já existe neste host; reutilizando."
-				return 0
-			fi
-			if [ -n "${_chosen_distro}" ]; then
-				"${_cmd}" create "${_target}" --distro "${_chosen_distro}"
+	if _ui_confirm "Deseja criar e provisionar '${_target}' (${_cmd}) agora?"; then
+		if [ "${_cmd}" = "lxc" ] && [ -z "${_chosen_distro}" ] && [ -z "${_hyp_custom_name:-}" ] && [ -z "${_hyp_pos_1:-}" ]; then
+			local _d_ans=""
+			if [ "${_engine}" = "incus" ]; then
+				_ui_prompt _d_ans "Distro (Linux (lxc)) [1:debian(padrão) 2:rocky 3:alpine]: " "1" || _d_ans="1"
+				case "${_d_ans}" in
+					2|rocky)  _chosen_distro="rocky"; _target="${ROCKY_CONTAINER_NAME:-rocky}" ;;
+					3|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+					*)        _chosen_distro="debian"; _target="${LINUX_CONTAINER_NAME:-debian}" ;;
+				esac
 			else
-				"${_cmd}" create "${_target}"
+				_ui_prompt _d_ans "Distro (Linux (lxc)) [1:devuan(padrão) 2:alpine]: " "1" || _d_ans="1"
+				case "${_d_ans}" in
+					2|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+					*)        _chosen_distro="devuan"; _target="${LINUX_CONTAINER_NAME:-devuan}" ;;
+				esac
 			fi
-			return $?
-			;;
-		*)
-			_ui_info "Execute '${_cmd} create ${_target}' quando quiser criar este container."
-			return 1
-			;;
-	esac
+		fi
+		_hyp_container_target="${_target}"
+		if _hyp_container_exists "${_engine}" "${_target}"; then
+			_ui_info "Container ${_label} ('${_target}') já existe neste host; reutilizando." >&2
+			return 0
+		fi
+		if [ -n "${_chosen_distro}" ]; then
+			"${_cmd}" create "${_target}" --distro "${_chosen_distro}"
+		else
+			"${_cmd}" create "${_target}"
+		fi
+		return $?
+	fi
+	_ui_info "Execute '${_cmd} create ${_target}' quando quiser criar este container." >&2
+	return 1
 }
 
 _hyp_container_require_existing() {
 	local _engine="$1" _cmd="$2" _label="$3" _target="$4"
 	_hyp_container_exists "${_engine}" "${_target}" && return 0
 	_ui_warn "Container ${_label} ('${_target}') não existe neste host (nada a fazer)."
-	_ui_info "Execute '${_cmd} create' para criar este container."
+	_ui_info "Execute '${_cmd} create' para criar este container." >&2
 	return 1
 }
 
@@ -1182,6 +1166,9 @@ linux-container() {
 					rocky)  _image="$(_hyp_lxc_rocky_stable_image)" || return 1 ;;
 					*)      _image="$(_hyp_lxc_debian_stable_image)" || return 1 ;;
 				esac
+			fi
+			if [ "${_incus_distro}" = "rocky" ] && [ -z "${ROCKY_CONTAINER_IMAGE:-}" ] && [ -z "${_hyp_pos_2:-}" ]; then
+				_hyp_warn_x86_64_v3 "Rocky Linux" "ROCKY_CONTAINER_IMAGE"
 			fi
 			_hyp_prov_prompt "${_target_ct} (lxc)"
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."

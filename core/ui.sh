@@ -60,10 +60,10 @@ _ui_ok() {
 }
 
 _ui_warn() {
-	if _ui_has_color; then
-		printf '%s  ⚠️ %s %s\n' "${_ui_color_yellow}" "${_ui_color_reset}" "$*"
+	if _ui_has_color 2; then
+		printf '%s  ⚠️ %s %s\n' "${_ui_color_yellow}" "${_ui_color_reset}" "$*" >&2
 	else
-		printf '  WARN %s\n' "$*"
+		printf '  WARN %s\n' "$*" >&2
 	fi
 }
 
@@ -97,4 +97,60 @@ _ui_banner() {
 		printf '%s\n' "${_separator}"
 	fi
 	printf '\n'
+}
+
+### ================================
+### INTERACTIVE PROMPT CONTRACT
+### ================================
+_ui_has_tty() {
+	( : < "/dev/tty" && : > "/dev/tty" ) 2> "/dev/null"
+}
+
+_ui_is_interactive() {
+	if [ "${UI_FORCE_INTERACTIVE:-0}" = "1" ] || [ "${HYP_FORCE_INTERACTIVE:-0}" = "1" ]; then
+		return 0
+	fi
+	[ -t 0 ] || return 1
+	_ui_has_tty && return 0
+	[ -t 2 ]
+}
+
+_ui_prompt() {
+	_ui_p_var="${1:-}"
+	_ui_p_msg="${2:-}"
+	_ui_p_def="${3-}"
+	case "${_ui_p_var}" in
+		""|[0-9]*|*[!A-Za-z0-9_]*)
+			unset _ui_p_var _ui_p_msg _ui_p_def
+			return 2
+			;;
+	esac
+	_ui_p_ans=""
+	if [ "${UI_FORCE_INTERACTIVE:-0}" = "1" ] || [ "${HYP_FORCE_INTERACTIVE:-0}" = "1" ]; then
+		printf "%s" "${_ui_p_msg}" >&2
+		if ! read -r _ui_p_ans; then _ui_p_ans="${_ui_p_def}"; fi
+		[ -t 0 ] || printf "\n" >&2
+	elif [ -t 0 ] && _ui_has_tty; then
+		printf "%s" "${_ui_p_msg}" > "/dev/tty"
+		if ! read -r _ui_p_ans < "/dev/tty"; then _ui_p_ans="${_ui_p_def}"; fi
+	elif [ -t 0 ] && [ -t 2 ]; then
+		printf "%s" "${_ui_p_msg}" >&2
+		if ! read -r _ui_p_ans; then _ui_p_ans="${_ui_p_def}"; fi
+	else
+		eval "${_ui_p_var}=\"\${_ui_p_def}\""
+		unset _ui_p_var _ui_p_msg _ui_p_def _ui_p_ans
+		return 1
+	fi
+	eval "${_ui_p_var}=\"\${_ui_p_ans}\""
+	unset _ui_p_var _ui_p_msg _ui_p_def _ui_p_ans
+	return 0
+}
+
+_ui_confirm() {
+	_ui_c_ans=""
+	_ui_prompt _ui_c_ans "${1:-Confirmar?} [s/N]: " "n" || { unset _ui_c_ans; return 1; }
+	case "${_ui_c_ans}" in
+		s|S|y|Y) unset _ui_c_ans; return 0 ;;
+		*) unset _ui_c_ans; return 1 ;;
+	esac
 }

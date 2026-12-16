@@ -7,6 +7,7 @@ set -eu
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export SHELL_REPO_DIR="${REPO_ROOT}"
 
+. "${REPO_ROOT}/core/ui.sh"
 _ui_step() { :; }
 _ui_sub()  { :; }
 _ui_ok()   { :; }
@@ -35,8 +36,9 @@ assert_eq "$(_hyp_default_vm_user ob)" "openbsd" "ob default user"
 assert_eq "$(_hyp_default_vm_user nb)" "netbsd"  "nb default user"
 assert_eq "$(_hyp_default_vm_user ix)" "omnios"  "ix default user"
 
-assert_eq "$(_hyp_default_vm_name ix)" "OmniOS"  "ix default vm name"
-assert_eq "$(_hyp_guess_vm_type OmniOS)" "ix"    "guess OmniOS type"
+assert_eq "$(_hyp_default_vm_name ix)" "omnios"  "ix default vm name"
+assert_eq "$(_hyp_guess_vm_type omnios)" "ix"    "guess omnios type"
+assert_eq "$(_hyp_guess_vm_type OmniOS)" "ix"    "guess legacy OmniOS type"
 
 ### ================================
 ### 2. HOST SHARE GUARD

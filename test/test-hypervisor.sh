@@ -74,7 +74,7 @@ fi
 
 _out_missing="$(
 	_hyp_vm_exists() { return 1; }
-	_hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "OpenBSD" < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
+	_hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "openbsd" < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
 )"
 printf '%s\n' "${_out_missing}" | grep -q 'ob create' || { printf 'FAIL: missing VM non-interactive should suggest ob create\n' >&2; exit 1; }
 printf '%s\n' "${_out_missing}" | grep -q '^RC=1$' || { printf 'FAIL: missing VM non-interactive should return 1\n' >&2; exit 1; }
@@ -83,7 +83,7 @@ _out_declined="$(
 	_hyp_vm_exists() { return 1; }
 	_hyp_vm_run_create() { printf 'UNEXPECTED_CREATE %s\n' "$*"; return 0; }
 	export HYP_FORCE_INTERACTIVE=1
-	printf 'n\n' | _hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "OpenBSD" 2>&1 || printf '\nRC=%s\n' "$?"
+	printf 'n\n' | _hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "openbsd" 2>&1 || printf '\nRC=%s\n' "$?"
 )"
 printf '%s\n' "${_out_declined}" | grep -q '\[s/N\]' || { printf 'FAIL: interactive prompt not shown on declined test\n' >&2; exit 1; }
 printf '%s\n' "${_out_declined}" | grep -q 'UNEXPECTED_CREATE' && { printf 'FAIL: declined prompt should not invoke create\n' >&2; exit 1; }
@@ -93,11 +93,11 @@ _out_accepted="$(
 	_hyp_vm_exists() { return 1; }
 	_hyp_vm_run_create() { printf 'CREATED:%s\n' "$*"; return 0; }
 	export HYP_FORCE_INTERACTIVE=1
-	printf 's\n' | _hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "OpenBSD" 2>&1
+	printf 's\n' | _hyp_vm_require_or_prompt "freebsd" "ob" "OpenBSD" "openbsd" 2>&1
 )"
-printf '%s\n' "${_out_accepted}" | grep -q 'CREATED:ob --name OpenBSD$' || { printf 'FAIL: accepted prompt should invoke _hyp_vm_run_create ob --name OpenBSD\n' >&2; exit 1; }
+printf '%s\n' "${_out_accepted}" | grep -q 'CREATED:ob --name openbsd$' || { printf 'FAIL: accepted prompt should invoke _hyp_vm_run_create ob --name openbsd\n' >&2; exit 1; }
 
-if ( _hyp_vm_exists() { return 1; }; _hyp_vm_require_existing "freebsd" "ob" "OpenBSD" "OpenBSD" > "/dev/null" 2>&1 ); then
+if ( _hyp_vm_exists() { return 1; }; _hyp_vm_require_existing "freebsd" "ob" "OpenBSD" "openbsd" > "/dev/null" 2>&1 ); then
 	printf 'FAIL: _hyp_vm_require_existing should return 1 on missing VM\n' >&2
 	exit 1
 fi
@@ -217,15 +217,15 @@ _prov_prompt_interactive "lx-test" < "/dev/null"
 [ "${_prov_preset}" = "env" ] && [ "${_prov_vault}" -eq 0 ]
 
 export HYP_FORCE_INTERACTIVE=1
-printf '\n\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null"; [ "${_prov_preset}" = "env" ] && [ "${_prov_vault}" -eq 0 ]; }
+printf '\n\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "env" ] && [ "${_prov_vault}" -eq 0 ]; }
 
-printf '1\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null"; [ "${_prov_preset}" = "virgin" ] && _prov_is_virgin; }
+printf '1\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "virgin" ] && _prov_is_virgin; }
 
-printf '2\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null"; [ "${_prov_preset}" = "shell" ] && [ "${_prov_vault}" -eq 1 ]; }
+printf '2\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "shell" ] && [ "${_prov_vault}" -eq 1 ]; }
 
-printf '4\nn\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null"; [ "${_prov_preset}" = "server" ] && [ "${_prov_setup_run}" = "server" ] && [ "${_prov_vault}" -eq 0 ]; }
+printf '4\nn\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "server" ] && [ "${_prov_setup_run}" = "server" ] && [ "${_prov_vault}" -eq 0 ]; }
 
-printf '5\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null"; [ "${_prov_preset}" = "dev" ] && [ "${_prov_setup_run}" = "dev" ] && [ "${_prov_vault}" -eq 1 ]; }
+printf '5\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "dev" ] && [ "${_prov_setup_run}" = "dev" ] && [ "${_prov_vault}" -eq 1 ]; }
 EOF
 
 	if [ "$(_detect_virt_env)" = "bare-metal" ]; then
@@ -466,5 +466,80 @@ _ct_multi_tests() (
 	[ "${_z_ix}" = "omnios" ] || { printf 'FAIL: zone expected omnios, got [%s]\n' "${_z_ix}" >&2; exit 1; }
 )
 _ct_multi_tests || exit 1
+
+
+_onda1_tests() (
+	_tmp="$(mktemp -d)"
+	trap 'rm -rf "${_tmp}"' EXIT INT TERM
+
+	unset LINUX_VM_NAME FREEBSD_VM_NAME OPENBSD_VM_NAME NETBSD_VM_NAME ILLUMOS_VM_NAME WINDOWS_VM_NAME MACOS_VM_NAME ANDROID_VM_NAME
+	[ "$(_hyp_default_vm_name lx)" = "debian" ]  || { printf 'FAIL: default lx\n' >&2; exit 1; }
+	[ "$(_hyp_default_vm_name fb)" = "freebsd" ] || { printf 'FAIL: default fb\n' >&2; exit 1; }
+	[ "$(_hyp_default_vm_name ob)" = "openbsd" ] || { printf 'FAIL: default ob\n' >&2; exit 1; }
+	[ "$(_hyp_default_vm_name nb)" = "netbsd" ]  || { printf 'FAIL: default nb\n' >&2; exit 1; }
+	[ "$(_hyp_default_vm_name ix)" = "omnios" ]  || { printf 'FAIL: default ix\n' >&2; exit 1; }
+	[ "$(_hyp_default_vm_name wn)" = "windows" ] || { printf 'FAIL: default wn\n' >&2; exit 1; }
+	[ "$(_hyp_default_vm_name mx)" = "macos" ]   || { printf 'FAIL: default mx\n' >&2; exit 1; }
+	[ "$(_hyp_default_vm_name ad)" = "android" ] || { printf 'FAIL: default ad\n' >&2; exit 1; }
+	[ "$(_hyp_guess_vm_type freebsd)" = "fb" ]   || { printf 'FAIL: guess freebsd\n' >&2; exit 1; }
+
+	UI_FORCE_INTERACTIVE=0 HYP_FORCE_INTERACTIVE=0 _ui_is_interactive < "/dev/null" && { printf 'FAIL: _ui_is_interactive should fail on /dev/null\n' >&2; exit 1; }
+	_p_out="${_tmp}/p.out"
+	_p_err="${_tmp}/p.err"
+	_marker="${_tmp}/pwned"
+	_ans=""
+	printf '$(touch %s)\n' "${_marker}" | (
+		UI_FORCE_INTERACTIVE=1 _ui_prompt _ans "Digite: " "def" > "${_p_out}" 2> "${_p_err}"
+		printf '%s' "${_ans}" > "${_tmp}/p.val"
+	)
+	[ ! -e "${_marker}" ] || { printf 'FAIL: _ui_prompt executed command substitution\n' >&2; exit 1; }
+	[ ! -s "${_p_out}" ] || { printf 'FAIL: _ui_prompt leaked to stdout: %s\n' "$(cat "${_p_out}")" >&2; exit 1; }
+	grep -q 'Digite: ' "${_p_err}" || { printf 'FAIL: _ui_prompt did not write prompt to stderr\n' >&2; exit 1; }
+	[ "$(cat "${_tmp}/p.val")" = "\$(touch ${_marker})" ] || { printf 'FAIL: _ui_prompt corrupted literal value\n' >&2; exit 1; }
+
+	UI_FORCE_INTERACTIVE=0 HYP_FORCE_INTERACTIVE=0 _ui_confirm "Confirmar?" < "/dev/null" 2> "/dev/null" && { printf 'FAIL: _ui_confirm must fail closed\n' >&2; exit 1; }
+	printf 's\n' | UI_FORCE_INTERACTIVE=1 _ui_confirm "Confirmar?" 2> "/dev/null" || { printf 'FAIL: _ui_confirm should accept s\n' >&2; exit 1; }
+	printf 'n\n' | UI_FORCE_INTERACTIVE=1 _ui_confirm "Confirmar?" 2> "/dev/null" && { printf 'FAIL: _ui_confirm should reject n\n' >&2; exit 1; }
+
+	_ui_warn "aviso-teste" > "${_p_out}" 2> "${_p_err}"
+	[ ! -s "${_p_out}" ] || { printf 'FAIL: _ui_warn leaked to stdout\n' >&2; exit 1; }
+	grep -q 'aviso-teste' "${_p_err}" || { printf 'FAIL: _ui_warn missing from stderr\n' >&2; exit 1; }
+
+	_hyp_get_os() { printf 'linux\n'; }
+	virsh() { :; }
+	_hyp_virsh_cmd() {
+		case "$1" in
+			list) printf ' Id   Name\n------------------\n' ;;
+			dominfo) return 1 ;;
+		esac
+	}
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=0 lx ip < "/dev/null" > "${_p_out}" 2> "${_p_err}" || true
+	[ ! -s "${_p_out}" ] || { printf 'FAIL: lx ip missing VM leaked to stdout: %s\n' "$(cat "${_p_out}")" >&2; exit 1; }
+	printf 'n\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" HYP_FORCE_INTERACTIVE=1 lx ip > "${_p_out}" 2> "${_p_err}" || true
+	[ ! -s "${_p_out}" ] || { printf 'FAIL: lx ip declined prompt leaked to stdout: %s\n' "$(cat "${_p_out}")" >&2; exit 1; }
+
+	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu sse4_2 popcnt" _hyp_cpu_supports_x86_64_v3 && { printf 'FAIL: x86-64-v2 detected as v3\n' >&2; exit 1; }
+	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu sse4_2" _hyp_warn_x86_64_v3 "Rocky Linux" > "${_p_out}" 2> "${_p_err}"
+	[ ! -s "${_p_out}" ] || { printf 'FAIL: _hyp_warn_x86_64_v3 leaked to stdout\n' >&2; exit 1; }
+	grep -q 'x86-64-v3' "${_p_err}" || { printf 'FAIL: _hyp_warn_x86_64_v3 missing hint\n' >&2; exit 1; }
+	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu avx2 bmi1 bmi2 fma movbe f16c" _hyp_cpu_supports_x86_64_v3 || { printf 'FAIL: valid v3 rejected\n' >&2; exit 1; }
+	HYP_CPU_ARCH_OVERRIDE=aarch64 HYP_CPU_FLAGS_OVERRIDE="" _hyp_cpu_supports_x86_64_v3 || { printf 'FAIL: aarch64 rejected\n' >&2; exit 1; }
+	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="" _hyp_cpu_supports_x86_64_v3 || { printf 'FAIL: unknown flags must default safe\n' >&2; exit 1; }
+
+	mkdir -p "${_tmp}/state/shell/vms" "${_tmp}/state/setup/vms" "${_tmp}/cache/vm-images"
+	: > "${_tmp}/state/shell/vms/debian.env"
+	: > "${_tmp}/state/setup/vms/keep.env"
+	: > "${_tmp}/cache/vm-images/old.qcow2"
+	XDG_STATE_HOME="${_tmp}/state" XDG_CACHE_HOME="${_tmp}/cache" _hyp_prune_all > "/dev/null" 2>&1
+	[ ! -e "${_tmp}/state/shell/vms/debian.env" ] || { printf 'FAIL: _hyp_prune_all did not clean shell/vms\n' >&2; exit 1; }
+	[ -e "${_tmp}/state/setup/vms/keep.env" ] || { printf 'FAIL: _hyp_prune_all touched setup/vms\n' >&2; exit 1; }
+
+	if [ -n "${_SETUP_DIR}" ] && [ -x "${_SETUP_DIR}/common/cli/python-runtime.sh" ]; then
+		sh "${_SETUP_DIR}/common/cli/python-runtime.sh" > "${_p_out}" 2> "${_p_err}"
+		grep -q 'python3' "${_p_out}" || { printf 'FAIL: python-runtime.sh unexpected output\n' >&2; exit 1; }
+		sh -c 'set -eu; . "$1/core/ui.sh"; . "$1/core/virt.sh"; ! SETUP_CPU_ARCH_OVERRIDE=x86_64 SETUP_CPU_FLAGS_OVERRIDE="sse4_2" _setup_cpu_supports_x86_64_v3; SETUP_CPU_ARCH_OVERRIDE=x86_64 SETUP_CPU_FLAGS_OVERRIDE="avx2 bmi1 bmi2 fma movbe f16c" _setup_cpu_supports_x86_64_v3' sh "${_SETUP_DIR}"
+	fi
+)
+_onda1_tests || exit 1
 
 printf 'OK: test-hypervisor.sh\n'

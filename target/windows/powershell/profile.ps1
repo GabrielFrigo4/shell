@@ -1584,11 +1584,11 @@ function Invoke-GuestVm {
 	}
 	$vmMap = @{
 		"lx" = @{ Name = $(if ($env:LINUX_VM_NAME) { $env:LINUX_VM_NAME } else { "debian" }); User = $(if ($env:LINUX_HOST_USER) { $env:LINUX_HOST_USER } else { $env:USERNAME }); Ip = $env:LINUX_HOST_IP }
-		"fb" = @{ Name = $(if ($env:FREEBSD_VM_NAME) { $env:FREEBSD_VM_NAME } else { "FreeBSD" }); User = $(if ($env:FREEBSD_HOST_USER) { $env:FREEBSD_HOST_USER } else { "freebsd" }); Ip = $env:FREEBSD_HOST_IP }
-		"ob" = @{ Name = $(if ($env:OPENBSD_VM_NAME) { $env:OPENBSD_VM_NAME } else { "OpenBSD" }); User = $(if ($env:OPENBSD_HOST_USER) { $env:OPENBSD_HOST_USER } else { "openbsd" }); Ip = $env:OPENBSD_HOST_IP }
-		"nb" = @{ Name = $(if ($env:NETBSD_VM_NAME) { $env:NETBSD_VM_NAME } else { "NetBSD" }); User = $(if ($env:NETBSD_HOST_USER) { $env:NETBSD_HOST_USER } else { "netbsd" }); Ip = $env:NETBSD_HOST_IP }
-		"ix" = @{ Name = $(if ($env:ILLUMOS_VM_NAME) { $env:ILLUMOS_VM_NAME } else { "OmniOS" }); User = $(if ($env:ILLUMOS_HOST_USER) { $env:ILLUMOS_HOST_USER } else { "omnios" }); Ip = $env:ILLUMOS_HOST_IP }
-		"wn" = @{ Name = $(if ($env:WINDOWS_VM_NAME) { $env:WINDOWS_VM_NAME } else { "Windows" }); User = $(if ($env:WINDOWS_HOST_USER) { $env:WINDOWS_HOST_USER } else { "Administrator" }); Ip = $env:WINDOWS_HOST_IP }
+		"fb" = @{ Name = $(if ($env:FREEBSD_VM_NAME) { $env:FREEBSD_VM_NAME } else { "freebsd" }); User = $(if ($env:FREEBSD_HOST_USER) { $env:FREEBSD_HOST_USER } else { "freebsd" }); Ip = $env:FREEBSD_HOST_IP }
+		"ob" = @{ Name = $(if ($env:OPENBSD_VM_NAME) { $env:OPENBSD_VM_NAME } else { "openbsd" }); User = $(if ($env:OPENBSD_HOST_USER) { $env:OPENBSD_HOST_USER } else { "openbsd" }); Ip = $env:OPENBSD_HOST_IP }
+		"nb" = @{ Name = $(if ($env:NETBSD_VM_NAME) { $env:NETBSD_VM_NAME } else { "netbsd" }); User = $(if ($env:NETBSD_HOST_USER) { $env:NETBSD_HOST_USER } else { "netbsd" }); Ip = $env:NETBSD_HOST_IP }
+		"ix" = @{ Name = $(if ($env:ILLUMOS_VM_NAME) { $env:ILLUMOS_VM_NAME } else { "omnios" }); User = $(if ($env:ILLUMOS_HOST_USER) { $env:ILLUMOS_HOST_USER } else { "omnios" }); Ip = $env:ILLUMOS_HOST_IP }
+		"wn" = @{ Name = $(if ($env:WINDOWS_VM_NAME) { $env:WINDOWS_VM_NAME } else { "windows" }); User = $(if ($env:WINDOWS_HOST_USER) { $env:WINDOWS_HOST_USER } else { "Administrator" }); Ip = $env:WINDOWS_HOST_IP }
 	}
 	$meta = $vmMap[$GuestId]
 	if (-not $meta) { _ui_err "Guest desconhecido: $GuestId"; return }
@@ -1691,7 +1691,7 @@ function android {
 	if (-not $sh) { _ui_err "sh (MSYS2) não encontrado para executar backend-android.sh."; return }
 	$act = if ($args.Count -gt 0) { $args[0] } else { "status" }
 	$rest = if ($args.Count -gt 1) { @($args[1..($args.Count - 1)]) } else { @() }
-	$vmName = if ($env:ANDROID_VM_NAME) { $env:ANDROID_VM_NAME } else { "Android" }
+	$vmName = if ($env:ANDROID_VM_NAME) { $env:ANDROID_VM_NAME } else { "android" }
 	if ($rest.Count -gt 0 -and -not $rest[0].StartsWith("-")) {
 		$vmName = $rest[0]
 		$rest = if ($rest.Count -gt 1) { @($rest[1..($rest.Count - 1)]) } else { @() }

@@ -337,7 +337,7 @@ _runtime_exec_container() {
 			;;
 		illumos)
 			if command -v zlogin > "/dev/null" 2>&1; then
-				_as_root zlogin "${ILLUMOS_ZONE_NAME:-work}" "$@"
+				_as_root zlogin "${ILLUMOS_ZONE_NAME:-omnios}" "$@"
 			else
 				_runtime_msg_err "Utilitário 'zlogin' não encontrado para Zona illumos."
 				return 1

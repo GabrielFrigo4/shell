@@ -334,7 +334,7 @@ android() {
 	local _hyp_custom_name="" _hyp_name_shift=0
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
-	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name ad 2> "/dev/null" || echo "${ANDROID_VM_NAME:-Android}")}"
+	local _vm_name="${_hyp_custom_name:-$(_hyp_default_vm_name ad 2> "/dev/null" || echo "${ANDROID_VM_NAME:-android}")}"
 	local _tool=""
 	_tool="$(_hyp_find_setup_vm_tool "backend-android.sh" || true)"
 	if [ -z "${_tool}" ]; then

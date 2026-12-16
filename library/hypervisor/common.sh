@@ -117,12 +117,13 @@ _hyp_find_pwsh() {
 _hyp_default_vm_name() {
 	case "$1" in
 		lx) printf '%s\n' "${LINUX_VM_NAME:-debian}" ;;
-		fb) printf '%s\n' "${FREEBSD_VM_NAME:-FreeBSD}" ;;
-		ob) printf '%s\n' "${OPENBSD_VM_NAME:-OpenBSD}" ;;
-		nb) printf '%s\n' "${NETBSD_VM_NAME:-NetBSD}" ;;
-		ix) printf '%s\n' "${ILLUMOS_VM_NAME:-OmniOS}" ;;
+		fb) printf '%s\n' "${FREEBSD_VM_NAME:-freebsd}" ;;
+		ob) printf '%s\n' "${OPENBSD_VM_NAME:-openbsd}" ;;
+		nb) printf '%s\n' "${NETBSD_VM_NAME:-netbsd}" ;;
+		ix) printf '%s\n' "${ILLUMOS_VM_NAME:-omnios}" ;;
 		wn) printf '%s\n' "${WINDOWS_VM_NAME:-windows}" ;;
 		mx) printf '%s\n' "${MACOS_VM_NAME:-macos}" ;;
+		ad) printf '%s\n' "${ANDROID_VM_NAME:-android}" ;;
 		*)  printf '%s\n' "$1" ;;
 	esac
 }
@@ -564,8 +565,54 @@ _hyp_vm_exists() {
 }
 
 _hyp_is_interactive() {
-	{ [ -t 0 ] && [ -t 1 ]; } || [ "${HYP_FORCE_INTERACTIVE:-0}" = "1" ]
+	_ui_is_interactive
 }
+
+_hyp_cpu_flags() {
+	if [ -n "${HYP_CPU_FLAGS_OVERRIDE+x}" ]; then
+		printf '%s\n' "${HYP_CPU_FLAGS_OVERRIDE}"
+		return 0
+	fi
+	if [ -r "/proc/cpuinfo" ]; then
+		awk -F: '/^flags[[:space:]]*:/ { print tolower($2); exit }' "/proc/cpuinfo" 2> "/dev/null" || true
+		return 0
+	fi
+	case "$(uname -s 2> "/dev/null" || true)" in
+		Darwin*) sysctl -n machdep.cpu.features machdep.cpu.leaf7_features 2> "/dev/null" | tr '[:upper:]' '[:lower:]' || true ;;
+		FreeBSD*|OpenBSD*) { dmesg 2> "/dev/null" || cat "/var/run/dmesg.boot" 2> "/dev/null" || true; } | awk '/^cpu0:/ { s = s " " tolower($0) } /Features/ { split($0, a, /[<>]/); if (a[2] != "") s = s " " tolower(a[2]) } END { print s }' ;;
+		SunOS*) isainfo -v 2> "/dev/null" | tr '[:upper:]' '[:lower:]' || true ;;
+		NetBSD*) cpuctl identify 0 2> "/dev/null" | awk -F'[<>]' '/features/ { s = s " " tolower($2) } END { print s }' || true ;;
+	esac
+}
+
+_hyp_cpu_supports_x86_64_v3() {
+	local _c_arch="${HYP_CPU_ARCH_OVERRIDE:-$(uname -m 2> "/dev/null" || true)}"
+	case "${_c_arch}" in
+		x86_64|amd64) ;;
+		*) return 0 ;;
+	esac
+	local _c_flags="" _c_pad="" _c_req=""
+	_c_flags="$(_hyp_cpu_flags | tr ',\n\t' '   ')"
+	case "${_c_flags}" in
+		*[[:graph:]]*) ;;
+		*) return 0 ;;
+	esac
+	_c_pad=" ${_c_flags} "
+	for _c_req in avx2 bmi1 bmi2 fma movbe f16c; do
+		case "${_c_pad}" in
+			*" ${_c_req} "*) ;;
+			*) return 1 ;;
+		esac
+	done
+	return 0
+}
+
+_hyp_warn_x86_64_v3() {
+	_hyp_cpu_supports_x86_64_v3 && return 0
+	_ui_warn "CPU x86_64 deste host não anuncia suporte x86-64-v3 (AVX2/BMI1/BMI2/FMA/MOVBE/F16C); a release mais recente de '${1:-guest}' pode falhar aqui (SIGILL/boot). Defina uma imagem compatível (${2:---version}) ou prefira Debian/Alpine."
+	return 0
+}
+
 
 _hyp_pick_from_list() {
 	local _kind="$1" _cmd="$2" _prompt_label="$3" _list="$4" _default_name="$5"
@@ -587,10 +634,9 @@ _hyp_pick_from_list() {
 		return 1
 	fi
 	_opts="$(printf '%s\n' "${_clean}" | awk '{ s = (NR == 1 ? NR ":" $0 : s " " NR ":" $0) } END { print s }')"
-	printf '%s (%s) disponíveis:\n' "${_kind}" "${_cmd}" >&2
-	printf '%s [%s]: ' "${_prompt_label}" "${_opts}" >&2
-	read -r _pick || _pick=""
-	[ -t 0 ] || printf '\n' >&2
+	local _nl="
+"
+	_ui_prompt _pick "${_kind} (${_cmd}) disponíveis:${_nl}${_prompt_label} [${_opts}]: " "" || _pick=""
 	if [ -z "${_pick}" ]; then
 		_ui_err "Seleção vazia; operação cancelada. Use '${_cmd} -n <nome>' para escolher diretamente."
 		return 1
@@ -610,7 +656,6 @@ _hyp_vm_require_or_prompt() {
 	local _guest_id="$2"
 	local _label="$3"
 	local _vm_name="$4"
-	local _ans=""
 	_hyp_resolved_vm="${_vm_name}"
 
 	if _hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}"; then
@@ -619,45 +664,38 @@ _hyp_vm_require_or_prompt() {
 
 	_ui_warn "VM ${_label} ('${_vm_name}') ainda não existe neste host."
 	if _hyp_is_interactive; then
-		printf "Deseja criar e provisionar '%s' (%s) agora? [s/N]: " "${_vm_name}" "${_guest_id}"
-		read -r _ans || _ans="n"
-		[ -t 0 ] || printf '\n'
-		case "${_ans}" in
-			s|S|y|Y)
-				if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ -z "${_hyp_custom_name:-}" ]; then
-					printf "Distro (Linux (lx)) [1:debian(padrão) 2:rocky]: "
-					local _d_ans=""
-					read -r _d_ans || _d_ans="1"
-					[ -t 0 ] || printf '\n'
-					case "${_d_ans}" in
-						2|rocky)
-							_hyp_custom_distro="rocky"
-							_vm_name="${ROCKY_VM_NAME:-rocky}"
-							;;
-						*)
-							_hyp_custom_distro="debian"
-							_vm_name="${LINUX_VM_NAME:-debian}"
-							;;
-					esac
-				fi
-				_hyp_resolved_vm="${_vm_name}"
-				if _hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}"; then
-					_ui_info "VM ${_label} ('${_vm_name}') já existe neste host; reutilizando."
-					return 0
-				fi
-				if [ -n "${_hyp_custom_distro:-}" ]; then
-					_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" --distro "${_hyp_custom_distro}"
-				else
-					_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}"
-				fi
-				return $?
-				;;
-		esac
-		_ui_info "Execute '${_guest_id} create' quando quiser criar esta VM."
+		if _ui_confirm "Deseja criar e provisionar '${_vm_name}' (${_guest_id}) agora?"; then
+			if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ -z "${_hyp_custom_name:-}" ]; then
+				local _d_ans=""
+				_ui_prompt _d_ans "Distro (Linux (lx)) [1:debian(padrão) 2:rocky]: " "1" || _d_ans="1"
+				case "${_d_ans}" in
+					2|rocky)
+						_hyp_custom_distro="rocky"
+						_vm_name="${ROCKY_VM_NAME:-rocky}"
+						;;
+					*)
+						_hyp_custom_distro="debian"
+						_vm_name="${LINUX_VM_NAME:-debian}"
+						;;
+				esac
+			fi
+			_hyp_resolved_vm="${_vm_name}"
+			if _hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}"; then
+				_ui_info "VM ${_label} ('${_vm_name}') já existe neste host; reutilizando." >&2
+				return 0
+			fi
+			if [ -n "${_hyp_custom_distro:-}" ]; then
+				_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}" --distro "${_hyp_custom_distro}"
+			else
+				_hyp_vm_run_create "${_guest_id}" --name "${_vm_name}"
+			fi
+			return $?
+		fi
+		_ui_info "Execute '${_guest_id} create' quando quiser criar esta VM." >&2
 		return 1
 	fi
 
-	_ui_info "Execute '${_guest_id} create' para criar e provisionar esta VM."
+	_ui_info "Execute '${_guest_id} create' para criar e provisionar esta VM." >&2
 	return 1
 }
 
@@ -672,7 +710,7 @@ _hyp_vm_require_existing() {
 	fi
 
 	_ui_warn "VM ${_label} ('${_vm_name}') não existe neste host (nada a fazer)."
-	_ui_info "Execute '${_guest_id} create' para criar esta VM."
+	_ui_info "Execute '${_guest_id} create' para criar esta VM." >&2
 	return 1
 }
 
@@ -1031,12 +1069,9 @@ _hyp_prov_prompt() {
 	if [ "${_hyp_prov_explicit}" -eq 1 ] || [ "${_hyp_prov_vault}" -eq 1 ]; then
 		return 0
 	fi
-	if ! { [ -t 0 ] && [ -t 1 ]; } && [ "${HYP_FORCE_INTERACTIVE:-0}" != "1" ]; then
-		return 0
-	fi
-	local _pchoice="" _vchoice=""
-	printf 'Perfil (%s) [1:virgin 2:shell 3:env(padrão) 4:server 5:dev 6:icpc 7:contest]: ' "${1:-container}"
-	read -r _pchoice || _pchoice="3"
+	_hyp_is_interactive || return 0
+	local _pchoice=""
+	_ui_prompt _pchoice "Perfil (${1:-container}) [1:virgin 2:shell 3:env(padrão) 4:server 5:dev 6:icpc 7:contest]: " "3" || _pchoice="3"
 	case "${_pchoice}" in
 		""|3|env)           _hyp_prov_apply_preset "env" ;;
 		1|virgin|bare|none) _hyp_prov_apply_preset "virgin" ;;
@@ -1051,11 +1086,9 @@ _hyp_prov_prompt() {
 			;;
 	esac
 	if [ "${_hyp_prov_preset}" != "virgin" ]; then
-		printf 'Incluir Vault privado? [s/N]: '
-		read -r _vchoice || _vchoice="n"
-		case "${_vchoice}" in
-			s|S|y|Y) _hyp_prov_vault=1 ;;
-		esac
+		if _ui_confirm "Incluir Vault privado?"; then
+			_hyp_prov_vault=1
+		fi
 	fi
 	return 0
 }

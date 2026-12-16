@@ -217,7 +217,7 @@ _hyp_vm_gui_open() {
 
 _hyp_prune_all() {
 	local _cdir="${XDG_CACHE_HOME:-${HOME}/.cache}/vm-images"
-	local _sdir="${XDG_STATE_HOME:-${HOME}/.local/state}/setup/vms"
+	local _sdir="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/vms"
 	_ui_step "Limpando cache de imagens e estados órfãos..."
 	[ -d "${_cdir}" ] && rm -rf "${_cdir:?}"/* && rmdir "${_cdir}" 2> "/dev/null" || true
 	if [ -d "${_sdir}" ]; then
