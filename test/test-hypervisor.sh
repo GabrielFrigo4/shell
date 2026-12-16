@@ -102,6 +102,70 @@ if ( _hyp_vm_exists() { return 1; }; _hyp_vm_require_existing "freebsd" "ob" "Op
 	exit 1
 fi
 
+_ct_missing="$(
+	_hyp_get_os() { printf 'linux\n'; }
+	incus() { return 1; }
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" lxc < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_ct_missing}" | grep -q "ainda não existe" || { printf 'FAIL: lxc missing non-interactive should warn\n' >&2; exit 1; }
+printf '%s\n' "${_ct_missing}" | grep -q "lxc create debian" || { printf 'FAIL: lxc missing non-interactive should suggest lxc create debian\n' >&2; exit 1; }
+printf '%s\n' "${_ct_missing}" | grep -q '^RC=1$' || { printf 'FAIL: lxc missing non-interactive should return 1\n' >&2; exit 1; }
+
+_ct_declined="$(
+	_hyp_get_os() { printf 'linux\n'; }
+	incus() { return 1; }
+	_hyp_incus_ensure_up() { printf 'UNEXPECTED_START %s\n' "$*"; }
+	export HYP_FORCE_INTERACTIVE=1
+	printf 'n\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" lxc 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_ct_declined}" | grep -q '\[s/N\]' || { printf 'FAIL: lxc missing should prompt interactively\n' >&2; exit 1; }
+printf '%s\n' "${_ct_declined}" | grep -q 'UNEXPECTED_START' && { printf 'FAIL: lxc declined should not start container\n' >&2; exit 1; }
+printf '%s\n' "${_ct_declined}" | grep -q '^RC=1$' || { printf 'FAIL: lxc declined should return 1\n' >&2; exit 1; }
+
+_ct_stop_missing="$(
+	_hyp_get_os() { printf 'linux\n'; }
+	incus() { return 1; }
+	export HYP_FORCE_INTERACTIVE=1
+	printf 's\n' | SHELL_VIRT_ENV_OVERRIDE="bare-metal" lxc stop 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_ct_stop_missing}" | grep -q 'nada a fazer' || { printf 'FAIL: lxc stop missing should report nothing to do\n' >&2; exit 1; }
+printf '%s\n' "${_ct_stop_missing}" | grep -q '^RC=1$' || { printf 'FAIL: lxc stop missing should return 1\n' >&2; exit 1; }
+
+_ct_switch="$(
+	_hyp_container_exists() { return 1; }
+	lxc() { printf 'CREATED:%s\n' "$*"; return 0; }
+	_hyp_container_target=""
+	export HYP_FORCE_INTERACTIVE=1
+	printf 's\n3\n' | {
+		_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "debian" 2>&1
+		printf 'TARGET:%s\n' "${_hyp_container_target}"
+	}
+)"
+printf '%s\n' "${_ct_switch}" | grep -q 'CREATED:create alpine --distro alpine$' || { printf 'FAIL: lxc distro pick should create alpine\n' >&2; exit 1; }
+printf '%s\n' "${_ct_switch}" | grep -q '^TARGET:alpine$' || { printf 'FAIL: lxc distro pick should propagate target alpine\n' >&2; exit 1; }
+
+_ct_reuse="$(
+	_hyp_container_exists() { [ "$2" = "alpine" ]; }
+	lxc() { printf 'UNEXPECTED_CREATE:%s\n' "$*"; return 1; }
+	_hyp_container_target=""
+	export HYP_FORCE_INTERACTIVE=1
+	printf 's\n3\n' | {
+		_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "debian" 2>&1
+		printf 'TARGET:%s\n' "${_hyp_container_target}"
+	}
+)"
+printf '%s\n' "${_ct_reuse}" | grep -q 'UNEXPECTED_CREATE' && { printf 'FAIL: lxc distro pick should reuse existing alpine\n' >&2; exit 1; }
+printf '%s\n' "${_ct_reuse}" | grep -q '^TARGET:alpine$' || { printf 'FAIL: lxc reuse should propagate target alpine\n' >&2; exit 1; }
+
+_ct_exec_missing="$(
+	_hyp_get_os() { printf 'illumos\n'; }
+	_hyp_container_exists() { return 1; }
+	zlogin() { printf 'UNEXPECTED_ZLOGIN\n'; return 0; }
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" ixc < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_ct_exec_missing}" | grep -q 'UNEXPECTED_ZLOGIN' && { printf 'FAIL: ixc missing should not invoke zlogin\n' >&2; exit 1; }
+printf '%s\n' "${_ct_exec_missing}" | grep -q '^RC=1$' || { printf 'FAIL: ixc missing should return 1\n' >&2; exit 1; }
+
 if [ -n "${_SETUP_DIR}" ] && [ -f "${_SETUP_DIR}/common/vm/profile.sh" ]; then
 	sh -s -- "${_SETUP_DIR}" << 'EOF'
 set -eu
