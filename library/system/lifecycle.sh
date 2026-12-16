@@ -195,10 +195,10 @@ clean-system() {
 			_flatpak_prune_unused
 		else
 			if command flatpak list --system --columns=ref 2> "/dev/null" | grep -q .; then
-				_as_root flatpak --system uninstall --unused --assumeyes > "/dev/null" 2>&1 || true
+				_as_root env "XDG_DATA_DIRS=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/flatpak/exports/share" flatpak --system uninstall --unused --assumeyes --noninteractive > "/dev/null" 2>&1 || true
 			fi
 			if command flatpak list --user --columns=ref 2> "/dev/null" | grep -q .; then
-				command flatpak --user uninstall --unused --assumeyes > "/dev/null" 2>&1 || true
+				command flatpak --user uninstall --unused --assumeyes --noninteractive > "/dev/null" 2>&1 || true
 			fi
 		fi
 	fi
