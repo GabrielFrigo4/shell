@@ -47,7 +47,7 @@ O dispatcher **`desktop.sh`** só é carregado pelo bootstrap (`shell.sh`, `inst
 - **Carregamento Direto (`library/desktop/`, zero Python no boot):**
     - **`desktop/detect.sh`**: Sondagem gráfica desacoplada em POSIX puro sem `local` de Desktop Environments (11 DEs), esquema Dark/Light (XDG Portal / D-Bus / GSettings com prioridade para Cinnamon/MATE sobre `default` / KDE), temas GTK/Qt, cursores e pipelines Wayland/X11.
     - **`desktop/theme.sh`**: Aplicação somente-leitura de tema em sessão (`_desktop_apply_theme_context`, POSIX puro sem `local` e sem `python3` no boot), além do propagador `_propagate_session_theme_env` (e helpers `_strip_env_var_from_file`/`_upsert_export_in_file`) delegando escrita atômica a `_desktop/theme.py`.
-    - **`desktop/emacs.sh`**: Gerenciamento completo de socket/daemon Emacs (`EMACS_SOCKET_NAME`, `_emacs_*`, `emacs-*` e aliases `ek..esh`).
+    - **`desktop/emacs.sh`**: Gerenciamento completo de socket/daemon Emacs em POSIX puro sem `local` e sem `eval` (`EMACS_SOCKET_NAME`, `_emacs_*`, `emacs-*` e aliases `ek..esh`, zero spawn de `python3` no boot e na execução).
     - **`desktop/apps.sh`**: Restauração defensiva de cursor (`_restore_tty_cursor`), wrappers instantâneos em POSIX puro sem `local` de editores TUI/GUI (`nvim`, `hx`, `micro`, `open-kate`..`open-zed`), aplicativos desktop e abridor inteligente (`open-smart` / `open` / `o`, delegando roteamento sob demanda a `_desktop/apps.py`).
 - **Carregamento _Lazy_ (`library/desktop/`):**
     - **`desktop/device.sh`**: Wrapper POSIX fino sem `local` (delegando a `_desktop/device.py`) para servidores pessoais/corporativos (`personal-server`, `venture-server`), chaves SSH do Vault e montagem MTP/KDE Connect/ADB em `~/Device` (`mount-device`, `umount-device`).
