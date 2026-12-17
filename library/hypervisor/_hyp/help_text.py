@@ -5,7 +5,14 @@
 
 from __future__ import annotations
 
-_STATIC_HELP: dict[str, str] = {
+from typing import TYPE_CHECKING
+
+import _compat
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+_STATIC_HELP: Mapping[str, str] = _compat.frozen_mapping({
     "ad": (
         "Uso: ad [subcomando] [argumentos...] (alias: android)\n"
         "\n"
@@ -155,12 +162,12 @@ _STATIC_HELP: dict[str, str] = {
         "\n"
         "Execute 'lxc --help', 'fbc --help' ou 'ixc --help' para opções detalhadas."
     ),
-}
+})
 
-_VM_EXTRA_OPTS: dict[str, str] = {
+_VM_EXTRA_OPTS: Mapping[str, str] = _compat.frozen_mapping({
     "lx": "--distro <debian|rocky> | --version <ver> | --no-verify",
     "fb": "--fs <ufs|zfs> | --version <ver> | --no-verify",
-}
+})
 
 
 def _render_vm_help(cmd: str, alias: str, label: str) -> str:

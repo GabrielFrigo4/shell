@@ -460,10 +460,13 @@ class TestWrappersAndRuntime(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fake_bin = Path(tmp) / "bin"
             fake_bin.mkdir()
-            for tool in ("sh", "dirname", "pwd", "uname", "awk", "sort", "tail", "cut", "sed", "grep", "cat", "tr", "id", "env"):
+            for tool in ("sh", "dirname", "pwd", "awk", "sort", "tail", "cut", "sed", "grep", "cat", "tr", "id", "env"):
                 src = shutil.which(tool)
                 if src:
                     os.symlink(src, fake_bin / tool)
+            fake_uname = fake_bin / "uname"
+            fake_uname.write_text("#!/bin/sh\necho Linux\n", encoding="utf-8")
+            os.chmod(fake_uname, 0o755)
             fake_py = fake_bin / "python3"
             fake_py.write_text(
                 "#!/bin/sh\n"
@@ -492,10 +495,13 @@ class TestWrappersAndRuntime(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fake_bin = Path(tmp) / "bin"
             fake_bin.mkdir()
-            for tool in ("bash", "sh", "dirname", "pwd", "uname", "env"):
+            for tool in ("bash", "sh", "dirname", "pwd", "env"):
                 src = shutil.which(tool)
                 if src:
                     os.symlink(src, fake_bin / tool)
+            fake_uname = fake_bin / "uname"
+            fake_uname.write_text("#!/bin/sh\necho Linux\n", encoding="utf-8")
+            os.chmod(fake_uname, 0o755)
             fake_py = fake_bin / "python3"
             fake_py.write_text(
                 "#!/bin/sh\n"
@@ -509,6 +515,7 @@ class TestWrappersAndRuntime(unittest.TestCase):
             os.chmod(fake_py, 0o755)
             iso_shell = Path(tmp) / "iso_shell"
             shutil.copytree(_FUNCTIONS_DIR, iso_shell / "library" / "functions")
+            shutil.copy2(_SHELL_ROOT / "library" / "_compat.py", iso_shell / "library" / "_compat.py")
             cmd = (
                 f'export SHELL_REPO_DIR="{iso_shell}"; unset SETUP_DIR; '
                 '. "${SHELL_REPO_DIR}/library/functions/archive.sh"; '
@@ -518,6 +525,58 @@ class TestWrappersAndRuntime(unittest.TestCase):
             res = subprocess.run(["bash", "-u", "-c", cmd], env=env, capture_output=True, text=True)
             self.assertNotEqual(res.returncode, 0)
             self.assertIn("3.9.6", res.stdout + res.stderr)
+
+    @unittest.skipUnless(shutil.which("bash"), "bash not installed")
+    def test_archive_sh_darwin_homebrew_fallback(self) -> None:
+        """Confirm archive.sh probes Homebrew python3 on Darwin when PATH has < 3.11."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_bin = Path(tmp) / "bin"
+            fake_bin.mkdir()
+            for tool in ("bash", "sh", "dirname", "pwd", "env"):
+                src = shutil.which(tool)
+                if src:
+                    os.symlink(src, fake_bin / tool)
+            fake_uname = fake_bin / "uname"
+            fake_uname.write_text("#!/bin/sh\necho Darwin\n", encoding="utf-8")
+            os.chmod(fake_uname, 0o755)
+            fake_py = fake_bin / "python3"
+            fake_py.write_text(
+                "#!/bin/sh\n"
+                "case \"$*\" in\n"
+                "  *SystemExit*) exit 1 ;;\n"
+                "  *version_info*) echo 3.9.6 ;;\n"
+                "  *) exit 1 ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            os.chmod(fake_py, 0o755)
+            brew_prefix = Path(tmp) / "homebrew"
+            (brew_prefix / "bin").mkdir(parents=True)
+            brew_py = brew_prefix / "bin" / "python3"
+            brew_py.write_text(
+                f"#!/bin/sh\nexec \"{sys.executable}\" \"$@\"\n",
+                encoding="utf-8",
+            )
+            os.chmod(brew_py, 0o755)
+            fake_brew = fake_bin / "brew"
+            fake_brew.write_text(
+                f"#!/bin/sh\necho \"{brew_prefix}\"\n",
+                encoding="utf-8",
+            )
+            os.chmod(fake_brew, 0o755)
+            iso_shell = Path(tmp) / "iso_shell"
+            shutil.copytree(_FUNCTIONS_DIR, iso_shell / "library" / "functions")
+            shutil.copy2(_SHELL_ROOT / "library" / "_compat.py", iso_shell / "library" / "_compat.py")
+            cmd = (
+                f'export SHELL_REPO_DIR="{iso_shell}"; unset SETUP_DIR; '
+                '. "${SHELL_REPO_DIR}/library/functions/archive.sh"; '
+                "make-archive -h"
+            )
+            env = {"PATH": str(fake_bin), "HOME": tmp, "WORKSPACE_DIR": tmp}
+            res = subprocess.run(["bash", "-u", "-c", cmd], env=env, capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("Uso: make-archive", res.stdout)
+            self.assertNotIn("3.9.6", res.stderr)
 
 if __name__ == "__main__":
     unittest.main()

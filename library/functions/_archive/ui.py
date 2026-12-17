@@ -7,7 +7,12 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import TextIO
+from typing import TYPE_CHECKING
+
+import _compat
+
+if TYPE_CHECKING:
+    from typing import TextIO
 
 _ESC = "\x1b"
 _RESET = f"{_ESC}[0m"
@@ -24,13 +29,7 @@ def configure_utf8_stdio() -> None:
     Avoids encoding failures on Windows consoles and redirected pipes without
     raising when a stream does not expose `reconfigure`.
     """
-    for stream in (sys.stdin, sys.stdout, sys.stderr):
-        reconfigure = getattr(stream, "reconfigure", None)
-        if callable(reconfigure):
-            try:
-                reconfigure(encoding="utf-8", errors="replace")
-            except (OSError, ValueError):
-                pass
+    _compat.configure_utf8_stdio()
 
 
 def _has_color(stream: TextIO) -> bool:

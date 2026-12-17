@@ -10,7 +10,12 @@ import os
 import shutil
 import stat
 import subprocess
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+import _compat
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 DEFAULT_IGNORED_DIRS: frozenset[str] = frozenset(
     {
@@ -218,7 +223,7 @@ def _is_reparse_or_symlink(path: str) -> bool:
     Returns:
         `True` when PATH is a symlink or NTFS junction/reparse point.
     """
-    if os.path.islink(path):
+    if os.path.islink(path) or _compat.is_junction(path):
         return True
     if os.name == "nt":
         try:

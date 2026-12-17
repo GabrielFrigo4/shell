@@ -7,9 +7,14 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass
-from typing import Mapping
+from typing import TYPE_CHECKING
+
+import _compat
 
 from . import defaults
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 VALID_SETUP_PROFILES = (
     "base",
@@ -22,7 +27,7 @@ VALID_SETUP_PROFILES = (
     "contest",
 )
 
-_PRESET_TABLE: dict[str, tuple[str, int, int, int, str]] = {
+_PRESET_TABLE: Mapping[str, tuple[str, int, int, int, str]] = _compat.frozen_mapping({
     "virgin": ("virgin", 0, 0, 0, ""),
     "bare": ("virgin", 0, 0, 0, ""),
     "none": ("virgin", 0, 0, 0, ""),
@@ -33,7 +38,7 @@ _PRESET_TABLE: dict[str, tuple[str, int, int, int, str]] = {
     "icpc": ("icpc", 1, 0, 1, "icpc"),
     "sbc": ("icpc", 1, 0, 1, "icpc"),
     "contest": ("contest", 1, 0, 1, "contest"),
-}
+})
 
 
 @dataclass

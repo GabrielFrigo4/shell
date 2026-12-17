@@ -6,8 +6,14 @@
 from __future__ import annotations
 
 import sys
+from typing import TYPE_CHECKING
+
+import _compat
 
 from . import ui
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 FORMATS: tuple[tuple[str, str, str], ...] = (
     ("zip", ".zip", "zip (.zip) [padrão]"),
@@ -24,78 +30,84 @@ FORMATS: tuple[tuple[str, str, str], ...] = (
     ("tZ", ".tar.Z", "tar.Z (.tar.Z)"),
 )
 
-_EXTENSIONS: dict[str, str] = {fmt: ext for fmt, ext, _ in FORMATS}
+_EXTENSIONS: Mapping[str, str] = _compat.frozen_mapping({fmt: ext for fmt, ext, _ in FORMATS})
 
-FORMAT_TO_CODEC: dict[str, str] = {
-    "tgz": "gz",
-    "txz": "xz",
-    "tbz2": "bz2",
-    "tzst": "zst",
-    "tlz4": "lz4",
-    "tbr": "br",
-    "tlz": "lz",
-    "tlzma": "lzma",
-    "tlzo": "lzo",
-    "tZ": "Z",
-}
+FORMAT_TO_CODEC: Mapping[str, str] = _compat.frozen_mapping(
+    {
+        "tgz": "gz",
+        "txz": "xz",
+        "tbz2": "bz2",
+        "tzst": "zst",
+        "tlz4": "lz4",
+        "tbr": "br",
+        "tlz": "lz",
+        "tlzma": "lzma",
+        "tlzo": "lzo",
+        "tZ": "Z",
+    }
+)
 
-_CASE_SENSITIVE_ALIASES: dict[str, str] = {
-    "tZ": "tZ",
-    "Z": "tZ",
-    "tar.Z": "tZ",
-    ".tar.Z": "tZ",
-}
+_CASE_SENSITIVE_ALIASES: Mapping[str, str] = _compat.frozen_mapping(
+    {
+        "tZ": "tZ",
+        "Z": "tZ",
+        "tar.Z": "tZ",
+        ".tar.Z": "tZ",
+    }
+)
 
-_LOWER_ALIASES: dict[str, str] = {
-    "zip": "zip",
-    ".zip": "zip",
-    "tar": "tar",
-    ".tar": "tar",
-    "tgz": "tgz",
-    "tar.gz": "tgz",
-    ".tar.gz": "tgz",
-    "gz": "tgz",
-    "gzip": "tgz",
-    "txz": "txz",
-    "tar.xz": "txz",
-    ".tar.xz": "txz",
-    "xz": "txz",
-    "tbz2": "tbz2",
-    "tar.bz2": "tbz2",
-    ".tar.bz2": "tbz2",
-    "bz2": "tbz2",
-    "bzip2": "tbz2",
-    "tzst": "tzst",
-    "tar.zst": "tzst",
-    ".tar.zst": "tzst",
-    "zst": "tzst",
-    "zstd": "tzst",
-    "tlz4": "tlz4",
-    "tar.lz4": "tlz4",
-    ".tar.lz4": "tlz4",
-    "lz4": "tlz4",
-    "tbr": "tbr",
-    "tar.br": "tbr",
-    ".tar.br": "tbr",
-    "br": "tbr",
-    "brotli": "tbr",
-    "tlz": "tlz",
-    "tar.lz": "tlz",
-    ".tar.lz": "tlz",
-    "lz": "tlz",
-    "lzip": "tlz",
-    "tlzma": "tlzma",
-    "tar.lzma": "tlzma",
-    ".tar.lzma": "tlzma",
-    "lzma": "tlzma",
-    "tlzo": "tlzo",
-    "tar.lzo": "tlzo",
-    ".tar.lzo": "tlzo",
-    "lzo": "tlzo",
-    "lzop": "tlzo",
-    "tz": "tZ",
-    "compress": "tZ",
-}
+_LOWER_ALIASES: Mapping[str, str] = _compat.frozen_mapping(
+    {
+        "zip": "zip",
+        ".zip": "zip",
+        "tar": "tar",
+        ".tar": "tar",
+        "tgz": "tgz",
+        "tar.gz": "tgz",
+        ".tar.gz": "tgz",
+        "gz": "tgz",
+        "gzip": "tgz",
+        "txz": "txz",
+        "tar.xz": "txz",
+        ".tar.xz": "txz",
+        "xz": "txz",
+        "tbz2": "tbz2",
+        "tar.bz2": "tbz2",
+        ".tar.bz2": "tbz2",
+        "bz2": "tbz2",
+        "bzip2": "tbz2",
+        "tzst": "tzst",
+        "tar.zst": "tzst",
+        ".tar.zst": "tzst",
+        "zst": "tzst",
+        "zstd": "tzst",
+        "tlz4": "tlz4",
+        "tar.lz4": "tlz4",
+        ".tar.lz4": "tlz4",
+        "lz4": "tlz4",
+        "tbr": "tbr",
+        "tar.br": "tbr",
+        ".tar.br": "tbr",
+        "br": "tbr",
+        "brotli": "tbr",
+        "tlz": "tlz",
+        "tar.lz": "tlz",
+        ".tar.lz": "tlz",
+        "lz": "tlz",
+        "lzip": "tlz",
+        "tlzma": "tlzma",
+        "tar.lzma": "tlzma",
+        ".tar.lzma": "tlzma",
+        "lzma": "tlzma",
+        "tlzo": "tlzo",
+        "tar.lzo": "tlzo",
+        ".tar.lzo": "tlzo",
+        "lzo": "tlzo",
+        "lzop": "tlzo",
+        "tz": "tZ",
+        "compress": "tZ",
+    }
+)
 
 _INFER_SUFFIXES: tuple[tuple[str, str], ...] = (
     (".tar.gz", "tgz"),
@@ -156,20 +168,22 @@ _EXTRACT_SUFFIXES: tuple[tuple[str, str, str], ...] = (
     (".a", "ar", ".a"),
 )
 
-_MISSING_HINTS: dict[str, str] = {
-    "zip": "python3 (zipfile), zip, bsdtar ou 7z",
-    "tar": "python3 (tarfile), bsdtar, tar ou 7z",
-    "tgz": "python3 (gzip), pigz, gzip, tar ou 7z",
-    "txz": "python3 (lzma), xz, tar ou 7z",
-    "tbz2": "python3 (bz2), pbzip2, lbzip2, bzip2, tar ou 7z",
-    "tzst": "zstd, bsdtar, 7zz ou python3 (compression.zstd/zstandard/libzstd)",
-    "tlz4": "lz4, bsdtar ou python3 (lz4/liblz4)",
-    "tbr": "brotli ou python3 (brotli/brotlicffi)",
-    "tlz": "plzip, lzip ou bsdtar",
-    "tlzma": "python3 (lzma), lzma, xz ou bsdtar",
-    "tlzo": "lzop ou bsdtar",
-    "tZ": "compress, ncompress ou tar -Z",
-}
+_MISSING_HINTS: Mapping[str, str] = _compat.frozen_mapping(
+    {
+        "zip": "python3 (zipfile), zip, bsdtar ou 7z",
+        "tar": "python3 (tarfile), bsdtar, tar ou 7z",
+        "tgz": "python3 (gzip), pigz, gzip, tar ou 7z",
+        "txz": "python3 (lzma), xz, tar ou 7z",
+        "tbz2": "python3 (bz2), pbzip2, lbzip2, bzip2, tar ou 7z",
+        "tzst": "zstd, bsdtar, 7zz ou python3 (compression.zstd/zstandard/libzstd)",
+        "tlz4": "lz4, bsdtar ou python3 (lz4/liblz4)",
+        "tbr": "brotli ou python3 (brotli/brotlicffi)",
+        "tlz": "plzip, lzip ou bsdtar",
+        "tlzma": "python3 (lzma), lzma, xz ou bsdtar",
+        "tlzo": "lzop ou bsdtar",
+        "tZ": "compress, ncompress ou tar -Z",
+    }
+)
 
 
 def normalize_format(raw: str) -> str | None:

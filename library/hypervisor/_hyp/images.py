@@ -5,6 +5,15 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = [
+    "platform",
+    "re",
+    "shutil",
+    "subprocess",
+    "urllib.error",
+    "urllib.request",
+]
+
 import os
 import platform
 import re
@@ -12,7 +21,10 @@ import shutil
 import subprocess
 import urllib.error
 import urllib.request
-from typing import Mapping, Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 DEVUAN_SUITE_MIRRORS = (
     "http://deb.devuan.org/merged",

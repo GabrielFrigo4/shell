@@ -10,7 +10,10 @@ import platform
 import re
 import shutil
 import subprocess
-from typing import Mapping
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 X86_64_V3_FLAGS = ("avx2", "bmi1", "bmi2", "fma", "movbe", "f16c")
 

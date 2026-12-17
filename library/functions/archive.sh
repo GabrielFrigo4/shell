@@ -197,7 +197,7 @@ _mkar_dispatch() {
 		return 1
 	fi
 	_mkar_ensure_python3 "${_fn_dir}" || return 1
-	env PYTHONPATH="${_fn_dir}" PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 \
+	env PYTHONPATH="${_fn_dir}" PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHON_LAZY_IMPORTS=all \
 		${PATH+"PATH=${PATH}"} \
 		${HOME+"HOME=${HOME}"} \
 		${TMPDIR+"TMPDIR=${TMPDIR}"} \

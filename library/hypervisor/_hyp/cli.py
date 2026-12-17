@@ -5,7 +5,19 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = [
+    "_hyp.cpu",
+    "_hyp.defaults",
+    "_hyp.help_text",
+    "_hyp.images",
+    "_hyp.listing",
+    "_hyp.ops",
+    "_hyp.profile",
+]
+
 import sys
+
+import _compat
 
 from . import cpu, defaults, help_text, images, listing, ops, profile
 
@@ -609,13 +621,7 @@ def _configure_utf8_stdio() -> None:
     Prevents legacy console code pages on Windows pipes from corrupting accented
     text into invalid UTF-8 byte sequences.
     """
-    for stream in (sys.stdout, sys.stderr):
-        reconfigure = getattr(stream, "reconfigure", None)
-        if callable(reconfigure):
-            try:
-                reconfigure(encoding="utf-8", errors="replace")
-            except (OSError, ValueError):
-                pass
+    _compat.configure_utf8_stdio((sys.stdout, sys.stderr))
 
 
 def main(argv: list[str] | None = None) -> int:

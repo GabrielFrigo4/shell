@@ -104,7 +104,7 @@ Todo componente deste ecossistema (`Shell`, `Setup`, `Profile`, `Vault`, `Templa
 - **Provisionamento completo e multi-instância (`-n <nome>`):** `virt` (despachante nativo), `lx`, `fb`, `ob`, `nb`, `ix` (VMs com IP dinâmico em `192.168.8.10..250`) e `cntr`, `fbc`, `lxc`, `ixc` (containers com IP isolado em `bastille0` `192.168.10.10..250`) auto-instalam dependências de host ausentes, baixam imagens oficiais verificadas, abrem por padrão em `$HOME` (`--pwd`/`-C` opt-in), aplicam o perfil escolhido (`--env`, `--server`, `--dev`, `--icpc`, `--contest`, `--distro`) criam usuário padrão não-root em containers (inclusive em `--virgin`) com elevação nativa sem senha (`sudo`/`doas`/`pfexec`, desabilitada sob `--server` em containers e VMs), aceitam `shell`/`exec` e override `--root`/`-u`/`--user`, e transferem/destravam `vault.key` automaticamente quando `--vault` é solicitado.
 - **Autocompletion universal multi-shell:** pipeline único (`completions-spec.json` + `make completions`) gerando completions de subcomandos e flags para Zsh, Bash, Fish, PowerShell, Nushell, CMD/Clink e Emacs Aweshell (`pcomplete`).
 - **Compatibilidade Linux pronta para daemons:** no FreeBSD (Linuxulator) e no OmniOS (LX-branded Zones), `lxc` provisiona **Devuan + OpenRC** (padrão) ou **Alpine + OpenRC** (`--distro alpine`) com bloqueio preventivo contra `systemd`, garantindo que bancos de dados e serviços (`postgresql`, `mariadb`, `mongodb`, `nginx`) subam redondos de primeira via `rc-service`.
-- **Núcleos em Python `3.11+` (stdlib) + FreeBSD `flua`:** o Shell adota Python `3.11+` como piso mínimo de compatibilidade (sem versão fixada, ignorando `/usr/bin/python3` antigo no macOS em favor do Homebrew e com fallback sob demanda via `Setup/common/cli/python-runtime.sh`). `library/hypervisor/_hyp/` concentra parsing, perfis, listagem, resolução de imagens e ajuda, e `library/functions/_archive/` unifica `make-archive` e `extract-archive` (12 formatos, perfis `default`/`lean`/`code`, orçamento `-B`/`--fit` e extração em duas passadas contra _zip-slip_ e links maliciosos) atrás de wrappers finos em `archive.sh` e `target/windows/powershell/lib/archive.ps1`, ambos sem gerar bytecode (`PYTHONDONTWRITEBYTECODE=1`, UTF-8 forçado em _pipes_). No FreeBSD, `library/hypervisor/freebsd.lua` acelera inspeção de jails, alocação de IP e checagem `/dev/vmm` via `/usr/libexec/flua` (`jail(3lua)`/`lfs`), com fallback transparente para `_hyp/`/`jls`.
+- **Núcleos em Python `3.11+` (stdlib) + FreeBSD `flua`:** o Shell adota Python `3.11+` como piso mínimo de compatibilidade (sem versão fixada, ignorando `/usr/bin/python3` antigo no macOS em favor do Homebrew e com fallback sob demanda via `Setup/common/cli/python-runtime.sh`). A camada `library/_compat.py` faz despacho dinâmico por capacidade em _runtime_ (estilo IFUNC): todo o código permanece válido em `3.11+` e ativa automaticamente `compression.zstd` e `tarfile` `"r:zst"`/`"w:zst"` sem `.tar` intermediário, `os.path.isjunction`, `Path.walk`/`copy`/`move`, `os.process_cpu_count`, `tarfile.data_filter`, `frozendict` imutável e _lazy imports_ (`PYTHON_LAZY_IMPORTS=all` e `__lazy_modules__`) quando o interpretador em execução os suporta. `library/hypervisor/_hyp/` concentra parsing, perfis, listagem, resolução de imagens e ajuda, e `library/functions/_archive/` unifica `make-archive` e `extract-archive` (12 formatos, perfis `default`/`lean`/`code`, orçamento `-B`/`--fit` e extração em duas passadas contra _zip-slip_ e links maliciosos) atrás de wrappers finos em `archive.sh` e `target/windows/powershell/lib/archive.ps1`, ambos sem gerar bytecode (`PYTHONDONTWRITEBYTECODE=1`, UTF-8 forçado em _pipes_ e `PYTHON_LAZY_IMPORTS=all`). No FreeBSD, `library/hypervisor/freebsd.lua` acelera inspeção de jails, alocação de IP e checagem `/dev/vmm` via `/usr/libexec/flua` (`jail(3lua)`/`lfs`), com fallback transparente para `_hyp/`/`jls`.
 
 ## 🚀 Instalação Rápida
 
@@ -119,6 +119,81 @@ O instalador é **multi-shell automático**: ao ser executado, ele detecta os sh
 - **illumos:** configura `zsh`, `bash` e `fish` (caso instalados).
 
 > 💡 **Novo shell instalado depois?** Se você instalar um novo shell posteriormente (ex: `sudo pacman -S zsh` ou `pkg install zsh`), basta executar `reinstall-shell` (ou reexecutar o `install.sh`) e ele configurará o novo shell automaticamente!
+
+### 🐍 Pré-requisito: Python `3.11+` (Uso Standalone)
+
+O `Shell` funciona de forma totalmente independente dos demais repositórios do ecossistema. Prompts, aliases e a maioria dos utilitários POSIX não exigem Python; apenas os núcleos `make-archive`/`extract-archive`, `virt`/`vm`/`cntr` e `bhyve` requerem **`python3 >= 3.11` (apenas stdlib)**. Quando usado junto ao `Setup`, `common/cli/python-runtime.sh` instala o runtime automaticamente. Em instalações _standalone_, instale a versão estável mais recente do repositório do seu sistema (sem fixar número de versão):
+
+- **Debian / Ubuntu / Devuan (`apt`):**
+
+```sh
+sudo apt update && sudo apt install -y --no-install-recommends python3
+```
+
+- **Fedora / Rocky / RHEL (`dnf`):**
+
+```sh
+sudo dnf install -y python3
+```
+
+- **Arch Linux / MSYS2 UCRT64 (`pacman`):**
+
+```sh
+sudo pacman -S --needed python
+```
+
+```sh
+pacman -S --needed mingw-w64-ucrt-x86_64-python
+```
+
+- **openSUSE (`zypper`), Alpine (`apk`) e Void (`xbps`):**
+
+```sh
+sudo zypper install -y python3
+```
+
+```sh
+sudo apk add --no-cache python3
+```
+
+```sh
+sudo xbps-install -Sy python3
+```
+
+- **FreeBSD (`pkg`) e OpenBSD (`pkg_add`):**
+
+```sh
+sudo pkg install -y lang/python3
+```
+
+```sh
+doas pkg_add -I python%3
+```
+
+- **NetBSD (`pkgin` / `pkgsrc`):**
+
+```sh
+pkg="$(pkgin search '^python3[0-9]' | awk '{print $1}' | sed -n 's/^python3\([0-9][0-9]*\)-.*/\1/p' | sort -n | tail -n 1)" && [ -n "${pkg}" ] && doas pkgin -y install "python3${pkg}"
+```
+
+- **illumos / OmniOS (`pkg` IPS):**
+
+```sh
+pkg="$(pkg list -aH 'runtime/python-3*' | awk '{print $1}' | sort -t - -k 2,2n | tail -n 1)" && [ -n "${pkg}" ] && pfexec pkg install --accept "${pkg}"
+```
+
+- **macOS (`brew`)** (garanta `$(brew --prefix)/bin` antes de `/usr/bin` no `PATH` para sobrepor o `python3` legado do sistema):
+
+```sh
+brew install python
+```
+
+- **Windows (`winget`):**
+
+```powershell
+$id = (winget search --id Python.Python.3. --source winget | Select-String -Pattern 'Python\.Python\.3\.\d+' -AllMatches).Matches.Value | Sort-Object { [version]($_ -replace '^Python\.Python\.', '') } | Select-Object -Last 1
+winget install --id $id --exact --accept-package-agreements --accept-source-agreements
+```
 
 ### 🗺️ Matriz de Caminhos de Instalação do Shell
 
@@ -267,7 +342,7 @@ flowchart TD
 - 🐚 **`shell.sh` / `init.sh`**: Interface unificada de componente e entrypoint executável (`0755`) com carregamento condicional de `library/desktop.sh` restrito a `SHELL_CONTEXT=desktop` e sub-módulos _lazy_ (`desktop/{device,kiosk,session}.sh`).
 - 🔧 **`.scripts/`**: Wrappers executáveis (`0755`) como `.scripts/emacs-client` (com probe de saúde `timeout 2` e recuperação automática de socket/daemon).
 - ⚙️ **[core/](core/README.md)**: Os 10 módulos fundacionais e interativos do shell (`detect.sh`, `ui.sh`, `elevate.sh`, `perms.sh`, `path.sh`, `deploy.sh`, `environment.sh` com `PYTHONPYCACHEPREFIX`, `userland.sh`, `runtime.sh` e `vault.sh`).
-- 📚 **[library/](library/README.md)**: Biblioteca padrão (`0644`) organizada em 5 dispatchers de domínio com subpastas especializadas (`desktop/`, `system/`, `functions/`, `ecosystem/`, `hypervisor/`, com núcleos `_archive/` e `_hyp/` em Python `3.11+` stdlib e wrappers finos).
+- 📚 **[library/](library/README.md)**: Biblioteca padrão (`0644`) organizada em 5 dispatchers de domínio com subpastas especializadas (`desktop/`, `system/`, `functions/`, `ecosystem/`, `hypervisor/`, com a camada de compatibilidade `_compat.py`, núcleos `_archive/` e `_hyp/` em Python `3.11+` stdlib e wrappers finos).
 - 🎯 **[context/](context/README.md)**: Orquestrador de perfis operacionais (`desktop`, `server`, `container`).
 - 🖌️ **[theme/](theme/README.md)**: Motores de renderização de prompts (`zsh.sh`, `bash.sh`, `sh.sh`, `ksh.sh`) e paleta `common/`.
 - 🎨 **[target/](target/README.md)**: Configurações por sistema operacional (`linux`, `freebsd`, `openbsd`, `netbsd`, `illumos`, `macos`, `windows`) e runtimes comuns em [target/common/](target/common/README.md) (incluindo `fish/`, `nushell/` e perfis nativos Windows `powershell`, `cmd`).

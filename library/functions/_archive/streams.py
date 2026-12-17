@@ -5,6 +5,17 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = [
+    "bz2",
+    "ctypes",
+    "ctypes.util",
+    "gzip",
+    "importlib",
+    "io",
+    "lzma",
+    "subprocess",
+]
+
 import bz2
 import ctypes
 import ctypes.util
@@ -15,33 +26,42 @@ import lzma
 import os
 import shutil
 import subprocess
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
-_COMPRESS_CLI: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
-    "gz": (("pigz", ("-c",)), ("gzip", ("-c",))),
-    "bz2": (("pbzip2", ("-c",)), ("lbzip2", ("-c",)), ("bzip2", ("-c",))),
-    "xz": (("xz", ("-T0", "-c")), ("xz", ("-c",))),
-    "zst": (("zstd", ("-T0", "-q", "-c")), ("zstd", ("-q", "-c"))),
-    "lz4": (("lz4", ("-q", "-c")), ("lz4", ("-c",))),
-    "br": (("brotli", ("-c",)),),
-    "lz": (("plzip", ("-c",)), ("lzip", ("-c",))),
-    "lzma": (("lzma", ("-c",)), ("xz", ("--format=lzma", "-c"))),
-    "lzo": (("lzop", ("-c",)),),
-    "Z": (("compress", ("-c",)), ("ncompress", ("-c",))),
-}
+import _compat
 
-_DECOMPRESS_CLI: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
-    "gz": (("pigz", ("-dc",)), ("gzip", ("-dc",))),
-    "bz2": (("pbzip2", ("-dc",)), ("lbzip2", ("-dc",)), ("bzip2", ("-dc",))),
-    "xz": (("xz", ("-dc",)),),
-    "zst": (("zstd", ("-dc",)), ("unzstd", ("-c",))),
-    "lz4": (("lz4", ("-dc",)), ("unlz4", ("-c",))),
-    "br": (("brotli", ("-dc",)),),
-    "lz": (("plzip", ("-dc",)), ("lzip", ("-dc",))),
-    "lzma": (("lzma", ("-dc",)), ("xz", ("--format=lzma", "-dc"))),
-    "lzo": (("lzop", ("-dc",)),),
-    "Z": (("uncompress", ("-c",)), ("gzip", ("-dc",))),
-}
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+_COMPRESS_CLI: Mapping[str, tuple[tuple[str, tuple[str, ...]], ...]] = _compat.frozen_mapping(
+    {
+        "gz": (("pigz", ("-c",)), ("gzip", ("-c",))),
+        "bz2": (("pbzip2", ("-c",)), ("lbzip2", ("-c",)), ("bzip2", ("-c",))),
+        "xz": (("xz", ("-T0", "-c")), ("xz", ("-c",))),
+        "zst": (("zstd", ("-T0", "-q", "-c")), ("zstd", ("-q", "-c"))),
+        "lz4": (("lz4", ("-q", "-c")), ("lz4", ("-c",))),
+        "br": (("brotli", ("-c",)),),
+        "lz": (("plzip", ("-c",)), ("lzip", ("-c",))),
+        "lzma": (("lzma", ("-c",)), ("xz", ("--format=lzma", "-c"))),
+        "lzo": (("lzop", ("-c",)),),
+        "Z": (("compress", ("-c",)), ("ncompress", ("-c",))),
+    }
+)
+
+_DECOMPRESS_CLI: Mapping[str, tuple[tuple[str, tuple[str, ...]], ...]] = _compat.frozen_mapping(
+    {
+        "gz": (("pigz", ("-dc",)), ("gzip", ("-dc",))),
+        "bz2": (("pbzip2", ("-dc",)), ("lbzip2", ("-dc",)), ("bzip2", ("-dc",))),
+        "xz": (("xz", ("-dc",)),),
+        "zst": (("zstd", ("-dc",)), ("unzstd", ("-c",))),
+        "lz4": (("lz4", ("-dc",)), ("unlz4", ("-c",))),
+        "br": (("brotli", ("-dc",)),),
+        "lz": (("plzip", ("-dc",)), ("lzip", ("-dc",))),
+        "lzma": (("lzma", ("-dc",)), ("xz", ("--format=lzma", "-dc"))),
+        "lzo": (("lzop", ("-dc",)),),
+        "Z": (("uncompress", ("-c",)), ("gzip", ("-dc",))),
+    }
+)
 
 
 def find_tool(candidates: Sequence[str]) -> str | None:
@@ -205,9 +225,8 @@ def _compress_stdlib(codec: str, src_path: str, dst_path: str) -> bool:
                 lzma.open(dst_path, "wb", format=lzma.FORMAT_ALONE) as dst,
             ):
                 shutil.copyfileobj(src, dst)
-        elif codec == "zst":
-            std_zstd = importlib.import_module("compression.zstd")
-            with open(src_path, "rb") as src, std_zstd.open(dst_path, "wb", level=3) as dst:
+        elif codec == "zst" and _compat.HAS_ZSTD:
+            with open(src_path, "rb") as src, _compat.open_zstd(dst_path, "wb", level=3) as dst:
                 shutil.copyfileobj(src, dst)
         else:
             return False
@@ -248,9 +267,8 @@ def _decompress_stdlib(codec: str, src_path: str, dst_path: str) -> bool:
                 open(dst_path, "wb") as dst,
             ):
                 shutil.copyfileobj(src, dst)
-        elif codec == "zst":
-            std_zstd = importlib.import_module("compression.zstd")
-            with std_zstd.open(src_path, "rb") as src, open(dst_path, "wb") as dst:
+        elif codec == "zst" and _compat.HAS_ZSTD:
+            with _compat.open_zstd(src_path, "rb") as src, open(dst_path, "wb") as dst:
                 shutil.copyfileobj(src, dst)
         else:
             return False

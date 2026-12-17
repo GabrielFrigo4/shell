@@ -187,11 +187,13 @@ function _Mkar-Invoke([string]$sub, [string]$cmdName, [object[]]$rawArgs = @()) 
 	$oldNoByte = $env:PYTHONDONTWRITEBYTECODE
 	$oldUtf8 = $env:PYTHONUTF8
 	$oldIoEnc = $env:PYTHONIOENCODING
+	$oldLazy = $env:PYTHON_LAZY_IMPORTS
 	try {
 		$env:PYTHONPATH = $pyDir
 		$env:PYTHONDONTWRITEBYTECODE = "1"
 		$env:PYTHONUTF8 = "1"
 		$env:PYTHONIOENCODING = "utf-8"
+		$env:PYTHON_LAZY_IMPORTS = "all"
 		& $py.Exe @pyArgs
 		$global:LASTEXITCODE = $LASTEXITCODE
 	} finally {
@@ -199,6 +201,7 @@ function _Mkar-Invoke([string]$sub, [string]$cmdName, [object[]]$rawArgs = @()) 
 		$env:PYTHONDONTWRITEBYTECODE = $oldNoByte
 		$env:PYTHONUTF8 = $oldUtf8
 		$env:PYTHONIOENCODING = $oldIoEnc
+		$env:PYTHON_LAZY_IMPORTS = $oldLazy
 	}
 }
 

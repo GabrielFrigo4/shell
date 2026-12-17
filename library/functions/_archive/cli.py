@@ -5,6 +5,15 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = [
+    "tempfile",
+    "_archive.collect",
+    "_archive.extract",
+    "_archive.filters",
+    "_archive.formats",
+    "_archive.pack",
+]
+
 import os
 import sys
 import tempfile

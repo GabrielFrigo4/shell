@@ -11,9 +11,14 @@ import shlex
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Mapping
+from typing import TYPE_CHECKING
 
-_NAME_DEFAULTS: dict[str, tuple[tuple[str, ...], str]] = {
+import _compat
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+_NAME_DEFAULTS: Mapping[str, tuple[tuple[str, ...], str]] = _compat.frozen_mapping({
     "lx": (("LINUX_VM_NAME",), "debian"),
     "fb": (("FREEBSD_VM_NAME",), "freebsd"),
     "ob": (("OPENBSD_VM_NAME",), "openbsd"),
@@ -22,9 +27,9 @@ _NAME_DEFAULTS: dict[str, tuple[tuple[str, ...], str]] = {
     "wn": (("WINDOWS_VM_NAME",), "windows"),
     "mx": (("MACOS_VM_NAME",), "macos"),
     "ad": (("ANDROID_VM_NAME",), "android"),
-}
+})
 
-_USER_DEFAULTS: dict[str, tuple[tuple[str, ...], str]] = {
+_USER_DEFAULTS: Mapping[str, tuple[tuple[str, ...], str]] = _compat.frozen_mapping({
     "lx": (("LINUX_HOST_USER",), "debian"),
     "fb": (("FREEBSD_HOST_USER", "FREEBSD_USER"), "freebsd"),
     "ob": (("OPENBSD_HOST_USER", "OPENBSD_USER"), "openbsd"),
@@ -32,9 +37,9 @@ _USER_DEFAULTS: dict[str, tuple[tuple[str, ...], str]] = {
     "ix": (("ILLUMOS_HOST_USER", "OMNIOS_USER"), "omnios"),
     "wn": (("WINDOWS_HOST_USER", "WINDOWS_USER"), "windows"),
     "mx": (("MACOS_HOST_USER", "MACOS_USER"), "macos"),
-}
+})
 
-_CONTAINER_USER_DEFAULTS: dict[str, tuple[tuple[str, ...], str]] = {
+_CONTAINER_USER_DEFAULTS: Mapping[str, tuple[tuple[str, ...], str]] = _compat.frozen_mapping({
     "freebsd": (("FREEBSD_JAIL_USER", "FREEBSD_CONTAINER_USER"), "freebsd"),
     "devuan": (("DEVUAN_CONTAINER_USER", "LINUX_CONTAINER_USER"), "devuan"),
     "alpine": (("ALPINE_CONTAINER_USER", "LINUX_CONTAINER_USER"), "alpine"),
@@ -48,9 +53,9 @@ _CONTAINER_USER_DEFAULTS: dict[str, tuple[tuple[str, ...], str]] = {
         ),
         "omnios",
     ),
-}
+})
 
-_IP_DEFAULTS: dict[str, tuple[tuple[str, ...], str, tuple[str, ...]]] = {
+_IP_DEFAULTS: Mapping[str, tuple[tuple[str, ...], str, tuple[str, ...]]] = _compat.frozen_mapping({
     "lx": (("LINUX_HOST_IP",), "192.168.8.2", ("freebsd",)),
     "fb": (("FREEBSD_HOST_IP", "FREEBSD_IP"), "192.168.8.3", ("freebsd",)),
     "ob": (("OPENBSD_HOST_IP", "OPENBSD_IP"), "192.168.8.4", ("freebsd",)),
@@ -58,7 +63,7 @@ _IP_DEFAULTS: dict[str, tuple[tuple[str, ...], str, tuple[str, ...]]] = {
     "ix": (("ILLUMOS_HOST_IP", "OMNIOS_IP"), "192.168.8.6", ("freebsd", "illumos")),
     "wn": (("WINDOWS_HOST_IP", "WINDOWS_IP"), "192.168.8.7", ("freebsd", "illumos")),
     "mx": (("MACOS_HOST_IP", "MACOS_IP"), "192.168.8.8", ("freebsd", "illumos")),
-}
+})
 
 _VM_GUEST_ORDER = ("lx", "fb", "ob", "nb", "ix", "wn", "mx")
 

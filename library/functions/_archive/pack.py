@@ -5,6 +5,14 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = [
+    "shutil",
+    "subprocess",
+    "tarfile",
+    "tempfile",
+    "zipfile",
+]
+
 import os
 import shutil
 import stat
@@ -13,20 +21,27 @@ import tarfile
 import tempfile
 import time
 import zipfile
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+import _compat
 
 from . import formats, streams
 
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
 _MIN_ZIP_EPOCH = 315532800
 
-_TAR_NATIVE_FLAGS: dict[str, str] = {
-    "tzst": "--zstd",
-    "tlz4": "--lz4",
-    "tlz": "--lzip",
-    "tlzma": "--lzma",
-    "tlzo": "--lzop",
-    "tZ": "-Z",
-}
+_TAR_NATIVE_FLAGS: Mapping[str, str] = _compat.frozen_mapping(
+    {
+        "tzst": "--zstd",
+        "tlz4": "--lz4",
+        "tlz": "--lzip",
+        "tlzma": "--lzma",
+        "tlzo": "--lzop",
+        "tZ": "-Z",
+    }
+)
 
 
 def _unlink_quiet(path: str) -> None:
@@ -100,7 +115,7 @@ def pack_tar(
         target_parent: Base directory from which ENTRIES are resolved.
         entries: Ordered archive-relative POSIX member paths.
         output_file: Destination archive file path.
-        mode: `tarfile.open` write mode (`"w"`, `"w:gz"`, `"w:bz2"`, or `"w:xz"`).
+        mode: `tarfile.open` write mode (`"w"`, `"w:gz"`, `"w:bz2"`, `"w:xz"`, or `"w:zst"`).
 
     Returns:
         `True` when OUTPUT_FILE is created and non-empty.
@@ -210,6 +225,9 @@ def pack_archive(
     if fmt in ("tgz", "tbz2", "txz"):
         codec = formats.FORMAT_TO_CODEC[fmt]
         return pack_tar(target_parent, entries, output_file, mode=f"w:{codec}")
+    if fmt == "tzst" and _compat.HAS_TARFILE_ZSTD:
+        if pack_tar(target_parent, entries, output_file, mode="w:zst"):
+            return True
 
     codec = formats.FORMAT_TO_CODEC.get(fmt)
     if codec is None:
@@ -245,7 +263,7 @@ def move_atomic(src_path: str, dst_path: str) -> None:
     fd, tmp_dst = tempfile.mkstemp(prefix=".mkar_tmp_", dir=dst_dir)
     os.close(fd)
     try:
-        shutil.copyfile(src_path, tmp_dst)
+        _compat.copy_file(src_path, tmp_dst)
         os.replace(tmp_dst, dst_path)
         _unlink_quiet(src_path)
     except Exception:

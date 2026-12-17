@@ -9,11 +9,16 @@ import os
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Mapping
+from typing import TYPE_CHECKING
+
+import _compat
 
 from . import defaults
 
-_ANDROID_ALIASES: dict[str, str] = {
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+_ANDROID_ALIASES: Mapping[str, str] = _compat.frozen_mapping({
     "--start": "start",
     "-s": "start",
     "up": "start",
@@ -28,7 +33,7 @@ _ANDROID_ALIASES: dict[str, str] = {
     "init": "create",
     "rm": "destroy",
     "delete": "destroy",
-}
+})
 
 
 def resolve_copy_op(

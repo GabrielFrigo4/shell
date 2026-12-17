@@ -10,7 +10,12 @@ import os
 import re
 import sys
 from collections import defaultdict
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+import _compat
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 VALID_PROFILES: frozenset[str] = frozenset({"default", "lean", "code"})
 
@@ -56,14 +61,16 @@ MAGIC_PREFIXES: tuple[bytes, ...] = (
 )
 
 _SIZE_RX = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([bkmgt]?)(?:i?b)?\s*$", re.IGNORECASE)
-_SIZE_MULT: dict[str, int] = {
-    "": 1,
-    "b": 1,
-    "k": 1024,
-    "m": 1024**2,
-    "g": 1024**3,
-    "t": 1024**4,
-}
+_SIZE_MULT: Mapping[str, int] = _compat.frozen_mapping(
+    {
+        "": 1,
+        "b": 1,
+        "k": 1024,
+        "m": 1024**2,
+        "g": 1024**3,
+        "t": 1024**4,
+    }
+)
 
 
 class InvalidSizeError(ValueError):

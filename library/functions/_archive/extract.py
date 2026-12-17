@@ -5,6 +5,14 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = [
+    "shutil",
+    "subprocess",
+    "tarfile",
+    "tempfile",
+    "zipfile",
+]
+
 import os
 import re
 import shutil
@@ -14,6 +22,8 @@ import tarfile
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
+
+import _compat
 
 from . import formats, streams, ui
 
@@ -258,8 +268,7 @@ def _audit_staged_tree(stage_root: Path) -> None:
         UnsafeArchiveError: When an escaping symlink or special node is found.
     """
     stage_abs = stage_root.resolve()
-    for current, dirnames, filenames in os.walk(stage_abs, followlinks=False):
-        cur_path = Path(current)
+    for cur_path, dirnames, filenames in _compat.walk_dir(stage_abs, follow_symlinks=False):
         for name in list(dirnames) + list(filenames):
             entry = cur_path / name
             rel = entry.relative_to(stage_abs).as_posix()
@@ -281,8 +290,7 @@ def _merge_staged_tree(stage_root: Path, dest_root: Path) -> None:
     """
     dest_abs = dest_root.resolve()
     dest_abs.mkdir(parents=True, exist_ok=True)
-    for current, dirnames, filenames in os.walk(stage_root, followlinks=False):
-        cur_path = Path(current)
+    for cur_path, dirnames, filenames in _compat.walk_dir(stage_root, follow_symlinks=False):
         rel_dir = cur_path.relative_to(stage_root)
         out_dir = dest_abs / rel_dir
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -301,7 +309,7 @@ def _merge_staged_tree(stage_root: Path, dest_root: Path) -> None:
             if src_f.is_symlink():
                 _create_symlink(os.readlink(src_f), dst_f)
             else:
-                shutil.move(str(src_f), str(dst_f))
+                _compat.move_path(src_f, dst_f)
 
 
 def _extract_via_cli_staged(
@@ -438,7 +446,9 @@ def extract_single(src_path: str, dest_dir: Path, quiet: bool) -> bool:
                 ok = True
             elif kind.startswith("tar:"):
                 codec = kind.split(":", 1)[1]
-                if codec in ("gz", "bz2", "xz"):
+                if codec in ("gz", "bz2", "xz") or (
+                    codec == "zst" and _compat.HAS_TARFILE_ZSTD
+                ):
                     with tarfile.open(src_abs, f"r:{codec}") as tf:
                         extract_tar_obj(tf, dest_dir)
                     ok = True
@@ -457,7 +467,7 @@ def extract_single(src_path: str, dest_dir: Path, quiet: bool) -> bool:
                 tmp_out = os.path.join(work_dir, "stream.out")
                 if streams.decompress_file(codec, src_abs, tmp_out):
                     dest_dir.mkdir(parents=True, exist_ok=True)
-                    shutil.move(tmp_out, str(dest_dir / stem))
+                    _compat.move_path(tmp_out, dest_dir / stem)
                     ok = True
             else:
                 ok = _extract_via_cli_staged(
