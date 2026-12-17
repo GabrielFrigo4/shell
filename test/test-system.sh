@@ -453,7 +453,7 @@ EOF
 	chmod 0755 "${_bin}/npm"
 	_as_root() { printf 'ROOT %s\n' "$*" >> "${_tmp}/npm.log"; }
 
-	if [ ! -w "${_ro}" ]; then
+	if [ "$(_sys_get_uid)" -ne 0 ] && [ ! -w "${_ro}" ]; then
 		_detect_os() { printf 'linux\n'; }
 		: >| "${_tmp}/npm.log"
 		PATH="${_bin}" HOME="${_tmp}/home" update-npm
@@ -482,11 +482,17 @@ EOF
 	_make_shim_bin "${_bin_cp}" env head id tr sed grep uname sh
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_cp}/python3"
 	chmod 0755 "${_bin_cp}/python3"
-	if ln -s "${_tmp}/corepack/pnpm" "${_bin_cp}/pnpm" 2> "/dev/null"; then
+	if ln -s "${_tmp}/corepack/pnpm" "${_bin_cp}/pnpm" 2> "/dev/null" && [ -L "${_bin_cp}/pnpm" ]; then
 		PATH="${_bin_cp}" update-pnpm
 		[ ! -e "${_tmp}/cp.log" ] || _fail "update-pnpm invoked corepack shim"
 		PATH="${_bin_cp}" HOME="${_tmp}/home" update-tools --dry-run
 		[ ! -e "${_tmp}/cp.log" ] || _fail "update-tools invoked corepack shim"
+	else
+		rm -f "${_bin_cp}/pnpm"
+		PATH="${_tmp}/corepack:${_bin_cp}" update-pnpm
+		[ ! -e "${_tmp}/cp.log" ] || _fail "update-pnpm invoked corepack binary"
+		PATH="${_tmp}/corepack:${_bin_cp}" HOME="${_tmp}/home" update-tools --dry-run
+		[ ! -e "${_tmp}/cp.log" ] || _fail "update-tools invoked corepack binary"
 	fi
 
 	_bin_g="${_tmp}/bin_gem"
