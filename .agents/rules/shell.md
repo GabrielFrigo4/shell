@@ -21,7 +21,7 @@ Estas diretrizes aplicam-se a qualquer modificação no repositório `Shell` (`/
 - **Ordem canônica de enumeração:** `zsh` → `bash` → `sh`/`ksh` → `fish`.
 - **Escapes ANSI:** `$'\e'` é o padrão em `zsh`, `bash` e FreeBSD `sh`; em OpenBSD `ksh` e `Makefile`, use `printf '\x1b'` (em `sh` universal com `dash`, `awk 'BEGIN { printf "%c", 27 }'`). Não use notação octal em escapes; octal fica restrito a `chmod` em 4 dígitos.
 - **Programação defensiva:** valide executáveis com `command -v <bin> > "/dev/null" 2>&1` antes de criar aliases; proteja emissão ANSI com `[ -t 1 ]`; isole recursos específicos de Zsh, Bash e Fish em seus diretórios.
-- **Migração híbrida:** lógica complexa de hypervisor/containers vive em `library/hypervisor/_hyp/` (Python stdlib) e `freebsd.lua` (FreeBSD `flua`), mantendo wrappers POSIX enxutos.
+- **Migração híbrida:** lógica complexa vive em `library/functions/_archive/`, `library/hypervisor/_hyp/` e `library/system/_sys/` (Python `3.11+` stdlib, apoiados por `library/_compat.py`) e `freebsd.lua` (FreeBSD `flua`), mantendo wrappers POSIX enxutos.
 
 ## 3. Nomenclatura e Regra 4a
 

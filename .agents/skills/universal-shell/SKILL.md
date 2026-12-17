@@ -2,7 +2,7 @@
 name: universal-shell
 description: >-
     ATIVE ao estender, refatorar ou auditar o Universal Shell: módulos em core/,
-    library/ (incluindo hypervisor/ em Python e flua), context/, target/ nos 7 SOs,
+    library/ (incluindo _archive/, _hyp/, _sys/ em Python e flua), context/, target/ nos 7 SOs,
     temas de prompt PTY/TTY, Fish/Windows parity, performance sub-20ms e gates de CI.
 ---
 
@@ -12,13 +12,13 @@ Guia operacional para evoluir e auditar o repositório `Shell` (`/usr/local/shar
 
 ## 1. Mapeamento de Camadas
 
-| Camada         | Diretório  | Papel e Responsabilidade                                                                                        | Exemplos                                              |
-| :------------- | :--------- | :-------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------- |
-| **Núcleo**     | `core/`    | 10 módulos: `detect`, `ui`, `elevate`, `perms`, `path`, `environment`, `userland`, `runtime`, `vault`, `deploy` | `_detect_os`, `_ui_ok`, `userland`, `rt`, `agy`       |
-| **Biblioteca** | `library/` | 5 domínios (`desktop`, `system`, `functions`, `ecosystem`, `hypervisor/` com `_hyp/` Python e `freebsd.lua`)    | `update-all`, `pf-status`, `fb`, `lx`, `ix`, `gui`    |
-| **Contextos**  | `context/` | Perfis (`desktop`, `server`, `container`, WSL integrado) em `common.sh` e `<os>.sh`                             | `ports`/`pts`, `svc`, temas GUI                       |
-| **Targets**    | `target/`  | Especializações por SO (`linux`, `freebsd`, `windows`, `openbsd`, `netbsd`, `illumos`, `macos`) e `common/`     | `PROMPT_OS_*`, `bhyve.sh`, `fish/`, `pwsh`/`nu`/`cmd` |
-| **Temas**      | `theme/`   | Prompts (`zsh.sh`, `bash.sh`, `sh.sh`, `ksh.sh`) e estilos `pty/` + `tty/`                                      | Prompt 1–3 linhas Nerd Fonts, fallback TTY, Git/Got   |
+| Camada         | Diretório  | Papel e Responsabilidade                                                                                                                                 | Exemplos                                              |
+| :------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------- |
+| **Núcleo**     | `core/`    | 10 módulos: `detect`, `ui`, `elevate`, `perms`, `path`, `environment`, `userland`, `runtime`, `vault`, `deploy`                                          | `_detect_os`, `_ui_ok`, `userland`, `rt`, `agy`       |
+| **Biblioteca** | `library/` | 5 domínios (`desktop`, `system/` com `_sys/` Python, `functions/` com `_archive/` Python, `ecosystem`, `hypervisor/` com `_hyp/` Python e `freebsd.lua`) | `update-all`, `pf-status`, `fb`, `lx`, `ix`, `gui`    |
+| **Contextos**  | `context/` | Perfis (`desktop`, `server`, `container`, WSL integrado) em `common.sh` e `<os>.sh`                                                                      | `ports`/`pts`, `svc`, temas GUI                       |
+| **Targets**    | `target/`  | Especializações por SO (`linux`, `freebsd`, `windows`, `openbsd`, `netbsd`, `illumos`, `macos`) e `common/`                                              | `PROMPT_OS_*`, `bhyve.sh`, `fish/`, `pwsh`/`nu`/`cmd` |
+| **Temas**      | `theme/`   | Prompts (`zsh.sh`, `bash.sh`, `sh.sh`, `ksh.sh`) e estilos `pty/` + `tty/`                                                                               | Prompt 1–3 linhas Nerd Fonts, fallback TTY, Git/Got   |
 
 ## 2. Matriz de Alvos Interativos (`target/<os>/<shell>`)
 
