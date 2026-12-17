@@ -44,7 +44,7 @@ _hyp_vm_run_bootstrap() {
 _hyp_vm_ensure_exists() {
 	local _hos="$1" _gid="$2" _lbl="$3"
 	local _hyp_resolved_vm="${_vm_name}"
-	_hyp_vm_require_or_prompt "${_hos}" "${_gid}" "${_lbl}" "${_vm_name}" || return 1
+	_hyp_vm_require_or_prompt "${_hos}" "${_gid}" "${_lbl}" "${_vm_name}" "${_hyp_target_explicit:-0}" || return 1
 	if [ -n "${_hyp_resolved_vm}" ] && [ "${_hyp_resolved_vm}" != "${_vm_name}" ]; then
 		_vm_name="${_hyp_resolved_vm}"
 		_vm_user="$(_hyp_resolve_vm_user "${_gid}" "${_vm_name}")"
@@ -698,7 +698,8 @@ _hyp_vm_dispatch() {
 			shift 1
 			;;
 	esac
-	local _hyp_picked_vm="" _hyp_vm_was_picked=0 _hyp_target_scoped=0
+	local _hyp_picked_vm="" _hyp_vm_was_picked=0 _hyp_target_scoped=0 _hyp_target_explicit=0
+	[ -n "${_hyp_custom_name:-}" ] && _hyp_target_explicit=1
 	case "${1:-}" in
 		create|init|--list|-l|list|ps|-ps|--ps|prune|clean) ;;
 		destroy|rm|delete)
@@ -706,6 +707,9 @@ _hyp_vm_dispatch() {
 				""|-*)
 					_hyp_vm_pick_target "${_host_os}" "${_guest_id}" "${_vm_name}" "Qual VM remover?" || return 1
 					_vm_name="${_hyp_picked_vm}"
+					;;
+				*)
+					_hyp_target_explicit=1
 					;;
 			esac
 			;;

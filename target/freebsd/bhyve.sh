@@ -165,6 +165,10 @@ _bhyve_ssh_ready() {
 
 _bhyve_resolve_target() {
 	local _pre="${1:-}"
+	_bhyve_explicit=0
+	if [ -n "${_pre}" ] || [ -n "${BHYVE_LINUX_VM:-}" ] || [ -n "${LINUX_VM_NAME:-}" ]; then
+		_bhyve_explicit=1
+	fi
 	_bhyve_vm="${_pre:-${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}}"
 	if [ -z "${_pre}" ] && [ -z "${BHYVE_LINUX_VM:-}" ] && [ -z "${LINUX_VM_NAME:-}" ] && command -v _hyp_vm_pick_target > "/dev/null" 2>&1; then
 		local _hyp_picked_vm="" _hyp_vm_was_picked=0
@@ -209,7 +213,7 @@ _bhyve_ensure_linux() {
 
 	if ! _bhyve_is_running "${_bhyve_vm}"; then
 		if command -v _hyp_vm_require_or_prompt > "/dev/null" 2>&1; then
-			_hyp_vm_require_or_prompt "freebsd" "lx" "Linux" "${_bhyve_vm}" || return 1
+			_hyp_vm_require_or_prompt "freebsd" "lx" "Linux" "${_bhyve_vm}" "${_bhyve_explicit:-0}" || return 1
 			if [ -n "${_hyp_resolved_vm}" ] && [ "${_hyp_resolved_vm}" != "${_bhyve_vm}" ]; then
 				_bhyve_vm="${_hyp_resolved_vm}"
 				_bhyve_resolved_vm="${_bhyve_vm}"
@@ -282,7 +286,7 @@ _bhyve_ssh_prepare() {
 }
 
 _bhyve_cleanup_vars() {
-	unset -v _bhyve_ip _bhyve_user _bhyve_user_override _bhyve_vm _bhyve_target_dir _bhyve_tty \
+	unset -v _bhyve_ip _bhyve_user _bhyve_user_override _bhyve_vm _bhyve_explicit _bhyve_target_dir _bhyve_tty \
 		_bhyve_tty_env _bhyve_ssh_opts _bhyve_tty_term _bhyve_path_prefix \
 		_bhyve_cd_cmd _bhyve_quoted_args _bhyve_skip_pwd
 }

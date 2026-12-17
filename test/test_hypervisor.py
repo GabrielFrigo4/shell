@@ -194,6 +194,8 @@ class TestDefaults(unittest.TestCase):
         self.assertEqual(defaults.guess_vm_type("fb_test", {}), "fb")
         self.assertEqual(defaults.guess_vm_type("DarwinVM", {}), "mx")
         self.assertEqual(defaults.guess_vm_type("omnios-prod", {}), "ix")
+        self.assertEqual(defaults.guess_vm_type("alpine-lab", {}), "lx")
+        self.assertEqual(defaults.guess_vm_type("devuan-box", {}), "lx")
         self.assertEqual(defaults.guess_vm_type("mystery", {}), "vm")
 
     def test_validate_share_dir_and_quoting(self) -> None:
@@ -706,6 +708,43 @@ class TestListingAndHelp(unittest.TestCase):
             (root / "st" / "android-.env").write_text("", encoding="utf-8")
             self.assertEqual(listing.list_android_envs(str(root / "st")), ["pixel"])
 
+        with tempfile.TemporaryDirectory() as stmp:
+            senv = {"XDG_STATE_HOME": stmp}
+            vms_dir = Path(stmp) / "shell" / "vms"
+            vms_dir.mkdir(parents=True)
+            (vms_dir / "prod.env").write_text(
+                "VM_NAME=prod\nVM_GUEST_ID=lx\nVM_USER=gabriel\nVM_DISTRO=rocky\n",
+                encoding="utf-8",
+            )
+            (vms_dir / "debian-old.env").write_text(
+                "VM_NAME=debian-old\nVM_GUEST_ID=lx\nVM_USER=debian\nVM_DISTRO=rocky\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(listing.match_vm_candidate("lx", "prod", "rocky", senv))
+            self.assertFalse(listing.match_vm_candidate("lx", "prod", "debian", senv))
+            self.assertTrue(listing.match_vm_candidate("lx", "debian-old", "rocky", senv))
+            self.assertFalse(listing.match_vm_candidate("lx", "debian-old", "debian", senv))
+            defaults.container_state_save("incus", "app", "gabriel", "alpine", "0", senv)
+            defaults.container_state_save("incus", "deb-custom", "gabriel", "alpine", "0", senv)
+            self.assertEqual(
+                listing.parse_incus_names("app\ndeb-custom\nrocky1\n", "alpine", senv),
+                ["app", "deb-custom"],
+            )
+            self.assertEqual(
+                listing.parse_incus_names("deb-custom\n", "debian", senv),
+                [],
+            )
+            defaults.container_state_save("lxzone", "app", "gabriel", "alpine", "0", senv)
+            with mock.patch.dict(os.environ, senv, clear=False):
+                zcode, zout, zerr = _run_cli(
+                    ["listing", "zoneadm-ct-names", "--", "lxzone", "alpine"],
+                    stdin_text="1:app:running:/z/1::lx:excl\n2:deb1:running:/z/2::lx:excl\n",
+                )
+            self.assertEqual((zcode, zout, zerr), (0, "app\n", ""))
+            lj = Path(stmp) / "lj"
+            (lj / "custom-alp").mkdir(parents=True)
+            defaults.container_state_save("linuxulator", "custom-alp", "gabriel", "alpine", "0", senv)
+            self.assertEqual(listing.list_linux_jails(str(lj), "alpine", senv), ["custom-alp"])
         self.assertEqual(
             listing.filter_vm_candidates("debian\nrocky\nfreebsd\ndebian\n", "lx", "rocky", {}),
             ["rocky"],

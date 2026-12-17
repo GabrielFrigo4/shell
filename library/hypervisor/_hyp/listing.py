@@ -559,13 +559,16 @@ def read_linux_jail_distro(jail_dir: str) -> str:
 
 
 def list_linux_jails(
-    root: str = "/compat/linux-jails", custom_distro: str = ""
+    root: str = "/compat/linux-jails",
+    custom_distro: str = "",
+    env: Mapping[str, str] | None = None,
 ) -> list[str]:
     """List FreeBSD Linuxulator jail names under ROOT, optionally filtered.
 
     Args:
         root: Base directory holding Linuxulator jails.
-        custom_distro: Optional distro filter matching the name or `ID=`.
+        custom_distro: Optional distro filter matching `CT_DISTRO`, `ID=`, or name.
+        env: Optional environment mapping overriding `os.environ`.
 
     Returns:
         Sorted list of matching jail directory names.
@@ -573,35 +576,73 @@ def list_linux_jails(
     base = Path(root)
     if not base.is_dir():
         return []
-    needle = custom_distro.lower()
+    needle = custom_distro.strip().lower()
     names: list[str] = []
     for entry in sorted(base.iterdir(), key=lambda item: item.name):
         if not entry.is_dir():
             continue
         if needle:
-            if needle not in entry.name.lower() and _read_os_release_id(entry) != needle:
+            saved = defaults.container_state_read("linuxulator", entry.name, "CT_DISTRO", env).strip().lower()
+            if saved:
+                if saved != needle:
+                    continue
+            elif _read_os_release_id(entry) != needle and needle not in entry.name.lower():
                 continue
         names.append(entry.name)
     return names
 
 
-def parse_incus_names(raw: str, custom_distro: str = "") -> list[str]:
-    """Parse `incus list -c n -f csv` output with optional substring filter.
+def match_container_distro(
+    engine: str,
+    name: str,
+    custom_distro: str = "",
+    env: Mapping[str, str] | None = None,
+) -> bool:
+    """Return whether container NAME matches CUSTOM_DISTRO.
+
+    Prefers persisted `CT_DISTRO` metadata over legacy substring matching on
+    NAME so custom-named containers resolve accurately.
+
+    Args:
+        engine: Container engine identifier (`incus`, `lxzone`, etc.).
+        name: Candidate container instance name.
+        custom_distro: Optional case-insensitive distro filter.
+        env: Optional environment mapping overriding `os.environ`.
+
+    Returns:
+        True when CUSTOM_DISTRO is empty or matches the candidate.
+    """
+    needle = custom_distro.strip().lower()
+    if not needle:
+        return True
+    saved = defaults.container_state_read(engine, name, "CT_DISTRO", env).strip().lower()
+    if saved:
+        return saved == needle
+    return needle in name.lower()
+
+
+def parse_incus_names(
+    raw: str,
+    custom_distro: str = "",
+    env: Mapping[str, str] | None = None,
+) -> list[str]:
+    """Parse `incus list -c n -f csv` output with optional distro filter.
 
     Args:
         raw: One-name-per-line stdout from `incus list -c n -f csv`.
-        custom_distro: Optional case-insensitive distro substring filter.
+        custom_distro: Optional case-insensitive distro filter checked against
+            persisted `CT_DISTRO` before falling back to NAME substring.
+        env: Optional environment mapping overriding `os.environ`.
 
     Returns:
         List of matching container names.
     """
-    needle = custom_distro.lower()
     names: list[str] = []
     for line in raw.splitlines():
         name = line.strip()
         if not name:
             continue
-        if needle and needle not in name.lower():
+        if not match_container_distro("incus", name, custom_distro, env):
             continue
         names.append(name)
     return names
@@ -695,11 +736,12 @@ def match_vm_candidate(
     if defaults.guess_vm_type(name, env) != guest_id:
         return False
     if guest_id == "lx" and custom_distro:
-        needle = custom_distro.lower()
-        saved_user = defaults.vm_state_read(name, "VM_USER", env).lower()
-        if saved_user == needle or needle in name.lower():
-            return True
-        return False
+        needle = custom_distro.strip().lower()
+        saved_distro = defaults.vm_state_read(name, "VM_DISTRO", env).strip().lower()
+        if saved_distro:
+            return saved_distro == needle
+        saved_user = defaults.vm_state_read(name, "VM_USER", env).strip().lower()
+        return saved_user == needle or needle in name.lower()
     return True
 
 

@@ -1,7 +1,8 @@
+# template:sync
 # ----------------------------------------------------------------
-# Module: Python Runtime Capability Probes & Compatibility Dispatch
+# Module: Python Runtime Capability & Compatibility Dispatch
 # ----------------------------------------------------------------
-"""IFUNC-style runtime capability dispatch over the Python 3.11+ stdlib floor.
+"""Progressive enhancement via IFUNC-style runtime capability dispatch on Python 3.11+.
 
 All source files stay syntactically compatible with Python 3.11 while opting
 into faster or stricter standard-library primitives when the running interpreter

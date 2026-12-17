@@ -68,7 +68,7 @@ _IP_DEFAULTS: Mapping[str, tuple[tuple[str, ...], str, tuple[str, ...]]] = _comp
 _VM_GUEST_ORDER = ("lx", "fb", "ob", "nb", "ix", "wn", "mx")
 
 _TYPE_PATTERNS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
-    ("lx", ("debian", "ubuntu", "linux", "arch", "fedora", "rocky"), ("lx",)),
+    ("lx", ("debian", "ubuntu", "linux", "arch", "fedora", "rocky", "alpine", "devuan"), ("lx",)),
     ("fb", ("freebsd",), ("fb",)),
     ("ob", ("openbsd",), ("ob",)),
     ("nb", ("netbsd",), ("nb",)),

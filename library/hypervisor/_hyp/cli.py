@@ -407,7 +407,7 @@ def _handle_listing(cmd: str, args: list[str]) -> int:
                 continue
             if mode == "zone" and brand == "lx":
                 continue
-            if mode == "lxzone" and distro and distro not in name.lower():
+            if mode == "lxzone" and distro and not listing.match_container_distro("lxzone", name, distro):
                 continue
             out.append(name)
         return _emit_lines(out)

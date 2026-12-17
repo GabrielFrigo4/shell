@@ -107,8 +107,66 @@ _ct_missing="$(
 	incus() { return 1; }
 	SHELL_VIRT_ENV_OVERRIDE="bare-metal" lxc < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
 )"
-printf '%s\n' "${_ct_missing}" | grep -q "ainda não existe" || { printf 'FAIL: lxc missing non-interactive should warn\n' >&2; exit 1; }
-printf '%s\n' "${_ct_missing}" | grep -q "lxc create debian" || { printf 'FAIL: lxc missing non-interactive should suggest lxc create debian\n' >&2; exit 1; }
+printf '%s\n' "${_ct_missing}" | grep -q "Nenhum container Linux Incus encontrado" || { printf 'FAIL: lxc missing non-interactive should emit neutral message\n' >&2; exit 1; }
+printf '%s\n' "${_ct_missing}" | grep -qi "debian" && { printf 'FAIL: lxc missing without name should not leak debian\n' >&2; exit 1; }
+printf '%s\n' "${_ct_missing}" | grep -q "lxc create" || { printf 'FAIL: lxc missing non-interactive should suggest lxc create\n' >&2; exit 1; }
+
+_ct_missing_explicit="$(
+	_hyp_get_os() { printf 'linux\n'; }
+	incus() { return 1; }
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" lxc -n prod < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_ct_missing_explicit}" | grep -q "'prod'" || { printf 'FAIL: explicit lxc -n prod should cite prod\n' >&2; exit 1; }
+
+_ct_missing_distro="$(
+	_hyp_get_os() { printf 'linux\n'; }
+	incus() { return 1; }
+	SHELL_VIRT_ENV_OVERRIDE="bare-metal" lxc --distro alpine < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_ct_missing_distro}" | grep -q "Nenhum container Linux Incus (Alpine) encontrado" || { printf 'FAIL: lxc --distro alpine should mention Linux Incus (Alpine)\n' >&2; exit 1; }
+
+_vm_neutral="$(
+	_hyp_vm_exists() { return 1; }
+	_hyp_vm_require_or_prompt "linux" "lx" "Linux" "debian" < "/dev/null" 2>&1 || printf '\nRC=%s\n' "$?"
+)"
+printf '%s\n' "${_vm_neutral}" | grep -q "Nenhuma VM Linux encontrada" || { printf 'FAIL: lx missing without name should be neutral\n' >&2; exit 1; }
+printf '%s\n' "${_vm_neutral}" | grep -qi "debian" && { printf 'FAIL: lx missing without name should not leak debian\n' >&2; exit 1; }
+
+_vm_rocky_neutral="$(
+	_hyp_vm_exists() { return 1; }
+	_hyp_custom_distro="rocky" _hyp_vm_require_or_prompt "linux" "lx" "Linux" "rocky" < "/dev/null" 2>&1 || true
+)"
+printf '%s\n' "${_vm_rocky_neutral}" | grep -q "Nenhuma VM Linux (Rocky) encontrada" || { printf 'FAIL: lx --distro rocky should mention Linux (Rocky)\n' >&2; exit 1; }
+
+_vm_explicit="$(
+	_hyp_vm_exists() { return 1; }
+	_hyp_vm_require_or_prompt "linux" "lx" "Linux" "srv" 1 < "/dev/null" 2>&1 || true
+)"
+printf '%s\n' "${_vm_explicit}" | grep -q "'srv'" || { printf 'FAIL: explicit VM should cite srv\n' >&2; exit 1; }
+
+_vm_distro_prompt="$(
+	_hyp_vm_exists() { return 1; }
+	_hyp_vm_run_create() { printf 'CREATED:%s\n' "$*"; return 0; }
+	export HYP_FORCE_INTERACTIVE=1
+	printf 's\n2\n' | _hyp_vm_require_or_prompt "linux" "lx" "Linux" "debian" 2>&1
+)"
+printf '%s\n' "${_vm_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky\]:" || { printf 'FAIL: lx distro prompt should be flat without nested parens\n' >&2; exit 1; }
+printf '%s\n' "${_vm_distro_prompt}" | grep -Eq 'Distro \(' && { printf 'FAIL: lx distro prompt still has nested parens\n' >&2; exit 1; }
+
+_ct_distro_prompt="$(
+	_hyp_container_exists() { return 1; }
+	lxc() { printf 'CREATED:%s\n' "$*"; return 0; }
+	export HYP_FORCE_INTERACTIVE=1
+	printf 's\n3\n' | _hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "debian" 2>&1
+)"
+printf '%s\n' "${_ct_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky 3:alpine\]:" || { printf 'FAIL: lxc distro prompt should be flat without nested parens\n' >&2; exit 1; }
+printf '%s\n' "${_ct_distro_prompt}" | grep -Eq 'Distro \(' && { printf 'FAIL: lxc distro prompt still has nested parens\n' >&2; exit 1; }
+
+_pick_out="$(
+	export HYP_FORCE_INTERACTIVE=1
+	printf '1\n' | _hyp_pick_from_list "Containers" "lxc" "Qual container usar?" "$(printf 'a\nb\n')" "debian" 2>&1
+)"
+printf '%s\n' "${_pick_out}" | grep -q "Containers disponíveis:" || { printf 'FAIL: picker should omit redundant command tag\n' >&2; exit 1; }
 printf '%s\n' "${_ct_missing}" | grep -q '^RC=1$' || { printf 'FAIL: lxc missing non-interactive should return 1\n' >&2; exit 1; }
 
 _ct_declined="$(

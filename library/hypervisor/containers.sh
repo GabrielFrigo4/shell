@@ -227,10 +227,10 @@ _hyp_container_exec_as() {
 			_ui_warn "Usuário '${_user}' ausente em '${_target}' (container legado); entrando como root. Execute '${_cmd_name} -n ${_target} bootstrap' para provisionar."
 			_user="root"
 		else
-			_uid="${_pw%%|*}"; _pw="${_pw#*|}"
-			_gid="${_pw%%|*}"; _pw="${_pw#*|}"
-			_home="${_pw%%|*}"
-			_shell="${_pw#*|}"
+			_uid="${_pw%%'|'*}"; _pw="${_pw#*'|'}"
+			_gid="${_pw%%'|'*}"; _pw="${_pw#*'|'}"
+			_home="${_pw%%'|'*}"
+			_shell="${_pw#*'|'}"
 			if [ -z "${_home}" ]; then
 				if [ "${_engine}" = "zone" ]; then _home="/export/home/${_user}"; else _home="/home/${_user}"; fi
 			fi
@@ -386,20 +386,38 @@ _hyp_container_pick_target() {
 	return 0
 }
 
+_hyp_container_desc() {
+	local _cmd="$1" _label="$2"
+	if [ "${_cmd}" = "lxc" ] && [ -n "${_hyp_custom_distro:-}" ]; then
+		printf '%s (%s)' "${_label}" "$(_hyp_distro_title "${_hyp_custom_distro}")"
+	else
+		printf '%s' "${_label}"
+	fi
+}
+
 _hyp_container_confirm_destroy() {
 	local _engine="$1" _cmd="$2" _label="$3" _default_target="$4"
 	shift 4
 	_hyp_destroy_target="${_default_target}"
-	local _force=0 _has_pos=0
+	local _force=0 _has_pos=0 _explicit=0
 	_hyp_py_eval profile parse-destroy -- "${_default_target}" "$@" || return 1
-	if [ "${_has_pos}" -eq 0 ] && [ -z "${_hyp_custom_name:-}" ]; then
+	if [ "${_has_pos}" -ne 0 ] || [ -n "${_hyp_custom_name:-}" ]; then
+		_explicit=1
+	else
 		local _hyp_picked_ct="" _hyp_ct_was_picked=0
 		_hyp_container_pick_target "${_engine}" "${_cmd}" "${_default_target}" "Qual container remover?" || return 1
 		_hyp_destroy_target="${_hyp_picked_ct}"
 	fi
 	if ! _hyp_container_exists "${_engine}" "${_hyp_destroy_target}" && ! { [ "${_engine}" = "linuxulator" ] && [ -d "/compat/linux-jails/${_hyp_destroy_target}" ]; }; then
-		_ui_warn "Container ${_label} ('${_hyp_destroy_target}') não existe neste host (nada a fazer)."
-		_ui_info "Execute '${_cmd} create ${_hyp_destroy_target}' para criar este container." >&2
+		local _desc=""
+		_desc="$(_hyp_container_desc "${_cmd}" "${_label}")"
+		if [ "${_explicit}" -eq 1 ]; then
+			_ui_warn "Container ${_desc} ('${_hyp_destroy_target}') não existe neste host (nada a fazer)."
+			_ui_info "Execute '${_cmd} create ${_hyp_destroy_target}' para criar este container." >&2
+		else
+			_ui_warn "Nenhum container ${_desc} encontrado neste host (nada a fazer)."
+			_ui_info "Execute '${_cmd} create' para criar um container ${_desc}." >&2
+		fi
 		return 2
 	fi
 	if [ "${_force}" -eq 0 ] && _hyp_is_interactive; then
@@ -413,26 +431,40 @@ _hyp_container_confirm_destroy() {
 
 _hyp_container_require_or_prompt() {
 	local _engine="$1" _cmd="$2" _label="$3" _target="$4"
-	local _chosen_distro="${_hyp_custom_distro:-}"
+	local _explicit="${5:-${_hyp_ct_explicit:-0}}" _chosen_distro="${_hyp_custom_distro:-}"
+	[ -n "${_hyp_custom_name:-}" ] && _explicit=1
+	local _desc=""
+	_desc="$(_hyp_container_desc "${_cmd}" "${_label}")"
 	_hyp_container_target="${_target}"
 	_hyp_container_exists "${_engine}" "${_target}" && return 0
-	_ui_warn "Container ${_label} ('${_target}') ainda não existe neste host."
+	local _confirm_msg=""
+	if [ "${_explicit}" -eq 1 ]; then
+		_ui_warn "Container ${_desc} ('${_target}') ainda não existe neste host."
+		_confirm_msg="Deseja criar e provisionar '${_target}' agora?"
+	else
+		_ui_warn "Nenhum container ${_desc} encontrado neste host."
+		_confirm_msg="Deseja criar e provisionar um container ${_desc} agora?"
+	fi
 	if ! _hyp_is_interactive; then
-		_ui_info "Execute '${_cmd} create ${_target}' para criar e provisionar este container." >&2
+		if [ "${_explicit}" -eq 1 ]; then
+			_ui_info "Execute '${_cmd} create ${_target}' para criar e provisionar este container." >&2
+		else
+			_ui_info "Execute '${_cmd} create' para criar e provisionar um container ${_desc}." >&2
+		fi
 		return 1
 	fi
-	if _ui_confirm "Deseja criar e provisionar '${_target}' (${_cmd}) agora?"; then
-		if [ "${_cmd}" = "lxc" ] && [ -z "${_chosen_distro}" ] && [ -z "${_hyp_custom_name:-}" ] && [ -z "${_hyp_pos_1:-}" ]; then
+	if _ui_confirm "${_confirm_msg}"; then
+		if [ "${_cmd}" = "lxc" ] && [ -z "${_chosen_distro}" ] && [ "${_explicit}" -eq 0 ] && [ -z "${_hyp_pos_1:-}" ]; then
 			local _d_ans=""
 			if [ "${_engine}" = "incus" ]; then
-				_ui_prompt _d_ans "Distro (Linux (lxc)) [1:debian(padrão) 2:rocky 3:alpine]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:debian(padrão) 2:rocky 3:alpine]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|rocky)  _chosen_distro="rocky"; _target="${ROCKY_CONTAINER_NAME:-rocky}" ;;
 					3|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
 					*)        _chosen_distro="debian"; _target="${LINUX_CONTAINER_NAME:-debian}" ;;
 				esac
 			else
-				_ui_prompt _d_ans "Distro (Linux (lxc)) [1:devuan(padrão) 2:alpine]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:devuan(padrão) 2:alpine]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
 					*)        _chosen_distro="devuan"; _target="${LINUX_CONTAINER_NAME:-devuan}" ;;
@@ -441,7 +473,7 @@ _hyp_container_require_or_prompt() {
 		fi
 		_hyp_container_target="${_target}"
 		if _hyp_container_exists "${_engine}" "${_target}"; then
-			_ui_info "Container ${_label} ('${_target}') já existe neste host; reutilizando." >&2
+			_ui_info "Container ${_label} '${_target}' já existe neste host; reutilizando." >&2
 			return 0
 		fi
 		if [ -n "${_chosen_distro}" ]; then
@@ -451,15 +483,28 @@ _hyp_container_require_or_prompt() {
 		fi
 		return $?
 	fi
-	_ui_info "Execute '${_cmd} create ${_target}' quando quiser criar este container." >&2
+	if [ "${_explicit}" -eq 1 ]; then
+		_ui_info "Execute '${_cmd} create ${_target}' quando quiser criar este container." >&2
+	else
+		_ui_info "Execute '${_cmd} create' quando quiser criar um container ${_desc}." >&2
+	fi
 	return 1
 }
 
 _hyp_container_require_existing() {
 	local _engine="$1" _cmd="$2" _label="$3" _target="$4"
+	local _explicit="${5:-${_hyp_ct_explicit:-0}}"
+	[ -n "${_hyp_custom_name:-}" ] && _explicit=1
 	_hyp_container_exists "${_engine}" "${_target}" && return 0
-	_ui_warn "Container ${_label} ('${_target}') não existe neste host (nada a fazer)."
-	_ui_info "Execute '${_cmd} create' para criar este container." >&2
+	local _desc=""
+	_desc="$(_hyp_container_desc "${_cmd}" "${_label}")"
+	if [ "${_explicit}" -eq 1 ]; then
+		_ui_warn "Container ${_desc} ('${_target}') não existe neste host (nada a fazer)."
+		_ui_info "Execute '${_cmd} create ${_target}' para criar este container." >&2
+	else
+		_ui_warn "Nenhum container ${_desc} encontrado neste host (nada a fazer)."
+		_ui_info "Execute '${_cmd} create' para criar um container ${_desc}." >&2
+	fi
 	return 1
 }
 
@@ -695,8 +740,8 @@ _hyp_container_apply() {
 			local _pw=""
 			_pw="$(_hyp_container_passwd_entry "${_engine}" "${_target}" "${_ct_user}")"
 			if [ -n "${_pw}" ]; then
-				_pw="${_pw#*|*|}"
-				_vhome="${_pw%%|*}"
+				_pw="${_pw#*'|'*'|'}"
+				_vhome="${_pw%%'|'*}"
 			elif [ "${_engine}" = "zone" ]; then
 				_vhome="/export/home/${_ct_user}"
 			else
@@ -728,12 +773,14 @@ _hyp_container_run_bootstrap() {
 	local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
 	local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 	_hyp_prov_parse_args "$@" || return 1
-	local _target="${_hyp_pos_1:-${_default_target}}"
-	if [ -z "${_hyp_pos_1}" ] && [ -z "${_hyp_custom_name:-}" ]; then
+	local _target="${_hyp_pos_1:-${_default_target}}" _hyp_ct_explicit=0
+	if [ -n "${_hyp_pos_1}" ] || [ -n "${_hyp_custom_name:-}" ]; then
+		_hyp_ct_explicit=1
+	else
 		_hyp_container_pick_target "${_engine}" "${_cmd}" "${_target}" || return 1
 		_target="${_hyp_picked_ct}"
 	fi
-	_hyp_container_require_or_prompt "${_engine}" "${_cmd}" "${_label}" "${_target}" || return 1
+	_hyp_container_require_or_prompt "${_engine}" "${_cmd}" "${_label}" "${_target}" "${_hyp_ct_explicit}" || return 1
 	_target="${_hyp_container_target}"
 	[ -n "${_ensure_fn}" ] && "${_ensure_fn}" "${_target}"
 	_hyp_container_maybe_share "${_engine}" "${_target}" || return 1
@@ -774,7 +821,8 @@ freebsd-container() {
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
 	local _jail_name="${_hyp_custom_name:-${FREEBSD_JAIL_NAME:-freebsd}}"
-	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0
+	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
+	[ -n "${_hyp_custom_name:-}" ] && _hyp_ct_explicit=1
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	case "${_action}" in
@@ -795,7 +843,7 @@ freebsd-container() {
 			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || uname -r 2> "/dev/null" | cut -d- -f1,2 || true)}"
 			[ -n "${_rel}" ] || { _ui_err "Não foi possível detectar o release do FreeBSD neste host."; return 1; }
 			local _jip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target_jail}")}"
-			_hyp_prov_prompt "${_target_jail} (fbc)"
+			_hyp_prov_prompt "${_target_jail}"
 			_ui_step "Provisionando Jail FreeBSD '${_target_jail}' (${_rel}, ${_jip})..."
 			if [ -f "/usr/local/etc/bastille/bastille.conf" ] && [ "$(sysrc -qn zfs_enable 2> "/dev/null" || true)" = "YES" ]; then
 				if [ "$(sysrc -f /usr/local/etc/bastille/bastille.conf -qn bastille_zfs_enable 2> "/dev/null" || true)" != "YES" ]; then
@@ -956,7 +1004,8 @@ _hyp_lxc_freebsd_linuxulator() {
 			_ct_name="${LINUX_CONTAINER_NAME:-devuan}"
 		fi
 	fi
-	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0
+	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
+	[ -n "${_hyp_custom_name:-}" ] && _hyp_ct_explicit=1
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	case "${_action}" in
@@ -986,7 +1035,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			local _target="${_hyp_pos_1:-${_ct_name}}"
 			_jroot="/compat/linux-jails/${_target}"
 			if [ "${_lxc_distro}" = "alpine" ]; then
-				_hyp_prov_prompt "${_target} (lxc/alpine-openrc)"
+				_hyp_prov_prompt "${_target}"
 				_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Alpine + OpenRC out-of-the-box)..."
 				_hyp_lxc_ensure_kmods
 				_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
@@ -1029,7 +1078,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			if [ -z "${_suite}" ]; then
 				_suite="$(_hyp_lxc_devuan_suite)" || return 1
 			fi
-			_hyp_prov_prompt "${_target} (lxc/devuan-openrc)"
+			_hyp_prov_prompt "${_target}"
 			_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Devuan ${_suite} + OpenRC out-of-the-box)..."
 			if ! command -v debootstrap > "/dev/null" 2>&1; then
 				_ui_sub "debootstrap ausente: instalando automaticamente via pkg..."
@@ -1074,7 +1123,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				"Linux Jail '${_target}' (Devuan ${_suite} + OpenRC) pronta!" "devuan" "${_ct_user}"
 			;;
 		bootstrap)
-			_hyp_container_run_bootstrap "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" "" "$@"
+			_hyp_container_run_bootstrap "linuxulator" "lxc" "Linux Jail" "${_ct_name}" "" "$@"
 			;;
 		destroy|rm|delete)
 			local _hyp_destroy_target="" _rc=0
@@ -1094,7 +1143,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_ui_ok "Container Linux Jail '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			_jroot="/compat/linux-jails/${_ct_name}"
 			if _hyp_jail_running "${_ct_name}"; then
@@ -1108,7 +1157,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			fi
 			;;
 		--stop|--close|-c|-k|stop|down|poweroff)
-			_hyp_container_require_existing "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_existing "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ui_step "Parando Linux Jail '${_ct_name}' (OpenRC shutdown)..."
 			_hyp_lxc_openrc_stop "linuxulator" "${_ct_name}"
 			_as_root jail -r "${_ct_name}" 2> "/dev/null" || true
@@ -1116,7 +1165,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_ui_ok "Linux Jail '${_ct_name}' parada!"
 			;;
 		--restart|-r|restart|reboot)
-			_hyp_container_require_existing "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_existing "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ui_step "Reiniciando Linux Jail '${_ct_name}'..."
 			_hyp_lxc_openrc_stop "linuxulator" "${_ct_name}"
 			_as_root jail -r "${_ct_name}" 2> "/dev/null" || true
@@ -1129,12 +1178,12 @@ _hyp_lxc_freebsd_linuxulator() {
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "freebsd" "lxc" ;;
 		--status|status|info) jls -j "${_ct_name}" 2> "/dev/null" || _ui_info "Linux Jail '${_ct_name}' (OpenRC) parada." ;;
 		push|pull|cp)
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			_hyp_ct_copy_op "linuxulator" "${_ct_name}" "${_action}" "$@"
 			;;
 		ip|--ip)
-			_hyp_container_require_existing "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_existing "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_jroot="/compat/linux-jails/${_ct_name}"
 			local _lxc_ip=""
 			[ -f "${_jroot}/.lxc-ip" ] && _lxc_ip="$(cat "${_jroot}/.lxc-ip" 2> "/dev/null" || true)"
@@ -1147,7 +1196,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
@@ -1163,7 +1212,7 @@ _hyp_lxc_freebsd_linuxulator() {
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1
 			fi
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
@@ -1175,7 +1224,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
@@ -1184,7 +1233,7 @@ _hyp_lxc_freebsd_linuxulator() {
 			_hyp_container_exec_as "linuxulator" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		*)
-			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if ! _hyp_jail_running "${_ct_name}"; then
 				_hyp_lxc_freebsd_linuxulator -n "${_ct_name}" --start || return 1
@@ -1212,7 +1261,8 @@ _hyp_lxc_illumos_lxzone() {
 			_ct_name="${LINUX_CONTAINER_NAME:-devuan}"
 		fi
 	fi
-	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0
+	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
+	[ -n "${_hyp_custom_name:-}" ] && _hyp_ct_explicit=1
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	case "${_action}" in
@@ -1240,7 +1290,7 @@ _hyp_lxc_illumos_lxzone() {
 			local _target="${_hyp_pos_1:-${_ct_name}}"
 			local _img="${_hyp_pos_2:-${_lx_distro}}"
 			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_lx_distro}")}}"
-			_hyp_prov_prompt "${_target} (lxc/${_lx_distro}-openrc)"
+			_hyp_prov_prompt "${_target}"
 			_ui_step "Provisionando LX-branded Zone '${_target}' (${_lx_distro} + OpenRC out-of-the-box) no OmniOS..."
 			if ! command -v zadm > "/dev/null" 2>&1; then
 				_ui_sub "zadm ausente: instalando automaticamente via pkg..."
@@ -1256,7 +1306,7 @@ _hyp_lxc_illumos_lxzone() {
 				"LX-branded Zone '${_target}' pronta!" "${_lx_distro}" "${_ct_user}"
 			;;
 		bootstrap)
-			_hyp_container_run_bootstrap "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" "" "$@"
+			_hyp_container_run_bootstrap "lxzone" "lxc" "LX Zone" "${_ct_name}" "" "$@"
 			;;
 		destroy|rm|delete)
 			local _hyp_destroy_target="" _rc=0
@@ -1268,7 +1318,7 @@ _hyp_lxc_illumos_lxzone() {
 			_ui_ok "Container LX Zone '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
-			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if [ "$(zoneadm -z "${_ct_name}" list -p 2> "/dev/null" | _hyp_py listing zone-state || true)" = "running" ]; then
 				_ui_info "LX Zone '${_ct_name}' já está em execução."
@@ -1277,18 +1327,18 @@ _hyp_lxc_illumos_lxzone() {
 			fi
 			;;
 		--stop|--close|-c|-k|stop|down|poweroff)
-			_hyp_container_require_existing "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_existing "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_hyp_lxc_openrc_stop "lxzone" "${_ct_name}"
 			_as_root zoneadm -z "${_ct_name}" shutdown || _as_root zoneadm -z "${_ct_name}" halt
 			;;
 		--restart|-r|restart|reboot)
-			_hyp_container_require_existing "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_existing "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_as_root zoneadm -z "${_ct_name}" reboot
 			;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "illumos" "lxc" ;;
 		--status|status|info) zoneadm -z "${_ct_name}" list -v 2> "/dev/null" || zoneadm list -cv ;;
 		push|pull|cp)
-			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			_hyp_ct_copy_op "lxzone" "${_ct_name}" "${_action}" "$@"
 			;;
@@ -1296,7 +1346,7 @@ _hyp_lxc_illumos_lxzone() {
 			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
-			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
 			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
@@ -1309,7 +1359,7 @@ _hyp_lxc_illumos_lxzone() {
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1
 			fi
-			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
 			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
@@ -1318,13 +1368,13 @@ _hyp_lxc_illumos_lxzone() {
 			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
-			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			local _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
 			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		*)
-			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone (OpenRC)" "${_ct_name}" || return 1
+			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_custom_user}" "" "${_action}" "$@"
 			;;
@@ -1384,7 +1434,8 @@ linux-container() {
 			*)      _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
 		esac
 	fi
-	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0
+	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
+	[ -n "${_hyp_custom_name:-}" ] && _hyp_ct_explicit=1
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	case "${_action}" in
@@ -1425,7 +1476,7 @@ linux-container() {
 			if [ "${_incus_distro}" = "rocky" ] && [ -z "${ROCKY_CONTAINER_IMAGE:-}" ] && [ -z "${_hyp_pos_2:-}" ]; then
 				_hyp_warn_x86_64_v3 "Rocky Linux" "ROCKY_CONTAINER_IMAGE"
 			fi
-			_hyp_prov_prompt "${_target_ct} (lxc)"
+			_hyp_prov_prompt "${_target_ct}"
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."
 			_hyp_incus_net_compat
 			incus launch "${_image}" "${_target_ct}" || return 1
@@ -1563,7 +1614,8 @@ illumos-container() {
 	_hyp_extract_name_flag "$@" || return 1
 	[ "${_hyp_name_shift}" -gt 0 ] && shift "${_hyp_name_shift}"
 	local _zone_name="${_hyp_custom_name:-${ILLUMOS_ZONE_NAME:-omnios}}"
-	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0
+	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
+	[ -n "${_hyp_custom_name:-}" ] && _hyp_ct_explicit=1
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	case "${_action}" in
@@ -1582,8 +1634,8 @@ illumos-container() {
 			_hyp_prov_parse_args "$@" || return 1
 			local _target="${_hyp_pos_1:-${_zone_name}}"
 			local _brand="${_hyp_pos_2:-sparse}"
-			_hyp_prov_prompt "${_target} (ixc)"
-			_ui_step "Provisionando illumos Zone '${_target}' (brand=${_brand})..."
+			_hyp_prov_prompt "${_target}"
+			_ui_step "Provisionando OmniOS Zone '${_target}' (brand=${_brand})..."
 			if ! command -v zadm > "/dev/null" 2>&1 && command -v pkg > "/dev/null" 2>&1; then
 				_ui_sub "zadm ausente: instalando automaticamente via pkg..."
 				_as_root pkg install zadm > "/dev/null" 2>&1 || true
@@ -1607,19 +1659,19 @@ illumos-container() {
 				"Zone '${_target}' pronta!" "omnios" "${_ct_user}"
 			;;
 		bootstrap)
-			_hyp_container_run_bootstrap "zone" "ixc" "illumos Zone" "${_zone_name}" "" "$@"
+			_hyp_container_run_bootstrap "zone" "ixc" "OmniOS Zone" "${_zone_name}" "" "$@"
 			;;
 		destroy|rm|delete)
 			local _hyp_destroy_target="" _rc=0
-			_hyp_container_confirm_destroy "zone" "ixc" "illumos Zone" "${_zone_name}" "$@" || { _rc=$?; [ "${_rc}" -eq 2 ] && return 0; return "${_rc}"; }
+			_hyp_container_confirm_destroy "zone" "ixc" "OmniOS Zone" "${_zone_name}" "$@" || { _rc=$?; [ "${_rc}" -eq 2 ] && return 0; return "${_rc}"; }
 			local _target="${_hyp_destroy_target}"
-			_ui_step "Removendo container illumos Zone '${_target}'..."
+			_ui_step "Removendo container OmniOS Zone '${_target}'..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
 			_hyp_container_clear_meta "zone" "${_target}"
-			_ui_ok "Container illumos Zone '${_target}' removido sem vestígios!"
+			_ui_ok "Container OmniOS Zone '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
-			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			if [ "$(zoneadm -z "${_zone_name}" list -p 2> "/dev/null" | _hyp_py listing zone-state || true)" = "running" ]; then
 				_ui_info "Zone '${_zone_name}' já está em execução."
@@ -1629,19 +1681,19 @@ illumos-container() {
 			fi
 			;;
 		--stop|--close|-c|-k|stop|down|poweroff)
-			_hyp_container_require_existing "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_hyp_container_require_existing "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_ui_step "Parando Zone (${_zone_name})..."
 			_as_root zoneadm -z "${_zone_name}" shutdown || _as_root zoneadm -z "${_zone_name}" halt
 			;;
 		--restart|-r|restart|reboot)
-			_hyp_container_require_existing "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_hyp_container_require_existing "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_ui_step "Reiniciando Zone (${_zone_name})..."
 			_as_root zoneadm -z "${_zone_name}" reboot
 			;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "illumos" "ixc" ;;
 		--status|status|info) if [ "${_hyp_ct_scoped}" -eq 1 ]; then zoneadm -z "${_zone_name}" list -v; else zoneadm list -cv; fi ;;
 		push|pull|cp)
-			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			_hyp_ct_copy_op "zone" "${_zone_name}" "${_action}" "$@"
 			;;
@@ -1649,7 +1701,7 @@ illumos-container() {
 			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
-			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
@@ -1662,7 +1714,7 @@ illumos-container() {
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1
 			fi
-			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
@@ -1671,13 +1723,13 @@ illumos-container() {
 			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
-			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			local _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		*)
-			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_custom_user}" "" "${_action}" "$@"
 			;;

@@ -622,12 +622,12 @@ _hyp_pick_from_list() {
 		return 0
 	fi
 	if ! _hyp_is_interactive; then
-		_ui_err "Múltiplas instâncias (${_kind} / ${_cmd}) disponíveis: ${_csv}. Especifique com '${_cmd} -n <nome>'."
+		_ui_err "Múltiplas instâncias (${_kind}) disponíveis: ${_csv}. Especifique com '${_cmd} -n <nome>'."
 		return 1
 	fi
 	local _nl="
 "
-	_ui_prompt _pick "${_kind} (${_cmd}) disponíveis:${_nl}${_prompt_label} [${_opts}]: " "" || _pick=""
+	_ui_prompt _pick "${_kind} disponíveis:${_nl}${_prompt_label} [${_opts}]: " "" || _pick=""
 	if [ -z "${_pick}" ]; then
 		_ui_err "Seleção vazia; operação cancelada. Use '${_cmd} -n <nome>' para escolher diretamente."
 		return 1
@@ -642,16 +642,39 @@ _hyp_pick_from_list() {
 	return 0
 }
 
+_hyp_distro_title() {
+	case "${1:-}" in
+		debian) printf 'Debian' ;;
+		rocky)  printf 'Rocky' ;;
+		alpine) printf 'Alpine' ;;
+		devuan) printf 'Devuan' ;;
+		*)      printf '%s' "${1:-}" ;;
+	esac
+}
+
 _hyp_vm_require_or_prompt() {
 	local _host_os="$1" _guest_id="$2" _label="$3" _vm_name="$4"
+	local _explicit="${5:-${_hyp_target_explicit:-0}}" _desc="${_label}"
+	[ -n "${_hyp_custom_name:-}" ] && _explicit=1
+	if [ "${_guest_id}" = "lx" ] && [ -n "${_hyp_custom_distro:-}" ]; then
+		_desc="${_label} ($(_hyp_distro_title "${_hyp_custom_distro}"))"
+	fi
 	_hyp_resolved_vm="${_vm_name}"
 	_hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}" && return 0
-	_ui_warn "VM ${_label} ('${_vm_name}') ainda não existe neste host."
+	local _confirm_msg="" _hint_cmd="${_guest_id} create"
+	if [ "${_explicit}" -eq 1 ]; then
+		_ui_warn "VM ${_desc} ('${_vm_name}') ainda não existe neste host."
+		_confirm_msg="Deseja criar e provisionar '${_vm_name}' agora?"
+		_hint_cmd="${_guest_id} -n ${_vm_name} create"
+	else
+		_ui_warn "Nenhuma VM ${_desc} encontrada neste host."
+		_confirm_msg="Deseja criar e provisionar uma VM ${_desc} agora?"
+	fi
 	if _hyp_is_interactive; then
-		if _ui_confirm "Deseja criar e provisionar '${_vm_name}' (${_guest_id}) agora?"; then
-			if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ -z "${_hyp_custom_name:-}" ]; then
+		if _ui_confirm "${_confirm_msg}"; then
+			if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ "${_explicit}" -eq 0 ]; then
 				local _d_ans=""
-				_ui_prompt _d_ans "Distro (Linux (lx)) [1:debian(padrão) 2:rocky]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:debian(padrão) 2:rocky]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|rocky)
 						_hyp_custom_distro="rocky"
@@ -665,7 +688,7 @@ _hyp_vm_require_or_prompt() {
 			fi
 			_hyp_resolved_vm="${_vm_name}"
 			if _hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}"; then
-				_ui_info "VM ${_label} ('${_vm_name}') já existe neste host; reutilizando." >&2
+				_ui_info "VM ${_label} '${_vm_name}' já existe neste host; reutilizando." >&2
 				return 0
 			fi
 			if [ -n "${_hyp_custom_distro:-}" ]; then
@@ -675,18 +698,36 @@ _hyp_vm_require_or_prompt() {
 			fi
 			return $?
 		fi
-		_ui_info "Execute '${_guest_id} create' quando quiser criar esta VM." >&2
+		if [ "${_explicit}" -eq 1 ]; then
+			_ui_info "Execute '${_hint_cmd}' quando quiser criar esta VM." >&2
+		else
+			_ui_info "Execute '${_hint_cmd}' quando quiser criar uma VM ${_desc}." >&2
+		fi
 		return 1
 	fi
-	_ui_info "Execute '${_guest_id} create' para criar e provisionar esta VM." >&2
+	if [ "${_explicit}" -eq 1 ]; then
+		_ui_info "Execute '${_hint_cmd}' para criar e provisionar esta VM." >&2
+	else
+		_ui_info "Execute '${_hint_cmd}' para criar e provisionar uma VM ${_desc}." >&2
+	fi
 	return 1
 }
 
 _hyp_vm_require_existing() {
 	local _host_os="$1" _guest_id="$2" _label="$3" _vm_name="$4"
+	local _explicit="${5:-${_hyp_target_explicit:-0}}" _desc="${_label}"
+	[ -n "${_hyp_custom_name:-}" ] && _explicit=1
+	if [ "${_guest_id}" = "lx" ] && [ -n "${_hyp_custom_distro:-}" ]; then
+		_desc="${_label} ($(_hyp_distro_title "${_hyp_custom_distro}"))"
+	fi
 	_hyp_vm_exists "${_host_os}" "${_vm_name}" "${_guest_id}" && return 0
-	_ui_warn "VM ${_label} ('${_vm_name}') não existe neste host (nada a fazer)."
-	_ui_info "Execute '${_guest_id} create' para criar esta VM." >&2
+	if [ "${_explicit}" -eq 1 ]; then
+		_ui_warn "VM ${_desc} ('${_vm_name}') não existe neste host (nada a fazer)."
+		_ui_info "Execute '${_guest_id} -n ${_vm_name} create' para criar esta VM." >&2
+	else
+		_ui_warn "Nenhuma VM ${_desc} encontrada neste host (nada a fazer)."
+		_ui_info "Execute '${_guest_id} create' para criar uma VM ${_desc}." >&2
+	fi
 	return 1
 }
 
