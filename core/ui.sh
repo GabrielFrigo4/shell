@@ -32,6 +32,21 @@ _ui_has_color() {
 	esac
 }
 
+_ui_has_icons() {
+	_ui_has_color "${1:-1}" || return 1
+	[ -z "${NO_ICONS:-}" ] || return 1
+	case "${FORCE_RAW_TTY:-}" in 1|true|yes) return 1 ;; esac
+	case ":${RAW_TTY:-}:${LC_RAW_TTY:-}:${UNIVERSAL_RAW_TTY:-}:" in
+		*:0:*|*:false:*|*:no:*) return 0 ;;
+		*:1:*|*:true:*|*:yes:*) return 1 ;;
+	esac
+	case "${TERM:-}" in linux|cons25*|wvt25*|wsvt*|vt[0-9]*) return 1 ;; esac
+	if command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; then
+		return 1
+	fi
+	return 0
+}
+
 ### ================================
 ### SEMANTIC EMISSION FUNCTIONS
 ### ================================
@@ -44,40 +59,50 @@ _ui_step() {
 }
 
 _ui_sub() {
-	if _ui_has_color; then
+	if _ui_has_icons; then
 		printf '%s  ↳%s %s\n' "${_ui_color_blue}" "${_ui_color_reset}" "$*"
+	elif _ui_has_color; then
+		printf '%s  ->%s %s\n' "${_ui_color_blue}" "${_ui_color_reset}" "$*"
 	else
 		printf '  -> %s\n' "$*"
 	fi
 }
 
 _ui_ok() {
-	if _ui_has_color; then
+	if _ui_has_icons; then
 		printf '%s  ✅%s %s\n' "${_ui_color_green}" "${_ui_color_reset}" "$*"
+	elif _ui_has_color; then
+		printf '%s  OK%s %s\n' "${_ui_color_green}" "${_ui_color_reset}" "$*"
 	else
 		printf '  OK %s\n' "$*"
 	fi
 }
 
 _ui_warn() {
-	if _ui_has_color 2; then
+	if _ui_has_icons 2; then
 		printf '%s  ⚠️ %s %s\n' "${_ui_color_yellow}" "${_ui_color_reset}" "$*" >&2
+	elif _ui_has_color 2; then
+		printf '%s  WARN%s %s\n' "${_ui_color_yellow}" "${_ui_color_reset}" "$*" >&2
 	else
 		printf '  WARN %s\n' "$*" >&2
 	fi
 }
 
 _ui_err() {
-	if _ui_has_color 2; then
+	if _ui_has_icons 2; then
 		printf '%s  ❌%s %s\n' "${_ui_color_red}" "${_ui_color_reset}" "$*" >&2
+	elif _ui_has_color 2; then
+		printf '%s  FAIL%s %s\n' "${_ui_color_red}" "${_ui_color_reset}" "$*" >&2
 	else
 		printf '  FAIL %s\n' "$*" >&2
 	fi
 }
 
 _ui_info() {
-	if _ui_has_color; then
+	if _ui_has_icons; then
 		printf '%s  ℹ️ %s %s\n' "${_ui_color_magenta}" "${_ui_color_reset}" "$*"
+	elif _ui_has_color; then
+		printf '%s  INFO%s %s\n' "${_ui_color_magenta}" "${_ui_color_reset}" "$*"
 	else
 		printf '  INFO %s\n' "$*"
 	fi

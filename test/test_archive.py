@@ -24,7 +24,7 @@ _FUNCTIONS_DIR = _SHELL_ROOT / "library" / "functions"
 if str(_FUNCTIONS_DIR) not in sys.path:
     sys.path.insert(0, str(_FUNCTIONS_DIR))
 
-from _archive import cli, extract, filters, formats  # noqa: E402
+from _archive import cli, extract, filters, formats, ui  # noqa: E402
 
 
 def _run_cli(argv: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> tuple[int, str, str]:
@@ -577,6 +577,32 @@ class TestWrappersAndRuntime(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("Uso: make-archive", res.stdout)
             self.assertNotIn("3.9.6", res.stderr)
+
+    def test_archive_ui_raw_tty_degrades_icons(self) -> None:
+        """Confirm `_archive.ui` keeps ANSI color without icons on RAW_TTY."""
+
+        class _TtyBuf(io.StringIO):
+            def __init__(self, tty: bool) -> None:
+                super().__init__()
+                self._tty = tty
+
+            def isatty(self) -> bool:
+                return self._tty
+
+        base = {"TERM": "xterm-256color"}
+        for extra, has_ansi, has_icon in (
+            ({}, True, True),
+            ({"RAW_TTY": "1"}, True, False),
+            ({"TERM": "linux"}, True, False),
+            ({"NO_COLOR": "1"}, False, False),
+        ):
+            buf = _TtyBuf(True)
+            with mock.patch.dict(os.environ, {**base, **extra}, clear=True):
+                ui.ok("ok", stream=buf)
+            out = buf.getvalue()
+            self.assertEqual("\x1b[" in out, has_ansi, extra)
+            self.assertEqual("✅" in out, has_icon, extra)
+            self.assertEqual("OK" in out, not has_icon, extra)
 
 if __name__ == "__main__":
     unittest.main()

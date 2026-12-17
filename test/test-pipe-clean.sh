@@ -60,4 +60,44 @@ if [ -d "${_probe_cache}" ]; then
 fi
 _SHELL_CACHE_DIR="${_old_cache}"
 
+if command -v python3 > "/dev/null" 2>&1; then
+	PYTHONDONTWRITEBYTECODE=1 python3 -B - "${_ROOT}/core/ui.sh" <<'PY'
+import os, subprocess, sys
+try:
+    import pty
+except ImportError:
+    sys.exit(0)
+ui_sh = sys.argv[1]
+def run_pty(extra):
+    master, slave = pty.openpty()
+    env = {"PATH": os.environ.get("PATH", ""), "TERM": "xterm-256color", **extra}
+    try:
+        subprocess.run(
+            ["sh", "-c", '. "$1"; _ui_ok ping', "_", ui_sh],
+            stdin=slave, stdout=slave, stderr=slave, env=env, check=True,
+        )
+    finally:
+        os.close(slave)
+    chunks = []
+    while True:
+        try:
+            data = os.read(master, 4096)
+        except OSError:
+            break
+        if not data:
+            break
+        chunks.append(data)
+    os.close(master)
+    return b"".join(chunks).decode("utf-8", errors="replace")
+normal = run_pty({})
+assert "\x1b[" in normal and "✅" in normal, repr(normal)
+raw = run_pty({"RAW_TTY": "1"})
+assert "\x1b[" in raw and "OK" in raw and "✅" not in raw, repr(raw)
+linux_vt = run_pty({"TERM": "linux"})
+assert "\x1b[" in linux_vt and "OK" in linux_vt and "✅" not in linux_vt, repr(linux_vt)
+no_col = run_pty({"NO_COLOR": "1"})
+assert "\x1b[" not in no_col and "OK" in no_col and "✅" not in no_col, repr(no_col)
+PY
+fi
+
 printf 'OK: test-pipe-clean.sh\n'

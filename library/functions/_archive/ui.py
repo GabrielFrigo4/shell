@@ -21,6 +21,9 @@ _BLUE = f"{_ESC}[1;34m"
 _GREEN = f"{_ESC}[1;32m"
 _YELLOW = f"{_ESC}[1;33m"
 _RED = f"{_ESC}[1;31m"
+_RAW_TTY_TRUE = ("1", "true", "yes")
+_RAW_TTY_FALSE = ("0", "false", "no")
+_RAW_TERM_PREFIXES = ("cons25", "wvt25", "wsvt")
 
 
 def configure_utf8_stdio() -> None:
@@ -51,6 +54,36 @@ def _has_color(stream: TextIO) -> bool:
         return False
 
 
+def _has_icons(stream: TextIO) -> bool:
+    """Return whether Unicode icons and emojis are permitted on STREAM.
+
+    Args:
+        stream: Target text stream to inspect.
+
+    Returns:
+        `True` on color-capable PTYs when raw-TTY guards and `NO_ICONS` are off.
+    """
+    if not _has_color(stream) or os.environ.get("NO_ICONS"):
+        return False
+    if os.environ.get("FORCE_RAW_TTY", "") in _RAW_TTY_TRUE:
+        return False
+    flags = (
+        os.environ.get("RAW_TTY", ""),
+        os.environ.get("LC_RAW_TTY", ""),
+        os.environ.get("UNIVERSAL_RAW_TTY", ""),
+    )
+    if any(flag in _RAW_TTY_FALSE for flag in flags):
+        return True
+    if any(flag in _RAW_TTY_TRUE for flag in flags):
+        return False
+    term = os.environ.get("TERM", "")
+    if term == "linux" or term.startswith(_RAW_TERM_PREFIXES):
+        return False
+    if len(term) >= 3 and term.startswith("vt") and term[2].isdigit():
+        return False
+    return True
+
+
 def _emit(
     color: str,
     tty_prefix: str,
@@ -67,8 +100,10 @@ def _emit(
         message: Status message body.
         stream: Destination text stream.
     """
-    if _has_color(stream):
+    if _has_icons(stream):
         stream.write(f"{color}{tty_prefix}{_RESET} {message}\n")
+    elif _has_color(stream):
+        stream.write(f"{color}{plain_prefix}{_RESET} {message}\n")
     else:
         stream.write(f"{plain_prefix} {message}\n")
     stream.flush()
