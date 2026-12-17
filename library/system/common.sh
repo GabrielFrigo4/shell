@@ -144,6 +144,7 @@ _sys_py_raw() {
 		fi
 	fi
 	env PYTHONPATH="${_SYS_DIR}" PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHON_LAZY_IMPORTS=all \
+		${COMPAT_GODEBUG+"COMPAT_GODEBUG=${COMPAT_GODEBUG}"} \
 		${FREEBSD_LINUX_VM+"FREEBSD_LINUX_VM=${FREEBSD_LINUX_VM}"} \
 		${FREEBSD_LINUX_ZVOL+"FREEBSD_LINUX_ZVOL=${FREEBSD_LINUX_ZVOL}"} \
 		${HOME+"HOME=${HOME}"} \
@@ -169,6 +170,8 @@ _sys_py_raw() {
 		${WIFI_COUNTRY+"WIFI_COUNTRY=${WIFI_COUNTRY}"} \
 		${WIFIBOX_IPV6+"WIFIBOX_IPV6=${WIFIBOX_IPV6}"} \
 		${WORKSPACE_DIR+"WORKSPACE_DIR=${WORKSPACE_DIR}"} \
+		${XDG_CONFIG_HOME+"XDG_CONFIG_HOME=${XDG_CONFIG_HOME}"} \
+		${XDG_DATA_DIRS+"XDG_DATA_DIRS=${XDG_DATA_DIRS}"} \
 		"${_SYS_PY:-python3}" -B -m _sys.cli "$@"
 }
 
@@ -213,6 +216,27 @@ _sys_get_os() {
 	esac
 }
 
+_sys_get_distro_family() {
+	if command -v _detect_distro_family > "/dev/null" 2>&1; then
+		_detect_distro_family
+		return 0
+	fi
+	if [ -n "${_DETECTED_DISTRO_FAMILY+x}" ]; then
+		printf '%s\n' "${_DETECTED_DISTRO_FAMILY}"
+		return 0
+	fi
+	_sysc_df_os="$(_sys_get_os)"
+	case "${_sysc_df_os}" in
+		freebsd|openbsd|netbsd) printf 'bsd\n' ;;
+		illumos)                printf 'illumos\n' ;;
+		macos)                  printf 'darwin\n' ;;
+		windows)                printf 'windows\n' ;;
+		linux)                  _sys_py packages distro-family -- linux 2> "/dev/null" || printf 'unknown\n' ;;
+		*)                      printf 'unknown\n' ;;
+	esac
+	unset _sysc_df_os
+}
+
 _sys_get_virt_env() {
 	if [ -n "${SHELL_VIRT_ENV_OVERRIDE:-}" ]; then
 		printf '%s\n' "${SHELL_VIRT_ENV_OVERRIDE}"
@@ -221,4 +245,132 @@ _sys_get_virt_env() {
 	else
 		printf 'bare-metal\n'
 	fi
+}
+
+_sys_get_uid() {
+	if [ -n "${EUID:-}" ]; then
+		printf '%s\n' "${EUID}"
+	else
+		command id -u 2> "/dev/null" || printf '1000\n'
+	fi
+}
+
+_sys_get_escalator() {
+	if command -v _detect_privilege_escalator > "/dev/null" 2>&1; then
+		_detect_privilege_escalator
+	else
+		printf 'doas/sudo\n'
+	fi
+}
+
+_sys_needs_root() {
+	if [ "$(_sys_get_os)" = "windows" ] || [ "$(_sys_get_uid)" -eq 0 ]; then
+		return 1
+	fi
+	_sysc_nr_path=""
+	for _sysc_nr_path in "$@"; do
+		if [ -n "${_sysc_nr_path}" ] && [ ! -w "${_sysc_nr_path}" ]; then
+			unset _sysc_nr_path
+			return 0
+		fi
+	done
+	unset _sysc_nr_path
+	return 1
+}
+
+_sys_append_colon_path() {
+	_sysc_cp_cur="$1"
+	_sysc_cp_entry="$2"
+	case ":${_sysc_cp_cur}:" in
+		*:"${_sysc_cp_entry}":*) printf '%s\n' "${_sysc_cp_cur}" ;;
+		*)
+			if [ -n "${_sysc_cp_cur}" ]; then
+				printf '%s:%s\n' "${_sysc_cp_cur}" "${_sysc_cp_entry}"
+			else
+				printf '%s\n' "${_sysc_cp_entry}"
+			fi
+			;;
+	esac
+	unset _sysc_cp_cur _sysc_cp_entry
+}
+
+_sys_parse_mode() {
+	_sysc_pm_mode="update"
+	_sysc_pm_arg=""
+	for _sysc_pm_arg in "$@"; do
+		case "${_sysc_pm_arg}" in
+			--help|-h)
+				printf 'help\n'
+				unset _sysc_pm_mode _sysc_pm_arg
+				return 0
+				;;
+			--info|-i)
+				printf 'info\n'
+				unset _sysc_pm_mode _sysc_pm_arg
+				return 0
+				;;
+			--status|-s)  _sysc_pm_mode="status" ;;
+			--dry-run|-n) _sysc_pm_mode="dry-run" ;;
+			--yes|-y)     ;;
+		esac
+	done
+	printf '%s\n' "${_sysc_pm_mode}"
+	unset _sysc_pm_mode _sysc_pm_arg
+}
+
+_sys_collect_bins() {
+	_sysc_cb_found=""
+	_sysc_cb_bin=""
+	for _sysc_cb_bin in "$@"; do
+		if command -v "${_sysc_cb_bin}" > "/dev/null" 2>&1; then
+			if [ -n "${_sysc_cb_found}" ]; then
+				_sysc_cb_found="${_sysc_cb_found} ${_sysc_cb_bin}"
+			else
+				_sysc_cb_found="${_sysc_cb_bin}"
+			fi
+		fi
+	done
+	printf '%s\n' "${_sysc_cb_found}"
+	unset _sysc_cb_found _sysc_cb_bin
+}
+
+_sys_pacman_remove_orphans() {
+	_sysc_po_quiet="${1:-0}"
+	_sysc_po_msg="${2:-}"
+	_sysc_po_raw="$(command pacman -Qtdq 2> "/dev/null" || true)"
+	if [ -z "${_sysc_po_raw}" ]; then
+		unset _sysc_po_quiet _sysc_po_msg _sysc_po_raw
+		return 0
+	fi
+	_sysc_po_argv="$(printf '%s\n' "${_sysc_po_raw}" | _sys_py packages quote-tokens)" || {
+		unset _sysc_po_quiet _sysc_po_msg _sysc_po_raw _sysc_po_argv
+		return 1
+	}
+	unset _sysc_po_raw
+	if [ -z "${_sysc_po_argv}" ]; then
+		unset _sysc_po_quiet _sysc_po_msg _sysc_po_argv
+		return 0
+	fi
+	if [ -n "${_sysc_po_msg}" ]; then
+		_ui_sub "${_sysc_po_msg}"
+	fi
+	eval "set -- ${_sysc_po_argv}"
+	unset _sysc_po_argv _sysc_po_msg
+	_sysc_po_os="$(_sys_get_os)"
+	_sysc_po_rc=0
+	if [ "${_sysc_po_os}" = "windows" ]; then
+		if [ "${_sysc_po_quiet}" -eq 1 ]; then
+			command pacman -Rns --noconfirm "$@" > "/dev/null" 2>&1 || true
+		else
+			command pacman -Rns --noconfirm "$@" || _sysc_po_rc=$?
+		fi
+	else
+		if [ "${_sysc_po_quiet}" -eq 1 ]; then
+			_as_root pacman -Rns --noconfirm "$@" > "/dev/null" 2>&1 || true
+		else
+			_as_root pacman -Rns --noconfirm "$@" || _sysc_po_rc=$?
+		fi
+	fi
+	unset _sysc_po_quiet _sysc_po_os
+	return "${_sysc_po_rc}"
 }

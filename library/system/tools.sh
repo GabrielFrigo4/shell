@@ -2,703 +2,661 @@
 # Library: Language & CLI Tool Updaters (Opportunistic)
 # ----------------------------------------------------------------
 
+### --------------------------------
+### SYSTEM BRIDGE GUARD
+### --------------------------------
+if ! command -v _sys_py > "/dev/null" 2>&1; then
+	for _sys_common_cand in \
+		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/system/common.sh}" \
+		"${_repo:+${_repo}/library/system/common.sh}" \
+		"${HOME:+${HOME}/.local/share/shell/library/system/common.sh}" \
+		"${HOME:+${HOME}/.config/shell/library/system/common.sh}" \
+		"${HOME:+${HOME}/.shell/library/system/common.sh}" \
+		"/usr/local/share/shell/library/system/common.sh" \
+		"./library/system/common.sh"; do
+		if [ -n "${_sys_common_cand}" ] && [ -f "${_sys_common_cand}" ]; then
+			_SYS_DIR="$(cd "${_sys_common_cand%/common.sh}" 2> "/dev/null" && pwd || printf '%s' "${_sys_common_cand%/common.sh}")"
+			. "${_sys_common_cand}"
+			break
+		fi
+	done
+	unset _sys_common_cand
+fi
+
 ### ================================
 ### INTERNAL HELPERS
 ### ================================
 _ut_detect_mode() {
-	local _arg="" _mode="update"
-	for _arg in "$@"; do
-		case "${_arg}" in
-			--help|-h)    printf 'help\n'; return 0 ;;
-			--info|-i)    printf 'info\n'; return 0 ;;
-			--status|-s)  _mode="status" ;;
-			--dry-run|-n) _mode="dry-run" ;;
-			--yes|-y)     ;;
-		esac
-	done
-	printf '%s\n' "${_mode}"
+	_sys_parse_mode "$@"
 }
 
 _ut_needs_root() {
-	local _dir="${1:-}"
-	local _os="${_DETECTED_OS:-$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]')}"
-	if [ "${_os}" != "windows" ] && [ "${EUID:-$(id -u 2> "/dev/null" || echo 1000)}" -ne 0 ]; then
-		if [ -n "${_dir}" ] && [ ! -w "${_dir}" ]; then
-			return 0
-		fi
-	fi
-	return 1
+	_sys_needs_root "${1:-}"
 }
 
 _ut_exec() {
-	local _need_root="${1:-0}"
-	[ "$#" -ge 1 ] && shift 1
-	if [ "${_need_root}" -eq 1 ]; then
-		_as_root "$@"
-	else
-		command "$@"
+	_uth_need_root="${1:-0}"
+	if [ "$#" -ge 1 ]; then
+		shift 1
 	fi
+	_uth_rc=0
+	if [ "${_uth_need_root}" -eq 1 ]; then
+		_as_root "$@" || _uth_rc=$?
+	else
+		command "$@" || _uth_rc=$?
+	fi
+	unset _uth_need_root
+	return "${_uth_rc}"
 }
 
 _ut_dry_run_msg() {
-	local _need_root="${1:-0}" _esc=""
-	[ "$#" -ge 1 ] && shift 1
-	if [ "${_need_root}" -eq 1 ]; then
-		_esc="$(_detect_privilege_escalator 2> "/dev/null" || echo "doas/sudo")"
-		_ui_sub "[DRY-RUN] ${_esc} $*"
-	else
-		_ui_sub "[DRY-RUN] $*"
+	_uth_dr_root="${1:-0}"
+	if [ "$#" -ge 1 ]; then
+		shift 1
 	fi
+	_uth_dr_esc=""
+	if [ "${_uth_dr_root}" -eq 1 ]; then
+		_uth_dr_esc="$(_sys_get_escalator)"
+	fi
+	_uth_dr_line="$(_sys_py tools dry-run -- "${_uth_dr_root}" "${_uth_dr_esc}" "$@")" || {
+		unset _uth_dr_root _uth_dr_esc _uth_dr_line
+		return 1
+	}
+	_ui_sub "${_uth_dr_line}"
+	unset _uth_dr_root _uth_dr_esc _uth_dr_line
 }
 
 _ut_is_real_pnpm() {
-	local _bin="" _lnk="" _real=""
-	_bin="$(command -v pnpm 2> "/dev/null" || true)"
-	[ -n "${_bin}" ] || return 1
-	if [ -L "${_bin}" ]; then
-		_lnk="$(command readlink "${_bin}" 2> "/dev/null" || true)"
-		case "${_lnk}" in
-			*corepack*) return 1 ;;
-		esac
+	_uth_pnpm_bin="$(command -v pnpm 2> "/dev/null" || true)"
+	if [ -z "${_uth_pnpm_bin}" ]; then
+		unset _uth_pnpm_bin
+		return 1
 	fi
-	if command -v realpath > "/dev/null" 2>&1; then
-		_real="$(command realpath "${_bin}" 2> "/dev/null" || true)"
-		case "${_real}" in
-			*corepack*) return 1 ;;
-		esac
+	if _sys_py tools is-real-pnpm -- "${_uth_pnpm_bin}"; then
+		unset _uth_pnpm_bin
+		return 0
 	fi
-	return 0
+	unset _uth_pnpm_bin
+	return 1
+}
+
+_ut_handle_meta() {
+	case "${2:-}" in
+		info)
+			_shell_cmd_info "uptls"
+			return 0
+			;;
+		help)
+			_sys_py tools help -- "$1"
+			return 0
+			;;
+	esac
+	return 1
 }
 
 ### ================================
 ### NODE.JS & JAVASCRIPT TOOLS
 ### ================================
 update-npm() {
-	local _mode="" _prefix="" _root=0 _ver="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-npm [opções] (alias: upnpm)
-
-		Atualiza pacotes globais do npm (npm update -g), elevando privilégios se necessário.
-
-		Opções:
-		  -s, --status    Exibe versão, prefixo global e pacotes desatualizados
-		  -n, --dry-run   Simula a atualização sem modificar pacotes
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "npm" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v npm > "/dev/null" 2>&1 || { _ui_err "npm não encontrado no sistema."; return 127; }
-	_prefix="$(command npm prefix -g 2> "/dev/null" || true)"
-	_ut_needs_root "${_prefix}" && _root=1
-	case "${_mode}" in
+	if ! command -v npm > "/dev/null" 2>&1; then
+		_ui_err "npm não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	_utd_prefix="$(command npm prefix -g 2> "/dev/null" || true)"
+	_utd_root=0
+	if _ut_needs_root "${_utd_prefix}"; then
+		_utd_root=1
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ver="$(command npm --version 2> "/dev/null" || echo "?")"
-			_ui_ok "npm ${_ver} (prefixo: ${_prefix:-desconhecido})"
+			_utd_ver="$(command npm --version 2> "/dev/null" || printf '?')"
+			_ui_ok "npm ${_utd_ver} (prefixo: ${_utd_prefix:-desconhecido})"
 			command npm outdated -g 2> "/dev/null" || true
+			unset _utd_mode _utd_prefix _utd_root _utd_ver
 			return 0
 			;;
 		dry-run)
-			_ut_dry_run_msg "${_root}" npm update -g --ignore-scripts
+			_ut_dry_run_msg "${_utd_root}" npm update -g --ignore-scripts
+			unset _utd_mode _utd_prefix _utd_root
 			return 0
 			;;
 	esac
-	_ui_step "Atualizando pacotes globais via npm (${_prefix:-global})..."
-	_ut_exec "${_root}" npm update -g --ignore-scripts || _ret=$?
-	if [ "${_ret}" -eq 0 ]; then
-		_ut_exec "${_root}" npm cache verify > "/dev/null" 2>&1 || true
+	_ui_step "Atualizando pacotes globais via npm (${_utd_prefix:-global})..."
+	_utd_rc=0
+	_ut_exec "${_utd_root}" npm update -g --ignore-scripts || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ut_exec "${_utd_root}" npm cache verify > "/dev/null" 2>&1 || true
 		_ui_ok "Pacotes globais do npm atualizados!"
 	fi
-	return "${_ret}"
+	unset _utd_mode _utd_prefix _utd_root
+	return "${_utd_rc}"
 }
 
 update-pnpm() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-pnpm [opções] (alias: uppnpm)
-
-		Atualiza pacotes globais via pnpm (pnpm update -g).
-
-		Opções:
-		  -s, --status    Exibe versão atual do pnpm
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "pnpm" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v pnpm > "/dev/null" 2>&1 || { _ui_err "pnpm não encontrado no sistema."; return 127; }
+	if ! command -v pnpm > "/dev/null" 2>&1; then
+		_ui_err "pnpm não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
 	if ! _ut_is_real_pnpm; then
 		_ui_warn "pnpm é apenas um shim do Corepack (não instalado); pulando."
+		unset _utd_mode
 		return 0
 	fi
-	case "${_mode}" in
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "pnpm $(COREPACK_ENABLE_DOWNLOAD_PROMPT=0 command pnpm --version 2> "/dev/null" || echo "?")"
+			_ui_ok "pnpm $(env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm --version 2> "/dev/null" || printf '?')"
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 pnpm update -g
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando pacotes globais via pnpm..."
-	COREPACK_ENABLE_DOWNLOAD_PROMPT=0 command pnpm update -g || _ret=$?
-	if [ "${_ret}" -eq 0 ]; then
-		COREPACK_ENABLE_DOWNLOAD_PROMPT=0 command pnpm store prune > "/dev/null" 2>&1 || true
+	_utd_rc=0
+	env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm update -g || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm store prune > "/dev/null" 2>&1 || true
 		_ui_ok "Pacotes globais do pnpm atualizados!"
 	fi
-	return "${_ret}"
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 update-bun() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-bun [opções] (alias: upbun)
-
-		Atualiza pacotes globais via Bun (bun update -g).
-
-		Opções:
-		  -s, --status    Exibe versão atual do Bun
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "bun" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v bun > "/dev/null" 2>&1 || { _ui_err "bun não encontrado no sistema."; return 127; }
-	case "${_mode}" in
+	if ! command -v bun > "/dev/null" 2>&1; then
+		_ui_err "bun não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "bun $(command bun --version 2> "/dev/null" || echo "?")"
+			_ui_ok "bun $(command bun --version 2> "/dev/null" || printf '?')"
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 bun update -g
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando pacotes globais via Bun..."
-	command bun update -g || _ret=$?
-	[ "${_ret}" -eq 0 ] && _ui_ok "Pacotes globais do Bun atualizados!"
-	return "${_ret}"
+	_utd_rc=0
+	command bun update -g || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ui_ok "Pacotes globais do Bun atualizados!"
+	fi
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 update-deno() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-deno [opções] (alias: updeno)
-
-		Atualiza o runtime Deno (deno upgrade).
-
-		Opções:
-		  -s, --status    Exibe versão atual do Deno
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "deno" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v deno > "/dev/null" 2>&1 || { _ui_err "deno não encontrado no sistema."; return 127; }
-	case "${_mode}" in
+	if ! command -v deno > "/dev/null" 2>&1; then
+		_ui_err "deno não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "$(command deno --version 2> "/dev/null" | head -n 1 || echo "deno")"
+			_ui_ok "$(command deno --version 2> "/dev/null" | head -n 1 || printf 'deno')"
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 deno upgrade
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando runtime Deno..."
-	command deno upgrade || _ret=$?
-	[ "${_ret}" -eq 0 ] && _ui_ok "Deno atualizado!"
-	return "${_ret}"
+	_utd_rc=0
+	command deno upgrade || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ui_ok "Deno atualizado!"
+	fi
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 ### ================================
 ### PYTHON TOOLS
 ### ================================
 update-uv() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-uv [opções] (alias: upuv)
-
-		Atualiza ferramentas Python instaladas via uv (uv tool upgrade --all).
-
-		Opções:
-		  -s, --status    Exibe versão do uv e ferramentas instaladas
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "uv" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v uv > "/dev/null" 2>&1 || { _ui_err "uv não encontrado no sistema."; return 127; }
-	case "${_mode}" in
+	if ! command -v uv > "/dev/null" 2>&1; then
+		_ui_err "uv não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "$(command uv --version 2> "/dev/null" || echo "uv")"
+			_ui_ok "$(command uv --version 2> "/dev/null" || printf 'uv')"
 			command uv tool list 2> "/dev/null" || true
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 uv tool upgrade --all
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando ferramentas Python via uv..."
-	command uv tool upgrade --all || _ret=$?
-	if [ "${_ret}" -eq 0 ]; then
+	_utd_rc=0
+	command uv tool upgrade --all || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
 		command uv cache prune > "/dev/null" 2>&1 || true
 		_ui_ok "Ferramentas uv atualizadas!"
 	fi
-	return "${_ret}"
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 update-pipx() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-pipx [opções] (alias: uppipx)
-
-		Atualiza aplicativos Python instalados via pipx (pipx upgrade-all).
-
-		Opções:
-		  -s, --status    Exibe versão do pipx e lista de pacotes
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "pipx" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v pipx > "/dev/null" 2>&1 || { _ui_err "pipx não encontrado no sistema."; return 127; }
-	case "${_mode}" in
+	if ! command -v pipx > "/dev/null" 2>&1; then
+		_ui_err "pipx não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "pipx $(command pipx --version 2> "/dev/null" || echo "?")"
+			_ui_ok "pipx $(command pipx --version 2> "/dev/null" || printf '?')"
 			command pipx list --short 2> "/dev/null" || true
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 pipx upgrade-all
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando aplicativos via pipx..."
-	command pipx upgrade-all || _ret=$?
-	[ "${_ret}" -eq 0 ] && _ui_ok "Aplicativos pipx atualizados!"
-	return "${_ret}"
+	_utd_rc=0
+	command pipx upgrade-all || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ui_ok "Aplicativos pipx atualizados!"
+	fi
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 ### ================================
 ### SYSTEMS LANGUAGES
 ### ================================
 update-rustup() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-rustup [opções] (aliases: uprust, uprustup)
-
-		Atualiza toolchains Rust via rustup (rustup update).
-
-		Opções:
-		  -s, --status    Exibe versão e toolchains instalados
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "rustup" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v rustup > "/dev/null" 2>&1 || { _ui_err "rustup não encontrado no sistema."; return 127; }
-	case "${_mode}" in
+	if ! command -v rustup > "/dev/null" 2>&1; then
+		_ui_err "rustup não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "$(command rustup --version 2> "/dev/null" | head -n 1 || echo "rustup")"
+			_ui_ok "$(command rustup --version 2> "/dev/null" | head -n 1 || printf 'rustup')"
 			command rustup toolchain list 2> "/dev/null" || true
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 rustup update
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando toolchains Rust via rustup..."
-	command rustup update || _ret=$?
-	[ "${_ret}" -eq 0 ] && _ui_ok "Toolchains Rust atualizados!"
-	return "${_ret}"
+	_utd_rc=0
+	command rustup update || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ui_ok "Toolchains Rust atualizados!"
+	fi
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 update-cargo() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-cargo [opções] (alias: upcargo)
-
-		Atualiza binários instalados via Cargo usando cargo-install-update.
-
-		Opções:
-		  -s, --status    Exibe versão do cargo e status do cargo-install-update
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "cargo" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v cargo > "/dev/null" 2>&1 || { _ui_err "cargo não encontrado no sistema."; return 127; }
+	if ! command -v cargo > "/dev/null" 2>&1; then
+		_ui_err "cargo não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
 	if ! command -v cargo-install-update > "/dev/null" 2>&1; then
 		_ui_warn "cargo-install-update (cargo-update) não instalado; pulando atualização de binários Cargo."
+		unset _utd_mode
 		return 0
 	fi
-	case "${_mode}" in
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "$(command cargo --version 2> "/dev/null" || echo "cargo")"
+			_ui_ok "$(command cargo --version 2> "/dev/null" || printf 'cargo')"
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 cargo install-update -a
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando binários Cargo via cargo-install-update..."
-	command cargo install-update -a || _ret=$?
-	[ "${_ret}" -eq 0 ] && _ui_ok "Binários Cargo atualizados!"
-	return "${_ret}"
+	_utd_rc=0
+	command cargo install-update -a || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ui_ok "Binários Cargo atualizados!"
+	fi
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 update-go() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-go [opções] (alias: upgo)
-
-		Atualiza binários Go globais via gup (gup update).
-
-		Opções:
-		  -s, --status    Exibe versão do Go e disponibilidade do gup
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "go" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v go > "/dev/null" 2>&1 || { _ui_err "go não encontrado no sistema."; return 127; }
+	if ! command -v go > "/dev/null" 2>&1; then
+		_ui_err "go não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
 	if ! command -v gup > "/dev/null" 2>&1; then
 		_ui_warn "gup não instalado; pulando atualização de binários Go."
+		unset _utd_mode
 		return 0
 	fi
-	case "${_mode}" in
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "$(command go version 2> "/dev/null" || echo "go")"
+			_ui_ok "$(command go version 2> "/dev/null" || printf 'go')"
 			command gup list 2> "/dev/null" || true
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 gup update
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando binários Go via gup..."
-	command gup update || _ret=$?
-	[ "${_ret}" -eq 0 ] && _ui_ok "Binários Go atualizados!"
-	return "${_ret}"
+	_utd_rc=0
+	command gup update || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ui_ok "Binários Go atualizados!"
+	fi
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 update-zig() {
-	local _mode="" _zig_mgr="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-zig [opções] (alias: upzig)
-
-		Atualiza o toolchain Zig via zvm ou zigup.
-
-		Opções:
-		  -s, --status    Exibe versão atual do Zig e gerenciador detectado
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "zig" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
+	_utd_has_zvm=0
+	_utd_has_zigup=0
 	if command -v zvm > "/dev/null" 2>&1; then
-		_zig_mgr="zvm"
-	elif command -v zigup > "/dev/null" 2>&1; then
-		_zig_mgr="zigup"
-	else
+		_utd_has_zvm=1
+	fi
+	if command -v zigup > "/dev/null" 2>&1; then
+		_utd_has_zigup=1
+	fi
+	if [ "${_utd_has_zvm}" -eq 0 ] && [ "${_utd_has_zigup}" -eq 0 ]; then
 		_ui_err "Nenhum gerenciador Zig (zvm ou zigup) encontrado no sistema."
+		unset _utd_mode _utd_has_zvm _utd_has_zigup
 		return 127
 	fi
-	case "${_mode}" in
+	_utd_zig_mgr="$(_sys_py tools select-zig -- "${_utd_has_zvm}" "${_utd_has_zigup}")" || {
+		unset _utd_mode _utd_has_zvm _utd_has_zigup _utd_zig_mgr
+		return 127
+	}
+	unset _utd_has_zvm _utd_has_zigup
+	case "${_utd_mode}" in
 		status)
 			if command -v zig > "/dev/null" 2>&1; then
-				_ui_ok "zig $(command zig version 2> "/dev/null" || echo "?") (via ${_zig_mgr})"
+				_ui_ok "zig $(command zig version 2> "/dev/null" || printf '?') (via ${_utd_zig_mgr})"
 			else
-				_ui_ok "${_zig_mgr} disponível"
+				_ui_ok "${_utd_zig_mgr} disponível"
 			fi
+			unset _utd_mode _utd_zig_mgr
 			return 0
 			;;
 		dry-run)
-			if [ "${_zig_mgr}" = "zvm" ]; then
+			if [ "${_utd_zig_mgr}" = "zvm" ]; then
 				_ut_dry_run_msg 0 zvm upgrade
 			else
 				_ut_dry_run_msg 0 zigup master
 			fi
+			unset _utd_mode _utd_zig_mgr
 			return 0
 			;;
 	esac
-	_ui_step "Atualizando Zig via ${_zig_mgr}..."
-	if [ "${_zig_mgr}" = "zvm" ]; then
-		command zvm upgrade || _ret=$?
+	_ui_step "Atualizando Zig via ${_utd_zig_mgr}..."
+	_utd_rc=0
+	if [ "${_utd_zig_mgr}" = "zvm" ]; then
+		command zvm upgrade || _utd_rc=$?
 	else
-		command zigup master || _ret=$?
+		command zigup master || _utd_rc=$?
 	fi
-	[ "${_ret}" -eq 0 ] && _ui_ok "Zig atualizado!"
-	return "${_ret}"
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ui_ok "Zig atualizado!"
+	fi
+	unset _utd_mode _utd_zig_mgr
+	return "${_utd_rc}"
 }
 
 ### ================================
 ### RUBY, PHP & POLYGLOT MANAGERS
 ### ================================
 update-gem() {
-	local _mode="" _gemdir="" _root=0 _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-gem [opções] (alias: upgem)
-
-		Atualiza gems Ruby instaladas (gem update), elevando privilégios se necessário.
-
-		Opções:
-		  -s, --status    Exibe versão do gem e gemdir
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "gem" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v gem > "/dev/null" 2>&1 || { _ui_err "gem não encontrado no sistema."; return 127; }
-	_gemdir="$(command gem env gemdir 2> "/dev/null" || true)"
-	_ut_needs_root "${_gemdir}" && _root=1
-	case "${_mode}" in
+	if ! command -v gem > "/dev/null" 2>&1; then
+		_ui_err "gem não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	_utd_gemdir="$(command gem env gemdir 2> "/dev/null" || true)"
+	_utd_root=0
+	if _ut_needs_root "${_utd_gemdir}"; then
+		_utd_root=1
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "gem $(command gem --version 2> "/dev/null" || echo "?") (${_gemdir:-desconhecido})"
+			_ui_ok "gem $(command gem --version 2> "/dev/null" || printf '?') (${_utd_gemdir:-desconhecido})"
+			unset _utd_mode _utd_gemdir _utd_root
 			return 0
 			;;
 		dry-run)
-			_ut_dry_run_msg "${_root}" gem update
+			_ut_dry_run_msg "${_utd_root}" gem update
+			unset _utd_mode _utd_gemdir _utd_root
 			return 0
 			;;
 	esac
-	local _hdrdir=""
-	_hdrdir="$(command ruby -rrbconfig -e 'print RbConfig::CONFIG["rubyhdrdir"]' 2> "/dev/null" || true)"
-	if [ -n "${_hdrdir}" ] && [ ! -f "${_hdrdir}/ruby.h" ]; then
+	_utd_hdrdir="$(command ruby -rrbconfig -e 'print RbConfig::CONFIG["rubyhdrdir"]' 2> "/dev/null" || true)"
+	if [ -n "${_utd_hdrdir}" ] && [ ! -f "${_utd_hdrdir}/ruby.h" ]; then
 		_ui_info "Ruby gems ignoradas: headers ausentes (instale ruby-devel/ruby-dev para compilar extensões nativas)."
+		unset _utd_mode _utd_gemdir _utd_root _utd_hdrdir
 		return 0
 	fi
 	_ui_step "Atualizando Ruby gems..."
-	_ut_exec "${_root}" gem update || _ret=$?
-	if [ "${_ret}" -eq 0 ]; then
-		_ut_exec "${_root}" gem cleanup > "/dev/null" 2>&1 || true
+	_utd_rc=0
+	_ut_exec "${_utd_root}" gem update || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
+		_ut_exec "${_utd_root}" gem cleanup > "/dev/null" 2>&1 || true
 		_ui_ok "Ruby gems atualizadas!"
 	fi
-	return "${_ret}"
+	unset _utd_mode _utd_gemdir _utd_root _utd_hdrdir
+	return "${_utd_rc}"
 }
 
 update-composer() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-composer [opções] (alias: upcomposer)
-
-		Atualiza pacotes globais do PHP via Composer (composer global update).
-
-		Opções:
-		  -s, --status    Exibe versão do Composer
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "composer" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v composer > "/dev/null" 2>&1 || { _ui_err "composer não encontrado no sistema."; return 127; }
-	case "${_mode}" in
+	if ! command -v composer > "/dev/null" 2>&1; then
+		_ui_err "composer não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "$(command composer --version 2> "/dev/null" | head -n 1 || echo "composer")"
+			_ui_ok "$(command composer --version 2> "/dev/null" | head -n 1 || printf 'composer')"
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 composer global update
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando pacotes globais via Composer..."
-	command composer global update || _ret=$?
-	if [ "${_ret}" -eq 0 ]; then
+	_utd_rc=0
+	command composer global update || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
 		command composer clear-cache > "/dev/null" 2>&1 || true
 		_ui_ok "Pacotes globais do Composer atualizados!"
 	fi
-	return "${_ret}"
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 update-mise() {
-	local _mode="" _ret=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-mise [opções] (alias: upmise)
-
-		Atualiza runtimes e ferramentas gerenciadas pelo mise (mise upgrade).
-
-		Opções:
-		  -s, --status    Exibe versão do mise e ferramentas configuradas
-		  -n, --dry-run   Simula a atualização sem executar
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_utd_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "mise" "${_utd_mode}"; then
+		unset _utd_mode
 		return 0
 	fi
-	command -v mise > "/dev/null" 2>&1 || { _ui_err "mise não encontrado no sistema."; return 127; }
-	case "${_mode}" in
+	if ! command -v mise > "/dev/null" 2>&1; then
+		_ui_err "mise não encontrado no sistema."
+		unset _utd_mode
+		return 127
+	fi
+	case "${_utd_mode}" in
 		status)
-			_ui_ok "$(command mise --version 2> "/dev/null" || echo "mise")"
+			_ui_ok "$(command mise --version 2> "/dev/null" || printf 'mise')"
+			unset _utd_mode
 			return 0
 			;;
 		dry-run)
 			_ut_dry_run_msg 0 mise upgrade
+			unset _utd_mode
 			return 0
 			;;
 	esac
 	_ui_step "Atualizando ferramentas via mise..."
-	command mise upgrade || _ret=$?
-	if [ "${_ret}" -eq 0 ]; then
+	_utd_rc=0
+	command mise upgrade || _utd_rc=$?
+	if [ "${_utd_rc}" -eq 0 ]; then
 		command mise prune --yes > "/dev/null" 2>&1 || true
 		_ui_ok "Ferramentas mise atualizadas!"
 	fi
-	return "${_ret}"
+	unset _utd_mode
+	return "${_utd_rc}"
 }
 
 ### ================================
 ### OPPORTUNISTIC TOOL ORCHESTRATOR
 ### ================================
+_uto_run() {
+	_uto_count=$((_uto_count + 1))
+	"$@" || _uto_fails=$((_uto_fails + 1))
+}
+
 update-tools() {
-	local _mode="" _count=0 _fails=0
-	_mode="$(_ut_detect_mode "$@")"
-	[ "${_mode}" = "info" ] && { _shell_cmd_info "uptls"; return 0; }
-	if [ "${_mode}" = "help" ]; then
-		cat <<- 'EOF'
-		Uso: update-tools [opções] (alias: uptls)
-
-		Orquestrador oportunista de ferramentas globais de linguagem e CLIs instalados.
-		Executa apenas os gerenciadores presentes na máquina:
-		  - Node/JS:  npm (upnpm), pnpm (uppnpm), bun (upbun), deno (updeno)
-		  - Python:   uv (upuv), pipx (uppipx)
-		  - Sistemas: rustup (uprust), cargo-install-update (upcargo), gup/go (upgo), zvm/zigup (upzig)
-		  - Outros:   gem (upgem), composer (upcomposer), mise (upmise), agy (upagy), wsl (upwsl)
-
-		Opções:
-		  -s, --status    Audita ferramentas instaladas sem atualizar
-		  -n, --dry-run   Simula as atualizações de todas as ferramentas detectadas
-		  -y, --yes       Confirma automaticamente
-		  -h, --help      Exibe esta ajuda
-		EOF
+	_uto_mode="$(_ut_detect_mode "$@")"
+	if _ut_handle_meta "tools" "${_uto_mode}"; then
+		unset _uto_mode
 		return 0
 	fi
+	unset _uto_mode
+	_uto_count=0
+	_uto_fails=0
 
 	_ui_step "Atualizando ferramentas globais de linguagem e CLIs..."
 
-	if command -v npm > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-npm "$@" || _fails=$((_fails + 1))
+	if command -v npm > "/dev/null" 2>&1; then _uto_run update-npm "$@"; fi
+	if _ut_is_real_pnpm; then _uto_run update-pnpm "$@"; fi
+	if command -v bun > "/dev/null" 2>&1; then _uto_run update-bun "$@"; fi
+	if command -v deno > "/dev/null" 2>&1; then _uto_run update-deno "$@"; fi
+	if command -v uv > "/dev/null" 2>&1; then _uto_run update-uv "$@"; fi
+	if command -v pipx > "/dev/null" 2>&1; then _uto_run update-pipx "$@"; fi
+	if command -v rustup > "/dev/null" 2>&1; then _uto_run update-rustup "$@"; fi
+	if command -v cargo > "/dev/null" 2>&1 && command -v cargo-install-update > "/dev/null" 2>&1; then _uto_run update-cargo "$@"; fi
+	if command -v go > "/dev/null" 2>&1 && command -v gup > "/dev/null" 2>&1; then _uto_run update-go "$@"; fi
+	if command -v zvm > "/dev/null" 2>&1 || command -v zigup > "/dev/null" 2>&1; then _uto_run update-zig "$@"; fi
+	if command -v gem > "/dev/null" 2>&1; then _uto_run update-gem "$@"; fi
+	if command -v composer > "/dev/null" 2>&1; then _uto_run update-composer "$@"; fi
+	if command -v mise > "/dev/null" 2>&1; then _uto_run update-mise "$@"; fi
+	if command -v update-agy > "/dev/null" 2>&1; then
+		if { command -v _agy_has_local_bin > "/dev/null" 2>&1 && _agy_has_local_bin; } \
+			|| [ -x "/usr/local/bin/agy" ] \
+			|| [ -x "${HOME:-}/.gemini/antigravity-cli/bin/agy" ] \
+			|| [ -x "${HOME:-}/.local/bin/agy" ]; then
+			_uto_run update-agy "$@"
+		fi
 	fi
-	if _ut_is_real_pnpm; then
-		_count=$((_count + 1))
-		update-pnpm "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v bun > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-bun "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v deno > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-deno "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v uv > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-uv "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v pipx > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-pipx "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v rustup > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-rustup "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v cargo > "/dev/null" 2>&1 && command -v cargo-install-update > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-cargo "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v go > "/dev/null" 2>&1 && command -v gup > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-go "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v zvm > "/dev/null" 2>&1 || command -v zigup > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-zig "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v gem > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-gem "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v composer > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-composer "$@" || _fails=$((_fails + 1))
-	fi
-	if command -v mise > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-mise "$@" || _fails=$((_fails + 1))
-	fi
-	if { command -v _agy_has_local_bin > "/dev/null" 2>&1 && _agy_has_local_bin; } || [ -x "/usr/local/bin/agy" ] || [ -x "${HOME}/.gemini/antigravity-cli/bin/agy" ] || [ -x "${HOME}/.local/bin/agy" ]; then
-		_count=$((_count + 1))
-		update-agy "$@" || _fails=$((_fails + 1))
-	fi
-	if [ "${_DETECTED_OS:-$(_detect_os 2> "/dev/null" || true)}" = "windows" ] && command -v update-wsl > "/dev/null" 2>&1 && command -v wsl.exe > "/dev/null" 2>&1; then
-		_count=$((_count + 1))
-		update-wsl "$@" || _fails=$((_fails + 1))
+	if [ "$(_sys_get_os)" = "windows" ] && command -v update-wsl > "/dev/null" 2>&1 && command -v wsl.exe > "/dev/null" 2>&1; then
+		_uto_run update-wsl "$@"
 	fi
 
-	if [ "${_count}" -eq 0 ]; then
+	if [ "${_uto_count}" -eq 0 ]; then
 		_ui_info "Nenhuma ferramenta global de linguagem ou CLI elegível detectada."
-	elif [ "${_fails}" -gt 0 ]; then
-		_ui_warn "update-tools concluído com ${_fails} falha(s) em ${_count} ferramenta(s)."
+	elif [ "${_uto_fails}" -gt 0 ]; then
+		_ui_warn "update-tools concluído com ${_uto_fails} falha(s) em ${_uto_count} ferramenta(s)."
+		unset _uto_count _uto_fails
 		return 1
 	else
-		_ui_ok "Ferramentas globais (${_count}) processadas com sucesso!"
+		_ui_ok "Ferramentas globais (${_uto_count}) processadas com sucesso!"
 	fi
+	unset _uto_count _uto_fails
 	return 0
 }

@@ -21,7 +21,17 @@ _SYS_PARENT = str(Path(__file__).resolve().parent.parent / "library" / "system")
 if _SYS_PARENT not in sys.path:
     sys.path.insert(0, _SYS_PARENT)
 
-from _sys import MIN_PYTHON, cli, firewall, network, restore, wifi  # noqa: E402
+from _sys import (  # noqa: E402
+    MIN_PYTHON,
+    cli,
+    firewall,
+    lifecycle,
+    network,
+    packages,
+    restore,
+    tools,
+    wifi,
+)
 
 
 def _run_cli(
@@ -589,6 +599,243 @@ class TestFirewallModule(unittest.TestCase):
                     firewall.validate_unban_target(bad)
 
 
+class TestToolsModule(unittest.TestCase):
+    """Tests for `_sys.tools` specifications, mode parsing, and helpers."""
+
+    def test_parse_mode_precedence(self) -> None:
+        """Resolve execution mode giving early exit to help and info flags."""
+        self.assertEqual(tools.parse_mode([]), "update")
+        self.assertEqual(tools.parse_mode(["--status", "--dry-run"]), "dry-run")
+        self.assertEqual(tools.parse_mode(["-n", "-s"]), "status")
+        self.assertEqual(tools.parse_mode(["-y", "--yes"]), "update")
+        self.assertEqual(tools.parse_mode(["-n", "--help"]), "help")
+        self.assertEqual(tools.parse_mode(["-s", "-i"]), "info")
+
+    def test_corepack_detection(self) -> None:
+        """Distinguish Corepack shims from standalone `pnpm` binaries."""
+        self.assertTrue(tools.is_corepack_path("../lib/node_modules/corepack/dist/pnpm.js"))
+        self.assertTrue(tools.is_corepack_path("", "/usr/share/Corepack/pnpm"))
+        self.assertFalse(tools.is_corepack_path("/usr/local/bin/pnpm", "/usr/local/bin/pnpm"))
+        self.assertFalse(tools.is_real_pnpm(""))
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            real_bin = base / "pnpm"
+            real_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            self.assertTrue(tools.is_real_pnpm(str(real_bin)))
+            cp_dir = base / "corepack"
+            cp_dir.mkdir()
+            cp_target = cp_dir / "pnpm.js"
+            cp_target.write_text("// shim\n", encoding="utf-8")
+            shim = base / "pnpm-shim"
+            try:
+                os.symlink(cp_target, shim)
+            except OSError:
+                return
+            self.assertFalse(tools.is_real_pnpm(str(shim)))
+
+    def test_needs_root_zig_dry_run_and_ruby_headers(self) -> None:
+        """Verify escalation rules, Zig manager preference, dry-run text, and `ruby.h`."""
+        self.assertFalse(tools.needs_root("windows", 1000, [False]))
+        self.assertFalse(tools.needs_root("linux", 0, [False]))
+        self.assertFalse(tools.needs_root("linux", 1000, [True, True]))
+        self.assertTrue(tools.needs_root("linux", 1000, [True, False]))
+
+        self.assertEqual(tools.select_zig_manager(True, True), "zvm")
+        self.assertEqual(tools.select_zig_manager(False, True), "zigup")
+        self.assertEqual(tools.select_zig_manager(False, False), "")
+
+        self.assertEqual(
+            tools.format_dry_run(True, "", ["npm", "update", "-g"]),
+            "[DRY-RUN] doas/sudo npm update -g",
+        )
+        self.assertEqual(
+            tools.format_dry_run(True, "doas", ["gem", "update"]),
+            "[DRY-RUN] doas gem update",
+        )
+        self.assertEqual(
+            tools.format_dry_run(False, "sudo", ["bun", "update", "-g"]),
+            "[DRY-RUN] bun update -g",
+        )
+
+        self.assertTrue(tools.has_ruby_headers(""))
+        with tempfile.TemporaryDirectory() as td:
+            self.assertFalse(tools.has_ruby_headers(td))
+            (Path(td) / "ruby.h").write_text("", encoding="utf-8")
+            self.assertTrue(tools.has_ruby_headers(td))
+
+    def test_render_help_all_specs(self) -> None:
+        """Render help for every registered tool updater, orchestrator, and reject invalid."""
+        expected = {
+            "npm", "pnpm", "bun", "deno", "uv", "pipx", "rustup",
+            "cargo", "go", "zig", "gem", "composer", "mise",
+        }
+        self.assertEqual(set(tools.TOOL_SPECS.keys()), expected)
+        for name in sorted(expected):
+            with self.subTest(name=name):
+                text = tools.render_help(name)
+                self.assertIn(f"Uso: update-{name}", text)
+                self.assertIn("--dry-run", text)
+        orch = tools.render_help("tools")
+        self.assertIn("Uso: update-tools", orch)
+        self.assertIn("upagy", orch)
+        with self.assertRaises(ValueError):
+            tools.render_help("nonexistent")
+
+
+class TestPackagesModule(unittest.TestCase):
+    """Tests for `_sys.packages` detection, token quoting, and dry-run logic."""
+
+    def test_detect_distro_family_and_host(self) -> None:
+        """Classify OS/distro families across exact IDs, prefixes, ID_LIKE, and markers."""
+        self.assertEqual(packages.detect_distro_family("freebsd"), "bsd")
+        self.assertEqual(packages.detect_distro_family("illumos"), "illumos")
+        self.assertEqual(packages.detect_distro_family("macos"), "darwin")
+        self.assertEqual(packages.detect_distro_family("windows"), "windows")
+        self.assertEqual(packages.detect_distro_family("linux", 'ID="almalinux"\n'), "fedora")
+        self.assertEqual(packages.detect_distro_family("linux", "ID=opensuse-tumbleweed\n"), "suse")
+        self.assertEqual(packages.detect_distro_family("linux", 'ID=custom\nID_LIKE="arch"\n'), "arch")
+        self.assertEqual(packages.detect_distro_family("linux", "", ["/etc/devuan_version"]), "debian")
+        self.assertEqual(packages.detect_distro_family("linux", ""), "unknown")
+
+        with tempfile.TemporaryDirectory() as td:
+            etc = Path(td) / "etc"
+            etc.mkdir()
+            (etc / "os-release").write_text("ID=fedora\n# comment\n", encoding="utf-8")
+            self.assertEqual(packages.detect_distro_family_from_host("linux", td), "fedora")
+            (etc / "os-release").unlink()
+            (etc / "arch-release").write_text("", encoding="utf-8")
+            self.assertEqual(packages.detect_distro_family_from_host("linux", td), "arch")
+
+    def test_resolve_system_manager(self) -> None:
+        """Pick native package manager respecting illumos IPS fallback and OS rules."""
+        self.assertEqual(packages.resolve_system_manager("fedora", "linux", ["tdnf"]), "tdnf")
+        self.assertEqual(packages.resolve_system_manager("fedora", "linux", ["dnf", "tdnf"]), "dnf")
+        self.assertEqual(packages.resolve_system_manager("arch", "linux", []), "")
+        self.assertEqual(packages.resolve_system_manager("bsd", "freebsd", ["pkg"]), "pkg")
+        self.assertEqual(packages.resolve_system_manager("bsd", "openbsd", ["pkg_add"]), "pkg-add")
+        self.assertEqual(packages.resolve_system_manager("bsd", "netbsd", ["pkgin"]), "pkgin")
+        self.assertEqual(packages.resolve_system_manager("illumos", "illumos", ["pkg", "pkgin"], True), "ips")
+        self.assertEqual(packages.resolve_system_manager("illumos", "illumos", ["pkgin"], True), "pkgin")
+        self.assertEqual(packages.resolve_system_manager("illumos", "illumos", ["pkg"], False), "ips")
+        self.assertEqual(packages.resolve_system_manager("illumos", "illumos", [], True), "")
+        self.assertEqual(packages.resolve_system_manager("darwin", "macos", ["brew"]), "brew")
+        self.assertEqual(packages.resolve_system_manager("windows", "windows", ["pacman"]), "pacman")
+
+    def test_package_tokens_and_filter_args(self) -> None:
+        """Deduplicate safe package tokens, drop unsafe entries, and strip generic flags."""
+        raw = "pkg-a\npkg_b@1.0\npkg-a\n--noconfirm\n-f\nbad;id\nfoo+bar\n"
+        self.assertEqual(packages.parse_package_tokens(raw), ["pkg-a", "pkg_b@1.0", "foo+bar"])
+        self.assertEqual(packages.quote_package_tokens(raw), "pkg-a pkg_b@1.0 foo+bar")
+        self.assertEqual(packages.quote_package_tokens("  -x  ;rm "), "")
+
+        self.assertEqual(
+            packages.filter_system_args(["-y", "--dry-run", "--refresh", "quarterly"]),
+            ("dry-run", ["--refresh", "quarterly"]),
+        )
+        self.assertEqual(packages.filter_system_args(["--yes", "-h", "foo"]), ("help", []))
+        self.assertEqual(packages.filter_system_args(["-i"]), ("info", []))
+        self.assertEqual(packages.extract_ports_branch(["--refresh", "quarterly", "-v"]), "quarterly")
+        self.assertEqual(packages.extract_ports_branch(["--yes", "-f"]), "")
+
+    def test_dry_run_xdg_agy_ports_and_help(self) -> None:
+        """Validate dry-run formatting, XDG deduplication, `agy`, gitlink ports, and help."""
+        self.assertEqual(
+            packages.format_system_dry_run("pacman", "linux", "sudo"),
+            "[DRY-RUN] sudo pacman --noconfirm -Syu",
+        )
+        self.assertEqual(
+            packages.format_system_dry_run("pacman", "windows", "sudo"),
+            "[DRY-RUN] pacman --noconfirm -Syu",
+        )
+        self.assertEqual(
+            packages.format_system_dry_run("brew", "macos", "sudo", ["--cask"]),
+            "[DRY-RUN] brew update && brew upgrade --cask",
+        )
+        with self.assertRaises(ValueError):
+            packages.format_system_dry_run("bogus", "linux", "sudo")
+
+        fp = packages.FLATPAK_EXPORTS_DIR
+        self.assertEqual(
+            packages.ensure_colon_entry("", fp),
+            f"{packages.DEFAULT_XDG_DATA_DIRS}:{fp}",
+        )
+        self.assertEqual(packages.ensure_colon_entry(f"/a:{fp}:/b", fp), f"/a:{fp}:/b")
+        self.assertEqual(packages.ensure_colon_entry("", fp, ""), fp)
+
+        self.assertEqual(packages.agy_godebug(""), packages.DEFAULT_COMPAT_GODEBUG)
+        self.assertEqual(packages.agy_godebug("netdns=cgo"), "netdns=cgo")
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cand_dir = base / "bin"
+            cand_dir.mkdir()
+            agy = cand_dir / "agy"
+            agy.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            agy.chmod(stat.S_IRWXU)
+            non_exec = cand_dir / "agy-noexec"
+            non_exec.write_text("#!/bin/sh\n", encoding="utf-8")
+            non_exec.chmod(stat.S_IRUSR | stat.S_IWUSR)
+            if not os.access(non_exec, os.X_OK):
+                self.assertEqual(packages.resolve_agy_bin(str(non_exec), td, ()), "")
+            self.assertEqual(packages.resolve_agy_bin(str(agy), td, ()), str(agy))
+            self.assertEqual(packages.resolve_agy_bin("", td, [str(base / "missing"), str(agy)]), str(agy))
+            self.assertEqual(packages.resolve_agy_bin("", td, [str(base / "missing")]), "")
+
+            ports = base / "ports"
+            ports.mkdir()
+            self.assertFalse(packages.has_ports_repo(str(ports), extra_roots=()))
+            (ports / ".git").write_text("gitdir: /tmp/x\n", encoding="utf-8")
+            self.assertTrue(packages.has_ports_repo(str(ports), extra_roots=()))
+
+        self.assertIn("Uso: update-agy", packages.render_help("agy"))
+        self.assertIn("Uso: update-system", packages.render_help("system"))
+        with self.assertRaises(ValueError):
+            packages.render_help("other")
+
+
+class TestLifecycleModule(unittest.TestCase):
+    """Tests for `_sys.lifecycle` cleanup plans, extra managers, and env detection."""
+
+    def test_clean_plan_and_extra_managers(self) -> None:
+        """Build ordered clean plans and extra manager lists, skipping Linuxbrew on macOS."""
+        linux_plan = lifecycle.resolve_clean_plan("arch", "linux", ["pacman", "brew", "flatpak"])
+        self.assertEqual([k for k, _ in linux_plan], ["pacman", "linuxbrew", "flatpak"])
+        mac_plan = lifecycle.resolve_clean_plan("darwin", "macos", ["brew", "flatpak"])
+        self.assertEqual([k for k, _ in mac_plan], ["brew", "flatpak"])
+        win_plan = lifecycle.resolve_clean_plan("windows", "windows", ["pacman"])
+        self.assertEqual([k for k, _ in win_plan], ["pacman-win"])
+
+        linux_extra = lifecycle.resolve_extra_managers("linux", ["paru", "yay", "brew", "flatpak", "zap"])
+        self.assertEqual([k for k, _, _ in linux_extra], ["aur", "brew", "flatpak", "zap"])
+        mac_extra = lifecycle.resolve_extra_managers("macos", ["brew", "mas"])
+        self.assertEqual([k for k, _, _ in mac_extra], ["mas"])
+
+    def test_env_components_and_help(self) -> None:
+        """Detect resident components including `.git` gitlink files and render help."""
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            xdg = home / "cfg"
+            vault = home / ".local" / "share" / "vault"
+            vault.mkdir(parents=True)
+            (vault / ".git").write_text("gitdir: ../real\n", encoding="utf-8")
+            nvim = xdg / "nvim" / ".git"
+            nvim.mkdir(parents=True)
+            found = lifecycle.detect_env_components(str(home), str(xdg), include_system=False)
+            self.assertEqual(found, ["vault", "editors"])
+            matched = lifecycle.match_env_components(
+                [str(home / ".local" / "share" / "profile" / ".git")],
+                str(home),
+                include_system=False,
+            )
+            self.assertEqual(matched, ["profile"])
+
+        for cmd in ("clean-system", "update-packages", "update-environment", "update-all"):
+            with self.subTest(cmd=cmd):
+                self.assertIn(f"Uso: {cmd}", lifecycle.render_help(cmd))
+        with self.assertRaises(ValueError):
+            lifecycle.render_help("nope")
+
+
 class TestCliDispatcher(unittest.TestCase):
     """Smoke tests for `_sys.cli.main` dispatch and error handling."""
 
@@ -608,6 +855,39 @@ class TestCliDispatcher(unittest.TestCase):
         code, _, err = _run_cli(["unknown", "cmd"])
         self.assertEqual(code, 1)
         self.assertIn("desconhecido", err)
+
+    def test_dispatch_tools_packages_lifecycle(self) -> None:
+        """Verify CLI routing for `tools`, `packages`, and `lifecycle` subcommands."""
+        self.assertEqual(_run_cli(["tools", "parse-mode", "--", "-s", "-n"])[:2], (0, "dry-run\n"))
+        self.assertEqual(_run_cli(["tools", "select-zig", "--", "0", "0"])[0], 1)
+        self.assertEqual(_run_cli(["tools", "select-zig", "--", "1", "1"])[:2], (0, "zvm\n"))
+        code, out, _ = _run_cli(["tools", "help", "--", "uv"])
+        self.assertEqual(code, 0)
+        self.assertIn("update-uv", out)
+
+        self.assertEqual(
+            _run_cli(["packages", "quote-tokens"], stdin_text="a\n-bad\nb\na\n")[:2],
+            (0, "a b\n"),
+        )
+        code, out, _ = _run_cli(["packages", "filter-args", "--", "_u", "-y", "quarterly"])
+        self.assertEqual(code, 0)
+        self.assertIn("_u_mode=update", out)
+        self.assertIn("_u_pbranch=quarterly", out)
+        self.assertEqual(_run_cli(["packages", "filter-args", "--", "bad", "-y"])[0], 1)
+        self.assertEqual(_run_cli(["packages", "filter-args", "--", "_é", "-y"])[0], 1)
+        self.assertEqual(_run_cli(["packages", "filter-args", "--", "_x;id", "-y"])[0], 1)
+
+        code, out, _ = _run_cli(["lifecycle", "clean-plan", "--", "arch", "linux", "pacman flatpak"])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(out.splitlines()), 2)
+        code, out, _ = _run_cli(["lifecycle", "extra-managers", "--", "macos", "brew mas"])
+        self.assertEqual(code, 0)
+        self.assertIn("update-mas", out)
+        self.assertNotIn("update-brew", out)
+        self.assertEqual(_run_cli(["lifecycle", "env-components", "--", "/nonexistent", "", "0"])[:2], (0, ""))
+        self.assertEqual(_run_cli(["tools", "nope"])[0], 1)
+        self.assertEqual(_run_cli(["packages", "nope"])[0], 1)
+        self.assertEqual(_run_cli(["lifecycle", "nope"])[0], 1)
 
 
 if __name__ == "__main__":

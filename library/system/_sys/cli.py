@@ -7,8 +7,11 @@ from __future__ import annotations
 
 __lazy_modules__ = [
     "_sys.firewall",
+    "_sys.lifecycle",
     "_sys.network",
+    "_sys.packages",
     "_sys.restore",
+    "_sys.tools",
     "_sys.wifi",
 ]
 
@@ -18,7 +21,7 @@ import sys
 
 import _compat
 
-from . import firewall, network, restore, wifi
+from . import firewall, lifecycle, network, packages, restore, tools, wifi
 
 
 def _strip_sep(args: list[str]) -> list[str]:
@@ -385,6 +388,132 @@ def _dispatch_firewall(subcmd: str, args: list[str]) -> int:
     return _fail(f"Subcomando firewall desconhecido: {subcmd}")
 
 
+def _dispatch_tools(subcmd: str, args: list[str]) -> int:
+    """Dispatch `tools` subcommands.
+
+    Args:
+        subcmd: Subcommand name.
+        args: Positional arguments after `--`.
+
+    Returns:
+        Process exit status.
+    """
+    if subcmd == "parse-mode":
+        return _emit_line(tools.parse_mode(args))
+    if subcmd == "is-real-pnpm":
+        return 0 if tools.is_real_pnpm(_arg(args, 0)) else 1
+    if subcmd == "help":
+        return _emit_line(tools.render_help(_arg(args, 0)))
+    if subcmd == "select-zig":
+        picked = tools.select_zig_manager(_arg(args, 0) == "1", _arg(args, 1) == "1")
+        if not picked:
+            return 1
+        return _emit_line(picked)
+    if subcmd == "dry-run":
+        need_root = _arg(args, 0) == "1"
+        escalator = _arg(args, 1)
+        return _emit_line(tools.format_dry_run(need_root, escalator, args[2:]))
+    if subcmd == "ruby-headers":
+        return 0 if tools.has_ruby_headers(_arg(args, 0)) else 1
+    return _fail(f"Subcomando tools desconhecido: {subcmd}")
+
+
+def _dispatch_packages(subcmd: str, args: list[str]) -> int:
+    """Dispatch `packages` subcommands.
+
+    Args:
+        subcmd: Subcommand name.
+        args: Positional arguments after `--`.
+
+    Returns:
+        Process exit status.
+    """
+    if subcmd == "distro-family":
+        return _emit_line(
+            packages.detect_distro_family_from_host(
+                _arg(args, 0, "unknown"), _arg(args, 1, "/")
+            )
+        )
+    if subcmd == "resolve-manager":
+        manager = packages.resolve_system_manager(
+            _arg(args, 0),
+            _arg(args, 1),
+            _arg(args, 2).split(),
+            is_ips_release=_arg(args, 3) == "1",
+        )
+        if not manager:
+            return 1
+        return _emit_line(manager)
+    if subcmd == "quote-tokens":
+        return _emit_line(packages.quote_package_tokens(_read_stdin()))
+    if subcmd == "filter-args":
+        prefix = _arg(args, 0, "_pkg")
+        if not prefix.isascii() or not prefix.isidentifier() or not prefix.startswith("_"):
+            return _fail(f"Prefixo de variável inválido: {prefix}")
+        mode, extra = packages.filter_system_args(args[1:])
+        branch = packages.extract_ports_branch(extra)
+        quoted = " ".join(shlex.quote(item) for item in extra)
+        return _emit_line(
+            f"{prefix}_mode={shlex.quote(mode)} "
+            f"{prefix}_pbranch={shlex.quote(branch)} "
+            f"{prefix}_extra={shlex.quote(quoted)}"
+        )
+    if subcmd == "dry-run":
+        return _emit_line(
+            packages.format_system_dry_run(
+                _arg(args, 0), _arg(args, 1), _arg(args, 2), args[3:]
+            )
+        )
+    if subcmd == "ensure-xdg":
+        return _emit_line(
+            packages.ensure_colon_entry(
+                _arg(args, 0),
+                _arg(args, 1, packages.FLATPAK_EXPORTS_DIR),
+                _arg(args, 2, packages.DEFAULT_XDG_DATA_DIRS),
+            )
+        )
+    if subcmd == "resolve-agy":
+        found = packages.resolve_agy_bin(
+            _arg(args, 0), _arg(args, 1, os.environ.get("HOME", ""))
+        )
+        if not found:
+            return 1
+        return _emit_line(found)
+    if subcmd == "has-ports":
+        return 0 if packages.has_ports_repo(_arg(args, 0)) else 1
+    if subcmd == "help":
+        return _emit_line(packages.render_help(_arg(args, 0)))
+    return _fail(f"Subcomando packages desconhecido: {subcmd}")
+
+
+def _dispatch_lifecycle(subcmd: str, args: list[str]) -> int:
+    """Dispatch `lifecycle` subcommands.
+
+    Args:
+        subcmd: Subcommand name.
+        args: Positional arguments after `--`.
+
+    Returns:
+        Process exit status.
+    """
+    if subcmd == "clean-plan":
+        plan = lifecycle.resolve_clean_plan(
+            _arg(args, 0), _arg(args, 1), _arg(args, 2).split()
+        )
+        return _emit_lines([f"{key}\t{desc}" for key, desc in plan])
+    if subcmd == "extra-managers":
+        managers = lifecycle.resolve_extra_managers(_arg(args, 0), _arg(args, 1).split())
+        return _emit_lines([f"{key}\t{label}\t{cmd}" for key, label, cmd in managers])
+    if subcmd == "env-components":
+        home = _arg(args, 0, os.environ.get("HOME", ""))
+        xdg_cfg = _arg(args, 1, os.environ.get("XDG_CONFIG_HOME", ""))
+        include_sys = _arg(args, 2, "1") != "0"
+        return _emit_lines(lifecycle.detect_env_components(home, xdg_cfg, include_sys))
+    if subcmd == "help":
+        return _emit_line(lifecycle.render_help(_arg(args, 0)))
+    return _fail(f"Subcomando lifecycle desconhecido: {subcmd}")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the `_sys.cli` dispatcher with ARGV.
 
@@ -411,6 +540,12 @@ def main(argv: list[str] | None = None) -> int:
             return _dispatch_restore(subcmd, args)
         if group == "firewall":
             return _dispatch_firewall(subcmd, args)
+        if group == "tools":
+            return _dispatch_tools(subcmd, args)
+        if group == "packages":
+            return _dispatch_packages(subcmd, args)
+        if group == "lifecycle":
+            return _dispatch_lifecycle(subcmd, args)
         return _fail(f"Grupo desconhecido: {group}")
     except ValueError as exc:
         return _fail(str(exc), 1)

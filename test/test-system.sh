@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # ----------------------------------------------------------------
-# Test: System Wrappers (network.sh, restore.sh, firewall.sh)
+# Test: System Wrappers (network, restore, firewall, tools, packages, lifecycle)
 # ----------------------------------------------------------------
 set -eu
 
@@ -34,6 +34,7 @@ _stub_ui() {
 	_ui_ok() { :; }
 	_ui_warn() { :; }
 	_ui_err() { printf 'UI_ERR: %s\n' "$*" >&2; }
+	_ui_banner() { :; }
 }
 
 ### --------------------------------
@@ -359,6 +360,368 @@ fi
 EOF
 	chmod 0755 "${_tmp}/ifconfig"
 	[ "$(PATH="${_tmp}:${_BASE_PATH}" _net_resolve_iface_freebsd auto)" = "igb0" ] || _fail "freebsd auto resolve failed"
+)
+
+
+### --------------------------------
+### STANDALONE 4B & INFO TARGETS
+### --------------------------------
+(
+	unset SHELL_REPO_DIR _SYS_DIR _SYS_PY _SHELL_SYSTEM_COMMON_LOADED _repo
+	_repo="${_ROOT}"
+	cd /tmp
+	. "${_ROOT}/library/system/tools.sh"
+	. "${_ROOT}/library/system/packages.sh"
+	. "${_ROOT}/library/system/lifecycle.sh"
+	command -v _sys_py > "/dev/null" 2>&1 || _fail "4B wrappers did not load common.sh via _repo"
+
+	for _al in cleansys clearsys sysclean syscls clear-system; do
+		alias "${_al}" > "/dev/null" 2>&1 || _fail "missing lifecycle.sh alias: ${_al}"
+	done
+
+	_last_info=""
+	_shell_cmd_info() { _last_info="$1"; }
+	update-tools -i
+	[ "${_last_info}" = "uptls" ] || _fail "update-tools -i mismatch: ${_last_info}"
+	update-npm --info
+	[ "${_last_info}" = "uptls" ] || _fail "update-npm --info mismatch: ${_last_info}"
+	update-agy -i
+	[ "${_last_info}" = "upagy" ] || _fail "update-agy -i mismatch: ${_last_info}"
+	update-system -i
+	[ "${_last_info}" = "upsys" ] || _fail "update-system -i mismatch: ${_last_info}"
+	clean-system -i
+	[ "${_last_info}" = "cleansys" ] || _fail "clean-system -i mismatch: ${_last_info}"
+	update-packages -i
+	[ "${_last_info}" = "uppm" ] || _fail "update-packages -i mismatch: ${_last_info}"
+	update-environment -i
+	[ "${_last_info}" = "upenv" ] || _fail "update-environment -i mismatch: ${_last_info}"
+	update-all -i
+	[ "${_last_info}" = "upall" ] || _fail "update-all -i mismatch: ${_last_info}"
+)
+
+### --------------------------------
+### ABSENT BINARY 127 WITHOUT PYTHON
+### --------------------------------
+(
+	_tmp="$(mktemp -d)"
+	trap 'rm -rf "${_tmp}"' EXIT INT TERM
+	_stub_ui
+	_empty="${_tmp}/empty"
+	mkdir -p "${_empty}"
+	unset _SYS_PY
+	export SHELL_REPO_DIR="${_ROOT}"
+	. "${_ROOT}/library/system/tools.sh"
+	. "${_ROOT}/library/system/packages.sh"
+	unset _SYS_PY
+	unset -f _compat_resolve_bin 2> "/dev/null" || true
+	_resolve_bin() { printf '%s/missing-agy\n' "${_tmp}"; }
+
+	for _cmd in update-bun update-zig update-pacman update-agy; do
+		_rc=0
+		PATH="${_empty}" HOME="${_tmp}" "${_cmd}" 2> "/dev/null" || _rc=$?
+		[ "${_rc}" -eq 127 ] || _fail "${_cmd} returned ${_rc} instead of 127 without binary/python"
+	done
+)
+
+### --------------------------------
+### TOOLS WRAPPERS
+### --------------------------------
+(
+	_tmp="$(mktemp -d)"
+	trap 'chmod -R u+rwx "${_tmp}" 2> "/dev/null" || true; rm -rf "${_tmp}"' EXIT INT TERM
+	_stub_ui
+	export SHELL_REPO_DIR="${_ROOT}"
+	. "${_ROOT}/library/system/tools.sh"
+	_sys_ensure_python3
+
+	_bin="${_tmp}/bin"
+	_make_shim_bin "${_bin}" env head id tr sed grep uname sh
+	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin}/python3"
+	chmod 0755 "${_bin}/python3"
+
+	_ro="${_tmp}/ro"
+	mkdir -p "${_ro}"
+	chmod 0555 "${_ro}"
+	cat << EOF >| "${_bin}/npm"
+#!/bin/sh
+if [ "\$1" = "prefix" ]; then
+	printf '%s\n' "${_ro}"
+	exit 0
+fi
+printf 'DIRECT %s\n' "\$*" >> "${_tmp}/npm.log"
+EOF
+	chmod 0755 "${_bin}/npm"
+	_as_root() { printf 'ROOT %s\n' "$*" >> "${_tmp}/npm.log"; }
+
+	if [ ! -w "${_ro}" ]; then
+		_detect_os() { printf 'linux\n'; }
+		: >| "${_tmp}/npm.log"
+		PATH="${_bin}" HOME="${_tmp}/home" update-npm
+		grep -q '^ROOT npm update -g --ignore-scripts$' "${_tmp}/npm.log" || _fail "update-npm did not elevate for read-only prefix"
+	fi
+	_detect_os() { printf 'windows\n'; }
+	: >| "${_tmp}/npm.log"
+	PATH="${_bin}" HOME="${_tmp}/home" update-npm
+	grep -q '^DIRECT update -g --ignore-scripts$' "${_tmp}/npm.log" || _fail "update-npm elevated on windows"
+
+	_bin_p="${_tmp}/bin_pnpm"
+	_make_shim_bin "${_bin_p}" env head id tr sed grep uname sh
+	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_p}/python3"
+	cat << EOF >| "${_bin_p}/pnpm"
+#!/bin/sh
+printf '%s|%s\n' "\${COREPACK_ENABLE_DOWNLOAD_PROMPT:-}" "\$*" >> "${_tmp}/pnpm.log"
+EOF
+	chmod 0755 "${_bin_p}/python3" "${_bin_p}/pnpm"
+	PATH="${_bin_p}" update-pnpm
+	grep -q '^0|update -g$' "${_tmp}/pnpm.log" || _fail "update-pnpm missing COREPACK_ENABLE_DOWNLOAD_PROMPT=0"
+
+	mkdir -p "${_tmp}/corepack"
+	printf '#!/bin/sh\nprintf "SHOULD_NOT_RUN\\n" >| "%s/cp.log"\n' "${_tmp}" >| "${_tmp}/corepack/pnpm"
+	chmod 0755 "${_tmp}/corepack/pnpm"
+	_bin_cp="${_tmp}/bin_cp"
+	_make_shim_bin "${_bin_cp}" env head id tr sed grep uname sh
+	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_cp}/python3"
+	chmod 0755 "${_bin_cp}/python3"
+	if ln -s "${_tmp}/corepack/pnpm" "${_bin_cp}/pnpm" 2> "/dev/null"; then
+		PATH="${_bin_cp}" update-pnpm
+		[ ! -e "${_tmp}/cp.log" ] || _fail "update-pnpm invoked corepack shim"
+		PATH="${_bin_cp}" HOME="${_tmp}/home" update-tools --dry-run
+		[ ! -e "${_tmp}/cp.log" ] || _fail "update-tools invoked corepack shim"
+	fi
+
+	_bin_g="${_tmp}/bin_gem"
+	_make_shim_bin "${_bin_g}" env head id tr sed grep uname sh
+	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_g}/python3"
+	mkdir -p "${_tmp}/gemdir" "${_tmp}/nohdr"
+	cat << EOF >| "${_bin_g}/gem"
+#!/bin/sh
+if [ "\$1" = "env" ]; then
+	printf '%s\n' "${_tmp}/gemdir"
+	exit 0
+fi
+printf 'GEM %s\n' "\$*" >> "${_tmp}/gem.log"
+EOF
+	cat << EOF >| "${_bin_g}/ruby"
+#!/bin/sh
+printf '%s' "${_tmp}/nohdr"
+EOF
+	chmod 0755 "${_bin_g}/python3" "${_bin_g}/gem" "${_bin_g}/ruby"
+	_detect_os() { printf 'linux\n'; }
+	PATH="${_bin_g}" update-gem
+	[ ! -e "${_tmp}/gem.log" ] || _fail "update-gem ran without ruby.h"
+)
+
+### --------------------------------
+### PACKAGES WRAPPERS
+### --------------------------------
+(
+	_tmp="$(mktemp -d)"
+	trap 'rm -rf "${_tmp}"' EXIT INT TERM
+	_stub_ui
+	_ui_sub() { printf '%s\n' "$*" >> "${_tmp}/sub.log"; }
+	_ui_ok() { printf '%s\n' "$*" >> "${_tmp}/ok.log"; }
+	export SHELL_REPO_DIR="${_ROOT}"
+	. "${_ROOT}/library/system/packages.sh"
+	_sys_ensure_python3
+
+	_bin="${_tmp}/bin"
+	_make_shim_bin "${_bin}" env head id tr sed grep uname sh
+	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin}/python3"
+	cat << EOF >| "${_bin}/pacman"
+#!/bin/sh
+if [ "\$1" = "-Qtdq" ]; then
+	printf 'pkg-a\npkg-b\n--bad-flag\npkg-a\n'
+	exit 0
+fi
+printf 'DIRECT:' >> "${_tmp}/pac.log"
+for _a in "\$@"; do printf '[%s]' "\${_a}" >> "${_tmp}/pac.log"; done
+printf '\n' >> "${_tmp}/pac.log"
+EOF
+	chmod 0755 "${_bin}/python3" "${_bin}/pacman"
+	_as_root() {
+		printf 'ROOT:' >> "${_tmp}/pac.log"
+		for _a in "$@"; do printf '[%s]' "${_a}" >> "${_tmp}/pac.log"; done
+		printf '\n' >> "${_tmp}/pac.log"
+	}
+
+	_detect_os() { printf 'linux\n'; }
+	: >| "${_tmp}/pac.log"
+	PATH="${_bin}" update-pacman
+	grep -q '^ROOT:\[pacman\]\[-Rns\]\[--noconfirm\]\[pkg-a\]\[pkg-b\]$' "${_tmp}/pac.log" || _fail "linux update-pacman orphan args mismatch"
+
+	_detect_os() { printf 'windows\n'; }
+	: >| "${_tmp}/pac.log"
+	PATH="${_bin}" update-pacman
+	grep -q '^DIRECT:\[-Rns\]\[--noconfirm\]\[pkg-a\]\[pkg-b\]$' "${_tmp}/pac.log" || _fail "windows update-pacman orphan args mismatch"
+
+	cat << EOF >| "${_tmp}/agy"
+#!/bin/sh
+if [ "\$1" = "--version" ]; then
+	printf 'agy 1.0 %s\n' "\${GODEBUG:-}"
+	exit 0
+fi
+printf '%s|%s\n' "\${GODEBUG:-}" "\$*" >> "${_tmp}/agy.log"
+EOF
+	chmod 0755 "${_tmp}/agy"
+	unset -f _compat_resolve_bin 2> "/dev/null" || true
+	_resolve_bin() { printf '%s/agy\n' "${_tmp}"; }
+	_detect_os() { printf 'freebsd\n'; }
+	: >| "${_tmp}/agy.log"
+	: >| "${_tmp}/ok.log"
+	: >| "${_tmp}/sub.log"
+	unset COMPAT_GODEBUG
+	PATH="${_bin}" update-agy --status
+	grep -q 'netdns=go,asyncpreemptoff=1' "${_tmp}/ok.log" || _fail "update-agy freebsd status missing default GODEBUG"
+	PATH="${_bin}" COMPAT_GODEBUG="netdns=cgo" update-agy
+	grep -q '^netdns=cgo|update$' "${_tmp}/agy.log" || _fail "update-agy freebsd update missing custom COMPAT_GODEBUG"
+	PATH="${_bin}" update-agy --dry-run
+	grep -q "^\[DRY-RUN\] ${_tmp}/agy update$" "${_tmp}/sub.log" || _fail "update-agy dry-run mismatch"
+
+	_bin_fb="${_tmp}/bin_fb"
+	_make_shim_bin "${_bin_fb}" env head id tr sed grep uname sh
+	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_fb}/python3"
+	cat << EOF >| "${_bin_fb}/pkg"
+#!/bin/sh
+printf 'PKG:' >> "${_tmp}/fb.log"
+for _a in "\$@"; do printf '[%s]' "\${_a}" >> "${_tmp}/fb.log"; done
+printf '\n' >> "${_tmp}/fb.log"
+EOF
+	chmod 0755 "${_bin_fb}/python3" "${_bin_fb}/pkg"
+	mkdir -p "${_tmp}/ports"
+	printf 'gitdir: /tmp/fake-ports\n' >| "${_tmp}/ports/.git"
+	eval 'update-ports() { printf "PORTS:%s\n" "$*" >> "'"${_tmp}"'/fb.log"; }'
+	_detect_distro_family() { printf 'bsd\n'; }
+	_detect_os() { printf 'freebsd\n'; }
+	_as_root() { "$@"; }
+	: >| "${_tmp}/fb.log"
+	: >| "${_tmp}/sub.log"
+	PATH="${_bin_fb}" PORTSDIR="${_tmp}/ports" _ZFS_CP_DONE_SYSTEM=1 update-system --yes -f
+	grep -q '^PKG:\[upgrade\]\[-U\]\[--yes\]\[-f\]$' "${_tmp}/fb.log" || _fail "update-system forwarded extra/missing flags to pkg"
+	grep -q '^PORTS:$' "${_tmp}/fb.log" || _fail "update-system passed flags to update-ports"
+
+	PATH="${_bin_fb}" PORTSDIR="${_tmp}/ports" update-system --status
+	grep -q '^\[status\] FreeBSD Ports (update-ports)$' "${_tmp}/sub.log" || _fail "update-system --status missed gitlink ports"
+	: >| "${_tmp}/sub.log"
+	PATH="${_bin_fb}" PORTSDIR="${_tmp}/ports" update-system --dry-run --yes quarterly
+	grep -q '^\[DRY-RUN\] doas/sudo pkg update && pkg upgrade -U --yes quarterly$' "${_tmp}/sub.log" || _fail "update-system --dry-run pkg line mismatch"
+	grep -q '^\[DRY-RUN\] update-ports quarterly$' "${_tmp}/sub.log" || _fail "update-system --dry-run missed ports branch"
+)
+
+### --------------------------------
+### LIFECYCLE WRAPPERS & STDIN FD3
+### --------------------------------
+(
+	_tmp="$(mktemp -d)"
+	trap 'rm -rf "${_tmp}"' EXIT INT TERM
+	_stub_ui
+	_ui_sub() { printf '%s\n' "$*" >> "${_tmp}/lc_sub.log"; }
+	export SHELL_REPO_DIR="${_ROOT}"
+	. "${_ROOT}/library/system/lifecycle.sh"
+	_sys_ensure_python3
+
+	_bin="${_tmp}/bin"
+	_make_shim_bin "${_bin}" env head id tr sed grep uname sh
+	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin}/python3"
+	cat << EOF >| "${_bin}/pacman"
+#!/bin/sh
+if [ "\$1" = "-Qtdq" ]; then
+	printf 'orp1\norp2\n-bad\n'
+	exit 0
+fi
+printf 'PAC:' >> "${_tmp}/lc.log"
+for _a in "\$@"; do printf '[%s]' "\${_a}" >> "${_tmp}/lc.log"; done
+printf '\n' >> "${_tmp}/lc.log"
+EOF
+	cat << EOF >| "${_bin}/flatpak"
+#!/bin/sh
+if [ "\$1" = "list" ]; then
+	if [ "\$2" = "--system" ]; then printf 'org.example.App\n'; fi
+	exit 0
+fi
+printf 'FP:%s|%s\n' "\${XDG_DATA_DIRS:-}" "\$*" >> "${_tmp}/lc.log"
+EOF
+	chmod 0755 "${_bin}/python3" "${_bin}/pacman" "${_bin}/flatpak"
+	_as_root() { "$@"; }
+	_detect_os() { printf 'linux\n'; }
+	_detect_distro_family() { printf 'arch\n'; }
+
+	: >| "${_tmp}/lc_sub.log"
+	: >| "${_tmp}/lc.log"
+	PATH="${_bin}" clean-system --dry-run
+	grep -q '^\[DRY-RUN\] pacman -Rns' "${_tmp}/lc_sub.log" || _fail "clean-system --dry-run missing pacman"
+	grep -q '^\[DRY-RUN\] flatpak uninstall' "${_tmp}/lc_sub.log" || _fail "clean-system --dry-run missing flatpak"
+	[ ! -s "${_tmp}/lc.log" ] || _fail "clean-system --dry-run executed commands"
+
+	PATH="${_bin}" XDG_DATA_DIRS="/usr/share:/var/lib/flatpak/exports/share" clean-system
+	grep -q '^PAC:\[-Rns\]\[--noconfirm\]\[orp1\]\[orp2\]$' "${_tmp}/lc.log" || _fail "clean-system pacman orphans mismatch"
+	grep -q '^FP:/usr/share:/var/lib/flatpak/exports/share|--system ' "${_tmp}/lc.log" || _fail "clean-system duplicated XDG_DATA_DIRS"
+
+	_rc=0
+	PATH="${_bin}" update-packages --yes || _rc=$?
+	[ "${_rc}" -eq 1 ] || _fail "update-packages should fail cleanly when update-flatpak is unavailable"
+
+	eval 'update-flatpak() { IFS= read -r _got || _got=""; printf "UFP:%s|%s\n" "${_got}" "$*" >> "'"${_tmp}"'/lc.log"; }'
+	printf 'STDIN_OK\n' | PATH="${_bin}" update-packages --yes
+	grep -q '^UFP:STDIN_OK|$' "${_tmp}/lc.log" || _fail "update-packages leaked --yes or clobbered stdin"
+
+	mkdir -p "${_tmp}/home/.local/share/vault" "${_tmp}/home/.local/share/profile/.git"
+	printf 'gitdir: /tmp/v\n' >| "${_tmp}/home/.local/share/vault/.git"
+	for _c in setup shell editors profile; do
+		eval "update-${_c}() { printf 'ENV:${_c}\n' >> '${_tmp}/env.log'; }"
+	done
+	eval 'update-vault() { IFS= read -r _s || _s=""; printf "ENV:vault|%s\n" "${_s}" >> "'"${_tmp}"'/env.log"; }'
+	: >| "${_tmp}/env.log"
+	printf 'E_IN\n' | PATH="${_bin}" HOME="${_tmp}/home" update-environment
+	grep -q '^ENV:vault|E_IN$' "${_tmp}/env.log" || _fail "update-environment missed gitlink vault or clobbered stdin"
+	grep -q '^ENV:profile$' "${_tmp}/env.log" || _fail "update-environment missed profile"
+
+	eval 'update-system() { printf "ALL_SYS:%s|%s\n" "${_ZFS_CP_DONE_SYSTEM:-}" "$*" >> "'"${_tmp}"'/all.log"; }'
+	eval 'update-packages() { printf "ALL_PKG:%s\n" "$*" >> "'"${_tmp}"'/all.log"; return 1; }'
+	eval 'update-tools() { printf "ALL_TLS:%s\n" "$*" >> "'"${_tmp}"'/all.log"; }'
+	eval 'update-environment() { printf "ALL_ENV:%s\n" "$*" >> "'"${_tmp}"'/all.log"; }'
+	eval 'clean-system() { printf "ALL_CLN\n" >> "'"${_tmp}"'/all.log"; }'
+	_ZFS_CP_DONE_SYSTEM="orig"
+	_rc=0
+	update-all --dry-run || _rc=$?
+	[ "${_rc}" -eq 1 ] || _fail "update-all did not propagate stage failure"
+	[ "${_ZFS_CP_DONE_SYSTEM}" = "orig" ] || _fail "update-all did not restore _ZFS_CP_DONE_SYSTEM"
+	grep -q '^ALL_SYS:0|--dry-run$' "${_tmp}/all.log" || _fail "update-all --dry-run did not run update-system"
+	grep -q '^ALL_ENV:--dry-run$' "${_tmp}/all.log" || _fail "update-all stopped before update-environment"
+	if grep -q '^ALL_CLN$' "${_tmp}/all.log"; then
+		_fail "update-all --dry-run ran clean-system"
+	fi
+
+	cat << EOF >| "${_bin}/shutdown"
+#!/bin/sh
+printf 'SD:%s\n' "\$*" >> "${_tmp}/pwr.log"
+EOF
+	cat << EOF >| "${_bin}/shutdown.exe"
+#!/bin/sh
+printf 'SDWIN:%s\n' "\$*" >> "${_tmp}/pwr.log"
+EOF
+	cat << EOF >| "${_bin}/poweroff"
+#!/bin/sh
+printf 'PO:%s\n' "\$*" >> "${_tmp}/pwr.log"
+EOF
+	chmod 0755 "${_bin}/shutdown" "${_bin}/shutdown.exe" "${_bin}/poweroff"
+	: >| "${_tmp}/pwr.log"
+	_detect_os() { printf 'linux\n'; }
+	PATH="${_bin}" poweroff
+	_detect_os() { printf 'freebsd\n'; }
+	PATH="${_bin}" poweroff
+	_detect_os() { printf 'illumos\n'; }
+	PATH="${_bin}" poweroff
+	_detect_os() { printf 'windows\n'; }
+	PATH="${_bin}" poweroff
+	PATH="${_bin}" reboot
+	_detect_os() { printf 'linux\n'; }
+	PATH="${_bin}" reboot
+	grep -q '^SD:-h now$' "${_tmp}/pwr.log" || _fail "linux poweroff mismatch"
+	grep -q '^SD:-p now$' "${_tmp}/pwr.log" || _fail "freebsd poweroff mismatch"
+	grep -q '^PO:$' "${_tmp}/pwr.log" || _fail "illumos poweroff mismatch"
+	grep -q '^SDWIN:/s /t 0$' "${_tmp}/pwr.log" || _fail "windows poweroff mismatch"
+	grep -q '^SDWIN:/r /t 0$' "${_tmp}/pwr.log" || _fail "windows reboot mismatch"
+	grep -q '^SD:-r now$' "${_tmp}/pwr.log" || _fail "linux reboot mismatch"
 )
 
 printf 'OK: test-system.sh\n'
