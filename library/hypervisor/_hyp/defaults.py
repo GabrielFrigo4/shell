@@ -290,17 +290,22 @@ def resolve_vm_user(
         env: Optional environment mapping overriding `os.environ`.
 
     Returns:
-        Persisted `VM_USER`, Rocky fallback when GUEST is `lx` and VM_NAME
-        matches `${ROCKY_VM_NAME:-rocky}`, or `default_vm_user`.
+        Persisted `VM_USER`, Rocky or Alpine fallback when GUEST is `lx` and
+        VM_NAME matches `${ROCKY_VM_NAME:-rocky}` or
+        `${ALPINE_VM_NAME:-alpine}`, or `default_vm_user`.
     """
     mapping = _env_or_os(env)
     if vm_name:
         saved = vm_state_read(vm_name, "VM_USER", env)
         if saved:
             return saved
-    rocky_name = mapping.get("ROCKY_VM_NAME", "") or "rocky"
-    if guest == "lx" and vm_name == rocky_name:
-        return mapping.get("ROCKY_HOST_USER", "") or "rocky"
+    if guest == "lx":
+        rocky_name = mapping.get("ROCKY_VM_NAME", "") or "rocky"
+        if vm_name == rocky_name:
+            return mapping.get("ROCKY_HOST_USER", "") or "rocky"
+        alpine_name = mapping.get("ALPINE_VM_NAME", "") or "alpine"
+        if vm_name == alpine_name:
+            return mapping.get("ALPINE_HOST_USER", "") or "alpine"
     return default_vm_user(guest, mapping)
 
 
@@ -519,7 +524,8 @@ def resolve_lx_target(
 
     Args:
         custom_name: Explicit `-n`/`--name` value, or empty string.
-        custom_distro: Explicit `--distro` value (`debian`, `rocky`, or `""`).
+        custom_distro: Explicit `--distro` value (`debian`, `rocky`, `alpine`,
+            or `""`).
         host_os: Canonical host OS identifier.
         env: Optional environment mapping overriding `os.environ`.
 
@@ -527,23 +533,28 @@ def resolve_lx_target(
         Tuple `(vm_name, vm_user, vm_ip)`.
 
     Raises:
-        ValueError: When CUSTOM_DISTRO is non-empty and neither `debian` nor
-            `rocky`.
+        ValueError: When CUSTOM_DISTRO is non-empty and not in `debian`,
+            `rocky`, or `alpine`.
     """
     mapping = _env_or_os(env)
-    if custom_distro and custom_distro not in ("debian", "rocky"):
+    distro_key = custom_distro.strip().lower()
+    if distro_key and distro_key not in ("debian", "rocky", "alpine"):
         raise ValueError(
-            f"Distro inválida: '{custom_distro}' (use debian ou rocky)."
+            f"Distro inválida: '{custom_distro}' (use debian, rocky ou alpine)."
         )
     if custom_name:
         vm_name = custom_name
-    elif custom_distro == "rocky":
+    elif distro_key == "rocky":
         vm_name = mapping.get("ROCKY_VM_NAME", "") or "rocky"
+    elif distro_key == "alpine":
+        vm_name = mapping.get("ALPINE_VM_NAME", "") or "alpine"
     else:
         vm_name = default_vm_name("lx", mapping)
     vm_user = resolve_vm_user("lx", vm_name, mapping)
-    if custom_distro == "rocky" and vm_user == "debian":
+    if distro_key == "rocky" and vm_user == "debian":
         vm_user = mapping.get("ROCKY_HOST_USER", "") or "rocky"
+    elif distro_key == "alpine" and vm_user == "debian":
+        vm_user = mapping.get("ALPINE_HOST_USER", "") or "alpine"
     vm_ip = resolve_vm_ip("lx", vm_name, host_os, mapping)
     return vm_name, vm_user, vm_ip
 

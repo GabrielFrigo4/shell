@@ -32,7 +32,7 @@ _ushell_bash_vm_manager() {
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
   case "${prev}" in
     --distro)
-      COMPREPLY=( $(compgen -W "debian rocky" -- "${cur}") )
+      COMPREPLY=( $(compgen -W "debian rocky alpine" -- "${cur}") )
       return 0
       ;;
     --setup)

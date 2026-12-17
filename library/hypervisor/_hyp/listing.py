@@ -725,7 +725,7 @@ def match_vm_candidate(
     Args:
         guest_id: Target short guest identifier (`lx`, `fb`, etc.).
         name: Candidate VM instance name.
-        custom_distro: Optional Linux distro filter (`debian` or `rocky`).
+        custom_distro: Optional Linux distro filter (`debian`, `rocky`, or `alpine`).
         env: Optional environment mapping overriding `os.environ`.
 
     Returns:

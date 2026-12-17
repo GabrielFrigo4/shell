@@ -2151,8 +2151,8 @@ function _hypervisor_posix_dispatch
     ' _ "$repo" "$entry_func" $forward_args
 end
 
-function linux -d "Orquestrador da VM Linux Debian/Rocky (bare-metal)"; _hypervisor_posix_dispatch linux $argv; end
-function lx -d "Orquestrador da VM Linux Debian/Rocky (bare-metal)"; _hypervisor_posix_dispatch lx $argv; end
+function linux -d "Orquestrador da VM Linux Debian/Rocky/Alpine (bare-metal)"; _hypervisor_posix_dispatch linux $argv; end
+function lx -d "Orquestrador da VM Linux Debian/Rocky/Alpine (bare-metal)"; _hypervisor_posix_dispatch lx $argv; end
 function freebsd -d "Orquestrador da VM FreeBSD (bare-metal)"; _hypervisor_posix_dispatch freebsd $argv; end
 function fb -d "Orquestrador da VM FreeBSD (bare-metal)"; _hypervisor_posix_dispatch fb $argv; end
 function openbsd -d "Orquestrador da VM OpenBSD (bare-metal)"; _hypervisor_posix_dispatch openbsd $argv; end

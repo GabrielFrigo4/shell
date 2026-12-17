@@ -85,6 +85,30 @@ _hyp_container_setup_user() {
 		_eng="$1"; _dist="$2"; _u="$3"; _srv="$4"
 		_mw="nopass"
 		[ "${_srv}" = "1" ] && _mw="persist"
+		_write_doas() {
+			_wd_f="$1"
+			mkdir -p "$(dirname "${_wd_f}")"
+			if [ -f "${_wd_f}" ]; then
+				_tmp="${_wd_f}.tmp.$$"
+				grep -v -E "^permit[[:space:]]+(nopass|persist)[[:space:]]+${_u}[[:space:]]+as[[:space:]]+root$" "${_wd_f}" > "${_tmp}" || true
+				printf "permit %s %s as root\n" "${_mw}" "${_u}" >> "${_tmp}"
+				mv "${_tmp}" "${_wd_f}"
+			else
+				printf "permit %s %s as root\n" "${_mw}" "${_u}" > "${_wd_f}"
+			fi
+			chmod 0400 "${_wd_f}"
+		}
+		_write_sudo() {
+			_ws_d="$1"
+			mkdir -p "${_ws_d}"
+			_sf="${_ws_d}/90-container-${_u}"
+			if [ "${_srv}" = "1" ]; then
+				printf "%s ALL=(ALL:ALL) ALL\n" "${_u}" > "${_sf}"
+			else
+				printf "%s ALL=(ALL:ALL) NOPASSWD: ALL\n" "${_u}" > "${_sf}"
+			fi
+			chmod 0440 "${_sf}"
+		}
 		case "${_eng}" in
 			bastille)
 				if ! pw usershow "${_u}" > "/dev/null" 2>&1; then
@@ -92,23 +116,13 @@ _hyp_container_setup_user() {
 				else
 					pw groupmod wheel -m "${_u}" > "/dev/null" 2>&1 || true
 				fi
-				if ! command -v doas > "/dev/null" 2>&1; then
+				if ! command -v doas > "/dev/null" 2>&1 || ! command -v sudo > "/dev/null" 2>&1; then
 					env ASSUME_ALWAYS_YES=yes pkg bootstrap -f > "/dev/null" 2>&1 || true
-					env ASSUME_ALWAYS_YES=yes pkg install -y security/doas || true
+					command -v doas > "/dev/null" 2>&1 || env ASSUME_ALWAYS_YES=yes pkg install -y security/doas || true
+					command -v sudo > "/dev/null" 2>&1 || env ASSUME_ALWAYS_YES=yes pkg install -y security/sudo || true
 				fi
-				if command -v doas > "/dev/null" 2>&1; then
-					mkdir -p /usr/local/etc
-					_df="/usr/local/etc/doas.conf"
-					if [ -f "${_df}" ]; then
-						_tmp="${_df}.tmp.$$"
-						grep -v -E "^permit[[:space:]]+(nopass|persist)[[:space:]]+${_u}[[:space:]]+as[[:space:]]+root$" "${_df}" > "${_tmp}" || true
-						printf "permit %s %s as root\n" "${_mw}" "${_u}" >> "${_tmp}"
-						mv "${_tmp}" "${_df}"
-					else
-						printf "permit %s %s as root\n" "${_mw}" "${_u}" > "${_df}"
-					fi
-					chmod 0400 "${_df}"
-				fi
+				command -v doas > "/dev/null" 2>&1 && _write_doas /usr/local/etc/doas.conf || true
+				command -v sudo > "/dev/null" 2>&1 && _write_sudo /usr/local/etc/sudoers.d || true
 				;;
 			zone)
 				mkdir -p /export/home
@@ -127,24 +141,35 @@ _hyp_container_setup_user() {
 						adduser -D -s /bin/sh "${_u}"
 					fi
 					addgroup "${_u}" wheel > "/dev/null" 2>&1 || true
-					if ! command -v doas > "/dev/null" 2>&1; then
-						apk add --no-cache doas || true
+					if ! command -v doas > "/dev/null" 2>&1 || ! command -v sudo > "/dev/null" 2>&1; then
+						apk add --no-cache doas sudo || {
+							command -v doas > "/dev/null" 2>&1 || apk add --no-cache doas || true
+							command -v sudo > "/dev/null" 2>&1 || apk add --no-cache sudo || true
+						}
 					fi
 					if command -v doas > "/dev/null" 2>&1; then
-						_df="/etc/doas.conf"
-						[ -d /etc/doas.d ] && _df="/etc/doas.d/90-container.conf"
-						printf "permit %s %s as root\n" "${_mw}" "${_u}" > "${_df}"
-						chmod 0440 "${_df}"
+						_write_doas /etc/doas.conf
+						[ -d /etc/doas.d ] && _write_doas /etc/doas.d/90-container.conf || true
 					fi
+					command -v sudo > "/dev/null" 2>&1 && _write_sudo /etc/sudoers.d || true
 				else
-					if ! command -v sudo > "/dev/null" 2>&1; then
+					if ! command -v sudo > "/dev/null" 2>&1 || ! command -v doas > "/dev/null" 2>&1; then
 						if command -v apt > "/dev/null" 2>&1; then
 							apt update > "/dev/null" 2>&1 || true
-							DEBIAN_FRONTEND=noninteractive apt install -y sudo || true
+							command -v sudo > "/dev/null" 2>&1 || DEBIAN_FRONTEND=noninteractive apt install -y sudo || true
+							command -v doas > "/dev/null" 2>&1 || DEBIAN_FRONTEND=noninteractive apt install -y opendoas || DEBIAN_FRONTEND=noninteractive apt install -y doas || true
 						elif command -v dnf > "/dev/null" 2>&1; then
-							dnf install -y sudo || true
+							command -v sudo > "/dev/null" 2>&1 || dnf install -y sudo || true
+							command -v doas > "/dev/null" 2>&1 || dnf install -y opendoas || true
 						elif command -v pacman > "/dev/null" 2>&1; then
-							pacman -Sy --noconfirm sudo || true
+							command -v sudo > "/dev/null" 2>&1 || pacman -Sy --noconfirm sudo || true
+							command -v doas > "/dev/null" 2>&1 || pacman -Sy --noconfirm opendoas || true
+						elif command -v zypper > "/dev/null" 2>&1; then
+							command -v sudo > "/dev/null" 2>&1 || zypper --non-interactive install sudo || true
+							command -v doas > "/dev/null" 2>&1 || zypper --non-interactive install opendoas || true
+						elif command -v xbps-install > "/dev/null" 2>&1; then
+							command -v sudo > "/dev/null" 2>&1 || xbps-install -Sy sudo || true
+							command -v doas > "/dev/null" 2>&1 || xbps-install -Sy opendoas || true
 						fi
 					fi
 					_sh_bin="/bin/sh"
@@ -155,14 +180,8 @@ _hyp_container_setup_user() {
 					_grp="wheel"
 					grep -q "^sudo:" /etc/group 2> "/dev/null" && _grp="sudo"
 					usermod -aG "${_grp}" "${_u}" > "/dev/null" 2>&1 || true
-					mkdir -p /etc/sudoers.d
-					_sf="/etc/sudoers.d/90-container-${_u}"
-					if [ "${_srv}" = "1" ]; then
-						printf "%s ALL=(ALL:ALL) ALL\n" "${_u}" > "${_sf}"
-					else
-						printf "%s ALL=(ALL:ALL) NOPASSWD: ALL\n" "${_u}" > "${_sf}"
-					fi
-					chmod 0440 "${_sf}"
+					_write_sudo /etc/sudoers.d
+					command -v doas > "/dev/null" 2>&1 && _write_doas /etc/doas.conf || true
 				fi
 				;;
 		esac

@@ -720,8 +720,11 @@ _hyp_vm_dispatch() {
 	esac
 	if [ -n "${_hyp_picked_vm}" ]; then
 		_vm_user="$(_hyp_resolve_vm_user "${_guest_id}" "${_vm_name}")"
-		if [ "${_guest_id}" = "lx" ] && [ "${_hyp_custom_distro:-}" = "rocky" ] && [ "${_vm_user}" = "debian" ]; then
-			_vm_user="${ROCKY_HOST_USER:-rocky}"
+		if [ "${_guest_id}" = "lx" ] && [ "${_vm_user}" = "debian" ]; then
+			case "${_hyp_custom_distro:-}" in
+				rocky)  _vm_user="${ROCKY_HOST_USER:-rocky}" ;;
+				alpine) _vm_user="${ALPINE_HOST_USER:-alpine}" ;;
+			esac
 		fi
 		_vm_ip="$(_hyp_resolve_vm_ip "${_guest_id}" "${_vm_name}")"
 	fi

@@ -46,7 +46,7 @@ _hyp_vm_entry() {
 linux() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
-			-h|--help|help) _hyp_print_vm_help "lx" "linux" "Linux (Debian | Rocky Linux)"; return 0 ;;
+			-h|--help|help) _hyp_print_vm_help "lx" "linux" "Linux (Debian | Rocky Linux | Alpine Linux)"; return 0 ;;
 			-i|--info)      _shell_cmd_info "lx"; return 0 ;;
 		esac
 	fi

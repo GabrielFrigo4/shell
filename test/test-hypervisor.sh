@@ -150,7 +150,14 @@ _vm_distro_prompt="$(
 	export HYP_FORCE_INTERACTIVE=1
 	printf 's\n2\n' | _hyp_vm_require_or_prompt "linux" "lx" "Linux" "debian" 2>&1
 )"
-printf '%s\n' "${_vm_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky\]:" || { printf 'FAIL: lx distro prompt should be flat without nested parens\n' >&2; exit 1; }
+printf '%s\n' "${_vm_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky 3:alpine\]:" || { printf 'FAIL: lx distro prompt should be flat without nested parens\n' >&2; exit 1; }
+_vm_distro_alpine="$(
+	_hyp_vm_exists() { return 1; }
+	_hyp_vm_run_create() { printf 'CREATED:%s\n' "$*"; return 0; }
+	export HYP_FORCE_INTERACTIVE=1
+	printf 's\n3\n' | _hyp_vm_require_or_prompt "linux" "lx" "Linux" "debian" 2>&1
+)"
+printf '%s\n' "${_vm_distro_alpine}" | grep -q "CREATED:lx --name alpine --distro alpine" || { printf 'FAIL: lx distro prompt choice 3 should create alpine\n%s\n' "${_vm_distro_alpine}" >&2; exit 1; }
 printf '%s\n' "${_vm_distro_prompt}" | grep -Eq 'Distro \(' && { printf 'FAIL: lx distro prompt still has nested parens\n' >&2; exit 1; }
 
 _ct_distro_prompt="$(
@@ -658,6 +665,16 @@ _onda2e_tests() (
 	_hyp_container_setup_user "bastille" "srvj" "freebsd" "freebsd" "1" > "/dev/null" 2>&1
 	[ "$(_hyp_container_state_read bastille srvj CT_SERVER)" = "1" ] || { printf 'FAIL: server CT_SERVER != 1\n' >&2; exit 1; }
 	grep -q 'EXEC:bastille|srvj|bastille|freebsd|1' "${_ct_log}" || { printf 'FAIL: server flag not passed to bastille setup_user\n' >&2; exit 1; }
+	grep -q 'security/sudo' "${_ct_log}" || { printf 'FAIL: bastille setup_user missing sudo parity\n' >&2; exit 1; }
+	grep -q 'apk add --no-cache doas sudo' "${_ct_log}" || { printf 'FAIL: alpine setup_user missing doas+sudo parity\n' >&2; exit 1; }
+	grep -q 'opendoas' "${_ct_log}" || { printf 'FAIL: linux setup_user missing doas parity\n' >&2; exit 1; }
+	(
+		ALPINE_VM_NAME="alpvm"
+		ALPINE_HOST_USER="alpdev"
+		_vm_name=""; _lx_user=""; _lx_ip=""
+		_hyp_py_eval defaults resolve-lx-target -- "" "alpine" "linux"
+		[ "${_vm_name}" = "alpvm" ] && [ "${_lx_user}" = "alpdev" ]
+	) || { printf 'FAIL: unexported ALPINE_VM_NAME/ALPINE_HOST_USER not forwarded\n' >&2; exit 1; }
 
 	_inc_log="${_tmp}/incus.log"
 	_hyp_get_os() { printf 'linux\n'; }

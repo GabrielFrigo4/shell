@@ -170,6 +170,7 @@ class TestDefaults(unittest.TestCase):
             )
             self.assertEqual(defaults.resolve_vm_user("lx", "lab", env), "dev")
             self.assertEqual(defaults.resolve_vm_user("lx", "rocky", env), "rocky")
+            self.assertEqual(defaults.resolve_vm_user("lx", "alpine", env), "alpine")
             self.assertEqual(defaults.guess_vm_type("lab", env), "fb")
 
     def test_resolve_lx_target_and_guess_vm_type(self) -> None:
@@ -186,6 +187,24 @@ class TestDefaults(unittest.TestCase):
             defaults.resolve_lx_target("rk1", "rocky", "linux", {}),
             ("rk1", "rocky", ""),
         )
+        self.assertEqual(
+            defaults.resolve_lx_target("", "alpine", "freebsd", {}),
+            ("alpine", "alpine", "192.168.8.2"),
+        )
+        self.assertEqual(
+            defaults.resolve_lx_target("a1", "alpine", "linux", {}),
+            ("a1", "alpine", ""),
+        )
+        self.assertEqual(
+            defaults.resolve_lx_target(
+                "",
+                "alpine",
+                "linux",
+                {"ALPINE_VM_NAME": "alpbox", "ALPINE_HOST_USER": "alpops"},
+            ),
+            ("alpbox", "alpops", ""),
+        )
+        self.assertIn("alpine", help_text._VM_EXTRA_OPTS["lx"])
         with self.assertRaises(ValueError):
             defaults.resolve_lx_target("", "gentoo", "linux", {})
 

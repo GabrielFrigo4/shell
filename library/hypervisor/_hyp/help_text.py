@@ -165,7 +165,7 @@ _STATIC_HELP: Mapping[str, str] = _compat.frozen_mapping({
 })
 
 _VM_EXTRA_OPTS: Mapping[str, str] = _compat.frozen_mapping({
-    "lx": "--distro <debian|rocky> | --version <ver> | --no-verify",
+    "lx": "--distro <debian|rocky|alpine> | --version <ver> | --no-verify",
     "fb": "--fs <ufs|zfs> | --version <ver> | --no-verify",
 })
 
