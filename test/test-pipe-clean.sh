@@ -61,8 +61,8 @@ fi
 _SHELL_CACHE_DIR="${_old_cache}"
 
 if command -v python3 > "/dev/null" 2>&1; then
-	PYTHONDONTWRITEBYTECODE=1 python3 -B - "${_ROOT}/core/ui.sh" <<'PY'
-import os, subprocess, sys
+	PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python3 -B - "${_ROOT}/core/ui.sh" <<'PY'
+import errno, os, select, subprocess, sys, time
 try:
     import pty
 except ImportError:
@@ -70,33 +70,59 @@ except ImportError:
 ui_sh = sys.argv[1]
 def run_pty(extra):
     master, slave = pty.openpty()
+    os.set_blocking(master, False)
     env = {"PATH": os.environ.get("PATH", ""), "TERM": "xterm-256color", **extra}
-    try:
-        subprocess.run(
-            ["sh", "-c", '. "$1"; _ui_ok ping', "_", ui_sh],
-            stdin=slave, stdout=slave, stderr=slave, env=env, check=True,
-        )
-    finally:
-        os.close(slave)
     chunks = []
-    while True:
-        try:
-            data = os.read(master, 4096)
-        except OSError:
-            break
-        if not data:
-            break
-        chunks.append(data)
-    os.close(master)
+    try:
+        proc = subprocess.Popen(
+            ["sh", "-c", '. "$1"; _ui_ok ping', "_", ui_sh],
+            stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True,
+        )
+        deadline = time.monotonic() + 10.0
+        while True:
+            exited = proc.poll() is not None
+            remaining = max(0.0, deadline - time.monotonic())
+            timeout = 0.05 if exited else min(0.2, remaining)
+            rlist, _, _ = select.select([master], [], [], timeout)
+            if rlist:
+                try:
+                    data = os.read(master, 4096)
+                except BlockingIOError:
+                    if time.monotonic() < deadline:
+                        continue
+                    break
+                except OSError as exc:
+                    if exc.errno in (errno.EIO, errno.EBADF):
+                        break
+                    raise
+                if not data:
+                    break
+                chunks.append(data)
+                continue
+            if exited:
+                break
+            if remaining <= 0.0:
+                proc.kill()
+                raise TimeoutError("PTY child timed out")
+        rc = proc.wait(timeout=5)
+        if rc != 0:
+            raise subprocess.CalledProcessError(rc, proc.args)
+    finally:
+        for fd in (slave, master):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
     return b"".join(chunks).decode("utf-8", errors="replace")
+icon = "\u2705"
 normal = run_pty({})
-assert "\x1b[" in normal and "✅" in normal, repr(normal)
+assert "\x1b[" in normal and icon in normal, repr(normal)
 raw = run_pty({"RAW_TTY": "1"})
-assert "\x1b[" in raw and "OK" in raw and "✅" not in raw, repr(raw)
+assert "\x1b[" in raw and "OK" in raw and icon not in raw, repr(raw)
 linux_vt = run_pty({"TERM": "linux"})
-assert "\x1b[" in linux_vt and "OK" in linux_vt and "✅" not in linux_vt, repr(linux_vt)
+assert "\x1b[" in linux_vt and "OK" in linux_vt and icon not in linux_vt, repr(linux_vt)
 no_col = run_pty({"NO_COLOR": "1"})
-assert "\x1b[" not in no_col and "OK" in no_col and "✅" not in no_col, repr(no_col)
+assert "\x1b[" not in no_col and "OK" in no_col and icon not in no_col, repr(no_col)
 PY
 fi
 
