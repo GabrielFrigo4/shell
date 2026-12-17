@@ -5,6 +5,37 @@
 ### ================================
 ### DESKTOP SUBMODULE LOADER
 ### ================================
+unset _SHELL_DESKTOP_COMMON_LOADED _SHELL_DESKTOP_DEVICE_LOADED _SHELL_DESKTOP_KIOSK_LOADED _SHELL_DESKTOP_SESSION_LOADED _DSK_DIR _DSK_PY 2> "/dev/null" || true
+
+_shell_load_desktop_module() {
+	_dsk_submod="${1:-}"
+	if [ -z "${_dsk_submod}" ]; then
+		unset _dsk_submod
+		return 1
+	fi
+	_dsk_rc=0
+	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/library/desktop/${_dsk_submod}" ]; then
+		. "${SHELL_REPO_DIR}/library/desktop/${_dsk_submod}" || _dsk_rc=$?
+	elif [ -n "${_repo:-}" ] && [ -f "${_repo}/library/desktop/${_dsk_submod}" ]; then
+		. "${_repo}/library/desktop/${_dsk_submod}" || _dsk_rc=$?
+	elif [ -f "${HOME}/.local/share/shell/library/desktop/${_dsk_submod}" ]; then
+		. "${HOME}/.local/share/shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
+	elif [ -f "${HOME}/.config/shell/library/desktop/${_dsk_submod}" ]; then
+		. "${HOME}/.config/shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
+	elif [ -f "${HOME}/.shell/library/desktop/${_dsk_submod}" ]; then
+		. "${HOME}/.shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
+	elif [ -f "/usr/local/share/shell/library/desktop/${_dsk_submod}" ]; then
+		. "/usr/local/share/shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
+	elif [ -f "./library/desktop/${_dsk_submod}" ]; then
+		. "./library/desktop/${_dsk_submod}" || _dsk_rc=$?
+	else
+		unset _dsk_submod _dsk_rc
+		return 1
+	fi
+	unset _dsk_submod
+	return "${_dsk_rc}"
+}
+
 _desktop_lib_base="${SHELL_REPO_DIR:-}"
 if [ -z "${_desktop_lib_base}" ] || [ ! -d "${_desktop_lib_base}/library/desktop" ]; then
 	if [ -d "./library/desktop" ]; then
@@ -25,31 +56,9 @@ for _desktop_part in detect.sh theme.sh emacs.sh apps.sh; do
 done
 unset _desktop_lib_base _desktop_part
 
-_shell_load_desktop_module() {
-	_submod="${1:-}"
-	[ -n "${_submod}" ] || return 1
-	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/library/desktop/${_submod}" ]; then
-		. "${SHELL_REPO_DIR}/library/desktop/${_submod}"
-	elif [ -f "${HOME}/.local/share/shell/library/desktop/${_submod}" ]; then
-		. "${HOME}/.local/share/shell/library/desktop/${_submod}"
-	elif [ -f "${HOME}/.config/shell/library/desktop/${_submod}" ]; then
-		. "${HOME}/.config/shell/library/desktop/${_submod}"
-	elif [ -f "${HOME}/.shell/library/desktop/${_submod}" ]; then
-		. "${HOME}/.shell/library/desktop/${_submod}"
-	elif [ -f "/usr/local/share/shell/library/desktop/${_submod}" ]; then
-		. "/usr/local/share/shell/library/desktop/${_submod}"
-	elif [ -f "./library/desktop/${_submod}" ]; then
-		. "./library/desktop/${_submod}"
-	else
-		return 1
-	fi
-}
-
 ### ================================
 ### LAZY DEVICE MODULE
 ### ================================
-unset _SHELL_DESKTOP_DEVICE_LOADED _SHELL_DESKTOP_KIOSK_LOADED _SHELL_DESKTOP_SESSION_LOADED 2> "/dev/null" || true
-
 _shell_load_desktop_device() {
 	[ -n "${_SHELL_DESKTOP_DEVICE_LOADED:-}" ] && return 0
 	_shell_load_desktop_module "device.sh" && _SHELL_DESKTOP_DEVICE_LOADED=1
