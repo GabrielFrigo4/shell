@@ -10,6 +10,9 @@ function _ui_has_color
     if set -q NO_COLOR; and test -n "$NO_COLOR"
         return 1
     end
+    if set -q CLICOLOR; and test "$CLICOLOR" = "0"
+        return 1
+    end
     test -t "$fd"; or return 1
     switch "$TERM"
         case 'dumb' ''
@@ -36,6 +39,10 @@ function _ui_has_icons
         switch "$flag"
             case 0 false no
                 return 0
+        end
+    end
+    for flag in "$RAW_TTY" "$LC_RAW_TTY" "$UNIVERSAL_RAW_TTY"
+        switch "$flag"
             case 1 true yes
                 return 1
         end
@@ -76,7 +83,7 @@ end
 function _ui_ok
     if _ui_has_icons
         set_color -o green
-        echo -n "  ✅ "
+        echo -n "  ✔ "
         set_color normal
     else if _ui_has_color
         set_color -o green
@@ -91,7 +98,7 @@ end
 function _ui_warn
     if _ui_has_icons 2
         set_color -o yellow >&2
-        echo -n "  ⚠️  " >&2
+        echo -n "   " >&2
         set_color normal >&2
     else if _ui_has_color 2
         set_color -o yellow >&2
@@ -106,7 +113,7 @@ end
 function _ui_err
     if _ui_has_icons 2
         set_color -o red >&2
-        echo -n "  ❌ " >&2
+        echo -n "  ✘ " >&2
         set_color normal >&2
     else if _ui_has_color 2
         set_color -o red >&2
@@ -121,7 +128,7 @@ end
 function _ui_info
     if _ui_has_icons
         set_color -o magenta
-        echo -n "  ℹ️  "
+        echo -n "   "
         set_color normal
     else if _ui_has_color
         set_color -o magenta

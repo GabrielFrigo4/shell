@@ -1099,15 +1099,67 @@ end
 -- EMISSAO E UI SEMANTICA
 -- ================================
 
-local function _ui_step(msg) print(text_cyan("==> ") .. msg) end
-local function _ui_sub(msg)  print(text_blue("  ↳ ") .. msg) end
-local function _ui_ok(msg)   print(text_green("  ✅ ") .. msg) end
-local function _ui_warn(msg) print(text_yellow("  ⚠️  ") .. msg) end
-local function _ui_err(msg)  io.stderr:write(text_red("  ❌ ") .. msg .. "\n") end
-local function _ui_info(msg) print(text_magenta("  ℹ️  ") .. msg) end
+local function _ui_flag_is(val, a, b, c)
+	return val == a or val == b or val == c
+end
+
+local function _ui_has_color(stream)
+	local no_color = os.getenv("NO_COLOR")
+	if no_color and no_color ~= "" then return false end
+	if os.getenv("CLICOLOR") == "0" then return false end
+	if os.getenv("TERM") == "dumb" then return false end
+	if type(os.isatty) == "function" then
+		local ok_tty, is_tty = pcall(os.isatty, stream or io.stdout)
+		if ok_tty and is_tty == false then return false end
+	end
+	return true
+end
+
+local function _ui_has_icons(stream)
+	if not _ui_has_color(stream) then return false end
+	local no_icons = os.getenv("NO_ICONS")
+	if no_icons and no_icons ~= "" then return false end
+	if _ui_flag_is(os.getenv("FORCE_RAW_TTY"), "1", "true", "yes") then return false end
+	local flags = { os.getenv("RAW_TTY"), os.getenv("LC_RAW_TTY"), os.getenv("UNIVERSAL_RAW_TTY") }
+	for i = 1, 3 do
+		if _ui_flag_is(flags[i], "0", "false", "no") then return true end
+	end
+	for i = 1, 3 do
+		if _ui_flag_is(flags[i], "1", "true", "yes") then return false end
+	end
+	local term = os.getenv("TERM") or ""
+	if term == "linux" or term:match("^cons25") or term:match("^wvt25") or term:match("^wsvt") or term:match("^vt%d") then
+		return false
+	end
+	return true
+end
+
+local function _ui_emit(color_fn, glyph, plain, msg, is_err)
+	local stream = is_err and io.stderr or io.stdout
+	local line
+	if _ui_has_icons(stream) then
+		line = color_fn(glyph) .. " " .. msg
+	elseif _ui_has_color(stream) then
+		line = color_fn(plain) .. " " .. msg
+	else
+		line = plain .. " " .. msg
+	end
+	if is_err then io.stderr:write(line .. "\n") else print(line) end
+end
+
+local function _ui_step(msg) _ui_emit(text_cyan, "==>", "==>", msg, false) end
+local function _ui_sub(msg)  _ui_emit(text_blue, "  ↳", "  ->", msg, false) end
+local function _ui_ok(msg)   _ui_emit(text_green, "  ✔", "  OK", msg, false) end
+local function _ui_warn(msg) _ui_emit(text_yellow, "  ", "  WARN", msg, true) end
+local function _ui_err(msg)  _ui_emit(text_red, "  ✘", "  FAIL", msg, true) end
+local function _ui_info(msg) _ui_emit(text_magenta, "  ", "  INFO", msg, false) end
 local function _ui_banner(title)
 	local sep = string.rep("=", 64)
-	print("\n" .. text_cyan(sep) .. "\n  " .. title .. "\n" .. text_cyan(sep) .. "\n")
+	if _ui_has_color(io.stdout) then
+		print("\n" .. text_cyan(sep) .. "\n  " .. title .. "\n" .. text_cyan(sep) .. "\n")
+	else
+		print("\n" .. sep .. "\n  " .. title .. "\n" .. sep .. "\n")
+	end
 end
 
 -- ================================

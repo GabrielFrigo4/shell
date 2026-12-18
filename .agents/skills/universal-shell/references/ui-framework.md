@@ -4,19 +4,20 @@ Guia de referência para emissão semântica de interface, escapes ANSI, guards 
 
 ## 1. Framework Semântico (`_ui_*`)
 
-Não use `echo` ad-hoc com emojis em orquestradores, instaladores ou bibliotecas. Utilize os helpers de `core/ui.sh` (com fallback plano fora de TTY ou em `TERM=dumb`):
+Não use `echo` ad-hoc com emojis em orquestradores, instaladores ou bibliotecas. Utilize os helpers de `core/ui.sh` (ou `library/_ui.py` em módulos Python), que aplicam degradação em 3 níveis por detecção de capacidades em tempo de execução (estilo `IFUNC`): PTY rico (`_ui_has_icons`), TTY puro com ANSI 16 (`_ui_has_color` sem ícones) e plano ASCII sem ANSI (pipe, redirecionamento, `NO_COLOR`, `CLICOLOR=0` ou `TERM=dumb`):
 
-| Função       | Prefixo TTY (ANSI)                     | Fallback Plano        | Propósito                            |
-| :----------- | :------------------------------------- | :-------------------- | :----------------------------------- |
-| `_ui_step`   | `\e[1;36m==>\e[0m ` (Ciano)            | `==> `                | Início de etapa principal            |
-| `_ui_sub`    | `\e[1;34m  ↳\e[0m ` (Azul)             | ` ->`                 | Subtarefa ou item em processamento   |
-| `_ui_ok`     | `\e[1;32m  ✅\e[0m ` (Verde)           | ` OK`                 | Operação concluída                   |
-| `_ui_warn`   | `\e[1;33m  ⚠️ \e[0m ` (Amarelo)        | ` WARN`               | Alerta não bloqueante                |
-| `_ui_err`    | `\e[1;31m  ❌\e[0m ` (Vermelho, `>&2`) | ` FAIL` (`>&2`)       | Erro fatal ou falha operacional      |
-| `_ui_info`   | `\e[1;35m  ℹ️ \e[0m ` (Magenta)        | ` INFO`               | Notas contextuais e recargas         |
-| `_ui_banner` | Régua de 64 `=` em Ciano               | Régua plana de 64 `=` | Abertura/fechamento de seções amplas |
+| Função       | PTY Rico (Nerd Font)                           | TTY Puro (ANSI 16)            | Pipe / Plano          | Propósito                            |
+| :----------- | :--------------------------------------------- | :---------------------------- | :-------------------- | :----------------------------------- |
+| `_ui_step`   | `\e[1;36m==>\e[0m` (Ciano)                     | `\e[1;36m==>\e[0m`            | `==>`                 | Início de etapa principal            |
+| `_ui_sub`    | `\e[1;34m  ↳\e[0m` (Azul, `U+21B3`)            | `\e[1;34m  ->\e[0m`           | `  ->`                | Subtarefa ou item em processamento   |
+| `_ui_ok`     | `\e[1;32m  ✔\e[0m` (Verde, `U+2714`)           | `\e[1;32m  OK\e[0m`           | `  OK`                | Operação concluída                   |
+| `_ui_warn`   | `\e[1;33m  \e[0m` (Amarelo, `U+F071`, `>&2`)  | `\e[1;33m  WARN\e[0m` (`>&2`) | `  WARN` (`>&2`)      | Alerta não bloqueante                |
+| `_ui_err`    | `\e[1;31m  ✘\e[0m` (Vermelho, `U+2718`, `>&2`) | `\e[1;31m  FAIL\e[0m` (`>&2`) | `  FAIL` (`>&2`)      | Erro fatal ou falha operacional      |
+| `_ui_info`   | `\e[1;35m  \e[0m` (Magenta, `U+F05A`)         | `\e[1;35m  INFO\e[0m`         | `  INFO`              | Notas contextuais e recargas         |
+| `_ui_banner` | Régua de 64 `=` em Ciano                       | Régua de 64 `=` em Ciano      | Régua plana de 64 `=` | Abertura/fechamento de seções amplas |
 
-- Fish (`target/common/fish/ui.fish`), PowerShell (`target/windows/powershell/profile.ps1`), NuShell (`target/common/nushell/config.nu`) e CMD/Clink (`target/windows/cmd/profile.lua`) mantêm a mesma API `_ui_*`.
+- Fish (`target/common/fish/ui.fish`), PowerShell (`target/windows/powershell/profile.ps1` e fallback de `lib/archive.ps1`), NuShell (`target/common/nushell/config.nu`) e CMD/Clink (`target/windows/cmd/profile.lua`) mantêm a mesma API `_ui_*` e a mesma degradação de 3 níveis.
+- Para ícones de SO/distro desacoplados de `core/detect.sh`, utilize `_ui_os_icon [--raw] [--no-space] [--fd <n>] <id> [fallback_os]` (retorna string vazia fora do modo PTY rico para evitar `[DEBIAN] debian` redundante; espelho Python em `library/_ui.py`).
 - Não prefixe o argumento de `_ui_sub` com `↳` manual para evitar seta dupla.
 
 ## 2. Escapes ANSI e Taxonomia de Emissão

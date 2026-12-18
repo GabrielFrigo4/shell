@@ -57,4 +57,19 @@ with-env { SHELL_REPO_DIR: $repo_root } {
 }
 
 rm -rf $tmp
+with-env { NO_COLOR: "1" } {
+	assert-true (not (_ui_has_color)) "_ui_has_color must be false when NO_COLOR is set"
+	assert-true (not (_ui_has_icons)) "_ui_has_icons must be false when NO_COLOR is set"
+	_ui_ok "probe"
+}
+with-env { CLICOLOR: "0" } {
+	assert-true (not (_ui_has_color)) "_ui_has_color must be false when CLICOLOR=0"
+}
+with-env { NO_ICONS: "1" } {
+	assert-true (not (_ui_has_icons)) "_ui_has_icons must be false when NO_ICONS is set"
+}
+with-env { RAW_TTY: "1" } {
+	assert-true (not (_ui_has_icons)) "_ui_has_icons must be false when RAW_TTY=1"
+}
+
 print "OK: test-windows-nu.nu"

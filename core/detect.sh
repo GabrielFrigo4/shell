@@ -528,77 +528,59 @@ _detect_distro_family() {
 ### DETECT DISTRO ICON
 ### --------------------------------
 _detect_distro_icon() {
-	[ -n "${_DETECTED_DISTRO_ICON+x}" ] && echo "${_DETECTED_DISTRO_ICON}" && return 0
+	[ -n "${_DETECTED_DISTRO_ICON+x}" ] && printf '%s\n' "${_DETECTED_DISTRO_ICON}" && return 0
 	if [ -f "${_SHELL_CACHE_DIR}/distro_icon" ]; then
 		_DETECTED_DISTRO_ICON="$(_cache_read "distro_icon")"
-		echo "${_DETECTED_DISTRO_ICON}"
+		printf '%s\n' "${_DETECTED_DISTRO_ICON}"
 		return 0
 	fi
 
-	local _distro="$(_detect_distro)"
-	case "${_distro}" in
-		fedora)                             _DETECTED_DISTRO_ICON=" " ;;
-		arch)                               _DETECTED_DISTRO_ICON=" " ;;
-		manjaro)                            _DETECTED_DISTRO_ICON=" " ;;
-		endeavouros)                        _DETECTED_DISTRO_ICON=" " ;;
-		garuda)                             _DETECTED_DISTRO_ICON="󰛓 " ;;
-		cachyos)                            _DETECTED_DISTRO_ICON=" " ;;
-		artix)                              _DETECTED_DISTRO_ICON=" " ;;
-		debian)                             _DETECTED_DISTRO_ICON=" " ;;
-		devuan)                             _DETECTED_DISTRO_ICON=" " ;;
-		ubuntu)                             _DETECTED_DISTRO_ICON=" " ;;
-		kubuntu)                            _DETECTED_DISTRO_ICON=" " ;;
-		xubuntu)                            _DETECTED_DISTRO_ICON=" " ;;
-		lubuntu)                            _DETECTED_DISTRO_ICON=" " ;;
-		linuxmint|mint)                     _DETECTED_DISTRO_ICON=" " ;;
-		pop)                                _DETECTED_DISTRO_ICON=" " ;;
-		kali)                               _DETECTED_DISTRO_ICON=" " ;;
-		parrot)                             _DETECTED_DISTRO_ICON=" " ;;
-		tails)                              _DETECTED_DISTRO_ICON=" " ;;
-		mx)                                 _DETECTED_DISTRO_ICON=" " ;;
-		zorin)                              _DETECTED_DISTRO_ICON=" " ;;
-		elementary)                         _DETECTED_DISTRO_ICON=" " ;;
-		neon)                               _DETECTED_DISTRO_ICON=" " ;;
-		nobara)                             _DETECTED_DISTRO_ICON=" " ;;
-		solus)                              _DETECTED_DISTRO_ICON=" " ;;
-		slackware)                          _DETECTED_DISTRO_ICON=" " ;;
-		raspbian)                           _DETECTED_DISTRO_ICON=" " ;;
-		rocky)                              _DETECTED_DISTRO_ICON=" " ;;
-		alma|almalinux)                     _DETECTED_DISTRO_ICON=" " ;;
-		centos)                             _DETECTED_DISTRO_ICON=" " ;;
-		rhel)                               _DETECTED_DISTRO_ICON=" " ;;
-		ol|oracle)                          _DETECTED_DISTRO_ICON="󰌷 " ;;
-		azurelinux|mariner)                 _DETECTED_DISTRO_ICON="󰠅 " ;;
-		amzn|amazon)                        _DETECTED_DISTRO_ICON=" " ;;
-		qubes)                              _DETECTED_DISTRO_ICON=" " ;;
-		guix)                               _DETECTED_DISTRO_ICON=" " ;;
-		openwrt)                            _DETECTED_DISTRO_ICON=" " ;;
-		puppy)                              _DETECTED_DISTRO_ICON=" " ;;
-		mageia)                             _DETECTED_DISTRO_ICON=" " ;;
-		opensuse*|sles)                     _DETECTED_DISTRO_ICON=" " ;;
-		void)                               _DETECTED_DISTRO_ICON=" " ;;
-		alpine)                             _DETECTED_DISTRO_ICON=" " ;;
-		gentoo)                             _DETECTED_DISTRO_ICON=" " ;;
-		nixos)                              _DETECTED_DISTRO_ICON=" " ;;
-		freebsd|ghostbsd|nomadbsd)          _DETECTED_DISTRO_ICON=" " ;;
-		openbsd)                            _DETECTED_DISTRO_ICON=" " ;;
-		netbsd)                             _DETECTED_DISTRO_ICON=" " ;;
-		solaris|sunos)                      _DETECTED_DISTRO_ICON="󰖨 " ;;
-		omnios|smartos|openindiana|illumos) _DETECTED_DISTRO_ICON=" " ;;
-		macos)                              _DETECTED_DISTRO_ICON=" " ;;
-		windows)                            _DETECTED_DISTRO_ICON="$(_detect_windows_icon)" ;;
-		*)
-			case "$(_detect_os)" in
-				linux) _DETECTED_DISTRO_ICON=" " ;; freebsd) _DETECTED_DISTRO_ICON=" " ;;
-				openbsd) _DETECTED_DISTRO_ICON=" " ;; netbsd) _DETECTED_DISTRO_ICON=" " ;;
-				solaris|sunos) _DETECTED_DISTRO_ICON="󰖨 " ;; illumos) _DETECTED_DISTRO_ICON=" " ;;
-				macos) _DETECTED_DISTRO_ICON=" " ;; windows) _DETECTED_DISTRO_ICON="$(_detect_windows_icon)" ;;
-				*) _DETECTED_DISTRO_ICON=" " ;;
-			esac
-			;;
-	esac
+	_ddi_distro="$(_detect_distro)"
+	if [ "${_ddi_distro}" = "windows" ]; then
+		_DETECTED_DISTRO_ICON="$(_detect_windows_icon)"
+	else
+		_ddi_os="$(_detect_os)"
+		case "${_ddi_distro}:${_ddi_os}" in
+			:windows|unknown:windows)
+				_DETECTED_DISTRO_ICON="$(_detect_windows_icon)"
+				;;
+			*)
+				if command -v _ui_os_icon > "/dev/null" 2>&1; then
+					_DETECTED_DISTRO_ICON="$(_ui_os_icon --raw "${_ddi_distro}" "${_ddi_os}")"
+				else
+					case "${_ddi_distro}" in
+						android)                            _DETECTED_DISTRO_ICON=" " ;;
+						dragonfly|dragonflybsd)             _DETECTED_DISTRO_ICON=" " ;;
+						freebsd|ghostbsd|nomadbsd)          _DETECTED_DISTRO_ICON=" " ;;
+						openbsd)                            _DETECTED_DISTRO_ICON=" " ;;
+						netbsd)                             _DETECTED_DISTRO_ICON=" " ;;
+						solaris|sunos)                      _DETECTED_DISTRO_ICON="󰖨 " ;;
+						omnios|smartos|openindiana|illumos) _DETECTED_DISTRO_ICON=" " ;;
+						macos|darwin)                       _DETECTED_DISTRO_ICON=" " ;;
+						*)
+							case "${_ddi_os}" in
+								linux)         _DETECTED_DISTRO_ICON=" " ;;
+								android)       _DETECTED_DISTRO_ICON=" " ;;
+								freebsd)       _DETECTED_DISTRO_ICON=" " ;;
+								dragonfly)     _DETECTED_DISTRO_ICON=" " ;;
+								openbsd)       _DETECTED_DISTRO_ICON=" " ;;
+								netbsd)        _DETECTED_DISTRO_ICON=" " ;;
+								solaris|sunos) _DETECTED_DISTRO_ICON="󰖨 " ;;
+								illumos)       _DETECTED_DISTRO_ICON=" " ;;
+								macos|darwin)  _DETECTED_DISTRO_ICON=" " ;;
+								windows)       _DETECTED_DISTRO_ICON="$(_detect_windows_icon)" ;;
+								*)             _DETECTED_DISTRO_ICON=" " ;;
+							esac
+							;;
+					esac
+				fi
+				;;
+		esac
+		unset _ddi_os
+	fi
+	unset _ddi_distro
 	_cache_write "distro_icon" "${_DETECTED_DISTRO_ICON}"
-	echo "${_DETECTED_DISTRO_ICON}"
+	printf '%s\n' "${_DETECTED_DISTRO_ICON}"
 }
 
 ### --------------------------------
@@ -682,7 +664,7 @@ _is_raw_tty() {
 	fi
 
 	case "${TERM:-}" in
-		linux|cons25*|wvt25*) _IS_RAW_TTY_CACHED=0; return 0 ;;
+		linux|cons25*|wvt25*|wsvt*|vt[0-9]*) _IS_RAW_TTY_CACHED=0; return 0 ;;
 	esac
 
 	local _dev="${SSH_TTY:-${TTY:-}}"

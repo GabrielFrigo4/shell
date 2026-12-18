@@ -578,6 +578,7 @@ class TestWrappersAndRuntime(unittest.TestCase):
             iso_shell = Path(tmp) / "iso_shell"
             shutil.copytree(_FUNCTIONS_DIR, iso_shell / "library" / "functions")
             shutil.copy2(_SHELL_ROOT / "library" / "_compat.py", iso_shell / "library" / "_compat.py")
+            shutil.copy2(_SHELL_ROOT / "library" / "_ui.py", iso_shell / "library" / "_ui.py")
             cmd = (
                 f'export SHELL_REPO_DIR="{iso_shell}"; unset SETUP_DIR; '
                 '. "${SHELL_REPO_DIR}/library/functions/archive.sh"; '
@@ -629,6 +630,7 @@ class TestWrappersAndRuntime(unittest.TestCase):
             iso_shell = Path(tmp) / "iso_shell"
             shutil.copytree(_FUNCTIONS_DIR, iso_shell / "library" / "functions")
             shutil.copy2(_SHELL_ROOT / "library" / "_compat.py", iso_shell / "library" / "_compat.py")
+            shutil.copy2(_SHELL_ROOT / "library" / "_ui.py", iso_shell / "library" / "_ui.py")
             cmd = (
                 f'export SHELL_REPO_DIR="{iso_shell}"; unset SETUP_DIR; '
                 '. "${SHELL_REPO_DIR}/library/functions/archive.sh"; '
@@ -656,14 +658,17 @@ class TestWrappersAndRuntime(unittest.TestCase):
             ({}, True, True),
             ({"RAW_TTY": "1"}, True, False),
             ({"TERM": "linux"}, True, False),
+            ({"NO_ICONS": "1"}, True, False),
             ({"NO_COLOR": "1"}, False, False),
+            ({"CLICOLOR": "0"}, False, False),
         ):
             buf = _TtyBuf(True)
             with mock.patch.dict(os.environ, {**base, **extra}, clear=True):
                 ui.ok("ok", stream=buf)
             out = buf.getvalue()
             self.assertEqual("\x1b[" in out, has_ansi, extra)
-            self.assertEqual("✅" in out, has_icon, extra)
+            self.assertEqual("\u2714" in out, has_icon, extra)
+            self.assertNotIn("\u2705", out, extra)
             self.assertEqual("OK" in out, not has_icon, extra)
 
 if __name__ == "__main__":

@@ -5,8 +5,9 @@ $env:SHELL_REPO_DIR = $repoRoot
 
 $profilePath = Join-Path $repoRoot "target\windows\powershell\profile.ps1"
 $msProfilePath = Join-Path $repoRoot "target\windows\powershell\Microsoft.PowerShell_profile.ps1"
+$archiveLibPath = Join-Path $repoRoot "target\windows\powershell\lib\archive.ps1"
 
-foreach ($f in @($profilePath, $msProfilePath)) {
+foreach ($f in @($profilePath, $msProfilePath, $archiveLibPath)) {
 	$tokens = $null
 	$parseErrors = $null
 	[System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$tokens, [ref]$parseErrors) | Out-Null
@@ -154,6 +155,33 @@ try {
 	$global:LASTEXITCODE = 0
 } finally {
 	Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+$savedUiEnv = @{}
+foreach ($k in @("NO_COLOR", "CLICOLOR", "NO_ICONS", "FORCE_RAW_TTY", "RAW_TTY", "LC_RAW_TTY", "UNIVERSAL_RAW_TTY", "TERM")) {
+	$savedUiEnv[$k] = [Environment]::GetEnvironmentVariable($k)
+}
+try {
+	$env:NO_COLOR = "1"
+	Assert-True (-not (_ui_has_color)) "_ui_has_color must be false when NO_COLOR is set"
+	Assert-True (-not (_ui_has_icons)) "_ui_has_icons must be false when NO_COLOR is set"
+	$env:NO_COLOR = $null
+	$env:CLICOLOR = "0"
+	Assert-True (-not (_ui_has_color)) "_ui_has_color must be false when CLICOLOR=0"
+	$env:CLICOLOR = $null
+	$env:NO_ICONS = "1"
+	Assert-True (-not (_ui_has_icons)) "_ui_has_icons must be false when NO_ICONS is set"
+	$env:NO_ICONS = $null
+	$env:RAW_TTY = "1"
+	Assert-True (-not (_ui_has_icons)) "_ui_has_icons must be false when RAW_TTY=1"
+	$env:NO_COLOR = "1"
+	_ui_ok "probe"
+	_ui_warn "probe" 2>$null
+	Assert-True (((Get-Item function:_ui_ok).Definition) -match "0x2714") "_ui_ok must use U+2714 glyph"
+} finally {
+	foreach ($k in $savedUiEnv.Keys) {
+		[Environment]::SetEnvironmentVariable($k, $savedUiEnv[$k])
+	}
 }
 
 Write-Output "OK: test-windows.ps1"

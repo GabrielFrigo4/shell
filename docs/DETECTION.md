@@ -34,8 +34,8 @@ Os módulos `core/detect.sh` (SO, shell, distro, cache, Raw TTY e binários CLI 
     - `bsd` ➔ Gerenciadores `pkg` (FreeBSD, GhostBSD, NomadBSD), `pkg_add` (OpenBSD) ou `pkgin` (NetBSD)
     - `illumos` ➔ Gerenciadores `pkg` (IPS em OmniOS/OpenIndiana) ou `pkgin` (SmartOS)
     - `darwin` ➔ Gerenciador `brew` (Homebrew)
-- **`_detect_distro_icon`**: Retorna o glifo vetorial oficial Nerd Fonts proporcional em altura (conjunto Font Logos `U+F300`):
-    - ` ` (Linux Tux full-scale), ` ` (FreeBSD / GhostBSD / NomadBSD), ` ` (OpenBSD), ` ` (NetBSD), ` ` (illumos), `󰖨 ` (Solaris/SunOS), ` ` (macOS Apple), ` ` (Windows).
+- **`_detect_distro_icon`**: Delega o mapeamento puro de glifos para `_ui_os_icon --raw` em `core/ui.sh` (com fallback compacto por família de SO quando carregado de forma isolada e resolução dinâmica de build Windows via `_detect_windows_icon`), mantendo cache em `_DETECTED_DISTRO_ICON`:
+    - ` ` (Linux Tux), ` ` (Android `U+F17B`), ` ` (FreeBSD / GhostBSD / NomadBSD), ` ` (OpenBSD), ` ` (NetBSD `U+F024`), ` ` (DragonFly BSD `U+E28E`), ` ` (illumos), `󰖨 ` (Solaris/SunOS), ` ` (macOS Apple), ` ` / ` ` (Windows) e ` ` (UNIX genérico `U+E8CC`).
       Esta inteligência alimenta dinamicamente comandos universais como `update-system`, `clean-system` e `update-all`.
 
 ### 3. Ambiente Gráfico, Desktop Environments & Sessão de Janelas

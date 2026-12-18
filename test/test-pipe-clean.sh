@@ -114,15 +114,17 @@ def run_pty(extra):
             except OSError:
                 pass
     return b"".join(chunks).decode("utf-8", errors="replace")
-icon = "\u2705"
+icon = "\u2714"
 normal = run_pty({})
-assert "\x1b[" in normal and icon in normal, repr(normal)
-raw = run_pty({"RAW_TTY": "1"})
-assert "\x1b[" in raw and "OK" in raw and icon not in raw, repr(raw)
-linux_vt = run_pty({"TERM": "linux"})
-assert "\x1b[" in linux_vt and "OK" in linux_vt and icon not in linux_vt, repr(linux_vt)
-no_col = run_pty({"NO_COLOR": "1"})
-assert "\x1b[" not in no_col and "OK" in no_col and icon not in no_col, repr(no_col)
+assert "\x1b[" in normal and icon in normal and "\u2705" not in normal, repr(normal)
+for extra in ({"RAW_TTY": "1"}, {"NO_ICONS": "1"}, {"FORCE_RAW_TTY": "1"}, {"TERM": "linux"}, {"TERM": "wsvt25"}, {"TERM": "vt100"}):
+    raw = run_pty(extra)
+    assert "\x1b[" in raw and "OK" in raw and icon not in raw, (extra, repr(raw))
+override = run_pty({"TERM": "linux", "RAW_TTY": "0"})
+assert "\x1b[" in override and icon in override, repr(override)
+for extra in ({"NO_COLOR": "1"}, {"CLICOLOR": "0"}, {"TERM": "dumb"}):
+    no_col = run_pty(extra)
+    assert "\x1b[" not in no_col and "OK" in no_col and icon not in no_col, (extra, repr(no_col))
 PY
 fi
 

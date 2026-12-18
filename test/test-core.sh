@@ -73,6 +73,17 @@ if grep -q 'sync-extensions\.sh' "${_ROOT}/library/ecosystem/profile.sh"; then
 	exit 1
 fi
 
+if [ "$(_ui_os_icon --raw debian)" != " " ] || [ "$(_ui_os_icon --raw android)" != " " ] || [ "$(_ui_os_icon --raw netbsd)" != " " ] || [ "$(_ui_os_icon --raw unknown linux)" != " " ] || [ "$(_ui_os_icon --raw unknown)" != " " ]; then
+	printf 'FAIL: _ui_os_icon --raw returned unexpected glyph\n' >&2
+	exit 1
+fi
+if [ "$(_ui_os_icon debian | cat)" != "" ]; then
+	printf 'FAIL: _ui_os_icon must emit empty string on pipe\n' >&2
+	exit 1
+fi
+sh -c 'set -eu; _SHELL_CACHE_DIR="$1"; . "$2"; . "$3"; unset _DETECTED_DISTRO_ICON; _DETECTED_DISTRO="debian"; _DETECTED_OS="linux"; [ "$(_detect_distro_icon)" = " " ]' _ "${_tmp}/c1" "${_ROOT}/core/detect.sh" "${_ROOT}/core/ui.sh"
+sh -c 'set -eu; _SHELL_CACHE_DIR="$1"; . "$2"; unset _DETECTED_DISTRO_ICON; _DETECTED_DISTRO="android"; _DETECTED_OS="linux"; [ "$(_detect_distro_icon)" = " " ]' _ "${_tmp}/c2" "${_ROOT}/core/detect.sh"
+
 PATH="${_saved_path}"
 export PATH
 printf 'OK: test-core.sh (%s)\n' "${_os}"

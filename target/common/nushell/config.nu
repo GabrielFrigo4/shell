@@ -1200,19 +1200,63 @@ def --wrapped glog [...rest] { ^git log --oneline --decorate --graph -n 20 ...$r
 ### EMISSAO E UI SEMANTICA
 ### ================================
 
-def _ui_step [msg: string] { print $"(ansi cyan_bold)==>(ansi reset) ($msg)" }
-def _ui_sub  [msg: string] { print $"(ansi blue_bold)  ↳(ansi reset) ($msg)" }
-def _ui_ok   [msg: string] { print $"(ansi green_bold)  ✅(ansi reset) ($msg)" }
-def _ui_warn [msg: string] { print $"(ansi yellow_bold)  ⚠️ (ansi reset) ($msg)" }
-def _ui_err  [msg: string] { print -e $"(ansi red_bold)  ❌(ansi reset) ($msg)" }
-def _ui_info [msg: string] { print $"(ansi magenta_bold)  ℹ️ (ansi reset) ($msg)" }
+def _ui_has_color [--stderr] {
+	if ($env.NO_COLOR? | default "" | into string | is-not-empty) { return false }
+	if (($env.CLICOLOR? | default "" | into string) == "0") { return false }
+	let term = ($env.TERM? | default "" | into string)
+	if $term == "dumb" or (($nu.os-info.name != "windows") and ($term | is-empty)) { return false }
+	if $stderr { is-terminal --stderr } else { is-terminal --stdout }
+}
+
+def _ui_has_icons [--stderr] {
+	let colored = if $stderr { _ui_has_color --stderr } else { _ui_has_color }
+	if not $colored { return false }
+	if ($env.NO_ICONS? | default "" | into string | is-not-empty) { return false }
+	if (($env.FORCE_RAW_TTY? | default "" | into string) in ["1" "true" "yes"]) { return false }
+	let flags = [
+		($env.RAW_TTY? | default "" | into string)
+		($env.LC_RAW_TTY? | default "" | into string)
+		($env.UNIVERSAL_RAW_TTY? | default "" | into string)
+	]
+	if ($flags | any { |f| $f in ["0" "false" "no"] }) { return true }
+	if ($flags | any { |f| $f in ["1" "true" "yes"] }) { return false }
+	let term = ($env.TERM? | default "" | into string)
+	if ($term == "linux") or ($term =~ '^(cons25|wvt25|wsvt|vt[0-9])') { return false }
+	true
+}
+
+def _ui_emit [color: string, glyph: string, plain: string, msg: string, --stderr] {
+	let icons = if $stderr { _ui_has_icons --stderr } else { _ui_has_icons }
+	let colored = if $stderr { _ui_has_color --stderr } else { _ui_has_color }
+	let line = if $icons {
+		$"($color)($glyph)(ansi reset) ($msg)"
+	} else if $colored {
+		$"($color)($plain)(ansi reset) ($msg)"
+	} else {
+		$"($plain) ($msg)"
+	}
+	if $stderr { print -e $line } else { print $line }
+}
+
+def _ui_step [msg: string] { _ui_emit (ansi cyan_bold) "==>" "==>" $msg }
+def _ui_sub  [msg: string] { _ui_emit (ansi blue_bold) "  ↳" "  ->" $msg }
+def _ui_ok   [msg: string] { _ui_emit (ansi green_bold) "  ✔" "  OK" $msg }
+def _ui_warn [msg: string] { _ui_emit (ansi yellow_bold) "  " "  WARN" $msg --stderr }
+def _ui_err  [msg: string] { _ui_emit (ansi red_bold) "  ✘" "  FAIL" $msg --stderr }
+def _ui_info [msg: string] { _ui_emit (ansi magenta_bold) "  " "  INFO" $msg }
 
 def _ui_banner [title: string] {
 	let sep = "================================================================"
 	print ""
-	print $"(ansi cyan_bold)($sep)(ansi reset)"
-	print $"(ansi white_bold)  ($title)(ansi reset)"
-	print $"(ansi cyan_bold)($sep)(ansi reset)"
+	if (_ui_has_color) {
+		print $"(ansi cyan_bold)($sep)(ansi reset)"
+		print $"(ansi white_bold)  ($title)(ansi reset)"
+		print $"(ansi cyan_bold)($sep)(ansi reset)"
+	} else {
+		print $sep
+		print $"  ($title)"
+		print $sep
+	}
 	print ""
 }
 

@@ -2,11 +2,56 @@
 # Module: PowerShell Archive & Extract Wrapper (Standalone/Lazy)
 # ----------------------------------------------------------------
 if (-not (Get-Command _ui_err -ErrorAction SilentlyContinue)) {
-	function _ui_err([string]$msg) { [Console]::Error.WriteLine("$([char]27)[1;31m  ❌$([char]27)[0m $msg") }
-	function _ui_ok([string]$msg) { Write-Host "$([char]27)[1;32m  ✅$([char]27)[0m $msg" }
-	function _ui_step([string]$msg) { Write-Host "$([char]27)[1;34m==>$([char]27)[0m $msg" }
-	function _ui_sub([string]$msg) { Write-Host "$([char]27)[36m  ↳$([char]27)[0m $msg" }
-	function _ui_info([string]$msg) { Write-Host "$([char]27)[33m  ℹ$([char]27)[0m $msg" }
+	function _ui_has_color([bool]$Stderr = $false) {
+		if ($env:NO_COLOR) { return $false }
+		if ($env:CLICOLOR -eq "0") { return $false }
+		if ($env:TERM -eq "dumb") { return $false }
+		try {
+			$redirected = if ($Stderr) { [Console]::IsErrorRedirected } else { [Console]::IsOutputRedirected }
+			if ($redirected) { return $false }
+		} catch {
+			return $false
+		}
+		return $true
+	}
+
+	function _ui_has_icons([bool]$Stderr = $false) {
+		if (-not (_ui_has_color $Stderr)) { return $false }
+		if ($env:NO_ICONS) { return $false }
+		if ($env:FORCE_RAW_TTY -cin @("1", "true", "yes")) { return $false }
+		$flags = @($env:RAW_TTY, $env:LC_RAW_TTY, $env:UNIVERSAL_RAW_TTY)
+		foreach ($flag in $flags) {
+			if ($flag -cin @("0", "false", "no")) { return $true }
+		}
+		foreach ($flag in $flags) {
+			if ($flag -cin @("1", "true", "yes")) { return $false }
+		}
+		if ($env:TERM -and ($env:TERM -cmatch '^(linux$|cons25|wvt25|wsvt|vt[0-9])')) { return $false }
+		return $true
+	}
+
+	function _ui_emit([string]$Ansi, [string]$GlyphPrefix, [string]$PlainPrefix, [string]$Msg, [bool]$Stderr = $false) {
+		$esc = [char]27
+		if (_ui_has_icons $Stderr) {
+			$line = "${esc}[${Ansi}${GlyphPrefix}${esc}[0m $Msg"
+		} elseif (_ui_has_color $Stderr) {
+			$line = "${esc}[${Ansi}${PlainPrefix}${esc}[0m $Msg"
+		} else {
+			$line = "$PlainPrefix $Msg"
+		}
+		if ($Stderr) {
+			[Console]::Error.WriteLine($line)
+		} else {
+			Write-Host $line
+		}
+	}
+
+	function _ui_step([string]$msg) { _ui_emit "1;36m" "==>" "==>" $msg $false }
+	function _ui_sub([string]$msg)  { _ui_emit "1;34m" ("  " + [char]0x21B3) "  ->" $msg $false }
+	function _ui_ok([string]$msg)   { _ui_emit "1;32m" ("  " + [char]0x2714) "  OK" $msg $false }
+	function _ui_warn([string]$msg) { _ui_emit "1;33m" ("  " + [char]0xF071) "  WARN" $msg $true }
+	function _ui_err([string]$msg)  { _ui_emit "1;31m" ("  " + [char]0x2718) "  FAIL" $msg $true }
+	function _ui_info([string]$msg) { _ui_emit "1;35m" ("  " + [char]0xF05A) "  INFO" $msg $false }
 }
 
 function _Mkar-Fail([string]$message) {
