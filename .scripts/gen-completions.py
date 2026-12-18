@@ -1,44 +1,298 @@
 #!/usr/bin/env python3
-"""Generate shell completions for Zsh, Bash, Fish, PowerShell, Nushell, Clink/CMD and Emacs Aweshell."""
+# ----------------------------------------------------------------
+# Utility: Universal Multi-Shell Completions Generator
+# ----------------------------------------------------------------
+"""Compile hybrid CLI specs into `completions-spec.json` and shell targets."""
+
+from __future__ import annotations
 
 import argparse
+import copy
+import importlib.util
 import json
 import sys
 from pathlib import Path
+from collections.abc import Mapping
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from types import ModuleType
+    from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SHELL_ROOT = SCRIPT_DIR.parent
+BASE_SPEC_PATH = SCRIPT_DIR / "completions-base.json"
 SPEC_PATH = SCRIPT_DIR / "completions-spec.json"
 EMACS_AWESHELL_DIR = SHELL_ROOT.parent / "Editor" / "Emacs" / "usr" / "local" / "aweshell"
 
+_AGY_EXPORT_COMMANDS: tuple[str, ...] = ("agy-export", "agy-exp", "agye")
 
-def _norm_items(raw_list):
-    out = []
+_KNOWN_VALUE_FLAGS: tuple[str, ...] = (
+    "-n",
+    "--name",
+    "--distro",
+    "--setup",
+    "--with",
+    "--fs",
+    "--share",
+    "--share-ro",
+    "-u",
+    "--user",
+    "--format",
+    "--profile",
+    "-o",
+    "--output",
+    "--out",
+    "-C",
+    "--directory",
+    "--id",
+    "-S",
+    "--max-size",
+    "-B",
+    "--max-total",
+    "-x",
+    "--exclude",
+    "-I",
+    "--include",
+    "--only",
+    "-m",
+    "--mode",
+    "--ram",
+    "--cpus",
+    "--disk",
+    "--ip",
+    "--engine",
+    "--version",
+)
+
+
+def _configure_stdio() -> None:
+    """Reconfigure stdout and stderr to UTF-8 when supported."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
+
+
+def _load_module(name: str, path: Path) -> ModuleType:
+    """Load a Python module directly from PATH.
+
+    Args:
+        name: Synthetic module name.
+        path: Absolute filesystem path to the Python file.
+
+    Returns:
+        Executed module object.
+
+    Raises:
+        RuntimeError: When importlib cannot load PATH.
+    """
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load module from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _ensure_import_paths(shell_root: Path) -> None:
+    """Insert `Shell/library` package roots into `sys.path` when absent.
+
+    Args:
+        shell_root: Root directory of the `Shell` repository.
+    """
+    for candidate in (
+        shell_root / "library",
+        shell_root / "library" / "functions",
+        shell_root / "library" / "hypervisor",
+    ):
+        text = str(candidate)
+        if text not in sys.path:
+            sys.path.insert(0, text)
+
+
+def _to_plain(value: Any) -> Any:
+    """Recursively convert `Mapping` / `tuple` structures into plain JSON types.
+
+    Args:
+        value: Arbitrarily nested mapping, sequence, or scalar.
+
+    Returns:
+        JSON-serializable structure composed of dicts, lists, and scalars.
+    """
+    if isinstance(value, Mapping):
+        return {str(k): _to_plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_plain(item) for item in value]
+    return copy.deepcopy(value)
+
+
+def extract_argparse_flags(parser: argparse.ArgumentParser) -> list[list[str]]:
+    """Introspect public option flags from an `argparse.ArgumentParser`.
+
+    Positional arguments and options marked `help=argparse.SUPPRESS` are
+    excluded. Help flags (`--help`, `-h`) are appended at the end with a
+    Portuguese default description when using `argparse`'s built-in text.
+
+    Args:
+        parser: Configured `ArgumentParser` instance.
+
+    Returns:
+        Ordered list of `[flag, description]` pairs.
+    """
+    flags: list[list[str]] = []
+    help_flags: list[list[str]] = []
+    for action in parser._actions:
+        if not action.option_strings or action.help is argparse.SUPPRESS:
+            continue
+        desc = str(action.help or "").strip()
+        if isinstance(action, argparse._HelpAction):
+            if desc == "show this help message and exit":
+                desc = "Exibe ajuda"
+            ordered_opts = sorted(action.option_strings, key=lambda opt: (not opt.startswith("--"), opt))
+            for opt in ordered_opts:
+                help_flags.append([opt, desc])
+        else:
+            for opt in action.option_strings:
+                flags.append([opt, desc])
+    flags.extend(help_flags)
+    return flags
+
+
+def build_spec(shell_root: Path = SHELL_ROOT) -> dict[str, Any]:
+    """Assemble the complete completion IR from base JSON and Python sources.
+
+    Args:
+        shell_root: Root directory of the `Shell` repository.
+
+    Returns:
+        Compiled `completions-spec.json` dictionary.
+
+    Raises:
+        KeyError: When `group_order` references an undefined group.
+    """
+    base_path = shell_root / ".scripts" / "completions-base.json"
+    base = json.loads(base_path.read_text(encoding="utf-8"))
+    raw_groups: dict[str, Any] = _to_plain(base.get("groups", {}))
+    base_meta = _to_plain(base.get("info_meta", {}))
+    merged_g_meta: dict[str, Any] = dict(base_meta.get("groups", {}))
+    merged_c_meta: dict[str, Any] = dict(base_meta.get("commands", {}))
+
+    _ensure_import_paths(shell_root)
+    from _archive import spec as archive_spec
+    from _hyp import spec as hyp_spec
+
+    for mod in (archive_spec, hyp_spec):
+        raw_groups.update(_to_plain(mod.build_cli_spec()))
+        mod_meta = _to_plain(mod.INFO_META)
+        merged_g_meta.update(mod_meta.get("groups", {}))
+        merged_c_meta.update(mod_meta.get("commands", {}))
+
+    agy_mod = _load_module("_gen_agy_export", shell_root / ".scripts" / "agy-export.py")
+    raw_groups["agy_export"] = {
+        "commands": list(_AGY_EXPORT_COMMANDS),
+        "subcommands": [],
+        "flags": extract_argparse_flags(agy_mod.build_parser()),
+    }
+
+    order = list(base.get("group_order", raw_groups.keys()))
+    ordered_groups: dict[str, Any] = {}
+    for gname in order:
+        if gname not in raw_groups:
+            raise KeyError(f"group_order entry '{gname}' has no definition")
+        ordered_groups[gname] = raw_groups[gname]
+    for gname, gdata in raw_groups.items():
+        if gname not in ordered_groups:
+            ordered_groups[gname] = gdata
+
+    ordered_g_meta = {gname: merged_g_meta[gname] for gname in ordered_groups if gname in merged_g_meta}
+    for gname, meta_val in merged_g_meta.items():
+        if gname not in ordered_g_meta:
+            ordered_g_meta[gname] = meta_val
+
+    return {
+        "version": int(base.get("version", 1)),
+        "groups": ordered_groups,
+        "info_meta": {
+            "groups": ordered_g_meta,
+            "commands": merged_c_meta,
+        },
+    }
+
+
+def _norm_items(raw_list: Sequence[Any]) -> list[tuple[str, str]]:
+    """Normalize `[token, description]` pairs or bare token strings.
+
+    Args:
+        raw_list: Sequence of strings or two-element sequences.
+
+    Returns:
+        List of `(token, description)` tuples.
+    """
+    out: list[tuple[str, str]] = []
     for item in raw_list:
-        if isinstance(item, list):
+        if isinstance(item, (list, tuple)):
             out.append((str(item[0]), str(item[1]) if len(item) > 1 else ""))
         else:
             out.append((str(item), ""))
     return out
 
 
-def _esc_single(s):
-    return s.replace("'", "'\"'\"'")
+def _value_flag_pattern(gdata: Mapping[str, Any]) -> str:
+    """Build a POSIX `case` alternation of value-taking flags for one group.
+
+    Args:
+        gdata: Single completion group dictionary.
+
+    Returns:
+        Pipe-joined flag pattern, or empty string when the group has none.
+    """
+    flags = [k for k, _ in _norm_items(gdata.get("flags", []))]
+    flag_set = set(flags)
+    fvals = gdata.get("flag_values", {})
+    chosen: list[str] = []
+    seen: set[str] = set()
+    for candidate in flags:
+        if (candidate in fvals or candidate in _KNOWN_VALUE_FLAGS) and candidate not in seen:
+            chosen.append(candidate)
+            seen.add(candidate)
+    for candidate in fvals:
+        if candidate in flag_set and candidate not in seen:
+            chosen.append(candidate)
+            seen.add(candidate)
+    return "|".join(chosen)
 
 
-def _esc_zsh_desc(s):
-    return s.replace("\\", "\\\\").replace(":", "\\:").replace("'", "'\"'\"'")
+def _esc_single(text: str) -> str:
+    """Escape TEXT for inclusion inside single-quoted POSIX shell strings."""
+    return text.replace("'", "'\"'\"'")
 
 
-def _esc_elisp(s):
-    return s.replace("\\", "\\\\").replace('"', '\\"')
+def _esc_zsh_desc(text: str) -> str:
+    """Escape TEXT for Zsh `_describe` `'token:description'` entries."""
+    return text.replace("\\", "\\\\").replace(":", "\\:").replace("'", "'\"'\"'")
 
 
-def _esc_lua(s):
-    return s.replace("\\", "\\\\").replace('"', '\\"')
+def _esc_elisp(text: str) -> str:
+    """Escape TEXT for Emacs Lisp double-quoted string literals."""
+    return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def gen_zsh(spec):
+def _esc_lua(text: str) -> str:
+    """Escape TEXT for Lua double-quoted string literals."""
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def gen_zsh(spec: Mapping[str, Any]) -> str:
+    """Render the Zsh `_universal-shell` completion script from SPEC.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        Zsh completion script text using LF line endings.
+    """
     lines = [
         "#compdef _universal-shell",
         "# Generated by Shell/.scripts/gen-completions.py from completions-spec.json",
@@ -57,52 +311,52 @@ def gen_zsh(spec):
         "_universal_shell_vm_targets() {",
         "  local -a targets",
         '  local _vm_root="${VM_ROOT:-/zroot/vm}"',
-        '  local _d',
+        "  local _d",
         '  if [[ -d "${_vm_root}" ]]; then',
         '    for _d in "${_vm_root}"/*(N/:t); do',
         '      case "${_d}" in .*|iso|templates) ;; *) targets+=("${_d}") ;; esac',
-        '    done',
-        '  fi',
+        "    done",
+        "  fi",
         '  local _q_root="${XDG_DATA_HOME:-${HOME}/.local/share}/vm"',
         '  if [[ -d "${_q_root}" ]]; then',
         '    for _d in "${_q_root}"/*(N/:t); do',
         '      case "${_d}" in .*|iso) ;; *) targets+=("${_d}") ;; esac',
-        '    done',
-        '  fi',
+        "    done",
+        "  fi",
         '  if command -v virsh > "/dev/null" 2>&1; then',
         "    targets+=(${(f)\"$(virsh list --all --name 2> \"/dev/null\" | awk 'NF')\"})",
-        '  fi',
+        "  fi",
         '  if command -v vmctl > "/dev/null" 2>&1; then',
         "    targets+=(${(f)\"$(vmctl status 2> \"/dev/null\" | awk 'NR>1 && $NF!=\"\" {print $NF}')\"})",
-        '  fi',
+        "  fi",
         '  if command -v zadm > "/dev/null" 2>&1; then',
         "    targets+=(${(f)\"$(zadm list -H -b bhyve 2> \"/dev/null\" | awk '{print $1}')\"})",
-        '  fi',
+        "  fi",
         "  typeset -U targets",
         "  (( ${#targets[@]} )) && _describe -t targets 'VM' targets",
         "}",
         "",
         "_universal_shell_ct_targets() {",
         "  local -a targets",
-        '  local _d',
+        "  local _d",
         '  if [[ -d "/compat/linux-jails" ]]; then',
         '    for _d in /compat/linux-jails/*(N/:t); do targets+=("${_d}"); done',
-        '  fi',
+        "  fi",
         '  if [[ -d "/usr/local/bastille/jails" ]]; then',
         '    for _d in /usr/local/bastille/jails/*(N/:t); do targets+=("${_d}"); done',
-        '  fi',
+        "  fi",
         '  if command -v incus > "/dev/null" 2>&1; then',
         "    targets+=(${(f)\"$(incus list -c n --format csv 2> \"/dev/null\" | awk 'NF')\"})",
-        '  fi',
+        "  fi",
         '  if command -v zoneadm > "/dev/null" 2>&1; then',
         "    targets+=(${(f)\"$(zoneadm list -c 2> \"/dev/null\" | awk '$1!=\"global\" && NF {print $1}')\"})",
-        '  fi',
+        "  fi",
         "  typeset -U targets",
         "  (( ${#targets[@]} )) && _describe -t targets 'container' targets",
         "}",
         "",
     ]
-    compdef_lines = []
+    compdef_lines: list[str] = []
     for gname, gdata in spec["groups"].items():
         fn = f"_ushell_comp_{gname}"
         subs = _norm_items(gdata.get("subcommands", []))
@@ -134,19 +388,21 @@ def gen_zsh(spec):
             entries = " ".join(f"'{k}:{_esc_zsh_desc(d)}'" for k, d in flags)
             lines.append(f"  _flags=({entries})")
         if gname in ("vm_manager", "container_manager"):
-            _helper = "_universal_shell_vm_targets" if gname == "vm_manager" else "_universal_shell_ct_targets"
+            helper = "_universal_shell_vm_targets" if gname == "vm_manager" else "_universal_shell_ct_targets"
             lines.append('  case "${words[CURRENT-1]:-}" in')
             lines.append("    -n|--name|destroy|rm|delete|bootstrap|start|stop|restart|status|console|ip|ssh|snapshot|snap)")
-            lines.append(f"      {_helper}")
+            lines.append(f"      {helper}")
             lines.append("      (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags")
             lines.append("      return 0")
             lines.append("      ;;")
             lines.append("  esac")
+        skip_pat = _value_flag_pattern(gdata)
         lines.append("  local _has_sub=0 _i=2 _w")
         lines.append("  while (( _i < CURRENT )); do")
         lines.append('    _w="${words[_i]:-}"')
         lines.append('    case "${_w}" in')
-        lines.append("      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;")
+        if skip_pat:
+            lines.append(f"      {skip_pat}) (( _i += 2 )); continue ;;")
         lines.append("      -*) (( _i += 1 )); continue ;;")
         lines.append("      *) _has_sub=1; break ;;")
         lines.append("    esac")
@@ -173,7 +429,15 @@ def gen_zsh(spec):
     return "\n".join(lines)
 
 
-def gen_bash(spec):
+def gen_bash(spec: Mapping[str, Any]) -> str:
+    """Render the Bash completion script from SPEC.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        Bash completion script text using LF line endings.
+    """
     lines = [
         "# Generated by Shell/.scripts/gen-completions.py from completions-spec.json",
         "# Do not edit manually; run 'make completions'.",
@@ -225,11 +489,13 @@ def gen_bash(spec):
             lines.append("      return 0")
             lines.append("      ;;")
             lines.append("  esac")
+        skip_pat = _value_flag_pattern(gdata)
         lines.append("  local _has_sub=0 _i=1 _w")
         lines.append("  while (( _i < COMP_CWORD )); do")
         lines.append('    _w="${COMP_WORDS[_i]}"')
         lines.append('    case "${_w}" in')
-        lines.append("      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;")
+        if skip_pat:
+            lines.append(f"      {skip_pat}) (( _i += 2 )); continue ;;")
         lines.append("      -*) (( _i += 1 )); continue ;;")
         lines.append("      *) _has_sub=1; break ;;")
         lines.append("    esac")
@@ -248,7 +514,15 @@ def gen_bash(spec):
     return "\n".join(lines)
 
 
-def gen_fish(spec):
+def gen_fish(spec: Mapping[str, Any]) -> str:
+    """Render the Fish completion script from SPEC.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        Fish completion script text using LF line endings.
+    """
     lines = [
         "# Generated by Shell/.scripts/gen-completions.py from completions-spec.json",
         "# Do not edit manually; run 'make completions'.",
@@ -257,12 +531,12 @@ def gen_fish(spec):
     for gname, gdata in spec["groups"].items():
         subs = _norm_items(gdata.get("subcommands", []))
         flags = _norm_items(gdata.get("flags", []))
+        fvals = gdata.get("flag_values", {})
         lines.append(f"# Group: {gname}")
         for cmd in gdata["commands"]:
             for k, d in subs:
                 desc = d.replace("'", "\\'")
                 lines.append(f"complete -c {cmd} -n '__fish_use_subcommand' -a '{k}' -d '{desc}'")
-            fvals = gdata.get("flag_values", {})
             for k, d in flags:
                 desc = d.replace("'", "\\'")
                 if k.startswith("--"):
@@ -272,12 +546,24 @@ def gen_fish(spec):
                     else:
                         lines.append(f"complete -c {cmd} -l '{k[2:]}' -d '{desc}'")
                 elif k.startswith("-") and len(k) == 2:
-                    lines.append(f"complete -c {cmd} -s '{k[1:]}' -d '{desc}'")
+                    if k in fvals:
+                        fv_str = " ".join(vk for vk, _ in _norm_items(fvals[k]))
+                        lines.append(f"complete -c {cmd} -s '{k[1:]}' -x -a '{fv_str}' -d '{desc}'")
+                    else:
+                        lines.append(f"complete -c {cmd} -s '{k[1:]}' -d '{desc}'")
         lines.append("")
     return "\n".join(lines)
 
 
-def gen_pwsh(spec):
+def gen_pwsh(spec: Mapping[str, Any]) -> str:
+    """Render the PowerShell argument completer script from SPEC.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        PowerShell script text (written to disk with CRLF line endings).
+    """
     lines = [
         "# Generated by Shell/.scripts/gen-completions.py from completions-spec.json",
         "# Do not edit manually; run 'make completions'.",
@@ -303,7 +589,7 @@ def gen_pwsh(spec):
         fv_parts = []
         for fk, fv_raw in fvals.items():
             entries = ", ".join(
-                f"@{{ Text = '{k}'; Tip = '{d.replace(chr(39), chr(39)*2)}' }}"
+                f"@{{ Text = '{k}'; Tip = '{d.replace(chr(39), chr(39) * 2)}' }}"
                 for k, d in _norm_items(fv_raw)
             )
             fv_parts.append(f"'{fk}' = @({entries})")
@@ -311,7 +597,7 @@ def gen_pwsh(spec):
     lines.append("}")
     lines.append("")
     lines.append("$script:_UShellCommandGroup = @{")
-    seen_ps_ci = set()
+    seen_ps_ci: set[str] = set()
     for gname, gdata in spec["groups"].items():
         for cmd in gdata["commands"]:
             if cmd.lower() in seen_ps_ci:
@@ -344,7 +630,15 @@ def gen_pwsh(spec):
     return "\n".join(lines)
 
 
-def gen_nushell(spec):
+def gen_nushell(spec: Mapping[str, Any]) -> str:
+    """Render the Nushell completion module from SPEC.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        Nushell module text using LF line endings.
+    """
     lines = [
         "# Generated by Shell/.scripts/gen-completions.py from completions-spec.json",
         "# Do not edit manually; run 'make completions'.",
@@ -352,7 +646,7 @@ def gen_nushell(spec):
         "export def ushell-completions-map [] {",
         "    {",
     ]
-    for gname, gdata in spec["groups"].items():
+    for gdata in spec["groups"].values():
         subs = _norm_items(gdata.get("subcommands", []))
         flags = _norm_items(gdata.get("flags", []))
         items = ", ".join(f'"{k}"' for k, _ in subs + flags)
@@ -363,7 +657,7 @@ def gen_nushell(spec):
     lines.append("")
     lines.append("export def ushell-flag-values-map [] {")
     lines.append("    {")
-    for gname, gdata in spec["groups"].items():
+    for gdata in spec["groups"].values():
         fvals = gdata.get("flag_values", {})
         if not fvals:
             continue
@@ -398,7 +692,15 @@ def gen_nushell(spec):
     return "\n".join(lines)
 
 
-def gen_clink_lua(spec):
+def gen_clink_lua(spec: Mapping[str, Any]) -> str:
+    """Render the Clink/CMD Lua argmatcher script from SPEC.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        Lua completion script text using LF line endings.
+    """
     lines = [
         "-- Generated by Shell/.scripts/gen-completions.py from completions-spec.json",
         "-- Do not edit manually; run 'make completions'.",
@@ -416,19 +718,27 @@ def gen_clink_lua(spec):
         if flags:
             fvals = gdata.get("flag_values", {})
             flag_tokens = []
-            for f in flags:
-                if f in fvals:
-                    va = ", ".join(f'"{_esc_lua(k)}"' for k, _ in _norm_items(fvals[f]))
-                    flag_tokens.append(f'"{_esc_lua(f)}" .. clink.argmatcher():addarg({va})')
+            for flag in flags:
+                if flag in fvals:
+                    va = ", ".join(f'"{_esc_lua(k)}"' for k, _ in _norm_items(fvals[flag]))
+                    flag_tokens.append(f'"{_esc_lua(flag)}" .. clink.argmatcher():addarg({va})')
                 else:
-                    flag_tokens.append(f'"{_esc_lua(f)}"')
+                    flag_tokens.append(f'"{_esc_lua(flag)}"')
             flag_args = ", ".join(flag_tokens)
             lines.append(f"p_{gname}:addflags({flag_args})")
         lines.append("")
     return "\n".join(lines)
 
 
-def gen_emacs_aweshell(spec):
+def gen_emacs_aweshell(spec: Mapping[str, Any]) -> str:
+    """Render the Emacs Eshell/Aweshell `pcomplete` file from SPEC.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        Emacs Lisp source text using LF line endings.
+    """
     lines = [
         ";;; aweshell-completions.el --- Universal Shell pcomplete definitions -*- lexical-binding: t; -*-",
         ";; Generated by Shell/.scripts/gen-completions.py from completions-spec.json",
@@ -439,7 +749,7 @@ def gen_emacs_aweshell(spec):
         "(defconst aweshell-universal-completions-alist",
         "  '(",
     ]
-    for gname, gdata in spec["groups"].items():
+    for gdata in spec["groups"].values():
         subs = [k for k, _ in _norm_items(gdata.get("subcommands", []))]
         flags = [k for k, _ in _norm_items(gdata.get("flags", []))]
         tokens = " ".join(f'"{_esc_elisp(t)}"' for t in subs + flags)
@@ -450,7 +760,7 @@ def gen_emacs_aweshell(spec):
     lines.append("")
     lines.append("(defconst aweshell-universal-flag-values-alist")
     lines.append("  '(")
-    for gname, gdata in spec["groups"].items():
+    for gdata in spec["groups"].values():
         fvals = gdata.get("flag_values", {})
         if not fvals:
             continue
@@ -486,11 +796,19 @@ def gen_emacs_aweshell(spec):
     return "\n".join(lines)
 
 
-def _resolve_info_entries(spec):
+def _resolve_info_entries(spec: Mapping[str, Any]) -> dict[str, tuple[str, str, str, str]]:
+    """Resolve `(title, category, summary, aliases)` tuples per command.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        Mapping from command name to identity card metadata tuple.
+    """
     meta = spec.get("info_meta", {})
     g_meta = meta.get("groups", {})
     c_meta = meta.get("commands", {})
-    entries = {}
+    entries: dict[str, tuple[str, str, str, str]] = {}
     for gname, gdata in spec["groups"].items():
         ginfo = g_meta.get(gname, {"title": gname, "category": "Shell", "summary": ""})
         cmds = gdata.get("commands", [])
@@ -506,7 +824,15 @@ def _resolve_info_entries(spec):
     return entries
 
 
-def gen_cmd_info_posix(spec):
+def gen_cmd_info_posix(spec: Mapping[str, Any]) -> str:
+    """Render `core/cmd-info.sh` (`_shell_cmd_info`) from SPEC.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        Shell script text using LF line endings.
+    """
     entries = _resolve_info_entries(spec)
     lines = [
         "# ----------------------------------------------------------------",
@@ -526,21 +852,31 @@ def gen_cmd_info_posix(spec):
         s_e = _esc_single(summary)
         a_e = _esc_single(aliases_str)
         lines.append(f"\t\t'{_esc_single(cmd)}') _title='{t_e}'; _cat='{c_e}'; _sum='{s_e}'; _als='{a_e}' ;;")
-    lines.extend([
-        "\t\t*) _title=\"${_cmd}\"; _cat='Universal Shell'; _sum='Comando do ecossistema Universal Shell'; _als=\"${_cmd}\" ;;",
-        "\tesac",
-        '\tprintf "%s (%s)\\n" "${_title}" "${_cmd}"',
-        '\tprintf "  Categoria : %s\\n" "${_cat}"',
-        '\tprintf "  Aliases   : %s\\n" "${_als}"',
-        '\t[ -n "${_sum}" ] && printf "  Resumo    : %s\\n" "${_sum}"',
-        "\treturn 0",
-        "}",
-        "",
-    ])
+    lines.extend(
+        [
+            "\t\t*) _title=\"${_cmd}\"; _cat='Universal Shell'; _sum='Comando do ecossistema Universal Shell'; _als=\"${_cmd}\" ;;",
+            "\tesac",
+            '\tprintf "%s (%s)\\n" "${_title}" "${_cmd}"',
+            '\tprintf "  Categoria : %s\\n" "${_cat}"',
+            '\tprintf "  Aliases   : %s\\n" "${_als}"',
+            '\t[ -n "${_sum}" ] && printf "  Resumo    : %s\\n" "${_sum}"',
+            "\treturn 0",
+            "}",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
-def gen_cmd_info_pwsh(spec):
+def gen_cmd_info_pwsh(spec: Mapping[str, Any]) -> str:
+    """Render `cmd-info.ps1` (`Show-ShellCmdInfo`) with case-insensitive dedup.
+
+    Args:
+        spec: Compiled completion specification dictionary.
+
+    Returns:
+        PowerShell script text (written to disk with CRLF line endings).
+    """
     entries = _resolve_info_entries(spec)
     lines = [
         "# ----------------------------------------------------------------",
@@ -551,32 +887,59 @@ def gen_cmd_info_pwsh(spec):
         '\tparam([string]$Cmd = "")',
         "\tswitch ($Cmd) {",
     ]
+    seen_ps_ci: set[str] = set()
     for cmd, (title, cat, summary, aliases_str) in entries.items():
+        if cmd.lower() in seen_ps_ci:
+            continue
+        seen_ps_ci.add(cmd.lower())
         t_e = title.replace("'", "''")
         c_e = cat.replace("'", "''")
         s_e = summary.replace("'", "''")
         a_e = aliases_str.replace("'", "''")
         c_k = cmd.replace("'", "''")
         lines.append(f"\t\t'{c_k}' {{ $title = '{t_e}'; $cat = '{c_e}'; $sum = '{s_e}'; $als = '{a_e}' }}")
-    lines.extend([
-        "\t\tdefault { $title = $Cmd; $cat = 'Universal Shell'; $sum = 'Comando do ecossistema Universal Shell'; $als = $Cmd }",
-        "\t}",
-        '\tWrite-Output "$title ($Cmd)"',
-        '\tWrite-Output "  Categoria : $cat"',
-        '\tWrite-Output "  Aliases   : $als"',
-        '\tif ($sum) { Write-Output "  Resumo    : $sum" }',
-        "}",
-        "",
-    ])
+    lines.extend(
+        [
+            "\t\tdefault { $title = $Cmd; $cat = 'Universal Shell'; $sum = 'Comando do ecossistema Universal Shell'; $als = $Cmd }",
+            "\t}",
+            '\tWrite-Output "$title ($Cmd)"',
+            '\tWrite-Output "  Categoria : $cat"',
+            '\tWrite-Output "  Aliases   : $als"',
+            '\tif ($sum) { Write-Output "  Resumo    : $sum" }',
+            "}",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
-def main():
+def _spec_is_synced(spec_path: Path, compiled: Mapping[str, Any]) -> bool:
+    """Return True when SPEC_PATH contains JSON semantically equal to COMPILED."""
+    if not spec_path.is_file():
+        return False
+    try:
+        existing = json.loads(spec_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return existing == compiled
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Generate or verify `completions-spec.json` and all shell targets.
+
+    Args:
+        argv: Optional argument list excluding the program name.
+
+    Returns:
+        `0` on success, `1` when `--check` detects stale outputs.
+    """
+    _configure_stdio()
     ap = argparse.ArgumentParser(description="Generate or verify Universal Shell completions.")
     ap.add_argument("--check", action="store_true", help="Verify generated files are up to date")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
-    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+    spec = build_spec(SHELL_ROOT)
+    spec_text = json.dumps(spec, indent="\t", ensure_ascii=False) + "\n"
     emacs_content = gen_emacs_aweshell(spec)
     targets = {
         SHELL_ROOT / "completions" / "zsh" / "_universal-shell": gen_zsh(spec),
@@ -592,25 +955,29 @@ def main():
     if EMACS_AWESHELL_DIR.is_dir():
         targets[EMACS_AWESHELL_DIR / "aweshell-completions.el"] = emacs_content
 
-    stale = []
-    for path, content in targets.items():
-        if args.check:
+    stale: list[str] = []
+    if args.check:
+        if not _spec_is_synced(SPEC_PATH, spec):
+            stale.append(str(SPEC_PATH))
+        for path, content in targets.items():
             if not path.is_file() or path.read_text(encoding="utf-8").replace("\r\n", "\n") != content.replace("\r\n", "\n"):
                 stale.append(str(path))
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8", newline="\n")
-
-    if args.check:
         if stale:
-            print("❌ Outdated completion files (run 'python3 .scripts/gen-completions.py'):", file=sys.stderr)
-            for s in stale:
-                print(f"  - {s}", file=sys.stderr)
+            print("❌ Outdated completion files (run 'python3 -B .scripts/gen-completions.py'):", file=sys.stderr)
+            for item in stale:
+                print(f"  - {item}", file=sys.stderr)
             return 1
         print(f"✅ All {len(targets)} completion files are synchronized with completions-spec.json.")
         return 0
 
-    print(f"✅ Generated {len(targets)} completion files from completions-spec.json.")
+    SPEC_PATH.parent.mkdir(parents=True, exist_ok=True)
+    SPEC_PATH.write_text(spec_text, encoding="utf-8", newline="\n")
+    for path, content in targets.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        newline = "\r\n" if path.suffix == ".ps1" else "\n"
+        path.write_text(content, encoding="utf-8", newline=newline)
+
+    print(f"✅ Generated completions-spec.json and {len(targets)} completion files.")
     return 0
 
 

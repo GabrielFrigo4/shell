@@ -300,7 +300,7 @@ Diferente do paradigma tradicional onde um Display Manager pesado (GDM, SDDM, Li
 
 ## 🎯 Pipeline Universal de Autocompletion (`completions/`)
 
-Todos os comandos, aliases e funções do ecossistema (`Shell`, `Setup`, `Profile`, `Vault` e `Editor`) compartilham uma fonte única de verdade em `.scripts/completions-spec.json`. O gerador determinístico `.scripts/gen-completions.py` (`make completions` / `make completions-check`) compila definições nativas para 7 ambientes sem duplicação manual:
+Todos os comandos, aliases e funções do ecossistema (`Shell`, `Setup`, `Profile`, `Vault` e `Editor`) usam um pipeline híbrido com IR versionada em `.scripts/completions-spec.json` (garantindo zero spawn de Python no boot): `.scripts/completions-base.json` mantém os 12 grupos shell/externos, `library/functions/_archive/spec.py` e `library/hypervisor/_hyp/spec.py` co-localizam `CLI_SPEC`/`INFO_META` junto aos pacotes Python (compartilhados com `--help`), e `.scripts/agy-export.py` expõe `build_parser()` para introspecção via `argparse`. O gerador determinístico `.scripts/gen-completions.py` (`make completions`) compila a IR e os alvos nativos (incluindo `core/cmd-info.sh`, `target/windows/powershell/lib/cmd-info.ps1` e o espelho em `Editor/Emacs`), enquanto `.scripts/audit-completions.py` (`make completions-check` / `test/test-completions.sh`) bloqueia drift entre código, aliases e spec:
 
 - **Zsh:** `completions/zsh/_universal-shell` (carregado após `_lazy_compinit` em `target/common/zsh/zsh.sh`).
 - **Bash:** `completions/bash/universal-shell.bash` (carregado em `target/common/bash/bash.sh`).

@@ -2,34 +2,100 @@
 	"version": 1,
 	"groups": {
 		"restore_point": {
-			"commands": ["restore-point", "rp", "checkpoint", "be-save", "zfs-checkpoint"],
+			"commands": [
+				"restore-point",
+				"rp",
+				"checkpoint",
+				"be-save",
+				"zfs-checkpoint"
+			],
 			"subcommands": [
-				["manual", "Cria checkpoint manual no slot manual (padrão do checkpoint)"],
-				["system", "Cria checkpoint no slot de atualizações do sistema"],
-				["agent", "Cria checkpoint no slot de Setup/agente IA"],
-				["save", "Cria checkpoint em um slot nomeado"],
-				["stage", "Cria BE nomeado e ativa temporariamente (-t) para o próximo boot"],
-				["next", "Alias para stage"],
-				["promote", "Promove o BE atual (N) ou <nome> para permanente (NR)"],
-				["confirm", "Alias para promote"],
-				["rename", "Renomeia um Boot Environment existente (<antigo> <novo>)"],
-				["status", "Mostra backend detectado e lista checkpoints"],
-				["list", "Lista pontos de restauração existentes (padrão do rp)"],
-				["restore", "Restaura ou ativa um ponto específico"],
-				["activate", "Ativa Boot Environment para o próximo reboot"],
+				[
+					"manual",
+					"Cria checkpoint manual no slot manual (padrão do checkpoint)"
+				],
+				[
+					"system",
+					"Cria checkpoint no slot de atualizações do sistema"
+				],
+				[
+					"agent",
+					"Cria checkpoint no slot de Setup/agente IA"
+				],
+				[
+					"save",
+					"Cria checkpoint em um slot nomeado"
+				],
+				[
+					"stage",
+					"Cria BE nomeado e ativa temporariamente (-t) para o próximo boot"
+				],
+				[
+					"next",
+					"Alias para stage"
+				],
+				[
+					"promote",
+					"Promove o BE atual (N) ou <nome> para permanente (NR)"
+				],
+				[
+					"confirm",
+					"Alias para promote"
+				],
+				[
+					"rename",
+					"Renomeia um Boot Environment existente (<antigo> <novo>)"
+				],
+				[
+					"status",
+					"Mostra backend detectado e lista checkpoints"
+				],
+				[
+					"list",
+					"Lista pontos de restauração existentes (padrão do rp)"
+				],
+				[
+					"restore",
+					"Restaura ou ativa um ponto específico"
+				],
+				[
+					"activate",
+					"Ativa Boot Environment para o próximo reboot"
+				],
 				[
 					"clean",
 					"Remove todos os BEs/pontos inativos exceto N e R (ou só o slot dado)"
 				],
-				["backend", "Imprime o backend nativo detectado (ou none)"]
+				[
+					"backend",
+					"Imprime o backend nativo detectado (ou none)"
+				]
 			],
 			"flags": [
-				["--all", "Limpa todos os BEs/pontos inativos exceto N e R (com clean)"],
-				["-a", "Atalho para --all"],
-				["--help", "Exibe ajuda do comando"],
-				["-h", "Atalho para --help"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--all",
+					"Limpa todos os BEs/pontos inativos exceto N e R (com clean)"
+				],
+				[
+					"-a",
+					"Atalho para --all"
+				],
+				[
+					"--help",
+					"Exibe ajuda do comando"
+				],
+				[
+					"-h",
+					"Atalho para --help"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"vm_manager": {
@@ -53,66 +119,228 @@
 				"virt"
 			],
 			"subcommands": [
-				["create", "Baixa imagem oficial, cria VM e aplica perfil"],
-				["init", "Alias de create"],
-				["bootstrap", "Aplica perfil modular na VM existente"],
-				["destroy", "Remove a VM e seu disco"],
-				["start", "Inicia a VM sob demanda"],
-				["stop", "Desliga a VM"],
-				["restart", "Reinicia a VM"],
-				["status", "Exibe status detalhado do backend nativo"],
-				["ps", "Lista VMs em tabela padronizada"],
-				["list", "Lista VMs em tabela padronizada"],
-				["console", "Abre console serial direto da VM"],
-				["ip", "Exibe o IP resolvido da VM"],
-				["snapshot", "Gerencia snapshots (create|list|restore|delete)"],
-				["push", "Envia arquivo/pasta do host para a VM"],
-				["pull", "Baixa arquivo/pasta da VM para o host"],
-				["cp", "Cópia bidirecional (marque o lado remoto com ':')"],
-				["forward", "Abre túnel SSH de porta local para a VM"],
-				["ports", "Alias de forward"],
-				["clone", "Clona a VM (CoW ZFS no FreeBSD)"],
-				["resize", "Redimensiona --ram, --cpus ou --disk da VM"],
-				["gui", "Abre viewer gráfico (VNC/SPICE/Hyper-V)"],
-				["vnc", "Alias de gui"],
-				["prune", "Limpa cache de imagens e estados órfãos"],
-				["clean", "Alias de prune"],
-				["ssh", "Conecta via SSH ou executa comando remoto"]
+				[
+					"create",
+					"Baixa imagem oficial, cria VM e aplica perfil"
+				],
+				[
+					"init",
+					"Alias de create"
+				],
+				[
+					"bootstrap",
+					"Aplica perfil modular na VM existente"
+				],
+				[
+					"destroy",
+					"Remove a VM e seu disco"
+				],
+				[
+					"start",
+					"Inicia a VM sob demanda"
+				],
+				[
+					"stop",
+					"Desliga a VM"
+				],
+				[
+					"restart",
+					"Reinicia a VM"
+				],
+				[
+					"status",
+					"Exibe status detalhado do backend nativo"
+				],
+				[
+					"ps",
+					"Lista VMs em tabela padronizada"
+				],
+				[
+					"list",
+					"Lista VMs em tabela padronizada"
+				],
+				[
+					"console",
+					"Abre console serial direto da VM"
+				],
+				[
+					"ip",
+					"Exibe o IP resolvido da VM"
+				],
+				[
+					"snapshot",
+					"Gerencia snapshots (create|list|restore|delete)"
+				],
+				[
+					"push",
+					"Envia arquivo/pasta do host para a VM"
+				],
+				[
+					"pull",
+					"Baixa arquivo/pasta da VM para o host"
+				],
+				[
+					"cp",
+					"Cópia bidirecional (marque o lado remoto com ':')"
+				],
+				[
+					"forward",
+					"Abre túnel SSH de porta local para a VM"
+				],
+				[
+					"ports",
+					"Alias de forward"
+				],
+				[
+					"clone",
+					"Clona a VM (CoW ZFS no FreeBSD)"
+				],
+				[
+					"resize",
+					"Redimensiona --ram, --cpus ou --disk da VM"
+				],
+				[
+					"gui",
+					"Abre viewer gráfico (VNC/SPICE/Hyper-V)"
+				],
+				[
+					"vnc",
+					"Alias de gui"
+				],
+				[
+					"prune",
+					"Limpa cache de imagens e estados órfãos"
+				],
+				[
+					"clean",
+					"Alias de prune"
+				],
+				[
+					"ssh",
+					"Conecta via SSH ou executa comando remoto"
+				]
 			],
 			"flags": [
-				["-n", "Seleciona instância específica por nome"],
-				["--pwd", "Sincroniza $PWD do host ao abrir a VM (opt-in)"],
-				["-C", "Atalho para --pwd"],
-				["--login", "Abre diretamente na $HOME da VM"],
-				["--start", "Inicia a VM sob demanda"],
-				["--stop", "Desliga a VM"],
-				["--restart", "Reinicia a VM"],
-				["--status", "Status do backend"],
-				["--list", "Lista VMs"],
-				["--console", "Abre console serial"],
-				["--name", "Define o nome da VM"],
-				["--ram", "Define memória RAM (ex.: 4G)"],
-				["--cpus", "Define número de vCPUs"],
-				["--disk", "Define tamanho do disco (ex.: 40G)"],
-				["--root", "Conecta como usuário root"],
-				["-u", "Atalho para --user"],
-				["--user", "Define usuário da VM"],
-				["--ip", "Define IP estático"],
+				[
+					"-n",
+					"Seleciona instância específica por nome"
+				],
+				[
+					"--pwd",
+					"Sincroniza $PWD do host ao abrir a VM (opt-in)"
+				],
+				[
+					"-C",
+					"Atalho para --pwd"
+				],
+				[
+					"--login",
+					"Abre diretamente na $HOME da VM"
+				],
+				[
+					"--start",
+					"Inicia a VM sob demanda"
+				],
+				[
+					"--stop",
+					"Desliga a VM"
+				],
+				[
+					"--restart",
+					"Reinicia a VM"
+				],
+				[
+					"--status",
+					"Status do backend"
+				],
+				[
+					"--list",
+					"Lista VMs"
+				],
+				[
+					"--console",
+					"Abre console serial"
+				],
+				[
+					"--name",
+					"Define o nome da VM"
+				],
+				[
+					"--ram",
+					"Define memória RAM (ex.: 4G)"
+				],
+				[
+					"--cpus",
+					"Define número de vCPUs"
+				],
+				[
+					"--disk",
+					"Define tamanho do disco (ex.: 40G)"
+				],
+				[
+					"--root",
+					"Conecta como usuário root"
+				],
+				[
+					"-u",
+					"Atalho para --user"
+				],
+				[
+					"--user",
+					"Define usuário da VM"
+				],
+				[
+					"--ip",
+					"Define IP estático"
+				],
 				[
 					"--gui",
 					"Habilita saída gráfica (VNC/SPICE/janela; bloqueado no OpenBSD vmm)"
 				],
-				["-g", "Atalho para --gui"],
-				["--cli", "Modo serial headless sem interface gráfica (padrão)"],
-				["--engine", "Seleciona engine Android (waydroid|emulator|x86)"],
-				["--version", "Define versão específica da imagem"],
-				["--fs", "Define filesystem da imagem (ufs ou zfs no fb)"],
-				["--no-verify", "Ignora verificação de checksum"],
-				["--virgin", "Sistema puro sem camadas extras"],
-				["--shell", "Instala apenas Zsh + Universal Shell"],
-				["--env", "Instala Shell + Profile + Setup clonado (padrão)"],
-				["--server", "Perfil env + setup.sh server"],
-				["--dev", "Perfil env + setup.sh base e dev-host"],
+				[
+					"-g",
+					"Atalho para --gui"
+				],
+				[
+					"--cli",
+					"Modo serial headless sem interface gráfica (padrão)"
+				],
+				[
+					"--engine",
+					"Seleciona engine Android (waydroid|emulator|x86)"
+				],
+				[
+					"--version",
+					"Define versão específica da imagem"
+				],
+				[
+					"--fs",
+					"Define filesystem da imagem (ufs ou zfs no fb)"
+				],
+				[
+					"--no-verify",
+					"Ignora verificação de checksum"
+				],
+				[
+					"--virgin",
+					"Sistema puro sem camadas extras"
+				],
+				[
+					"--shell",
+					"Instala apenas Zsh + Universal Shell"
+				],
+				[
+					"--env",
+					"Instala Shell + Profile + Setup clonado (padrão)"
+				],
+				[
+					"--server",
+					"Perfil env + setup.sh server"
+				],
+				[
+					"--dev",
+					"Perfil env + setup.sh base e dev-host"
+				],
 				[
 					"--icpc",
 					"Preset oficial SBC/ICPC: Shell + C/C++/Java/Python/PyPy/Kotlin + Vim cru"
@@ -121,52 +349,153 @@
 					"--contest",
 					"Preset Contest poliglota: SBC/ICPC (sem Vim) + Rust/Go/Haskell/Node/TS/Lua"
 				],
-				["--setup", "Executa perfil específico do Setup"],
-				["--with", "Composição livre de camadas"],
-				["--vault", "Inclui Vault privado (opt-in)"],
-				["--share", "Compartilha diretório do host em RW"],
-				["--share-ro", "Compartilha diretório do host em RO"],
-				["--no-share", "Desabilita compartilhamento do host"],
-				["--keep-image", "Mantém imagem base em cache"],
-				["--no-bootstrap", "Alias de --virgin"],
-				["--force", "Força remoção sem confirmação"],
-				["--dry-run", "Simula sem criar VM"],
-				["--all", "Inclui todos os tipos de VM (com ps/list)"],
-				["--help", "Exibe ajuda do comando"],
-				["-h", "Atalho para --help"],
-				["--distro", "Distro Linux da VM (debian|rocky|alpine)"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--setup",
+					"Executa perfil específico do Setup"
+				],
+				[
+					"--with",
+					"Composição livre de camadas"
+				],
+				[
+					"--vault",
+					"Inclui Vault privado (opt-in)"
+				],
+				[
+					"--share",
+					"Compartilha diretório do host em RW"
+				],
+				[
+					"--share-ro",
+					"Compartilha diretório do host em RO"
+				],
+				[
+					"--no-share",
+					"Desabilita compartilhamento do host"
+				],
+				[
+					"--keep-image",
+					"Mantém imagem base em cache"
+				],
+				[
+					"--no-bootstrap",
+					"Alias de --virgin"
+				],
+				[
+					"--force",
+					"Força remoção sem confirmação"
+				],
+				[
+					"--dry-run",
+					"Simula sem criar VM"
+				],
+				[
+					"--all",
+					"Inclui todos os tipos de VM (com ps/list)"
+				],
+				[
+					"--help",
+					"Exibe ajuda do comando"
+				],
+				[
+					"-h",
+					"Atalho para --help"
+				],
+				[
+					"--distro",
+					"Distro Linux da VM (debian|rocky|alpine)"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			],
 			"flag_values": {
 				"--distro": [
-					["debian", "Debian + systemd (padrão)"],
-					["rocky", "Rocky Linux + systemd"],
-					["alpine", "Alpine Linux + OpenRC"]
+					[
+						"debian",
+						"Debian + systemd (padrão)"
+					],
+					[
+						"rocky",
+						"Rocky Linux + systemd"
+					],
+					[
+						"alpine",
+						"Alpine Linux + OpenRC"
+					]
 				],
 				"--setup": [
-					["base", "Perfil base"],
-					["shells", "Apenas shells"],
-					["server", "Perfil servidor"],
-					["dev-host", "Stack dev-host"],
-					["desktop", "Perfil desktop"],
-					["dev", "base + dev-host"],
-					["icpc", "Oficial SBC/ICPC"],
-					["contest", "Contest poliglota"]
+					[
+						"base",
+						"Perfil base"
+					],
+					[
+						"shells",
+						"Apenas shells"
+					],
+					[
+						"server",
+						"Perfil servidor"
+					],
+					[
+						"dev-host",
+						"Stack dev-host"
+					],
+					[
+						"desktop",
+						"Perfil desktop"
+					],
+					[
+						"dev",
+						"base + dev-host"
+					],
+					[
+						"icpc",
+						"Oficial SBC/ICPC"
+					],
+					[
+						"contest",
+						"Contest poliglota"
+					]
 				]
 			}
 		},
 		"vms_overview": {
-			"commands": ["vms"],
+			"commands": [
+				"vms"
+			],
 			"subcommands": [
-				["ps", "Lista VMs e containers do host"],
-				["--list", "Lista VMs e containers do host"]
+				[
+					"ps",
+					"Lista VMs e containers do host"
+				],
+				[
+					"--list",
+					"Lista VMs e containers do host"
+				]
 			],
 			"flags": [
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"container_manager": {
@@ -181,41 +510,140 @@
 				"cntr"
 			],
 			"subcommands": [
-				["create", "Cria e provisiona container"],
-				["init", "Alias de create"],
-				["bootstrap", "Aplica perfil modular no container"],
-				["destroy", "Remove o container"],
-				["start", "Inicia o container"],
-				["stop", "Para o container"],
-				["restart", "Reinicia o container"],
-				["status", "Exibe status nativo do container"],
-				["ps", "Lista containers em tabela padronizada"],
-				["list", "Lista containers em tabela padronizada"],
-				["console", "Abre console interativo do container"],
-				["shell", "Abre shell interativo do container"],
-				["exec", "Executa comando dentro do container"],
-				["ip", "Exibe o IP resolvido do container"],
-				["ssh", "Conecta via SSH no container"]
+				[
+					"create",
+					"Cria e provisiona container"
+				],
+				[
+					"init",
+					"Alias de create"
+				],
+				[
+					"bootstrap",
+					"Aplica perfil modular no container"
+				],
+				[
+					"destroy",
+					"Remove o container"
+				],
+				[
+					"start",
+					"Inicia o container"
+				],
+				[
+					"stop",
+					"Para o container"
+				],
+				[
+					"restart",
+					"Reinicia o container"
+				],
+				[
+					"status",
+					"Exibe status nativo do container"
+				],
+				[
+					"ps",
+					"Lista containers em tabela padronizada"
+				],
+				[
+					"list",
+					"Lista containers em tabela padronizada"
+				],
+				[
+					"console",
+					"Abre console interativo do container"
+				],
+				[
+					"shell",
+					"Abre shell interativo do container"
+				],
+				[
+					"exec",
+					"Executa comando dentro do container"
+				],
+				[
+					"ip",
+					"Exibe o IP resolvido do container"
+				],
+				[
+					"ssh",
+					"Conecta via SSH no container"
+				]
 			],
 			"flags": [
-				["-n", "Seleciona instância específica por nome"],
-				["--name", "Seleciona instância específica por nome"],
-				["--pwd", "Sincroniza $PWD do host ao entrar (opt-in)"],
-				["-C", "Atalho para --pwd"],
-				["--root", "Entra como usuário root"],
-				["-u", "Define usuário do container"],
-				["--user", "Define usuário do container"],
-				["--start", "Inicia o container"],
-				["--stop", "Para o container"],
-				["--restart", "Reinicia o container"],
-				["--status", "Exibe status"],
-				["--list", "Lista containers"],
-				["--console", "Abre console"],
-				["--virgin", "Container puro sem camadas extras"],
-				["--shell", "Instala apenas Zsh + Universal Shell"],
-				["--env", "Instala Shell + Profile + Setup clonado (padrão)"],
-				["--server", "Perfil env + setup.sh server"],
-				["--dev", "Perfil env + setup.sh base e dev-host"],
+				[
+					"-n",
+					"Seleciona instância específica por nome"
+				],
+				[
+					"--name",
+					"Seleciona instância específica por nome"
+				],
+				[
+					"--pwd",
+					"Sincroniza $PWD do host ao entrar (opt-in)"
+				],
+				[
+					"-C",
+					"Atalho para --pwd"
+				],
+				[
+					"--root",
+					"Entra como usuário root"
+				],
+				[
+					"-u",
+					"Define usuário do container"
+				],
+				[
+					"--user",
+					"Define usuário do container"
+				],
+				[
+					"--start",
+					"Inicia o container"
+				],
+				[
+					"--stop",
+					"Para o container"
+				],
+				[
+					"--restart",
+					"Reinicia o container"
+				],
+				[
+					"--status",
+					"Exibe status"
+				],
+				[
+					"--list",
+					"Lista containers"
+				],
+				[
+					"--console",
+					"Abre console"
+				],
+				[
+					"--virgin",
+					"Container puro sem camadas extras"
+				],
+				[
+					"--shell",
+					"Instala apenas Zsh + Universal Shell"
+				],
+				[
+					"--env",
+					"Instala Shell + Profile + Setup clonado (padrão)"
+				],
+				[
+					"--server",
+					"Perfil env + setup.sh server"
+				],
+				[
+					"--dev",
+					"Perfil env + setup.sh base e dev-host"
+				],
 				[
 					"--icpc",
 					"Preset oficial SBC/ICPC: Shell + C/C++/Java/Python/PyPy/Kotlin + Vim cru"
@@ -224,36 +652,111 @@
 					"--contest",
 					"Preset Contest poliglota: SBC/ICPC (sem Vim) + Rust/Go/Haskell/Node/TS/Lua"
 				],
-				["--setup", "Executa perfil específico do Setup"],
-				["--with", "Composição livre de camadas"],
-				["--vault", "Inclui Vault privado (opt-in)"],
-				["--no-bootstrap", "Alias de --virgin"],
-				["--share", "Anexa diretório do host em RW"],
-				["--share-ro", "Anexa diretório do host em RO"],
-				["--no-share", "Desabilita compartilhamento do host"],
-				["--force", "Força remoção sem confirmação (com destroy)"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--distro", "Distro Linux do container (debian|rocky|devuan|alpine)"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--setup",
+					"Executa perfil específico do Setup"
+				],
+				[
+					"--with",
+					"Composição livre de camadas"
+				],
+				[
+					"--vault",
+					"Inclui Vault privado (opt-in)"
+				],
+				[
+					"--no-bootstrap",
+					"Alias de --virgin"
+				],
+				[
+					"--share",
+					"Anexa diretório do host em RW"
+				],
+				[
+					"--share-ro",
+					"Anexa diretório do host em RO"
+				],
+				[
+					"--no-share",
+					"Desabilita compartilhamento do host"
+				],
+				[
+					"--force",
+					"Força remoção sem confirmação (com destroy)"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--distro",
+					"Distro Linux do container (debian|rocky|devuan|alpine)"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			],
 			"flag_values": {
 				"--distro": [
-					["debian", "Debian (Incus padrão)"],
-					["rocky", "Rocky Linux (Incus)"],
-					["devuan", "Devuan + OpenRC (FreeBSD/OmniOS padrão)"],
-					["alpine", "Alpine Linux + OpenRC"]
+					[
+						"debian",
+						"Debian (Incus padrão)"
+					],
+					[
+						"rocky",
+						"Rocky Linux (Incus)"
+					],
+					[
+						"devuan",
+						"Devuan + OpenRC (FreeBSD/OmniOS padrão)"
+					],
+					[
+						"alpine",
+						"Alpine Linux + OpenRC"
+					]
 				],
 				"--setup": [
-					["base", "Perfil base"],
-					["shells", "Apenas shells"],
-					["server", "Perfil servidor"],
-					["dev-host", "Stack dev-host"],
-					["desktop", "Perfil desktop"],
-					["dev", "base + dev-host"],
-					["icpc", "Oficial SBC/ICPC"],
-					["contest", "Contest poliglota"]
+					[
+						"base",
+						"Perfil base"
+					],
+					[
+						"shells",
+						"Apenas shells"
+					],
+					[
+						"server",
+						"Perfil servidor"
+					],
+					[
+						"dev-host",
+						"Stack dev-host"
+					],
+					[
+						"desktop",
+						"Perfil desktop"
+					],
+					[
+						"dev",
+						"base + dev-host"
+					],
+					[
+						"icpc",
+						"Oficial SBC/ICPC"
+					],
+					[
+						"contest",
+						"Contest poliglota"
+					]
 				]
 			}
 		},
@@ -272,84 +775,426 @@
 				"mktlz",
 				"mktlzma",
 				"mktlzo",
-				"mktZ"
+				"mktZ",
+				"mktz"
 			],
 			"subcommands": [],
 			"flags": [
-				["-f", "Formato de saída (zip, tar, tgz, txz, tbz2, tzst)"],
-				["--format", "Formato de saída"],
-				["-o", "Caminho do arquivo de saída"],
-				["--output", "Caminho do arquivo de saída"],
-				["-p", "Perfil de filtragem (default, lean, code)"],
-				["--profile", "Perfil de filtragem (default, lean, code)"],
-				["-P", "Inclui repositórios privados gitignorados (ex.: Vault)"],
-				["--include-private", "Inclui repositórios privados gitignorados"],
-				["--ip", "Atalho para --include-private"],
-				["-S", "Tamanho máximo por arquivo (ex.: 20M)"],
-				["--max-size", "Tamanho máximo por arquivo"],
-				["-B", "Orçamento máximo total (ex.: 50M)"],
-				["--max-total", "Orçamento máximo total"],
-				["--fit", "Recorta automaticamente excedentes para caber no orçamento"],
-				["-x", "Padrão extra para excluir"],
-				["--exclude", "Padrão extra para excluir"],
-				["-I", "Padrão extra para incluir"],
-				["--include", "Padrão extra para incluir"],
-				["--only", "Restringe a seleção a um subcaminho relativo (pode repetir)"],
-				["-a", "Inclui arquivos ignorados (sem .git)"],
-				["--all", "Inclui arquivos ignorados"],
-				["-n", "Simula listagem sem criar arquivo"],
-				["--dry-run", "Simula listagem sem criar arquivo"],
-				["-q", "Modo silencioso"],
-				["--quiet", "Modo silencioso"],
-				["-h", "Exibe ajuda"],
-				["--help", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"-f",
+					"Formato de saída (zip, tar, tgz, txz, tbz2, tzst, tlz4, tbr, tlz, tlzma, tlzo, tZ)"
+				],
+				[
+					"--format",
+					"Formato de saída"
+				],
+				[
+					"-o",
+					"Caminho do arquivo de saída"
+				],
+				[
+					"--output",
+					"Caminho do arquivo de saída"
+				],
+				[
+					"-p",
+					"Perfil de filtragem (default, lean, code)"
+				],
+				[
+					"--profile",
+					"Perfil de filtragem (default, lean, code)"
+				],
+				[
+					"-P",
+					"Inclui repositórios privados gitignorados (ex.: Vault)"
+				],
+				[
+					"--include-private",
+					"Inclui repositórios privados gitignorados"
+				],
+				[
+					"--ip",
+					"Atalho para --include-private"
+				],
+				[
+					"-S",
+					"Tamanho máximo por arquivo (ex.: 20M)"
+				],
+				[
+					"--max-size",
+					"Tamanho máximo por arquivo"
+				],
+				[
+					"-B",
+					"Orçamento máximo total (ex.: 50M)"
+				],
+				[
+					"--max-total",
+					"Orçamento máximo total"
+				],
+				[
+					"--fit",
+					"Recorta automaticamente excedentes para caber no orçamento"
+				],
+				[
+					"-x",
+					"Padrão extra para excluir"
+				],
+				[
+					"--exclude",
+					"Padrão extra para excluir"
+				],
+				[
+					"-I",
+					"Padrão extra para incluir"
+				],
+				[
+					"--include",
+					"Padrão extra para incluir"
+				],
+				[
+					"--only",
+					"Restringe a seleção a um subcaminho relativo (pode repetir)"
+				],
+				[
+					"-a",
+					"Inclui arquivos ignorados (sem .git)"
+				],
+				[
+					"--all",
+					"Inclui arquivos ignorados"
+				],
+				[
+					"-n",
+					"Simula listagem sem criar arquivo"
+				],
+				[
+					"--dry-run",
+					"Simula listagem sem criar arquivo"
+				],
+				[
+					"-q",
+					"Modo silencioso"
+				],
+				[
+					"--quiet",
+					"Modo silencioso"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				]
+			],
+			"flag_values": {
+				"-f": [
+					[
+						"zip",
+						"zip (.zip) [padrão]"
+					],
+					[
+						"tar",
+						"tar (.tar)"
+					],
+					[
+						"tgz",
+						"tar.gz (.tar.gz)"
+					],
+					[
+						"txz",
+						"tar.xz (.tar.xz)"
+					],
+					[
+						"tbz2",
+						"tar.bz2 (.tar.bz2)"
+					],
+					[
+						"tzst",
+						"tar.zst (.tar.zst)"
+					],
+					[
+						"tlz4",
+						"tar.lz4 (.tar.lz4)"
+					],
+					[
+						"tbr",
+						"tar.br (.tar.br)"
+					],
+					[
+						"tlz",
+						"tar.lz (.tar.lz)"
+					],
+					[
+						"tlzma",
+						"tar.lzma (.tar.lzma)"
+					],
+					[
+						"tlzo",
+						"tar.lzo (.tar.lzo)"
+					],
+					[
+						"tZ",
+						"tar.Z (.tar.Z)"
+					]
+				],
+				"--format": [
+					[
+						"zip",
+						"zip (.zip) [padrão]"
+					],
+					[
+						"tar",
+						"tar (.tar)"
+					],
+					[
+						"tgz",
+						"tar.gz (.tar.gz)"
+					],
+					[
+						"txz",
+						"tar.xz (.tar.xz)"
+					],
+					[
+						"tbz2",
+						"tar.bz2 (.tar.bz2)"
+					],
+					[
+						"tzst",
+						"tar.zst (.tar.zst)"
+					],
+					[
+						"tlz4",
+						"tar.lz4 (.tar.lz4)"
+					],
+					[
+						"tbr",
+						"tar.br (.tar.br)"
+					],
+					[
+						"tlz",
+						"tar.lz (.tar.lz)"
+					],
+					[
+						"tlzma",
+						"tar.lzma (.tar.lzma)"
+					],
+					[
+						"tlzo",
+						"tar.lzo (.tar.lzo)"
+					],
+					[
+						"tZ",
+						"tar.Z (.tar.Z)"
+					]
+				],
+				"-p": [
+					[
+						"default",
+						"Ignora apenas .git, .gitignore e lixo de build"
+					],
+					[
+						"lean",
+						"Remove mídia, binários pesados, logs e compactados"
+					],
+					[
+						"code",
+						"Apenas texto e código-fonte por inspeção real"
+					]
+				],
+				"--profile": [
+					[
+						"default",
+						"Ignora apenas .git, .gitignore e lixo de build"
+					],
+					[
+						"lean",
+						"Remove mídia, binários pesados, logs e compactados"
+					],
+					[
+						"code",
+						"Apenas texto e código-fonte por inspeção real"
+					]
+				]
+			}
+		},
+		"extract_archive": {
+			"commands": [
+				"extract-archive",
+				"extract",
+				"x"
+			],
+			"subcommands": [],
+			"flags": [
+				[
+					"-C",
+					"Diretório de destino"
+				],
+				[
+					"--directory",
+					"Diretório de destino"
+				],
+				[
+					"-q",
+					"Modo silencioso"
+				],
+				[
+					"--quiet",
+					"Modo silencioso"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				]
 			]
 		},
 		"userland": {
-			"commands": ["userland"],
+			"commands": [
+				"userland"
+			],
 			"subcommands": [
-				["gnu", "Prioriza ferramentas GNU no PATH"],
-				["bsd", "Prioriza ferramentas BSD nativas no PATH"],
-				["default", "Restaura precedência padrão"],
-				["status", "Exibe modo de userland ativo"]
+				[
+					"gnu",
+					"Prioriza ferramentas GNU no PATH"
+				],
+				[
+					"bsd",
+					"Prioriza ferramentas BSD nativas no PATH"
+				],
+				[
+					"default",
+					"Restaura precedência padrão"
+				],
+				[
+					"status",
+					"Exibe modo de userland ativo"
+				]
 			],
 			"flags": [
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"runtime": {
-			"commands": ["runtime"],
+			"commands": [
+				"runtime"
+			],
 			"subcommands": [
-				["auto", "Seleção automática de camada de execução"],
-				["native", "Execução nativa no host"],
-				["compat", "Camada de compatibilidade (Linuxulator)"],
-				["container", "Execução em container nativo"],
-				["vm", "Execução em VM gerenciada"],
-				["status", "Exibe modo SHELL_RUNTIME ativo"],
-				["exec", "Executa comando no modo ativo"]
+				[
+					"auto",
+					"Seleção automática de camada de execução"
+				],
+				[
+					"native",
+					"Execução nativa no host"
+				],
+				[
+					"compat",
+					"Camada de compatibilidade (Linuxulator)"
+				],
+				[
+					"container",
+					"Execução em container nativo"
+				],
+				[
+					"vm",
+					"Execução em VM gerenciada"
+				],
+				[
+					"status",
+					"Exibe modo SHELL_RUNTIME ativo"
+				],
+				[
+					"exec",
+					"Executa comando no modo ativo"
+				]
 			],
 			"flags": [
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"runtime_exec": {
-			"commands": ["runtime-exec", "rt"],
+			"commands": [
+				"runtime-exec",
+				"rt"
+			],
 			"subcommands": [],
 			"flags": [
-				["-m", "Força modo (native, compat, container, vm, kvm, vz, wsl)"],
-				["--mode", "Força modo de execução"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"-m",
+					"Força modo (native, compat, container, vm, kvm, vz, wsl)"
+				],
+				[
+					"--mode",
+					"Força modo de execução"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"setup_ecosystem": {
@@ -362,18 +1207,48 @@
 				"Update-Setup"
 			],
 			"subcommands": [
-				["base", "Pacotes essenciais e ferramentas base"],
-				["server", "Perfil servidor enxuto"],
-				["dev-host", "Stack completo de desenvolvimento"],
-				["desktop", "Ambiente gráfico e desktop"],
-				["virtualization", "Stack de virtualização e containers"]
+				[
+					"base",
+					"Pacotes essenciais e ferramentas base"
+				],
+				[
+					"server",
+					"Perfil servidor enxuto"
+				],
+				[
+					"dev-host",
+					"Stack completo de desenvolvimento"
+				],
+				[
+					"desktop",
+					"Ambiente gráfico e desktop"
+				],
+				[
+					"virtualization",
+					"Stack de virtualização e containers"
+				]
 			],
 			"flags": [
-				["--dry-run", "Simula execução sem alterar sistema"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--dry-run",
+					"Simula execução sem alterar sistema"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"vault_ecosystem": {
@@ -393,22 +1268,64 @@
 				"vault-backup"
 			],
 			"subcommands": [
-				["status", "Status do git-crypt e chave mestra"],
-				["lock", "Tranca o cofre com segurança"],
-				["unlock", "Destranca o cofre usando vault.key"],
-				["perms", "Reaplica permissões estritas 0700/0600"],
-				["keys", "Carrega chaves SSH no ssh-agent"],
-				["ssh-config", "Atualiza ~/.ssh/config.d/vault.conf"],
-				["audit", "Executa auditoria de segurança do cofre"],
-				["backup", "Gera backup criptografado do cofre"]
+				[
+					"status",
+					"Status do git-crypt e chave mestra"
+				],
+				[
+					"lock",
+					"Tranca o cofre com segurança"
+				],
+				[
+					"unlock",
+					"Destranca o cofre usando vault.key"
+				],
+				[
+					"perms",
+					"Reaplica permissões estritas 0700/0600"
+				],
+				[
+					"keys",
+					"Carrega chaves SSH no ssh-agent"
+				],
+				[
+					"ssh-config",
+					"Atualiza ~/.ssh/config.d/vault.conf"
+				],
+				[
+					"audit",
+					"Executa auditoria de segurança do cofre"
+				],
+				[
+					"backup",
+					"Gera backup criptografado do cofre"
+				]
 			],
 			"flags": [
-				["--force", "Força operação sem validação extra"],
-				["-f", "Atalho para --force"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--force",
+					"Força operação sem validação extra"
+				],
+				[
+					"-f",
+					"Atalho para --force"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"profile_ecosystem": {
@@ -424,16 +1341,40 @@
 				"Sync-Extensions"
 			],
 			"subcommands": [
-				["sync", "Sincroniza dotfiles, regras e extensões"],
-				["export", "Exporta lista atual de extensões"],
-				["import", "Instala extensões declaradas"]
+				[
+					"sync",
+					"Sincroniza dotfiles, regras e extensões"
+				],
+				[
+					"export",
+					"Exporta lista atual de extensões"
+				],
+				[
+					"import",
+					"Instala extensões declaradas"
+				]
 			],
 			"flags": [
-				["--dry-run", "Simula sincronização"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--dry-run",
+					"Simula sincronização"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"system_updates": {
@@ -517,46 +1458,141 @@
 				"update-pacman",
 				"upman",
 				"update-aur",
+				"upyay",
+				"upparu",
+				"update-yay",
+				"update-paru",
 				"upaur",
 				"update-flatpak",
+				"upflat",
 				"update-snap",
+				"upsnap",
 				"update-brew",
+				"upbrew",
 				"update-ports",
 				"upp",
 				"upport",
 				"upprts",
 				"update-wifi",
+				"upwf",
 				"update-network",
-				"update-linux"
+				"upnet",
+				"update-linux",
+				"uplx",
+				"updeb"
 			],
 			"subcommands": [],
 			"flags": [
-				["--dry-run", "Simula operação"],
-				["--force", "Força atualização/reinstalação"],
-				["--yes", "Confirma automaticamente"],
-				["-y", "Confirma automaticamente"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--dry-run",
+					"Simula operação"
+				],
+				[
+					"--force",
+					"Força atualização/reinstalação"
+				],
+				[
+					"--yes",
+					"Confirma automaticamente"
+				],
+				[
+					"-y",
+					"Confirma automaticamente"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"agy_export": {
-			"commands": ["agy-export", "agy-exp", "agye"],
+			"commands": [
+				"agy-export",
+				"agy-exp",
+				"agye"
+			],
 			"subcommands": [],
 			"flags": [
-				["--list", "Lista sessões disponíveis"],
-				["--full", "Inclui transcrição completa"],
-				["--with-artifacts", "Inclui artefatos gerados"],
-				["--bundle", "Empacota em .tar.gz"],
-				["--clip", "Copia saída para área de transferência"],
-				["--no-redact", "Desativa redação automática de segredos"],
-				["--include-empty", "Mostra sessões vazias em --list"],
-				["--output", "Define arquivo de saída"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--id",
+					"UUID completo ou prefixo único da sessão"
+				],
+				[
+					"-l",
+					"Lista sessões disponíveis (oculta 0B por padrão)"
+				],
+				[
+					"--list",
+					"Lista sessões disponíveis (oculta 0B por padrão)"
+				],
+				[
+					"-a",
+					"Inclui sessões 0B (sem transcript) no --list"
+				],
+				[
+					"--include-empty",
+					"Inclui sessões 0B (sem transcript) no --list"
+				],
+				[
+					"--full",
+					"Usa transcript_full.jsonl sem truncamento"
+				],
+				[
+					"--with-artifacts",
+					"Inclui artefatos *.md da sessão"
+				],
+				[
+					"--all",
+					"Inclui artefatos *.md da sessão"
+				],
+				[
+					"--bundle",
+					"Gera pacote .tar.gz enxuto (sem scratch/ nem *.pb)"
+				],
+				[
+					"--raw",
+					"Gera pacote .tar.gz enxuto (sem scratch/ nem *.pb)"
+				],
+				[
+					"--stdout",
+					"Imprime o Markdown diretamente no stdout"
+				],
+				[
+					"-o",
+					"Grava a saída no arquivo indicado"
+				],
+				[
+					"--out",
+					"Grava a saída no arquivo indicado"
+				],
+				[
+					"--clip",
+					"Copia o Markdown para o clipboard do sistema"
+				],
+				[
+					"--no-redact",
+					"Desativa redação automática de segredos"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				]
 			]
 		},
 		"agy_cli": {
@@ -582,14 +1618,34 @@
 				"agyca",
 				"agycd"
 			],
-			"subcommands": ["update"],
+			"subcommands": [
+				"update"
+			],
 			"flags": [
-				["-c", "Retoma última conversa"],
-				["--dangerously-skip-permissions", "Auto-aprova ferramentas"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"-c",
+					"Retoma última conversa"
+				],
+				[
+					"--dangerously-skip-permissions",
+					"Auto-aprova ferramentas"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"firewall_and_net": {
@@ -605,12 +1661,29 @@
 				"pf-log",
 				"pf-unban"
 			],
-			"subcommands": ["wifi", "eth", "status", "auto"],
+			"subcommands": [
+				"wifi",
+				"eth",
+				"status",
+				"auto"
+			],
 			"flags": [
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"display_and_editors": {
@@ -659,15 +1732,42 @@
 				"dwm"
 			],
 			"flags": [
-				["-g", "Tema GTK/GNOME"],
-				["-k", "Tema KDE/Qt"],
-				["-x", "Tema XFCE"],
-				["-m", "Tema MATE"],
-				["-c", "Tema Cinnamon"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"-g",
+					"Tema GTK/GNOME"
+				],
+				[
+					"-k",
+					"Tema KDE/Qt"
+				],
+				[
+					"-x",
+					"Tema XFCE"
+				],
+				[
+					"-m",
+					"Tema MATE"
+				],
+				[
+					"-c",
+					"Tema Cinnamon"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		},
 		"vcs_helpers": {
@@ -688,6 +1788,7 @@
 				"gbr",
 				"vcs-add",
 				"vcs-revert",
+				"grev",
 				"vcs-log",
 				"glog",
 				"update-git",
@@ -701,13 +1802,34 @@
 			],
 			"subcommands": [],
 			"flags": [
-				["-n", "Modo dry-run"],
-				["--dry-run", "Modo dry-run"],
-				["--all", "Aplica em todos os repositórios"],
-				["--help", "Exibe ajuda"],
-				["-h", "Exibe ajuda"],
-				["--info", "Exibe cartão de identidade do comando (nome por extenso e papel)"],
-				["-i", "Atalho para --info"]
+				[
+					"-n",
+					"Modo dry-run"
+				],
+				[
+					"--dry-run",
+					"Modo dry-run"
+				],
+				[
+					"--all",
+					"Aplica em todos os repositórios"
+				],
+				[
+					"--help",
+					"Exibe ajuda"
+				],
+				[
+					"-h",
+					"Exibe ajuda"
+				],
+				[
+					"--info",
+					"Exibe cartão de identidade do comando (nome por extenso e papel)"
+				],
+				[
+					"-i",
+					"Atalho para --info"
+				]
 			]
 		}
 	},
@@ -734,9 +1856,14 @@
 				"summary": "Orquestrador nativo de containers e Jails/Zones"
 			},
 			"archive_maker": {
-				"title": "Universal Archive Maker & Extractor",
+				"title": "Universal Archive Maker",
 				"category": "Files / Archive",
-				"summary": "Empacotador e extrator inteligente respeitando .gitignore"
+				"summary": "Empacotador inteligente respeitando .gitignore"
+			},
+			"extract_archive": {
+				"title": "Universal Archive Extractor",
+				"category": "Files / Archive",
+				"summary": "Extrator universal multi-formato com proteção contra zip-slip"
 			},
 			"userland": {
 				"title": "Universal Shell Userland Selector",
@@ -800,6 +1927,51 @@
 			}
 		},
 		"commands": {
+			"upall": {
+				"title": "Update All (Environment + System + Tools + Packages)",
+				"category": "Lifecycle / Updates",
+				"summary": "Orquestrador raiz de atualização completa + limpeza"
+			},
+			"update-all": {
+				"title": "Update All (Environment + System + Tools + Packages)",
+				"category": "Lifecycle / Updates",
+				"summary": "Orquestrador raiz de atualização completa + limpeza"
+			},
+			"upsys": {
+				"title": "Update System Packages & OS",
+				"category": "Lifecycle / Updates",
+				"summary": "Atualiza pacotes nativos e kernel/base do SO"
+			},
+			"uptls": {
+				"title": "Update Developer & CLI Tools",
+				"category": "Lifecycle / Updates",
+				"summary": "Atualiza npm, uv, pipx, rustup, cargo, gem, deno, composer, agy, wsl"
+			},
+			"uppm": {
+				"title": "Update Extra Package Managers",
+				"category": "Lifecycle / Updates",
+				"summary": "Atualiza gerenciadores extras (brew, flatpak, snap, appimage)"
+			},
+			"upenv": {
+				"title": "Update Universal Environment",
+				"category": "Lifecycle / Updates",
+				"summary": "Sincroniza Setup, Shell, Profile, Vault e Editores"
+			},
+			"rp": {
+				"title": "Universal System Restore Point",
+				"category": "System / Restore",
+				"summary": "Pontos de restauração nativos multi-SO/FS (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)"
+			},
+			"mkar": {
+				"title": "Universal Archive Maker",
+				"category": "Files / Archive",
+				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
+			},
+			"make-archive": {
+				"title": "Universal Archive Maker",
+				"category": "Files / Archive",
+				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
+			},
 			"lx": {
 				"title": "Linux (Debian | Rocky Linux | Alpine Linux)",
 				"category": "Hypervisor / VM",
@@ -914,51 +2086,6 @@
 				"title": "illumos UNIX Zones (OmniOS)",
 				"category": "Container",
 				"summary": "Zones nativas sparse/lipkg no OmniOS/illumos UNIX"
-			},
-			"upall": {
-				"title": "Update All (Environment + System + Tools + Packages)",
-				"category": "Lifecycle / Updates",
-				"summary": "Orquestrador raiz de atualização completa + limpeza"
-			},
-			"update-all": {
-				"title": "Update All (Environment + System + Tools + Packages)",
-				"category": "Lifecycle / Updates",
-				"summary": "Orquestrador raiz de atualização completa + limpeza"
-			},
-			"upsys": {
-				"title": "Update System Packages & OS",
-				"category": "Lifecycle / Updates",
-				"summary": "Atualiza pacotes nativos e kernel/base do SO"
-			},
-			"uptls": {
-				"title": "Update Developer & CLI Tools",
-				"category": "Lifecycle / Updates",
-				"summary": "Atualiza npm, uv, pipx, rustup, cargo, gem, deno, composer, agy, wsl"
-			},
-			"uppm": {
-				"title": "Update Extra Package Managers",
-				"category": "Lifecycle / Updates",
-				"summary": "Atualiza gerenciadores extras (brew, flatpak, snap, appimage)"
-			},
-			"upenv": {
-				"title": "Update Universal Environment",
-				"category": "Lifecycle / Updates",
-				"summary": "Sincroniza Setup, Shell, Profile, Vault e Editores"
-			},
-			"mkar": {
-				"title": "Universal Archive Maker",
-				"category": "Files / Archive",
-				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
-			},
-			"make-archive": {
-				"title": "Universal Archive Maker",
-				"category": "Files / Archive",
-				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
-			},
-			"rp": {
-				"title": "Universal System Restore Point",
-				"category": "System / Restore",
-				"summary": "Pontos de restauração nativos multi-SO/FS (ZFS bectl/beadm, Btrfs, APFS, NTFS/VSS)"
 			}
 		}
 	}

@@ -2,6 +2,7 @@
 # ----------------------------------------------------------------
 # Utility: Antigravity CLI Session Exporter (stdlib-only)
 # ----------------------------------------------------------------
+"""Export Antigravity CLI sessions to redacted Markdown or tar.gz bundles."""
 
 import argparse, datetime, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile
 
@@ -250,7 +251,8 @@ def write_bundle(session, out_path, with_artifacts, do_redact, vault_literals):
     return len(files), redactions
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """Build the CLI argument parser for `agy-export`."""
     p = argparse.ArgumentParser(prog="agy-export", description="Exporta sessões do Antigravity CLI em Markdown limpo ou pacote .tar.gz.")
     p.add_argument("session_ref", nargs="?", help="UUID completo ou prefixo único da sessão")
     p.add_argument("--id", dest="session_id", help="UUID completo ou prefixo único da sessão")
@@ -264,7 +266,12 @@ def main():
     p.add_argument("--clip", action="store_true", help="Copia o Markdown para o clipboard do sistema")
     p.add_argument("--no-redact", action="store_true", help="Desativa redação automática de segredos")
     p.add_argument("--root", default=os.environ.get("AGY_HOME", os.path.expanduser("~/.gemini/antigravity-cli")), help=argparse.SUPPRESS)
-    args = p.parse_args()
+    return p
+
+
+def main():
+    """Run the `agy-export` CLI entrypoint."""
+    args = build_parser().parse_args()
     root = os.path.expanduser(args.root)
     if not os.path.isdir(root):
         sys.stderr.write(f"❌ Diretório do Antigravity CLI não encontrado: {root}\n")

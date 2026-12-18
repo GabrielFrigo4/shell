@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 import _compat
 
+from . import spec
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -121,7 +123,8 @@ _STATIC_HELP: Mapping[str, str] = _compat.frozen_mapping({
         "\n"
         "Perfis e Compartilhamento (opt-in em containers):\n"
         "  --virgin | --shell | --env (padrão) | --server | --dev | --icpc | --contest\n"
-        "  --distro <debian|rocky|alpine> (Linux) | <devuan|alpine> (FreeBSD/OmniOS)\n"
+        f"  --distro <{spec.format_distro_choices(spec.VM_DISTROS)}> (Linux) | "
+        f"<{spec.format_distro_choices(spec.CONTAINER_OPENRC_DISTROS)}> (FreeBSD/OmniOS)\n"
         "  --setup [perfil] | --with <camadas> | --vault | --no-bootstrap\n"
         "  --share [dir] (RW) | --share-ro [dir] (RO) | --no-share"
     ),
@@ -165,7 +168,7 @@ _STATIC_HELP: Mapping[str, str] = _compat.frozen_mapping({
 })
 
 _VM_EXTRA_OPTS: Mapping[str, str] = _compat.frozen_mapping({
-    "lx": "--distro <debian|rocky|alpine> | --version <ver> | --no-verify",
+    "lx": f"--distro <{spec.format_distro_choices(spec.VM_DISTROS)}> | --version <ver> | --no-verify",
     "fb": "--fs <ufs|zfs> | --version <ver> | --no-verify",
 })
 

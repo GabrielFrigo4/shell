@@ -24,7 +24,7 @@ _FUNCTIONS_DIR = _SHELL_ROOT / "library" / "functions"
 if str(_FUNCTIONS_DIR) not in sys.path:
     sys.path.insert(0, str(_FUNCTIONS_DIR))
 
-from _archive import cli, extract, filters, formats, ui  # noqa: E402
+from _archive import cli, collect, extract, filters, formats, ui  # noqa: E402
 
 
 def _run_cli(argv: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> tuple[int, str, str]:
@@ -311,13 +311,14 @@ class TestGitCollection(unittest.TestCase):
             (hub / "src").mkdir(parents=True)
             (hub / "docs").mkdir(parents=True)
             (priv / "keys").mkdir(parents=True)
-            subprocess.run(["git", "-C", str(hub), "init", "-q"], check=True)
+            git_env = collect.clean_git_env()
+            subprocess.run(["git", "-C", str(hub), "init", "-q"], env=git_env, check=True)
             (hub / ".gitignore").write_text("/Vault/\nsecret.env\n*.tmp\n", encoding="utf-8")
             (hub / "src" / "app.c").write_text("int main(void){return 0;}\n", encoding="utf-8")
             (hub / "secret.env").write_text("TOKEN=1\n", encoding="utf-8")
             (hub / "docs" / "drop.md").write_text("skip\n", encoding="utf-8")
             (hub / "src" / "x.tmp").write_text("tmp\n", encoding="utf-8")
-            subprocess.run(["git", "-C", str(priv), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(priv), "init", "-q"], env=git_env, check=True)
             (priv / ".gitignore").write_text("*.bak\n", encoding="utf-8")
             (priv / "keys" / "id.pub").write_text("pub\n", encoding="utf-8")
             (priv / "keys" / "old.bak").write_text("bak\n", encoding="utf-8")
@@ -341,6 +342,67 @@ class TestGitCollection(unittest.TestCase):
             self.assertEqual(rc_o, 0)
             self.assertIn("Hub/src/app.c", out_o)
             self.assertNotIn("Hub/docs", out_o)
+
+    @unittest.skipUnless(shutil.which("git"), "git not installed")
+    def test_git_collection_ignores_inherited_git_dir(self) -> None:
+        """Ignore inherited ``GIT_DIR`` so private repos stay excluded and outer config stays intact."""
+        sample = collect.clean_git_env(
+            {
+                "PATH": "/usr/bin",
+                "GIT_AUTHOR_NAME": "Tester",
+                "GIT_DIR": "/tmp/x",
+                "GIT_CONFIG_COUNT": "1",
+                "GIT_CONFIG_KEY_0": "core.bare",
+                "GIT_CONFIG_VALUE_0": "true",
+            }
+        )
+        self.assertEqual(sample, {"PATH": "/usr/bin", "GIT_AUTHOR_NAME": "Tester"})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            git_env = collect.clean_git_env()
+            outer_git = base / "outer" / ".git" / "modules" / "Shell"
+            outer_wt = base / "outer" / "Shell"
+            outer_git.mkdir(parents=True)
+            outer_wt.mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", "--bare", str(outer_git)], env=git_env, check=True)
+            subprocess.run(
+                ["git", "config", "--file", str(outer_git / "config"), "core.bare", "false"],
+                env=git_env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "config", "--file", str(outer_git / "config"), "core.worktree", str(outer_wt)],
+                env=git_env,
+                check=True,
+            )
+
+            hub = base / "Hub"
+            priv = hub / "Vault"
+            (hub / "src").mkdir(parents=True)
+            (priv / "keys").mkdir(parents=True)
+            subprocess.run(["git", "-C", str(hub), "init", "-q"], env=git_env, check=True)
+            (hub / ".gitignore").write_text("/Vault/\n", encoding="utf-8")
+            (hub / "src" / "app.c").write_text("int main(void){return 0;}\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(priv), "init", "-q"], env=git_env, check=True)
+            (priv / "keys" / "id.pub").write_text("pub\n", encoding="utf-8")
+
+            poisoned = {
+                "GIT_DIR": str(outer_git),
+                "GIT_INDEX_FILE": str(outer_git / "index"),
+                "GIT_COMMON_DIR": str(outer_git),
+                "GIT_PREFIX": "",
+            }
+            rc, out, _ = _run_cli(["make", "-f", "zip", "-n", "-q", str(hub)], env=poisoned)
+            self.assertEqual(rc, 0)
+            self.assertIn("Hub/src/app.c", out)
+            self.assertNotIn("Vault", out)
+            bare = subprocess.check_output(
+                ["git", "config", "--file", str(outer_git / "config"), "--get", "core.bare"],
+                env=git_env,
+                text=True,
+            ).strip()
+            self.assertEqual(bare, "false")
 
 
 class TestExtractionSecurity(unittest.TestCase):

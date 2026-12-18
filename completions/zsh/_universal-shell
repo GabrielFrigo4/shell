@@ -71,7 +71,6 @@ _ushell_comp_restore_point() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -115,7 +114,7 @@ _ushell_comp_vm_manager() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -n|-C|--name|--ram|--cpus|--disk|-u|--user|--ip|--engine|--version|--fs|--setup|--with|--share|--share-ro|--distro) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -139,7 +138,6 @@ _ushell_comp_vms_overview() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -183,7 +181,7 @@ _ushell_comp_container_manager() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -n|--name|-C|-u|--user|--setup|--with|--share|--share-ro|--distro) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -200,13 +198,59 @@ _ushell_comp_container_manager() {
 }
 
 _ushell_comp_archive_maker() {
+  local _prev="${words[CURRENT-1]:-}"
+  case "${_prev}" in
+    -f)
+      local -a _vals=('zip:zip (.zip) [padrão]' 'tar:tar (.tar)' 'tgz:tar.gz (.tar.gz)' 'txz:tar.xz (.tar.xz)' 'tbz2:tar.bz2 (.tar.bz2)' 'tzst:tar.zst (.tar.zst)' 'tlz4:tar.lz4 (.tar.lz4)' 'tbr:tar.br (.tar.br)' 'tlz:tar.lz (.tar.lz)' 'tlzma:tar.lzma (.tar.lzma)' 'tlzo:tar.lzo (.tar.lzo)' 'tZ:tar.Z (.tar.Z)')
+      _describe -t values 'valor' _vals
+      return 0
+      ;;
+    --format)
+      local -a _vals=('zip:zip (.zip) [padrão]' 'tar:tar (.tar)' 'tgz:tar.gz (.tar.gz)' 'txz:tar.xz (.tar.xz)' 'tbz2:tar.bz2 (.tar.bz2)' 'tzst:tar.zst (.tar.zst)' 'tlz4:tar.lz4 (.tar.lz4)' 'tbr:tar.br (.tar.br)' 'tlz:tar.lz (.tar.lz)' 'tlzma:tar.lzma (.tar.lzma)' 'tlzo:tar.lzo (.tar.lzo)' 'tZ:tar.Z (.tar.Z)')
+      _describe -t values 'valor' _vals
+      return 0
+      ;;
+    -p)
+      local -a _vals=('default:Ignora apenas .git, .gitignore e lixo de build' 'lean:Remove mídia, binários pesados, logs e compactados' 'code:Apenas texto e código-fonte por inspeção real')
+      _describe -t values 'valor' _vals
+      return 0
+      ;;
+    --profile)
+      local -a _vals=('default:Ignora apenas .git, .gitignore e lixo de build' 'lean:Remove mídia, binários pesados, logs e compactados' 'code:Apenas texto e código-fonte por inspeção real')
+      _describe -t values 'valor' _vals
+      return 0
+      ;;
+  esac
   local -a _subs _flags
-  _flags=('-f:Formato de saída (zip, tar, tgz, txz, tbz2, tzst)' '--format:Formato de saída' '-o:Caminho do arquivo de saída' '--output:Caminho do arquivo de saída' '-p:Perfil de filtragem (default, lean, code)' '--profile:Perfil de filtragem (default, lean, code)' '-P:Inclui repositórios privados gitignorados (ex.\: Vault)' '--include-private:Inclui repositórios privados gitignorados' '--ip:Atalho para --include-private' '-S:Tamanho máximo por arquivo (ex.\: 20M)' '--max-size:Tamanho máximo por arquivo' '-B:Orçamento máximo total (ex.\: 50M)' '--max-total:Orçamento máximo total' '--fit:Recorta automaticamente excedentes para caber no orçamento' '-x:Padrão extra para excluir' '--exclude:Padrão extra para excluir' '-I:Padrão extra para incluir' '--include:Padrão extra para incluir' '--only:Restringe a seleção a um subcaminho relativo (pode repetir)' '-a:Inclui arquivos ignorados (sem .git)' '--all:Inclui arquivos ignorados' '-n:Simula listagem sem criar arquivo' '--dry-run:Simula listagem sem criar arquivo' '-q:Modo silencioso' '--quiet:Modo silencioso' '-h:Exibe ajuda' '--help:Exibe ajuda' '--info:Exibe cartão de identidade do comando (nome por extenso e papel)' '-i:Atalho para --info')
+  _flags=('-f:Formato de saída (zip, tar, tgz, txz, tbz2, tzst, tlz4, tbr, tlz, tlzma, tlzo, tZ)' '--format:Formato de saída' '-o:Caminho do arquivo de saída' '--output:Caminho do arquivo de saída' '-p:Perfil de filtragem (default, lean, code)' '--profile:Perfil de filtragem (default, lean, code)' '-P:Inclui repositórios privados gitignorados (ex.\: Vault)' '--include-private:Inclui repositórios privados gitignorados' '--ip:Atalho para --include-private' '-S:Tamanho máximo por arquivo (ex.\: 20M)' '--max-size:Tamanho máximo por arquivo' '-B:Orçamento máximo total (ex.\: 50M)' '--max-total:Orçamento máximo total' '--fit:Recorta automaticamente excedentes para caber no orçamento' '-x:Padrão extra para excluir' '--exclude:Padrão extra para excluir' '-I:Padrão extra para incluir' '--include:Padrão extra para incluir' '--only:Restringe a seleção a um subcaminho relativo (pode repetir)' '-a:Inclui arquivos ignorados (sem .git)' '--all:Inclui arquivos ignorados' '-n:Simula listagem sem criar arquivo' '--dry-run:Simula listagem sem criar arquivo' '-q:Modo silencioso' '--quiet:Modo silencioso' '--info:Exibe cartão de identidade do comando (nome por extenso e papel)' '-i:Atalho para --info' '-h:Exibe ajuda' '--help:Exibe ajuda')
   local _has_sub=0 _i=2 _w
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -f|--format|-o|--output|-p|--profile|--ip|-S|--max-size|-B|--max-total|-x|--exclude|-I|--include|--only|-n) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
+  if [[ ${PREFIX} == -* ]]; then
+    (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
+  elif (( ! _has_sub )) && (( ${#_subs[@]} )); then
+    _describe -t subcommands 'subcomando' _subs
+    (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
+  else
+    (( ${#_flags[@]} )) && _describe -t flags 'opção' _flags
+    _files
+  fi
+}
+
+_ushell_comp_extract_archive() {
+  local -a _subs _flags
+  _flags=('-C:Diretório de destino' '--directory:Diretório de destino' '-q:Modo silencioso' '--quiet:Modo silencioso' '--info:Exibe cartão de identidade do comando (nome por extenso e papel)' '-i:Atalho para --info' '-h:Exibe ajuda' '--help:Exibe ajuda')
+  local _has_sub=0 _i=2 _w
+  while (( _i < CURRENT )); do
+    _w="${words[_i]:-}"
+    case "${_w}" in
+      -C|--directory) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -230,7 +274,6 @@ _ushell_comp_userland() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -254,7 +297,6 @@ _ushell_comp_runtime() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -277,7 +319,7 @@ _ushell_comp_runtime_exec() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -m|--mode) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -301,7 +343,6 @@ _ushell_comp_setup_ecosystem() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -325,7 +366,6 @@ _ushell_comp_vault_ecosystem() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -349,7 +389,6 @@ _ushell_comp_profile_ecosystem() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -372,7 +411,6 @@ _ushell_comp_system_updates() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -390,12 +428,12 @@ _ushell_comp_system_updates() {
 
 _ushell_comp_agy_export() {
   local -a _subs _flags
-  _flags=('--list:Lista sessões disponíveis' '--full:Inclui transcrição completa' '--with-artifacts:Inclui artefatos gerados' '--bundle:Empacota em .tar.gz' '--clip:Copia saída para área de transferência' '--no-redact:Desativa redação automática de segredos' '--include-empty:Mostra sessões vazias em --list' '--output:Define arquivo de saída' '--help:Exibe ajuda' '-h:Exibe ajuda' '--info:Exibe cartão de identidade do comando (nome por extenso e papel)' '-i:Atalho para --info')
+  _flags=('--id:UUID completo ou prefixo único da sessão' '-l:Lista sessões disponíveis (oculta 0B por padrão)' '--list:Lista sessões disponíveis (oculta 0B por padrão)' '-a:Inclui sessões 0B (sem transcript) no --list' '--include-empty:Inclui sessões 0B (sem transcript) no --list' '--full:Usa transcript_full.jsonl sem truncamento' '--with-artifacts:Inclui artefatos *.md da sessão' '--all:Inclui artefatos *.md da sessão' '--bundle:Gera pacote .tar.gz enxuto (sem scratch/ nem *.pb)' '--raw:Gera pacote .tar.gz enxuto (sem scratch/ nem *.pb)' '--stdout:Imprime o Markdown diretamente no stdout' '-o:Grava a saída no arquivo indicado' '--out:Grava a saída no arquivo indicado' '--clip:Copia o Markdown para o clipboard do sistema' '--no-redact:Desativa redação automática de segredos' '--help:Exibe ajuda' '-h:Exibe ajuda')
   local _has_sub=0 _i=2 _w
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      --id|-o|--out) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -419,7 +457,6 @@ _ushell_comp_agy_cli() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -443,7 +480,6 @@ _ushell_comp_firewall_and_net() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -467,7 +503,7 @@ _ushell_comp_display_and_editors() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -x|-m) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -490,7 +526,7 @@ _ushell_comp_vcs_helpers() {
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -n) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -511,17 +547,18 @@ if (( $+functions[compdef] )); then
   compdef _ushell_comp_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos ix windows-vm wn macos-vm mx android ad virt
   compdef _ushell_comp_vms_overview vms
   compdef _ushell_comp_container_manager freebsd-container fbc linux-container lxc illumos-container ixc container cntr
-  compdef _ushell_comp_archive_maker make-archive mkar mkzip mktar mktgz mktxz mktbz2 mktzst mktlz4 mktbr mktlz mktlzma mktlzo mktZ
+  compdef _ushell_comp_archive_maker make-archive mkar mkzip mktar mktgz mktxz mktbz2 mktzst mktlz4 mktbr mktlz mktlzma mktlzo mktZ mktz
+  compdef _ushell_comp_extract_archive extract-archive extract x
   compdef _ushell_comp_userland userland
   compdef _ushell_comp_runtime runtime
   compdef _ushell_comp_runtime_exec runtime-exec rt
   compdef _ushell_comp_setup_ecosystem setup update-setup upstp upsetup Invoke-Setup Update-Setup
   compdef _ushell_comp_vault_ecosystem vault vlt update-vault upvt Update-Vault vault-status vault-lock vault-unlock vault-perms vault-keys vault-ssh-config vault-audit vault-backup
   compdef _ushell_comp_profile_ecosystem update-profile uprc upprofile sync-profile Update-Profile sync-extensions upext update-extensions Sync-Extensions
-  compdef _ushell_comp_system_updates update-all upall u Update-All update-system upsys Update-System update-packages uppm Update-Packages update-tools uptls Update-Tools update-environment upenv Update-Environment update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upaur update-flatpak update-snap update-brew update-ports upp upport upprts update-wifi update-network update-linux
+  compdef _ushell_comp_system_updates update-all upall u Update-All update-system upsys Update-System update-packages uppm Update-Packages update-tools uptls Update-Tools update-environment upenv Update-Environment update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upyay upparu update-yay update-paru upaur update-flatpak upflat update-snap upsnap update-brew upbrew update-ports upp upport upprts update-wifi upwf update-network upnet update-linux uplx updeb
   compdef _ushell_comp_agy_export agy-export agy-exp agye
   compdef _ushell_comp_agy_cli agy agy-native agy-compat agy-cp agy-bhyve agy-lx agy-container agy-ct agy-kvm agy-vz agy-wsl agy-continue agyc agy-auto agy-danger agya agyd agy-continue-auto agyca agycd
   compdef _ushell_comp_firewall_and_net net-switch net-use nsw netsw net-heal pf-status pf-open pf-close pf-log pf-unban
   compdef _ushell_comp_display_and_editors window-manager wm win win-man window window-manager-wayland wwm way wayland window-manager-x11 xwm xorg x11 graphical-launcher gui graphical-launcher-wayland wgui graphical-launcher-x11 xgui emacs-window-manager ewm ew emacs-window-manager-wayland wewm wew emacs-window-manager-x11 xewm xew exwm exw
-  compdef _ushell_comp_vcs_helpers vcs-status gs vcs-diff gd vcs-commit gcm vcs-pull gl vcs-push gp vcs-switch gsw vcs-branch gbr vcs-add vcs-revert vcs-log glog update-git upgit plgit pull-git Update-Git push-git psgit Push-Git
+  compdef _ushell_comp_vcs_helpers vcs-status gs vcs-diff gd vcs-commit gcm vcs-pull gl vcs-push gp vcs-switch gsw vcs-branch gbr vcs-add vcs-revert grev vcs-log glog update-git upgit plgit pull-git Update-Git push-git psgit Push-Git
 fi

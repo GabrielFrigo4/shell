@@ -7,3 +7,7 @@ var/
 tmp/
 build/
 dist/
+
+# template:sync:local:start
+.scripts/completions-spec.json
+# template:sync:local:end

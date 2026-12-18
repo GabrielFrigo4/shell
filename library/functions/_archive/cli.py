@@ -20,57 +20,11 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import MIN_PYTHON, collect, extract, filters, formats, pack, ui
+from . import MIN_PYTHON, collect, extract, filters, formats, pack, spec, ui
 
-MAKE_HELP = """\
-Uso: make-archive [opções] [diretório...]
-     mkar [opções] [diretório...]
-     mkzip | mktar | mktgz | mktxz | mktbz2 | mktzst [opções] [diretório...]
-     mktlz4 | mktbr | mktlz | mktlzma | mktlzo | mktZ | mktz [opções] [diretório...]
+MAKE_HELP: str = spec.render_make_help()
 
-Empacota o estado atual de um ou mais diretórios ignorando metadados .git e lixo de build.
-Respeita .gitignore tanto na raiz quanto em repositórios Git aninhados.
-
-Opções:
-  -f, --format <fmt>     Formato: zip, tar, tgz, txz, tbz2, tzst, tlz4,
-                         tbr, tlz, tlzma, tlzo, tZ (padrão interativo: menu;
-                         não-interativo: zip)
-  -o, --output <caminho> Arquivo ou diretório de saída (padrão: ./<dir><ext>)
-  -p, --profile <modo>   Perfil de filtragem: default, lean (sem mídia/binários
-                         pesados/logs/arquivos compactados) ou code (apenas
-                         texto e código-fonte por inspeção real de conteúdo)
-  -P, --include-private  Inclui repositórios privados gitignored (com .git)
-  --ip                   Atalho para --include-private
-  -S, --max-size <tam>   Ignora arquivos maiores que <tam> (ex.: 500K, 2M)
-  -B, --max-total <tam>  Orçamento máximo de entrada (ex.: 25M, 50M); sem --fit
-                         aborta com diagnóstico Pareto/percentual dos culpados
-  --fit                  Com -B, prioriza código/docs e corta excedentes até caber
-  -x, --exclude <glob>   Exclusão extra pontual (pode repetir)
-  -I, --include <glob>   Inclusão extra pontual mesmo se ignorado (pode repetir)
-  --only <subcaminho>    Restringe a seleção a um subcaminho relativo (pode repetir)
-  -a, --all              Ignora filtros e inclui tudo exceto .git e auto-inclusão
-  -n, --dry-run          Lista arquivos selecionados sem gerar pacote
-  -q, --quiet            Reduz saída informativa no sucesso
-  -i, --info             Exibe cartão de identidade do comando
-  -h, --help             Exibe esta ajuda
-"""
-
-EXTRACT_HELP = """\
-Uso: extract-archive [opções] <arquivo> [arquivo...]
-     extract [opções] <arquivo> [arquivo...]
-     x [opções] <arquivo> [arquivo...]
-
-Descompacta arquivos .zip, .tar, .tar.gz/.tgz, .tar.xz/.txz, .tar.bz2/.tbz2,
-.tar.zst/.tzst, .tar.lz4/.tlz4, .tar.br/.tbr, .tar.lz/.tlz, .tar.lzma,
-.tar.lzo/.tlzo, .tar.Z, streams (.gz, .bz2, .xz, .zst, .lz4, .br, .lz,
-.lzma, .lzo, .Z), .7z, .rar e .deb/.ar com cascata automática de fallbacks.
-
-Opções:
-  -C, --directory <dir>  Diretório de destino (padrão: diretório atual)
-  -q, --quiet            Reduz saída informativa no sucesso
-  -i, --info             Exibe cartão de identidade do comando
-  -h, --help             Exibe esta ajuda
-"""
+EXTRACT_HELP: str = spec.render_extract_help()
 
 
 def _strip_sep(args: Sequence[str]) -> list[str]:

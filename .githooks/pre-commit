@@ -75,7 +75,7 @@ _run_py ".scripts/hooks/pre_commit.py" "$@"
 if [ -f ".scripts/gen-completions.py" ]; then
 	if ! _run_py ".scripts/gen-completions.py" --check > "/dev/null" 2>&1; then
 		_run_py ".scripts/gen-completions.py" || exit 1
-		git add -- completions/ core/cmd-info.sh target/windows/powershell/lib/cmd-info.ps1 2> "/dev/null" || true
+		git add -- .scripts/completions-spec.json completions/ core/cmd-info.sh target/windows/powershell/lib/cmd-info.ps1 2> "/dev/null" || true
 	fi
 fi
 # template:sync:local:end post-checks

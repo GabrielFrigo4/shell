@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import _compat
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
 DEFAULT_IGNORED_DIRS: frozenset[str] = frozenset(
     {
@@ -237,6 +237,51 @@ def _is_reparse_or_symlink(path: str) -> bool:
     return False
 
 
+GIT_LOCAL_ENV_VARS: frozenset[str] = frozenset(
+    {
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_CONFIG",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_DIR",
+        "GIT_GRAFT_FILE",
+        "GIT_IMPLICIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_INTERNAL_SUPER_PREFIX",
+        "GIT_NO_REPLACE_OBJECTS",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_PREFIX",
+        "GIT_REPLACE_REF_BASE",
+        "GIT_SHALLOW_FILE",
+        "GIT_SUPER_PREFIX",
+        "GIT_WORK_TREE",
+    }
+)
+
+_GIT_CONFIG_ENV_PREFIXES: tuple[str, ...] = ("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+
+
+def clean_git_env(base_env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Return an environment copy without repository-local Git overrides.
+
+    Prevents inherited variables such as ``GIT_DIR`` or ``GIT_WORK_TREE``
+    from redirecting ``git -C`` probes away from the requested target directory.
+
+    Args:
+        base_env: Source environment mapping; defaults to ``os.environ``.
+
+    Returns:
+        Sanitized environment dictionary safe for targeted ``git -C`` calls.
+    """
+    source = os.environ if base_env is None else base_env
+    return {
+        key: value
+        for key, value in source.items()
+        if key not in GIT_LOCAL_ENV_VARS and not key.startswith(_GIT_CONFIG_ENV_PREFIXES)
+    }
+
+
 def _run_git_nul(git_bin: str, directory: str, args: Sequence[str]) -> list[str] | None:
     """Execute a Git command emitting NUL-delimited paths.
 
@@ -255,6 +300,7 @@ def _run_git_nul(git_bin: str, directory: str, args: Sequence[str]) -> list[str]
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            env=clean_git_env(),
             check=False,
         )
     except OSError:
@@ -285,6 +331,7 @@ def _is_git_worktree(git_bin: str, directory: str) -> bool:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            env=clean_git_env(),
             check=False,
         )
     except OSError:

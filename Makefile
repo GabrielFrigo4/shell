@@ -28,7 +28,7 @@ FORMAT_DEPS      =
 # template:sync:local:start vars
 FORMAT_DEPS      = completions
 CLEAN_ARGS       = --glob '*.tmp' --glob '*.bak'
-LOCAL_PHONY      = completions completions-check bench audit test install ci
+LOCAL_PHONY      = completions completions-check completions-audit bench audit test install ci
 # template:sync:local:end vars
 
 .PHONY: help hooks format prettier lint lint-format doctest clean actions actions-audit actions-logs actions-logs-all actions-rerun actions-cancel $(LOCAL_PHONY)
@@ -48,8 +48,9 @@ help:
 	_ui_help_cmd "bench"            "Mede latência de boot e módulos (alvo binário <64ms)"; \
 	_ui_help_sec "Qualidade & Testes:"; \
 	_ui_help_cmd "audit"            "Alias para test (auditoria sintática e invariantes do Shell)"; \
-	_ui_help_cmd "completions"      "Gera completions multi-shell a partir de completions-spec.json"; \
-	_ui_help_cmd "completions-check" "Verifica se todos os completions estão sincronizados"; \
+	_ui_help_cmd "completions"      "Compila completions-spec.json e targets multi-shell"; \
+	_ui_help_cmd "completions-check" "Verifica sincronia e audita drift de completions"; \
+	_ui_help_cmd "completions-audit" "Audita drift entre CLIs, aliases e completions-spec.json"; \
 	_ui_help_cmd "test"             "Valida sintaxe Zsh, Bash, POSIX sh e ksh em todos os módulos"; \
 	_ui_help_cmd "doctest"          "Executa doctests Python filtrados via AST"; \
 	_ui_help_cmd "format"           "Formata arquivos Markdown com Prettier"; \
@@ -370,6 +371,10 @@ completions:
 
 completions-check:
 	$(PY) .scripts/gen-completions.py --check
+	$(PY) .scripts/audit-completions.py
+
+completions-audit:
+	$(PY) .scripts/audit-completions.py
 
 audit: test
 

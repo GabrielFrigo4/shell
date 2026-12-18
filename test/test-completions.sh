@@ -7,9 +7,13 @@ set -eu
 _ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export SHELL_REPO_DIR="${_ROOT}"
 
-if command -v python3 > "/dev/null" 2>&1; then
-	PYTHONDONTWRITEBYTECODE=1 python3 "${_ROOT}/.scripts/gen-completions.py" --check > "/dev/null" || {
+if command -v python3 > "/dev/null" 2>&1 && python3 -B -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' > "/dev/null" 2>&1; then
+	PYTHONDONTWRITEBYTECODE=1 python3 -B "${_ROOT}/.scripts/gen-completions.py" --check > "/dev/null" || {
 		printf 'FAIL: completions out of sync with completions-spec.json\n' >&2
+		exit 1
+	}
+	PYTHONDONTWRITEBYTECODE=1 python3 -B "${_ROOT}/.scripts/audit-completions.py" > "/dev/null" || {
+		printf 'FAIL: completions-spec.json drift audit failed\n' >&2
 		exit 1
 	}
 fi

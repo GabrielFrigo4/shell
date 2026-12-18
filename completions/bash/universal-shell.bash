@@ -12,7 +12,6 @@ _ushell_bash_restore_point() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -54,7 +53,7 @@ _ushell_bash_vm_manager() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -n|-C|--name|--ram|--cpus|--disk|-u|--user|--ip|--engine|--version|--fs|--setup|--with|--share|--share-ro|--distro) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -76,7 +75,6 @@ _ushell_bash_vms_overview() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -118,7 +116,7 @@ _ushell_bash_container_manager() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -n|--name|-C|-u|--user|--setup|--with|--share|--share-ro|--distro) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -136,24 +134,64 @@ complete -o default -F _ushell_bash_container_manager freebsd-container fbc linu
 _ushell_bash_archive_maker() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
+  case "${prev}" in
+    -f)
+      COMPREPLY=( $(compgen -W "zip tar tgz txz tbz2 tzst tlz4 tbr tlz tlzma tlzo tZ" -- "${cur}") )
+      return 0
+      ;;
+    --format)
+      COMPREPLY=( $(compgen -W "zip tar tgz txz tbz2 tzst tlz4 tbr tlz tlzma tlzo tZ" -- "${cur}") )
+      return 0
+      ;;
+    -p)
+      COMPREPLY=( $(compgen -W "default lean code" -- "${cur}") )
+      return 0
+      ;;
+    --profile)
+      COMPREPLY=( $(compgen -W "default lean code" -- "${cur}") )
+      return 0
+      ;;
+  esac
   local _has_sub=0 _i=1 _w
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -f|--format|-o|--output|-p|--profile|--ip|-S|--max-size|-B|--max-total|-x|--exclude|-I|--include|--only|-n) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet -h --help --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet --info -i -h --help" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet -h --help --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet --info -i -h --help" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet -h --help --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-f --format -o --output -p --profile -P --include-private --ip -S --max-size -B --max-total --fit -x --exclude -I --include --only -a --all -n --dry-run -q --quiet --info -i -h --help" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_archive_maker make-archive mkar mkzip mktar mktgz mktxz mktbz2 mktzst mktlz4 mktbr mktlz mktlzma mktlzo mktZ
+complete -o default -F _ushell_bash_archive_maker make-archive mkar mkzip mktar mktgz mktxz mktbz2 mktzst mktlz4 mktbr mktlz mktlzma mktlzo mktZ mktz
+
+_ushell_bash_extract_archive() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  local prev="${COMP_WORDS[COMP_CWORD-1]}"
+  local _has_sub=0 _i=1 _w
+  while (( _i < COMP_CWORD )); do
+    _w="${COMP_WORDS[_i]}"
+    case "${_w}" in
+      -C|--directory) (( _i += 2 )); continue ;;
+      -*) (( _i += 1 )); continue ;;
+      *) _has_sub=1; break ;;
+    esac
+  done
+  if [[ "${cur}" == -* ]]; then
+    COMPREPLY=( $(compgen -W "-C --directory -q --quiet --info -i -h --help" -- "${cur}") )
+  elif [[ ${_has_sub} -eq 0 ]]; then
+    COMPREPLY=( $(compgen -W "-C --directory -q --quiet --info -i -h --help" -- "${cur}") )
+  else
+    COMPREPLY=( $(compgen -W "-C --directory -q --quiet --info -i -h --help" -- "${cur}") $(compgen -f -- "${cur}") )
+  fi
+}
+complete -o default -F _ushell_bash_extract_archive extract-archive extract x
 
 _ushell_bash_userland() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -162,7 +200,6 @@ _ushell_bash_userland() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -184,7 +221,6 @@ _ushell_bash_runtime() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -206,7 +242,7 @@ _ushell_bash_runtime_exec() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -m|--mode) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -228,7 +264,6 @@ _ushell_bash_setup_ecosystem() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -250,7 +285,6 @@ _ushell_bash_vault_ecosystem() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -272,7 +306,6 @@ _ushell_bash_profile_ecosystem() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -294,7 +327,6 @@ _ushell_bash_system_updates() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -307,7 +339,7 @@ _ushell_bash_system_updates() {
     COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_system_updates update-all upall u Update-All update-system upsys Update-System update-packages uppm Update-Packages update-tools uptls Update-Tools update-environment upenv Update-Environment update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upaur update-flatpak update-snap update-brew update-ports upp upport upprts update-wifi update-network update-linux
+complete -o default -F _ushell_bash_system_updates update-all upall u Update-All update-system upsys Update-System update-packages uppm Update-Packages update-tools uptls Update-Tools update-environment upenv Update-Environment update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upyay upparu update-yay update-paru upaur update-flatpak upflat update-snap upsnap update-brew upbrew update-ports upp upport upprts update-wifi upwf update-network upnet update-linux uplx updeb
 
 _ushell_bash_agy_export() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -316,17 +348,17 @@ _ushell_bash_agy_export() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      --id|-o|--out) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--id -l --list -a --include-empty --full --with-artifacts --all --bundle --raw --stdout -o --out --clip --no-redact --help -h" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--id -l --list -a --include-empty --full --with-artifacts --all --bundle --raw --stdout -o --out --clip --no-redact --help -h" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--list --full --with-artifacts --bundle --clip --no-redact --include-empty --output --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--id -l --list -a --include-empty --full --with-artifacts --all --bundle --raw --stdout -o --out --clip --no-redact --help -h" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_agy_export agy-export agy-exp agye
@@ -338,7 +370,6 @@ _ushell_bash_agy_cli() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -360,7 +391,6 @@ _ushell_bash_firewall_and_net() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -382,7 +412,7 @@ _ushell_bash_display_and_editors() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -x|-m) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -404,7 +434,7 @@ _ushell_bash_vcs_helpers() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|--distro|--setup|--with|--fs|--share|--share-ro|-u|--user) (( _i += 2 )); continue ;;
+      -n) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
@@ -417,4 +447,4 @@ _ushell_bash_vcs_helpers() {
     COMPREPLY=( $(compgen -W "-n --dry-run --all --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_vcs_helpers vcs-status gs vcs-diff gd vcs-commit gcm vcs-pull gl vcs-push gp vcs-switch gsw vcs-branch gbr vcs-add vcs-revert vcs-log glog update-git upgit plgit pull-git Update-Git push-git psgit Push-Git
+complete -o default -F _ushell_bash_vcs_helpers vcs-status gs vcs-diff gd vcs-commit gcm vcs-pull gl vcs-push gp vcs-switch gsw vcs-branch gbr vcs-add vcs-revert grev vcs-log glog update-git upgit plgit pull-git Update-Git push-git psgit Push-Git

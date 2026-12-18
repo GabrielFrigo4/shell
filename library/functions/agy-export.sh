@@ -36,7 +36,7 @@ agy-export() {
 		unset _agy_py _agy_script
 		return 1
 	fi
-	PYTHONDONTWRITEBYTECODE=1 "${_agy_py}" "${_agy_script}" "$@"
+	PYTHONDONTWRITEBYTECODE=1 "${_agy_py}" -B "${_agy_script}" "$@"
 	_agy_rc=$?
 	unset _agy_py _agy_script
 	return "${_agy_rc}"

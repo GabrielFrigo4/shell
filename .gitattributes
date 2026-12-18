@@ -238,5 +238,7 @@ composer.lock     linguist-generated=true -diff
 .github/          export-ignore
 .scripts/*        export-ignore
 .scripts/emacs-client -export-ignore
+.scripts/completions-spec.json -export-ignore
+.scripts/agy-export.py -export-ignore
 .agents/          export-ignore
 .githooks/        export-ignore
