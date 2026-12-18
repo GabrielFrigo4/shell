@@ -393,7 +393,7 @@ _runtime_exec_bhyve() {
 
 _runtime_exec_kvm() {
 	if command -v _hyp_kvm_dispatch > "/dev/null" 2>&1 && command -v virsh > "/dev/null" 2>&1; then
-		_hyp_kvm_dispatch "Linux" "${RUNTIME_VM_NAME:-${LINUX_VM_NAME:-debian}}" "${LINUX_HOST_USER:-${USER:-debian}}" "${LINUX_HOST_IP:-}" "$@"
+		_hyp_kvm_dispatch "lx" "Linux" "${RUNTIME_VM_NAME:-${LINUX_VM_NAME:-debian}}" "${LINUX_HOST_USER:-${USER:-debian}}" "${LINUX_HOST_IP:-}" "$@"
 	elif [ -n "${LINUX_HOST_IP:-}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
 		_hyp_ssh_connect "${LINUX_HOST_USER:-${USER:-debian}}" "${LINUX_HOST_IP}" "$@"
 	else

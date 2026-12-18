@@ -1309,6 +1309,58 @@ function update-tools -d "Orquestrador oportunista de ferramentas globais e CLIs
 end
 alias uptls="update-tools"
 
+function _packages_posix_dispatch
+    set -l entry_func $argv[1]
+    set -l forward_args $argv[2..-1]
+    set -l repo ""
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
+        if test -n "$cand" -a -f "$cand/library/system/packages.sh"
+            set repo "$cand"
+            break
+        end
+    end
+    if test -z "$repo"
+        _ui_err "Módulo library/system/packages.sh não encontrado."
+        return 1
+    end
+
+    set -l runner ""
+    for candidate_shell in zsh bash sh
+        if type -q $candidate_shell
+            set runner $candidate_shell
+            break
+        end
+    end
+    if test -z "$runner"
+        _ui_err "Nenhum shell POSIX (zsh/bash/sh) disponível para executar $entry_func."
+        return 1
+    end
+
+    command $runner -c '
+        _repo="$1"
+        _fn="$2"
+        shift 2
+        export SHELL_REPO_DIR="${_repo}"
+        [ -f "${_repo}/core/detect.sh" ] && . "${_repo}/core/detect.sh" 2> "/dev/null" || true
+        [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
+        [ -f "${_repo}/core/elevate.sh" ] && . "${_repo}/core/elevate.sh" 2> "/dev/null" || true
+        [ -f "${_repo}/core/cmd-info.sh" ] && . "${_repo}/core/cmd-info.sh" 2> "/dev/null" || true
+        . "${_repo}/library/system/packages.sh"
+        "${_fn}" "$@"
+    ' _ "$repo" "$entry_func" $forward_args
+end
+
+function update-aur -d "Atualiza pacotes do AUR via paru ou yay"; _packages_posix_dispatch update-aur $argv; end
+function update-brew -d "Atualiza pacotes e fórmulas via Homebrew"; _packages_posix_dispatch update-brew $argv; end
+function update-flatpak -d "Atualiza aplicativos e runtimes Flatpak"; _packages_posix_dispatch update-flatpak $argv; end
+function update-snap -d "Atualiza pacotes Snap"; _packages_posix_dispatch update-snap $argv; end
+function update-mas -d "Atualiza aplicativos da Mac App Store via mas"; _packages_posix_dispatch update-mas $argv; end
+alias upaur="update-aur"
+alias upbrew="update-brew"
+alias upflat="update-flatpak"
+alias upsnap="update-snap"
+alias upmas="update-mas"
+
 function update-packages -d "Atualiza gerenciadores de pacotes extras não-sistema"
     for arg in $argv
         switch $arg
