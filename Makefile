@@ -272,7 +272,16 @@ test:
 		$(UI) err "__pycache__ ou *.py[cod] encontrados!"; \
 		exit 1; \
 	fi
-	_luac_bin="$$(command -v luac 2> "/dev/null" || command -v luac5.4 2> "/dev/null" || true)"; \
+	_luac_bin="$$(command -v luac 2> "/dev/null" || true)"; \
+	if [ -z "$${_luac_bin}" ]; then \
+		_luac_bin="$$(printf '%s\n' "$${PATH}" | tr ':' '\n' | while IFS= read -r _d; do \
+			[ -d "$${_d}" ] || continue; \
+			for _c in "$${_d}"/luac[0-9]*.[0-9]*; do \
+				[ -x "$${_c}" ] && [ -f "$${_c}" ] || continue; \
+				printf '%s\n' "$${_c}"; \
+			done; \
+		done | awk -F/ '{ b = $$NF; if (b ~ /^luac[0-9]+\.[0-9]+$$/) { v = b; sub(/^luac/, "", v); split(v, a, "."); printf "%012d.%012d\t%s\n", a[1], a[2], $$0 } }' | LC_ALL=C sort -r | head -n 1 | cut -f2- || true)"; \
+	fi; \
 	if [ -n "$${_luac_bin}" ]; then \
 		find . -path '*/.git' -prune -o -type f -name '*.lua' -exec sh -c '_lc="$$1"; shift; for _f in "$$@"; do "$${_lc}" -p "$${_f}" || exit 1; done' sh "$${_luac_bin}" {} + || exit 1; \
 	fi
