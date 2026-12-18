@@ -194,6 +194,9 @@ def _dispatch_apps(subcmd: str, args: list[str]) -> int:
 def _dispatch_device(subcmd: str, args: list[str]) -> int:
     """Dispatch `device` subcommands.
 
+    Setting `_DSK_NO_SYSTEM_ROOTS=1` disables scanning `/var/run/user`,
+    `/run/user`, and `/tmp` in `find-desktop` and `find-kde-dir`.
+
     Args:
         subcmd: Subcommand name.
         args: Positional arguments after `--`.
@@ -201,6 +204,7 @@ def _dispatch_device(subcmd: str, args: list[str]) -> int:
     Returns:
         Process exit status.
     """
+    include_system_roots = os.environ.get("_DSK_NO_SYSTEM_ROOTS", "") != "1"
     if subcmd == "resolve-key":
         resolved = device.resolve_vault_ssh_key(_arg(args, 0), _arg(args, 1), os.environ)
         if not resolved:
@@ -211,6 +215,7 @@ def _dispatch_device(subcmd: str, args: list[str]) -> int:
             os.environ.get("XDG_RUNTIME_DIR", ""),
             os.environ.get("HOME", ""),
             _arg(args, 0),
+            include_system_roots=include_system_roots,
         )
         return _emit_line(found)
     if subcmd == "parse-kde-id":
@@ -223,6 +228,7 @@ def _dispatch_device(subcmd: str, args: list[str]) -> int:
             os.environ.get("XDG_RUNTIME_DIR", ""),
             _arg(args, 0),
             _arg(args, 1),
+            include_system_roots=include_system_roots,
         )
         return _emit_line(found)
     if subcmd == "is-mounted":

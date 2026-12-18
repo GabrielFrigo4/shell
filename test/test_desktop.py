@@ -398,6 +398,29 @@ class TestDesktopCli(unittest.TestCase):
         )
         self.assertEqual(rc3, 0)
 
+    def test_cli_device_no_system_roots_env(self) -> None:
+        """Disable host system runtime root scans when `_DSK_NO_SYSTEM_ROOTS=1`."""
+        with (
+            mock.patch.object(device, "find_desktop_device", return_value="") as mock_desktop,
+            mock.patch.object(device, "find_kdeconnect_mount_dir", return_value="") as mock_kde,
+        ):
+            rc1, _, _ = self._run_cli(
+                ["device", "find-desktop", "--", "1000"],
+                env={"XDG_RUNTIME_DIR": "/rt", "HOME": "/home/u", "_DSK_NO_SYSTEM_ROOTS": "1"},
+            )
+            rc2, _, _ = self._run_cli(
+                ["device", "find-kde-dir", "--", "1000", "dev12345"],
+                env={"XDG_RUNTIME_DIR": "/rt", "_DSK_NO_SYSTEM_ROOTS": "1"},
+            )
+            rc3, _, _ = self._run_cli(
+                ["device", "find-desktop", "--", "1000"],
+                env={"XDG_RUNTIME_DIR": "/rt", "HOME": "/home/u"},
+            )
+        self.assertEqual((rc1, rc2, rc3), (0, 0, 0))
+        mock_desktop.assert_any_call("/rt", "/home/u", "1000", include_system_roots=False)
+        mock_desktop.assert_any_call("/rt", "/home/u", "1000", include_system_roots=True)
+        mock_kde.assert_called_once_with("/rt", "1000", "dev12345", include_system_roots=False)
+
     def test_cli_errors(self) -> None:
         """Return exit `1` for missing, unknown, or invalid CLI invocations."""
         rc, _, err = self._run_cli([])

@@ -1,20 +1,42 @@
 .POSIX:
 .SILENT:
+# template:sync
 
 MAKEFLAGS += --no-print-directory -s
 
+# template:sync:local:start header
 # ----------------------------------------------------------------
 # Makefile: Shell Runtime Engine
 # ----------------------------------------------------------------
+# template:sync:local:end header
 
-.PHONY: actions actions-audit actions-logs actions-logs-all actions-rerun actions-cancel completions completions-check help hooks bench audit test format prettier install ci clean
+PYTHON          ?= python3
+PY_ENV           = PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHON_LAZY_IMPORTS=all
+PY               = $(PY_ENV) $(PYTHON) -B
+TASKS            = $(PY) .scripts/tasks
+UI               = sh .scripts/ui.sh
+DOCTEST_OPTIONAL = if [ "$$($(TASKS) check-py 2> "/dev/null" || true)" = "ok" ]; then $(TASKS) doctest; else $(UI) info "Python 3.11+ ausente; pulando doctests."; fi
 
-ACTIONS_REPOS = .
-UI            = sh .scripts/ui.sh
+LOCAL_PHONY      =
+ACTIONS_REPOS    = .
+HOOKS_REPOS      = .
+PRETTIER_REPOS   = .
+CLEAN_ARGS       =
+CLEAN_SUBDIRS    =
+FORMAT_DEPS      =
+
+# template:sync:local:start vars
+FORMAT_DEPS      = completions
+CLEAN_ARGS       = --glob '*.tmp' --glob '*.bak'
+LOCAL_PHONY      = completions completions-check bench audit test install ci
+# template:sync:local:end vars
+
+.PHONY: help hooks format prettier lint lint-format doctest clean actions actions-audit actions-logs actions-logs-all actions-rerun actions-cancel $(LOCAL_PHONY)
 
 ### ================================
 ### HELP & DOCUMENTATION
 ### ================================
+# template:sync:local:start help
 help:
 	. ./.scripts/ui.sh; \
 	_ui_help_header "Universal Shell — Motor Interativo de Terminal & Ergonomia"; \
@@ -29,6 +51,7 @@ help:
 	_ui_help_cmd "completions"      "Gera completions multi-shell a partir de completions-spec.json"; \
 	_ui_help_cmd "completions-check" "Verifica se todos os completions estão sincronizados"; \
 	_ui_help_cmd "test"             "Valida sintaxe Zsh, Bash, POSIX sh e ksh em todos os módulos"; \
+	_ui_help_cmd "doctest"          "Executa doctests Python filtrados via AST"; \
 	_ui_help_cmd "format"           "Formata arquivos Markdown com Prettier"; \
 	_ui_help_cmd "prettier"         "Formata arquivos Markdown com Prettier"; \
 	_ui_help_cmd "clean"            "Remove artefatos temporários e caches do Shell"; \
@@ -41,7 +64,57 @@ help:
 	_ui_help_cmd "actions-rerun"    "Re-executa apenas jobs falhos/cancelados"; \
 	_ui_help_cmd "actions-cancel"   "Cancela todos os runs ativos/travados"; \
 	printf '\n'
+# template:sync:local:end help
 
+### ================================
+### SHARED TASKS & HOOKS
+### ================================
+hooks:
+	$(TASKS) hooks $(HOOKS_REPOS)
+
+doctest:
+	$(TASKS) doctest
+
+format: $(FORMAT_DEPS) prettier
+
+prettier:
+	$(TASKS) prettier $(PRETTIER_REPOS)
+
+lint:
+	$(TASKS) prettier --check $(PRETTIER_REPOS)
+
+lint-format: lint
+
+clean:
+	for _r in $(CLEAN_SUBDIRS) ""; do \
+		if [ -n "$$_r" ] && [ -e "$$_r/Makefile" ]; then \
+			(cd "$$_r" && $(MAKE) clean) 2> "/dev/null" || true; \
+		fi; \
+	done
+	$(TASKS) clean $(CLEAN_ARGS)
+
+### ================================
+### GITHUB ACTIONS CLI
+### ================================
+actions:
+	$(TASKS) actions summary $(ACTIONS_REPOS)
+
+actions-audit:
+	$(TASKS) actions audit $(ACTIONS_REPOS)
+
+actions-logs:
+	$(TASKS) actions logs-failed $(ACTIONS_REPOS)
+
+actions-logs-all:
+	$(TASKS) actions logs-all $(ACTIONS_REPOS)
+
+actions-rerun:
+	$(TASKS) actions rerun $(ACTIONS_REPOS)
+
+actions-cancel:
+	$(TASKS) actions cancel $(ACTIONS_REPOS)
+
+# template:sync:local:start local
 ### ================================
 ### TESTING & BENCHMARK
 ### ================================
@@ -93,13 +166,13 @@ test:
 				for _fn in l la ll lr lar llr; do \
 					_out=$$("$${_fn}" core | cat); \
 					[ -n "$${_out}" ] || { _ui_err "Saída vazia em $${_fn} | cat"; exit 1; }; \
-					printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" \
+					printf "%s" "$${_out}" | $(TASKS) check-pipe-clean \
 						|| { _ui_err "Escape ANSI ou glifo Nerd Font detectado em $${_fn} | cat"; exit 1; }; \
 				done; \
-				_out=$$(c Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1; \
-				_out=$$(g test Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1; \
-				_out=$$(r test Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1; \
-				_out=$$(f Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | python3 -c "import sys,re; s=sys.stdin.read(); sys.exit(1 if re.search(r\"\x1b\[|[\ue000-\uf8ff]\", s) else 0)" || exit 1'; \
+				_out=$$(c Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | $(TASKS) check-pipe-clean || exit 1; \
+				_out=$$(g test Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | $(TASKS) check-pipe-clean || exit 1; \
+				_out=$$(r test Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | $(TASKS) check-pipe-clean || exit 1; \
+				_out=$$(f Makefile | cat); [ -n "$${_out}" ] && printf "%s" "$${_out}" | $(TASKS) check-pipe-clean || exit 1'; \
 		fi; \
 	fi
 	$(UI) sub "Validando E2E round-trip (make-archive <-> extract-archive)..."
@@ -261,16 +334,14 @@ test:
 			done; \
 		fi; \
 	done
-	if command -v python3 > "/dev/null" 2>&1; then \
+	if [ "$$($(TASKS) check-py 2> "/dev/null" || true)" = "ok" ]; then \
 		$(UI) sub "Executando testes unitários Python em test/..."; \
-		PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s test -p "test_*.py" -v || exit 1; \
+		$(PY) -m unittest discover -s test -p "test_*.py" -v || exit 1; \
+		$(TASKS) doctest || exit 1; \
+		$(UI) sub "Verificando ausência de __pycache__ e *.py[cod] no Shell..."; \
+		$(TASKS) check-bytecode || exit 1; \
 	else \
-		$(UI) warn "python3 ausente; pulando testes unitários Python."; \
-	fi
-	$(UI) sub "Verificando ausência de __pycache__ e *.py[cod] no Shell..."
-	if [ -n "$$(find . -path '*/.git' -prune -o \( -type d -name '__pycache__' -o -type f -name '*.py[cod]' \) -print)" ]; then \
-		$(UI) err "__pycache__ ou *.py[cod] encontrados!"; \
-		exit 1; \
+		$(UI) warn "Python 3.11+ ausente; pulando testes unitários Python."; \
 	fi
 	_luac_bin="$$(command -v luac 2> "/dev/null" || true)"; \
 	if [ -z "$${_luac_bin}" ]; then \
@@ -295,24 +366,12 @@ test:
 	$(UI) ok "Sintaxe e invariantes do Shell validadas"
 
 completions:
-	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/gen-completions.py
+	$(PY) .scripts/gen-completions.py
 
 completions-check:
-	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/gen-completions.py --check
+	$(PY) .scripts/gen-completions.py --check
 
 audit: test
-
-prettier: format
-
-format: completions
-	$(UI) step "Formatando arquivos com Prettier..."
-	if command -v prettier > "/dev/null" 2>&1; then \
-		prettier --write --ignore-unknown .; \
-	elif command -v npx > "/dev/null" 2>&1; then \
-		npx --yes prettier --write --ignore-unknown .; \
-	else \
-		$(UI) warn "Prettier não encontrado para formatação."; \
-	fi
 
 bench:
 	sh benchmark.sh
@@ -320,43 +379,7 @@ bench:
 install: completions
 	sh install.sh
 
-hooks:
-	$(UI) step "Configurando ganchos Git (.githooks)..."
-	chmod 0755 .githooks/pre-commit .githooks/commit-msg 2> "/dev/null" || true
-	git config core.hooksPath .githooks 2> "/dev/null" || true
-	$(UI) ok "Shell: core.hooksPath -> .githooks"
-
 ci: test
 	sh .githooks/pre-commit
 	$(UI) ok "Shell pronto para produção e commits"
-
-### ================================
-### CLEANUP
-### ================================
-clean:
-	$(UI) step "Limpando artefatos temporários e caches do Shell..."
-	rm -rf .tmp/ *.tmp *.bak *.log
-	find . -type f \( -name "*.tmp" -o -name "*.bak" \) ! -path "*/.git/*" -exec rm -f {} + 2> "/dev/null" || true
-	find . -type d -name "__pycache__" ! -path "*/.git/*" -exec rm -rf {} + 2> "/dev/null" || true
-	$(UI) ok "Workspace limpo"
-
-### ================================
-### GITHUB ACTIONS CLI
-### ================================
-actions:
-	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py summary $(ACTIONS_REPOS)
-
-actions-audit:
-	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py audit $(ACTIONS_REPOS)
-
-actions-logs:
-	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py logs-failed $(ACTIONS_REPOS)
-
-actions-logs-all:
-	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py logs-all $(ACTIONS_REPOS)
-
-actions-rerun:
-	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py rerun $(ACTIONS_REPOS)
-
-actions-cancel:
-	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py cancel $(ACTIONS_REPOS)
+# template:sync:local:end local
