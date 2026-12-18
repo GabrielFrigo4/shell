@@ -502,11 +502,24 @@ _DISP_GOT="$(cat "${_DISP_TRACE}")"
 _WM_TRACE="${_TMP}/wm.trace"
 _WM_ERR="${_TMP}/wm.err"
 _AT_COPY="${_TMP}/autotile.sh"
-cat << 'EOF' >| "${_ABSENT_PY_BIN}/sway"
+_SWAY_CFG_COPY="${_TMP}/sway.conf"
+_OB_RC_COPY="${_TMP}/openbox-rc.xml"
+_WM_MODE_FILE="${_TMP}/wm.mode"
+_WM_BG_FILE="${_TMP}/wm.bg"
+for _fb in sway openbox Xorg xinit fakewm; do
+	cat << 'EOF' >| "${_ABSENT_PY_BIN}/${_fb}"
 #!/bin/sh
 exit 0
 EOF
-chmod 0755 "${_ABSENT_PY_BIN}/sway"
+	chmod 0755 "${_ABSENT_PY_BIN}/${_fb}"
+done
+for _fb in fakewm Xorg xinit; do
+	cat << 'EOF' >| "${_NO_PY_BIN}/${_fb}"
+#!/bin/sh
+exit 0
+EOF
+	chmod 0755 "${_NO_PY_BIN}/${_fb}"
+done
 env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_CONFIG_HOME="${_XDG_CFG}" \
 	XDG_DATA_HOME="${_XDG_DATA}" XDG_STATE_HOME="${_XDG_STATE}" \
 	PATH="${_NO_PY_BIN}" SHELL_REPO_DIR="${_ROOT}" _WM_TRACE="${_WM_TRACE}" \
@@ -536,33 +549,39 @@ grep -Fqx "EWM_X:--gnome" "${_WM_TRACE}" || _fail "xwm -w ewm delegation mismatc
 grep -Fqx "SS:way kde" "${_WM_TRACE}" || _fail "wwm positional delegation mismatch"
 grep -Fqx "SS:xorg xfce" "${_WM_TRACE}" || _fail "xwm positional delegation mismatch"
 
+_UNSUP_ERR="${_TMP}/unsup.err"
+env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_CONFIG_HOME="${_XDG_CFG}" \
+	XDG_DATA_HOME="${_XDG_DATA}" XDG_STATE_HOME="${_XDG_STATE}" \
+	PATH="${_NO_PY_BIN}" SHELL_REPO_DIR="${_ROOT}" SHELL_ALLOW_NO_DRM=1 \
+	_DETECTED_OS="linux" \
+	sh -eu -c '
+		_propagate_session_theme_env() { :; }
+		. "${SHELL_REPO_DIR}/library/desktop/session.sh"
+		_rc=0; window_manager_wayland -w fakewm 2> "/dev/null" || _rc=$?; [ "${_rc}" -eq 127 ] || exit 81
+		_rc=0; window_manager_x11 -w fakewm 2> "/dev/null" || _rc=$?; [ "${_rc}" -eq 127 ] || exit 82
+		_rc=0; window_manager_wayland -w missingwm 2> "/dev/null" || _rc=$?; [ "${_rc}" -eq 127 ] || exit 83
+		_rc=0; window_manager_x11 -w missingwm 2> "/dev/null" || _rc=$?; [ "${_rc}" -eq 127 ] || exit 84
+	' 2>| "${_UNSUP_ERR}" || { _rc=$?; cat "${_UNSUP_ERR}" >&2; _fail "unsupported WM check failed (exit ${_rc})"; }
+if grep -q "PY_SPAWNED" "${_UNSUP_ERR}"; then
+	_fail "unsupported or missing WM spawned python3"
+fi
+
+_FAILCLOSED_ERR="${_TMP}/failclosed.err"
 env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_CONFIG_HOME="${_XDG_CFG}" \
 	XDG_DATA_HOME="${_XDG_DATA}" XDG_STATE_HOME="${_XDG_STATE}" \
 	PATH="${_ABSENT_PY_BIN}" SHELL_REPO_DIR="${_ROOT}" SHELL_ALLOW_NO_DRM=1 \
-	_AT_COPY="${_AT_COPY}" _DETECTED_OS="linux" \
+	SETUP_DIR="${_TMP}/no-setup" WORKSPACE_DIR="${_TMP}/no-ws" _DSK_PY="" _DETECTED_OS="linux" \
 	sh -eu -c '
 		_propagate_session_theme_env() { :; }
-		_detect_desktop_theme() { printf "gnome\n"; }
-		_detect_color_scheme() { printf "dark\n"; }
-		_resolve_gtk_theme() { printf "adw-gtk3-dark\n"; }
-		_resolve_icon_theme() { printf "Adwaita\n"; }
+		. "${SHELL_REPO_DIR}/library/desktop/common.sh"
+		_dsk_find_python3() { return 1; }
+		_dsk_find_python_runtime_sh() { return 1; }
 		. "${SHELL_REPO_DIR}/library/desktop/session.sh"
-		_exec_wayland() {
-			ls -A "${XDG_RUNTIME_DIR}" 2> "/dev/null" | while IFS= read -r _f; do
-				case "${_f}" in
-					wwm-autotile-*) cp "${XDG_RUNTIME_DIR}/${_f}" "${_AT_COPY}" ;;
-				esac
-			done
-			return 0
-		}
-		window_manager_wayland --sway
-	' || _fail "wwm --sway autotile shim test failed"
-
-grep -Fq "_desktop.sway_autotile" "${_AT_COPY}" || _fail "autotile shim missing _desktop.sway_autotile"
-if grep -Fq "EOF_PY_AT" "${_AT_COPY}"; then
-	_fail "autotile shim still contains inline Python"
-fi
-sh -n "${_AT_COPY}" || _fail "autotile shim failed sh -n"
+		_rc=0; window_manager_wayland --sway 2> "/dev/null" || _rc=$?
+		[ "${_rc}" -ne 0 ] && [ "${_rc}" -ne 127 ] || exit 85
+		_rc=0; window_manager_x11 --openbox 2> "/dev/null" || _rc=$?
+		[ "${_rc}" -ne 0 ] && [ "${_rc}" -ne 127 ] || exit 86
+	' 2>| "${_FAILCLOSED_ERR}" || { _rc=$?; cat "${_FAILCLOSED_ERR}" >&2; _fail "wwm/xwm fail-closed check failed (exit ${_rc})"; }
 
 _BAR_SHIM="${_TMP}/wwm-bar.py"
 _MENU_FALLBACK="${_TMP}/menu-fallback.xml"
@@ -610,11 +629,68 @@ if [ -n "${_PY_BIN}" ]; then
 		' _ "${_MENU_PY}" || _fail "openbox menu python path failed"
 	grep -Fq 'label="Test Browser"' "${_MENU_PY}" || _fail "openbox menu python path missing desktop entry"
 
+	for _fb in sway openbox Xorg xinit; do
+		printf '#!/bin/sh\nexit 0\n' >| "${_PY_BIN_DIR}/${_fb}"
+		chmod 0755 "${_PY_BIN_DIR}/${_fb}"
+	done
+	_WM_STAGE_ERR="${_TMP}/wm-stage.err"
+	env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_CONFIG_HOME="${_XDG_CFG}" \
+		XDG_DATA_HOME="${_XDG_DATA}" XDG_STATE_HOME="${_XDG_STATE}" \
+		PATH="${_PY_BIN_DIR}" SHELL_REPO_DIR="${_ROOT}" SHELL_ALLOW_NO_DRM=1 \
+		_SESSION_GTK3_MODE="yes" _DETECTED_OS="linux" \
+		_AT_COPY="${_AT_COPY}" _SWAY_CFG_COPY="${_SWAY_CFG_COPY}" \
+		_OB_RC_COPY="${_OB_RC_COPY}" _WM_MODE_FILE="${_WM_MODE_FILE}" _WM_BG_FILE="${_WM_BG_FILE}" \
+		sh -eu -c '
+			_propagate_session_theme_env() { :; }
+			_detect_desktop_theme() { printf "gnome\n"; }
+			_detect_color_scheme() { printf "dark\n"; }
+			_resolve_gtk_theme() { printf "adw-gtk3-dark\n"; }
+			_resolve_icon_theme() { printf "Adwaita\n"; }
+			unset XDG_CURRENT_DESKTOP DESKTOP_SESSION XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH DISPLAY WAYLAND_DISPLAY QT_QPA_PLATFORMTHEME
+			. "${SHELL_REPO_DIR}/library/desktop/session.sh"
+			_setup_cursor_env() { export XCURSOR_THEME="MyXdgCursor" XCURSOR_SIZE="24" XCURSOR_PATH="${XDG_DATA_HOME}/icons"; }
+			_exec_wayland() {
+				[ "$1" = "sway" ] && [ "$2" = "-c" ] || return 41
+				_wd="$(dirname "$3")"
+				case "$(basename "${_wd}")" in wwm-session-*) ;; *) return 42 ;; esac
+				(stat -c "%a" "${_wd}" 2> "/dev/null" || stat -f "%Lp" "${_wd}") >| "${_WM_MODE_FILE}"
+				cp "${_wd}/sway-autotile.sh" "${_AT_COPY}"
+				cp "$3" "${_SWAY_CFG_COPY}"
+				[ -x "${_wd}/bar-launch.sh" ] || return 43
+				return 0
+			}
+			_exec_x11() {
+				[ "$1" = "openbox" ] && [ "$2" = "--config-file" ] || return 51
+				_wd="$(dirname "$(dirname "$3")")"
+				case "$(basename "${_wd}")" in xwm-session-*) ;; *) return 52 ;; esac
+				cp "$3" "${_OB_RC_COPY}"
+				[ "${XCURSOR_THEME:-}" = "MyXdgCursor" ] || { printf "CUR=%s\n" "${XCURSOR_THEME:-}" >&2; return 54; }
+				[ -d "${_X11_CURSOR_OVERLAY_DIR:-}" ] || { printf "CUR=%s OV=%s\n" "${XCURSOR_THEME:-}" "${_X11_CURSOR_OVERLAY_DIR:-}" >&2; return 53; }
+				printf "%s\n" "${_X11_SESSION_BG_CMD:-}" >| "${_WM_BG_FILE}"
+				return 0
+			}
+			window_manager_wayland --sway
+			window_manager_x11 --openbox
+		' 2>| "${_WM_STAGE_ERR}" || { _rc=$?; cat "${_WM_STAGE_ERR}" >&2; _fail "wwm/xwm staging test failed (exit ${_rc})"; }
+
+	if ! _is_windows; then
+		[ "$(cat "${_WM_MODE_FILE}")" = "700" ] || _fail "wwm work_dir mode is not 700"
+	fi
+	grep -Fq "_desktop.sway_autotile" "${_AT_COPY}" || _fail "autotile shim missing _desktop.sway_autotile"
+	sh -n "${_AT_COPY}" || _fail "autotile shim failed sh -n"
+	grep -Fq "bar-launch.sh" "${_SWAY_CFG_COPY}" || _fail "sway.conf missing bar-launch.sh"
+	grep -Fq "bar-launch.sh" "${_WM_BG_FILE}" || _fail "xwm missing bar-launch.sh background cmd"
+	_OB_THEMERC="${_HOME}/.local/share/themes/xwm-kiosk/openbox-3/themerc"
+	grep -Fqx "border.width: 2" "${_OB_THEMERC}" || _fail "xwm themerc missing border.width: 2"
+
+	_leftover="$(sh -c 'for _p in wwm-session- xwm-session-; do for _e in "$1/${_p}"*; do if [ -e "${_e}" ] || [ -L "${_e}" ]; then printf "%s\n" "${_e}"; fi; done; done' _ "${_RUN}")"
+	[ -z "${_leftover}" ] || _fail "session work_dir not cleaned up: ${_leftover}"
+
 	env PYTHONDONTWRITEBYTECODE=1 "${_PY_BIN}" -B -c '
 import sys, xml.etree.ElementTree as ET
 for p in sys.argv[1:]:
     ET.parse(p)
-' "${_MENU_FALLBACK}" "${_MENU_PY}" || _fail "generated Openbox XML is invalid"
+' "${_MENU_FALLBACK}" "${_MENU_PY}" "${_OB_RC_COPY}" || _fail "generated Openbox XML is invalid"
 fi
 
 printf 'OK: test-session.sh\n'

@@ -9,6 +9,7 @@ __lazy_modules__ = [
     "_desktop.apps",
     "_desktop.device",
     "_desktop.kiosk",
+    "_desktop.session",
     "_desktop.theme",
     "argparse",
 ]
@@ -21,7 +22,7 @@ from typing import NoReturn
 
 import _compat
 
-from . import apps, device, kiosk, theme
+from . import apps, device, kiosk, session, theme
 
 
 class _KioskArgumentParser(argparse.ArgumentParser):
@@ -369,6 +370,103 @@ def _dispatch_kiosk(subcmd: str, args: list[str]) -> int:
     return _fail(f"Subcomando kiosk desconhecido: {subcmd}")
 
 
+def _parse_session_wayland(args: list[str]) -> session.WaylandSessionSpec:
+    """Parse CLI flags for `session render-wayland` into a `WaylandSessionSpec`.
+
+    Args:
+        args: Argument tokens following `session render-wayland`.
+
+    Returns:
+        Populated `WaylandSessionSpec`.
+    """
+    parser = _KioskArgumentParser(prog="session render-wayland", add_help=False, allow_abbrev=False)
+    parser.add_argument("--work-dir", required=True)
+    parser.add_argument("--wm", required=True)
+    parser.add_argument("--scheme", default="dark")
+    parser.add_argument("--ui-font", default="JetBrainsMono Nerd Font")
+    parser.add_argument("--cursor-theme", default="Adwaita")
+    parser.add_argument("--cursor-size", default="24")
+    parser.add_argument("--wm-term", default="foot -o dpi-aware=no")
+    parser.add_argument("--log-dir", default="")
+    parser.add_argument("--dsk-dir", default="")
+    parser.add_argument("--python-bin", default=sys.executable or "python3")
+    parser.add_argument("--has-xwayland", action="store_true")
+    parser.add_argument("--has-swaybg", action="store_true")
+    parser.add_argument("--gtk3", choices=("auto", "yes", "no"), default="auto")
+    ns = parser.parse_args(args)
+    return session.WaylandSessionSpec(
+        work_dir=Path(ns.work_dir),
+        target_wm=ns.wm,
+        scheme=ns.scheme,
+        ui_font=ns.ui_font or "JetBrainsMono Nerd Font",
+        cursor_theme=ns.cursor_theme or "Adwaita",
+        cursor_size=ns.cursor_size or "24",
+        wm_term=ns.wm_term or "foot -o dpi-aware=no",
+        log_dir=ns.log_dir,
+        dsk_dir=ns.dsk_dir,
+        python_bin=ns.python_bin or sys.executable or "python3",
+        has_xwayland=bool(ns.has_xwayland),
+        has_swaybg=bool(ns.has_swaybg),
+        enable_bar=kiosk.has_gtk3(ns.gtk3),
+    )
+
+
+def _parse_session_x11(args: list[str]) -> session.X11SessionSpec:
+    """Parse CLI flags for `session render-x11` into an `X11SessionSpec`.
+
+    Args:
+        args: Argument tokens following `session render-x11`.
+
+    Returns:
+        Populated `X11SessionSpec`.
+    """
+    parser = _KioskArgumentParser(prog="session render-x11", add_help=False, allow_abbrev=False)
+    parser.add_argument("--work-dir", required=True)
+    parser.add_argument("--wm", required=True)
+    parser.add_argument("--scheme", default="dark")
+    parser.add_argument("--ui-font", default="JetBrainsMono Nerd Font")
+    parser.add_argument("--wm-term", default="xterm")
+    parser.add_argument("--dsk-dir", default="")
+    parser.add_argument("--python-bin", default=sys.executable or "python3")
+    parser.add_argument("--home", default=os.environ.get("HOME", ""))
+    parser.add_argument("--gtk3", choices=("auto", "yes", "no"), default="auto")
+    ns = parser.parse_args(args)
+    return session.X11SessionSpec(
+        work_dir=Path(ns.work_dir),
+        target_wm=ns.wm,
+        scheme=ns.scheme,
+        ui_font=ns.ui_font or "JetBrainsMono Nerd Font",
+        wm_term=ns.wm_term or "xterm",
+        dsk_dir=ns.dsk_dir,
+        python_bin=ns.python_bin or sys.executable or "python3",
+        home=ns.home,
+        enable_bar=kiosk.has_gtk3(ns.gtk3),
+    )
+
+
+def _dispatch_session(subcmd: str, args: list[str]) -> int:
+    """Dispatch `session` subcommands (`mkdtemp`, `render-wayland`, `render-x11`).
+
+    Args:
+        subcmd: Subcommand name.
+        args: Positional or flag arguments after `--`.
+
+    Returns:
+        Process exit status.
+    """
+    if subcmd == "mkdtemp":
+        run_dir = _arg(args, 0, os.environ.get("XDG_RUNTIME_DIR", ""))
+        prefix = _arg(args, 1, "wwm-session-")
+        return _emit_line(str(session.create_private_work_dir(run_dir, prefix)))
+    if subcmd == "render-wayland":
+        session.stage_wayland_session(_parse_session_wayland(args))
+        return 0
+    if subcmd == "render-x11":
+        session.stage_x11_session(_parse_session_x11(args))
+        return 0
+    return _fail(f"Subcomando session desconhecido: {subcmd}")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the `_desktop.cli` dispatcher with ARGV.
 
@@ -395,6 +493,8 @@ def main(argv: list[str] | None = None) -> int:
             return _dispatch_device(subcmd, args)
         if group == "kiosk":
             return _dispatch_kiosk(subcmd, args)
+        if group == "session":
+            return _dispatch_session(subcmd, args)
         return _fail(f"Grupo desconhecido: {group}")
     except ValueError as exc:
         return _fail(str(exc), 1)

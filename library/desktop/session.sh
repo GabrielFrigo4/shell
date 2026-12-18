@@ -59,6 +59,73 @@ _dsks_desktop_dir() {
 	return 1
 }
 
+_dsks_load_common() {
+	if [ -n "${_SHELL_DESKTOP_COMMON_LOADED:-}" ] && command -v _dsk_py_raw > "/dev/null" 2>&1; then
+		return 0
+	fi
+	for _dsks_cc in \
+		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/desktop/common.sh}" \
+		"${_repo:+${_repo}/library/desktop/common.sh}" \
+		"${HOME:+${HOME}/.local/share/shell/library/desktop/common.sh}" \
+		"${HOME:+${HOME}/.config/shell/library/desktop/common.sh}" \
+		"${HOME:+${HOME}/.shell/library/desktop/common.sh}" \
+		"/usr/local/share/shell/library/desktop/common.sh" \
+		"./library/desktop/common.sh"; do
+		if [ -n "${_dsks_cc}" ] && [ -f "${_dsks_cc}" ]; then
+			# shellcheck disable=SC2034
+			_DSK_DIR="$(cd "${_dsks_cc%/common.sh}" 2> "/dev/null" && pwd || printf '%s' "${_dsks_cc%/common.sh}")"
+			# shellcheck disable=SC1090
+			. "${_dsks_cc}" || {
+				unset _dsks_cc
+				return 1
+			}
+			unset _dsks_cc
+			return 0
+		fi
+	done
+	unset _dsks_cc
+	_dsks_err "Ponte comum 'library/desktop/common.sh' não encontrada."
+	return 1
+}
+
+_dsks_ensure_py_bridge() {
+	_dsks_load_common || return 1
+	_dsk_ensure_python3 || return 1
+	if [ -z "${_DSK_DIR:-}" ] || [ ! -d "${_DSK_DIR}/_desktop" ]; then
+		_DSK_DIR="$(_dsk_py_dir || true)"
+		if [ -z "${_DSK_DIR}" ]; then
+			_dsks_err "Módulo interno '_desktop' não encontrado em library/desktop."
+			return 1
+		fi
+	fi
+	return 0
+}
+
+_dsks_runtime_dir() {
+	_dsks_rd="${XDG_RUNTIME_DIR:-/tmp}"
+	if [ -d "${_dsks_rd}" ] && [ -w "${_dsks_rd}" ]; then
+		printf '%s\n' "${_dsks_rd}"
+	else
+		printf '/tmp\n'
+	fi
+	unset _dsks_rd
+}
+
+_dsks_mktemp_dir() {
+	_dsks_mb="${1:-/tmp}"
+	_dsks_mp="${2:-wwm-session-}"
+	if command -v mktemp > "/dev/null" 2>&1; then
+		if ( umask 0077 && command mktemp -d "${_dsks_mb}/${_dsks_mp}XXXXXX" ) 2> "/dev/null"; then
+			unset _dsks_mb _dsks_mp
+			return 0
+		fi
+	fi
+	_dsk_py_raw session mkdtemp -- "${_dsks_mb}" "${_dsks_mp}"
+	_dsks_mr=$?
+	unset _dsks_mb _dsks_mp
+	return "${_dsks_mr}"
+}
+
 _dsks_export_keyring_env() {
 	_dsks_ke_out="${1:-}"
 	if [ -z "${_dsks_ke_out}" ]; then
@@ -2395,21 +2462,22 @@ _dsks_wwm_run() {
 		return 127
 	fi
 
+	case "${_target_wm}" in
+		sway|labwc|river|Hyprland|hyprland|niri|wayfire|dwl|hikari|weston|cage) ;;
+		*)
+			if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
+				_dsks_err "Compositor Wayland '${_target_wm}' não suportado pelo wwm."
+			fi
+			return 127
+			;;
+	esac
+
+	_dsks_ensure_py_bridge || return 1
+
 	_WAYLAND_FLAVOR_OVERRIDE="${_flavor}"
 	_wayland_session_env "${_flavor}"
 
 	_scheme="${_RESOLVED_COLOR_SCHEME:-dark}"
-	_c_root="#181b20" _c_bg="#1e222a" _c_panel="#2a2e38" _c_fg="#ffffff" _c_muted="#9a9996" _c_border="#3b404d" _c_accent="#3daee9" _c_urgent="#e05263"
-	if [ "${_scheme}" = "light" ]; then
-		_c_root="#f6f5f4"
-		_c_bg="#f6f5f4"
-		_c_panel="#ffffff"
-		_c_fg="#241f31"
-		_c_muted="#5e5c64"
-		_c_border="#cdc7c2"
-	fi
-	_hex_root="${_c_root#\#}" _hex_bg="${_c_bg#\#}" _hex_fg="${_c_fg#\#}" _hex_border="${_c_border#\#}" _hex_accent="${_c_accent#\#}"
-
 	_cur_theme="${XCURSOR_THEME:-Adwaita}"
 	_cur_size="${XCURSOR_SIZE:-24}"
 	_ui_font="$(_resolve_desktop_font "${_flavor}")"
@@ -2424,684 +2492,53 @@ _dsks_wwm_run() {
 		fi
 	done
 
-	_run_dir="${XDG_RUNTIME_DIR:-/tmp}"
-	_term_script="${_run_dir}/wwm-term-$$.sh"
-	_browser_script="${_run_dir}/wwm-browser-$$.sh"
-	_files_script="${_run_dir}/wwm-files-$$.sh"
-	_emacs_script="${_run_dir}/wwm-emacs-$$.sh"
-	_menu_script="${_run_dir}/wwm-menu-$$.sh"
-	_status_script="${_run_dir}/wwm-status-$$.sh"
-	_bar_script="${_run_dir}/wwm-bar-$$.py"
-	_wofi_css="${_run_dir}/wwm-wofi-$$.css"
-	_rofi_theme="${_run_dir}/wwm-rofi-$$.rasi"
-	_autotile_script="${_run_dir}/wwm-autotile-$$.sh"
+	_xw_flag=""
+	_has_exec_bin "Xwayland" && _xw_flag="--has-xwayland"
+	_bg_flag=""
+	command -v swaybg > "/dev/null" 2>&1 && _bg_flag="--has-swaybg"
 
-	_has_gtk3_bar=0
-	if command -v python3 > "/dev/null" 2>&1 && env PYTHONDONTWRITEBYTECODE=1 python3 -B -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' > "/dev/null" 2>&1; then
-		_has_gtk3_bar=1
-		_generate_wwm_bar_script "${_bar_script}"
-	fi
+	_run_dir="$(_dsks_runtime_dir)"
+	_work=""
+	trap 'if [ -n "${_work:-}" ]; then command rm -rf -- "${_work}" 2> "/dev/null" || true; fi' EXIT INT TERM
+	_work="$(_dsks_mktemp_dir "${_run_dir}" "wwm-session-")" || return 1
 
-	cat << EOF >| "${_term_script}"
-#!/usr/bin/env sh
-exec ${_wm_term} "\$@"
-EOF
-	chmod 0755 "${_term_script}"
+	_dsk_py_raw session render-wayland -- \
+		--work-dir "${_work}" \
+		--wm="${_target_wm}" \
+		--scheme="${_scheme}" \
+		--ui-font="${_ui_font}" \
+		--cursor-theme="${_cur_theme}" \
+		--cursor-size="${_cur_size}" \
+		--wm-term="${_wm_term}" \
+		--log-dir "${_log_dir}" \
+		--dsk-dir "${_DSK_DIR:-}" \
+		--python-bin "${_DSK_PY:-python3}" \
+		--gtk3="${_SESSION_GTK3_MODE:-auto}" \
+		${_xw_flag:+"${_xw_flag}"} \
+		${_bg_flag:+"${_bg_flag}"} || return $?
 
-	cat << 'EOF' >| "${_browser_script}"
-#!/usr/bin/env sh
-for _b in firefox chromium google-chrome-stable google-chrome brave-browser; do
-	if command -v "${_b}" > "/dev/null" 2>&1; then
-		exec "${_b}" "$@"
-	fi
-done
-EOF
-	chmod 0755 "${_browser_script}"
-
-	cat << EOF >| "${_files_script}"
-#!/usr/bin/env sh
-for _fm in nautilus dolphin thunar pcmanfm caja nemo; do
-	if command -v "\${_fm}" > "/dev/null" 2>&1; then
-		exec "\${_fm}" "\$@"
-	fi
-done
-exec ${_wm_term} -e sh -c 'ls -la; exec sh'
-EOF
-	chmod 0755 "${_files_script}"
-
-	cat << 'EOF' >| "${_emacs_script}"
-#!/usr/bin/env sh
-export GDK_BACKEND="wayland"
-for _e in emacs-pgtk emacs; do
-	if command -v "${_e}" > "/dev/null" 2>&1; then
-		exec "${_e}" "$@"
-	fi
-done
-EOF
-	chmod 0755 "${_emacs_script}"
-
-	cat << EOF >| "${_wofi_css}"
-window {
-    background-color: ${_c_bg};
-    border: 2px solid ${_c_accent};
-    border-radius: 6px;
-    color: ${_c_fg};
-}
-window #input {
-    background-color: ${_c_panel};
-    border: 1px solid ${_c_border};
-    color: ${_c_fg};
-    margin: 6px;
-    padding: 6px;
-}
-window #inner-box {
-    margin: 4px;
-    background-color: ${_c_bg};
-}
-window #entry {
-    padding: 6px;
-    color: ${_c_fg};
-    border-radius: 4px;
-}
-window #entry:selected {
-    background-color: ${_c_accent};
-    color: #ffffff;
-}
-EOF
-
-	_write_rofi_theme "${_rofi_theme}" "${_c_bg}" "${_c_panel}" "${_c_fg}" "${_c_border}" "${_c_accent}" "${_c_urgent}"
-
-	cat << EOF >| "${_menu_script}"
-#!/usr/bin/env sh
-if command -v wofi > "/dev/null" 2>&1; then
-	exec wofi --show drun --style "${_wofi_css}" --location top_right --xoffset -6 --yoffset 34 --width 420 --height 420
-elif command -v fuzzel > "/dev/null" 2>&1; then
-	exec fuzzel --background="${_hex_bg}ff" --text-color="${_hex_fg}ff" --match-color="${_hex_accent}ff" --selection-color="${_hex_accent}ff" --selection-text-color="ffffffff" --selection-match-color="ffffffff" --border-color="${_hex_accent}ff" --border-width=2
-elif command -v rofi > "/dev/null" 2>&1; then
-	exec rofi -show drun -theme "${_rofi_theme}"
-elif command -v bemenu-run > "/dev/null" 2>&1; then
-	exec bemenu-run --tb "${_c_bg}" --tf "${_c_accent}" --fb "${_c_bg}" --ff "${_c_fg}" --nb "${_c_bg}" --nf "${_c_fg}" --hb "${_c_accent}" --hf "#ffffff" --sb "${_c_accent}" --sf "#ffffff" --bdr "${_c_border}"
-else
-	exec ${_wm_term}
-fi
-EOF
-	chmod 0755 "${_menu_script}"
-
-	cat << EOF >| "${_status_script}"
-#!/usr/bin/env sh
-_term="${_term_script}"
-_browser="${_browser_script}"
-_files="${_files_script}"
-_emacs="${_emacs_script}"
-_menu="${_menu_script}"
-
-(
-	printf '{"version":1,"click_events":true}\n[\n'
-	while :; do
-		_date_str="\$(date "+%Y-%m-%d %H:%M:%S")"
-		printf '[{"name":"browser","full_text":" Web Browser ","background":"${_c_panel}","color":"${_c_fg}","border":"${_c_accent}"},'
-		printf '{"name":"term","full_text":" Terminal ","background":"${_c_panel}","color":"${_c_fg}","border":"${_c_accent}"},'
-		printf '{"name":"files","full_text":" Files ","background":"${_c_panel}","color":"${_c_fg}","border":"${_c_accent}"},'
-		printf '{"name":"emacs","full_text":" Emacs ","background":"${_c_panel}","color":"${_c_fg}","border":"${_c_accent}"},'
-		printf '{"name":"menu","full_text":" Menu ","background":"${_c_panel}","color":"${_c_fg}","border":"${_c_accent}"},'
-		printf '{"name":"close","full_text":" Close ","background":"${_c_panel}","color":"${_c_fg}","border":"${_c_urgent}"},'
-		printf '{"name":"exit","full_text":" Exit ","background":"${_c_panel}","color":"${_c_fg}","border":"${_c_urgent}"},'
-		printf '{"name":"time","full_text":" %s ","background":"${_c_bg}","color":"${_c_muted}","border":"${_c_border}"}],\n' "\${_date_str}"
-		sleep 1
-	done
-) &
-_clock_pid=\$!
-trap "kill \${_clock_pid} 2> \"/dev/null\" || true; exit" EXIT TERM INT
-
-while IFS= read -r _click_line; do
-	case "\${_click_line}" in
-		*"\"name\""*"\"browser\""*) "\${_browser}" > "/dev/null" 2>&1 & ;;
-		*"\"name\""*"\"term\""*)    "\${_term}" > "/dev/null" 2>&1 & ;;
-		*"\"name\""*"\"files\""*)   "\${_files}" > "/dev/null" 2>&1 & ;;
-		*"\"name\""*"\"emacs\""*)   "\${_emacs}" > "/dev/null" 2>&1 & ;;
-		*"\"name\""*"\"menu\""*)    "\${_menu}" > "/dev/null" 2>&1 & ;;
-		*"\"name\""*"\"close\""*)   swaymsg kill > "/dev/null" 2>&1 & ;;
-		*"\"name\""*"\"exit\""*)    swaymsg exit > "/dev/null" 2>&1 & ;;
-	esac
-done
-EOF
-	chmod 0755 "${_status_script}"
-
-	_xwayland_line="xwayland disable" _bar_gdk="wayland"
-	if _has_exec_bin "Xwayland"; then
-		_xwayland_line="xwayland enable"
-		_bar_gdk="x11"
-	fi
-
+	_ret=0
 	case "${_target_wm}" in
-		sway)
-			_sway_cfg="${_run_dir}/sway-wm-$$.conf"
-			_dsk_at_dir="$(_dsks_desktop_dir 2> "/dev/null" || true)"
-			_dsk_at_qdir="$(_dsks_sh_quote "${_dsk_at_dir}")"
-			_dsk_at_qpkg="$(_dsks_sh_quote "${_dsk_at_dir}/_desktop")"
-			cat << EOF_AT >| "${_autotile_script}"
-#!/usr/bin/env sh
-if [ -n ${_dsk_at_qdir} ] && [ -d ${_dsk_at_qpkg} ] && command -v python3 > "/dev/null" 2>&1; then
-	exec env PYTHONPATH=${_dsk_at_qdir} PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHON_LAZY_IMPORTS=all python3 -B -m _desktop.sway_autotile
-fi
-EOF_AT
-			chmod 0755 "${_autotile_script}"
-			cat << EOF >| "${_sway_cfg}"
-output * bg ${_c_root} solid_color
-font pango:${_ui_font} Bold 10
-workspace_layout default
-gaps inner 4
-gaps outer 0
-titlebar_padding 10 6
-default_border pixel 2
-default_floating_border pixel 2
-client.focused ${_c_accent} ${_c_accent} #ffffff ${_c_accent} ${_c_accent}
-client.focused_inactive ${_c_border} ${_c_panel} ${_c_fg} ${_c_border} ${_c_border}
-client.unfocused ${_c_border} ${_c_bg} ${_c_muted} ${_c_border} ${_c_border}
-client.urgent ${_c_urgent} ${_c_urgent} #ffffff ${_c_urgent} ${_c_urgent}
-for_window [window_type="dialog"] floating enable
-for_window [window_type="utility"] floating enable
-for_window [window_type="toolbar"] floating enable
-for_window [window_type="splash"] floating enable
-for_window [window_type="menu"] floating enable
-for_window [window_role="pop-up"] floating enable
-for_window [window_role="bubble"] floating enable
-for_window [window_role="dialog"] floating enable
-for_window [app_id="rofi"] floating enable, sticky enable
-for_window [class="Rofi"] floating enable, sticky enable
-for_window [app_id="wofi"] floating enable, sticky enable
-seat * xcursor_theme ${_cur_theme} ${_cur_size}
-seat * fallback true
-seat * hide_cursor when-typing disable
-seat * pointer_constraint enable
-input type:pointer {
-    accel_profile adaptive
-    pointer_accel 0.35
-    natural_scroll disabled
-}
-input type:touchpad {
-    accel_profile adaptive
-    pointer_accel 0.4
-    tap enabled
-    natural_scroll enabled
-    dwt enabled
-}
-input type:keyboard {
-    xkb_layout br
-    xkb_model abnt2
-    xkb_options numpad:mac
-    repeat_delay 200
-    repeat_rate 50
-    xkb_numlock enabled
-}
-focus_follows_mouse yes
-${_xwayland_line}
-bindsym Mod4+Return exec ${_term_script}
-bindsym Ctrl+Mod1+t exec ${_term_script}
-bindsym Mod4+b exec ${_browser_script}
-bindsym Mod4+e exec ${_emacs_script}
-bindsym Mod4+f exec ${_files_script}
-bindsym Mod4+d exec ${_menu_script}
-bindsym Mod4+1 workspace number 1
-bindsym Mod4+2 workspace number 2
-bindsym Mod4+3 workspace number 3
-bindsym Mod4+4 workspace number 4
-bindsym Mod4+5 workspace number 5
-bindsym Mod4+6 workspace number 6
-bindsym Mod4+7 workspace number 7
-bindsym Mod4+8 workspace number 8
-bindsym Mod4+9 workspace number 9
-bindsym Mod4+Shift+1 move container to workspace number 1
-bindsym Mod4+Shift+2 move container to workspace number 2
-bindsym Mod4+Shift+3 move container to workspace number 3
-bindsym Mod4+Shift+4 move container to workspace number 4
-bindsym Mod4+Shift+5 move container to workspace number 5
-bindsym Mod4+Shift+6 move container to workspace number 6
-bindsym Mod4+Shift+7 move container to workspace number 7
-bindsym Mod4+Shift+8 move container to workspace number 8
-bindsym Mod4+Shift+9 move container to workspace number 9
-bindsym Mod4+Shift+f fullscreen toggle
-bindsym F11 fullscreen toggle
-bindsym Mod4+Shift+space floating toggle
-bindsym Mod4+Left focus left
-bindsym Mod4+Down focus down
-bindsym Mod4+Up focus up
-bindsym Mod4+Right focus right
-bindsym Mod1+Tab focus next
-bindsym Mod4+Tab focus next
-bindsym Mod4+q kill
-bindsym Mod1+F4 kill
-bindsym Mod4+Shift+q exec swaymsg exit
-EOF
-			if [ "${_has_gtk3_bar}" -eq 1 ]; then
-				cat << EOF >> "${_sway_cfg}"
-floating_minimum_size 1 x 1
-gaps top 32
-no_focus [instance="wwm-bar"]
-no_focus [app_id="wwm-bar"]
-for_window [instance="wwm-bar"] floating enable, sticky enable, border none, resize set 100 ppt 32 px, move absolute position 0 0
-for_window [app_id="wwm-bar"] floating enable, sticky enable, border none, resize set 100 ppt 32 px, move absolute position 0 0
-exec "${_autotile_script}"
-exec sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="sway" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
-EOF
-			else
-				cat << EOF >> "${_sway_cfg}"
-exec "${_autotile_script}"
-bar {
-    position bottom
-    status_command "${_status_script}"
-    font pango:${_ui_font} Bold 10
-    colors {
-        background ${_c_bg}
-        statusline ${_c_fg}
-        separator ${_c_border}
-        focused_workspace ${_c_accent} ${_c_accent} #ffffff
-        inactive_workspace ${_c_bg} ${_c_panel} ${_c_muted}
-        urgent_workspace ${_c_urgent} ${_c_urgent} #ffffff
-    }
-}
-EOF
-			fi
-			_ret=0
-			_exec_wayland sway -c "${_sway_cfg}" || _ret=$?
-			rm -f "${_sway_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		labwc)
-			_labwc_dir="${_run_dir}/labwc-wm-$$"
-			mkdir -p "${_labwc_dir}"
-			cat << EOF >| "${_labwc_dir}/themerc"
-window.active.title.bg.color: ${_c_panel}
-window.active.label.text.color: ${_c_fg}
-window.inactive.title.bg.color: ${_c_bg}
-window.inactive.label.text.color: ${_c_muted}
-border.width: 2
-border.color: ${_c_border}
-window.active.border.color: ${_c_accent}
-window.inactive.border.color: ${_c_border}
-menu.border.width: 2
-menu.border.color: ${_c_border}
-menu.items.bg.color: ${_c_bg}
-menu.items.text.color: ${_c_fg}
-menu.items.active.bg.color: ${_c_accent}
-menu.items.active.text.color: #ffffff
-EOF
-			_generate_openbox_menu_xml "${_labwc_dir}/menu.xml" "${_browser_script}" "${_term_script}" "${_files_script}" "${_emacs_script}" "${_wm_term}"
-			cat << EOF >| "${_labwc_dir}/rc.xml"
-<?xml version="1.0"?>
-<labwc_config>
-  <theme>
-    <name>kiosk</name>
-    <cornerRadius>0</cornerRadius>
-    <border.width>2</border.width>
-    <border.color>${_c_border}</border.color>
-  </theme>
-  <keyboard>
-    <repeatRate>50</repeatRate>
-    <repeatDelay>200</repeatDelay>
-    <numlock>on</numlock>
-    <keybind key="W-Return"><action name="Execute" command="${_term_script}"/></keybind>
-    <keybind key="C-A-t"><action name="Execute" command="${_term_script}"/></keybind>
-    <keybind key="W-b"><action name="Execute" command="${_browser_script}"/></keybind>
-    <keybind key="W-e"><action name="Execute" command="${_emacs_script}"/></keybind>
-    <keybind key="W-f"><action name="Execute" command="${_files_script}"/></keybind>
-    <keybind key="W-m"><action name="ToggleMaximize"/></keybind>
-    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
-    <keybind key="W-Tab"><action name="NextWindow"/></keybind>
-    <keybind key="W-q"><action name="Close"/></keybind>
-    <keybind key="W-S-q"><action name="Exit"/></keybind>
-    <keybind key="A-F4"><action name="Close"/></keybind>
-  </keyboard>
-  <desktops>
-    <number>1</number>
-    <names>
-      <name>1</name>
-    </names>
-  </desktops>
-  <margin top="32" bottom="0" left="0" right="0"/>
-  <windowRules>
-    <windowRule identifier="wwm-bar" serverDecoration="no" skipTaskbar="yes"/>
-  </windowRules>
-  <mouse>
-    <context name="Titlebar">
-      <mousebind button="Left" action="Drag"><action name="Move"/></mousebind>
-    </context>
-    <context name="Root">
-      <mousebind button="Middle" action="Press">
-        <action name="ShowMenu"><menu>client-list-combined-menu</menu></action>
-      </mousebind>
-      <mousebind button="Right" action="Press">
-        <action name="ShowMenu"><menu>root-menu</menu></action>
-      </mousebind>
-    </context>
-  </mouse>
-  <libinput>
-    <device category="default">
-      <accelProfile>adaptive</accelProfile>
-      <accelSpeed>0.35</accelSpeed>
-      <tap>yes</tap>
-    </device>
-    <device category="touchpad">
-      <accelProfile>adaptive</accelProfile>
-      <accelSpeed>0.4</accelSpeed>
-      <tap>yes</tap>
-      <naturalScroll>yes</naturalScroll>
-    </device>
-  </libinput>
-</labwc_config>
-EOF
-			if [ "${_has_gtk3_bar}" -eq 1 ] || command -v swaybg > "/dev/null" 2>&1; then
-				printf '#!/usr/bin/env sh\n' >| "${_labwc_dir}/autostart"
-				if command -v swaybg > "/dev/null" 2>&1; then
-					printf 'swaybg -c "%s" > "/dev/null" 2>&1 &\n' "${_c_root}" >> "${_labwc_dir}/autostart"
-				fi
-				if [ "${_has_gtk3_bar}" -eq 1 ]; then
-					cat << EOF >> "${_labwc_dir}/autostart"
-env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="labwc" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
-EOF
-				fi
-				chmod 0755 "${_labwc_dir}/autostart"
-			fi
-			_ret=0
-			_exec_wayland labwc -C "${_labwc_dir}" || _ret=$?
-			rm -rf "${_labwc_dir}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		river)
-			_river_init="${_run_dir}/river-wm-$$.sh"
-			cat << EOF >| "${_river_init}"
-#!/usr/bin/env sh
-riverctl border-width 2
-riverctl border-color-focused "0x${_hex_accent}"
-riverctl border-color-unfocused "0x${_hex_border}"
-riverctl background-color "0x${_hex_root}"
-riverctl xcursor-theme "${_cur_theme}" "${_cur_size}"
-riverctl input pointer-* accel-profile adaptive
-riverctl input pointer-* pointer-accel 0.35
-riverctl input touchpad-* accel-profile adaptive
-riverctl input touchpad-* pointer-accel 0.4
-riverctl input touchpad-* tap enabled
-riverctl input touchpad-* natural-scroll enabled
-riverctl keyboard-layout -model abnt2 -options numpad:mac br
-riverctl set-repeat 50 200
-riverctl default-attach-mode top
-riverctl map normal Super Return spawn "${_term_script}"
-riverctl map normal Control+Alt T spawn "${_term_script}"
-riverctl map normal Super B spawn "${_browser_script}"
-riverctl map normal Super E spawn "${_emacs_script}"
-riverctl map normal Super F spawn "${_files_script}"
-riverctl map normal Super Tab focus-view next
-riverctl map normal Alt Tab focus-view next
-riverctl map normal Super M toggle-fullscreen
-riverctl map normal Super Q close
-riverctl map normal Super+Shift Q spawn "riverctl exit"
-EOF
-			if [ "${_has_gtk3_bar}" -eq 1 ]; then
-				cat << EOF >> "${_river_init}"
-env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="river" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
-EOF
-			fi
-			chmod 0755 "${_river_init}"
-			_ret=0
-			_exec_wayland river -c "${_river_init}" || _ret=$?
-			rm -f "${_river_init}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		Hyprland|hyprland)
-			_hypr_cfg="${_run_dir}/hyprland-wm-$$.conf"
-			cat << EOF >| "${_hypr_cfg}"
-monitor=,preferred,auto,1
-env = XCURSOR_THEME,${_cur_theme}
-env = XCURSOR_SIZE,${_cur_size}
-env = HYPRCURSOR_THEME,${_cur_theme}
-env = HYPRCURSOR_SIZE,${_cur_size}
-exec-once = hyprctl setcursor ${_cur_theme} ${_cur_size}
-general {
-    border_size = 2
-    gaps_in = 2
-    gaps_out = 4
-    col.active_border = rgb(${_hex_accent})
-    col.inactive_border = rgb(${_hex_border})
-}
-misc {
-    disable_hyprland_logo = true
-    background_color = rgb(${_hex_root})
-}
-input {
-    kb_layout = br
-    kb_model = abnt2
-    kb_options = numpad:mac
-    repeat_rate = 50
-    repeat_delay = 200
-    touchpad {
-        natural_scroll = true
-        tap-to-click = true
-    }
-}
-bind = SUPER, Return, exec, ${_term_script}
-bind = CTRL ALT, T, exec, ${_term_script}
-bind = SUPER, B, exec, ${_browser_script}
-bind = SUPER, E, exec, ${_emacs_script}
-bind = SUPER, F, exec, ${_files_script}
-bind = SUPER, D, exec, ${_menu_script}
-bind = SUPER, Tab, cyclenext
-bind = ALT, Tab, cyclenext
-bind = SUPER, M, fullscreen, 1
-bind = SUPER, Q, killactive
-bind = SUPER SHIFT, Q, exit
-bind = SUPER, 1, workspace, 1
-bind = SUPER, 2, workspace, 2
-bind = SUPER, 3, workspace, 3
-bind = SUPER, 4, workspace, 4
-bind = SUPER, 5, workspace, 5
-bind = SUPER, 6, workspace, 6
-bind = SUPER, 7, workspace, 7
-bind = SUPER, 8, workspace, 8
-bind = SUPER, 9, workspace, 9
-bind = SUPER SHIFT, 1, movetoworkspace, 1
-bind = SUPER SHIFT, 2, movetoworkspace, 2
-bind = SUPER SHIFT, 3, movetoworkspace, 3
-bind = SUPER SHIFT, 4, movetoworkspace, 4
-bind = SUPER SHIFT, 5, movetoworkspace, 5
-bind = SUPER SHIFT, 6, movetoworkspace, 6
-bind = SUPER SHIFT, 7, movetoworkspace, 7
-bind = SUPER SHIFT, 8, movetoworkspace, 8
-bind = SUPER SHIFT, 9, movetoworkspace, 9
-EOF
-			if [ "${_has_gtk3_bar}" -eq 1 ]; then
-				cat << EOF >> "${_hypr_cfg}"
-windowrulev2 = float, class:^(wwm-bar)$
-windowrulev2 = pin, class:^(wwm-bar)$
-windowrulev2 = noborder, class:^(wwm-bar)$
-windowrulev2 = nofocus, class:^(wwm-bar)$
-windowrulev2 = move 0 0, class:^(wwm-bar)$
-windowrulev2 = float, title:^(wwm-bar)$
-windowrulev2 = pin, title:^(wwm-bar)$
-windowrulev2 = noborder, title:^(wwm-bar)$
-windowrulev2 = nofocus, title:^(wwm-bar)$
-windowrulev2 = move 0 0, title:^(wwm-bar)$
-exec-once = sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="hyprland" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
-EOF
-			fi
-			_ret=0
-			_exec_wayland "${_target_wm}" --config "${_hypr_cfg}" || _ret=$?
-			rm -f "${_hypr_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		niri)
-			_niri_cfg="${_run_dir}/niri-wm-$$.kdl"
-			cat << EOF >| "${_niri_cfg}"
-prefer-no-csd
-layout {
-    border {
-        width 2
-        active-color "${_c_accent}"
-        inactive-color "${_c_border}"
-    }
-}
-binds {
-    Mod+Return { spawn "${_term_script}"; }
-    Ctrl+Alt+T { spawn "${_term_script}"; }
-    Mod+B { spawn "${_browser_script}"; }
-    Mod+E { spawn "${_emacs_script}"; }
-    Mod+F { spawn "${_files_script}"; }
-    Mod+D { spawn "${_menu_script}"; }
-    Mod+1 { focus-workspace 1; }
-    Mod+2 { focus-workspace 2; }
-    Mod+3 { focus-workspace 3; }
-    Mod+4 { focus-workspace 4; }
-    Mod+5 { focus-workspace 5; }
-    Mod+6 { focus-workspace 6; }
-    Mod+7 { focus-workspace 7; }
-    Mod+8 { focus-workspace 8; }
-    Mod+9 { focus-workspace 9; }
-    Mod+Shift+1 { move-column-to-workspace 1; }
-    Mod+Shift+2 { move-column-to-workspace 2; }
-    Mod+Shift+3 { move-column-to-workspace 3; }
-    Mod+Shift+4 { move-column-to-workspace 4; }
-    Mod+Shift+5 { move-column-to-workspace 5; }
-    Mod+Shift+6 { move-column-to-workspace 6; }
-    Mod+Shift+7 { move-column-to-workspace 7; }
-    Mod+Shift+8 { move-column-to-workspace 8; }
-    Mod+Shift+9 { move-column-to-workspace 9; }
-    Mod+Q { close-window; }
-    Mod+Shift+Q { quit; }
-}
-window-rule {
-    match app-id="^wwm-bar$"
-    match title="^wwm-bar$"
-    open-floating true
-    open-focused false
-}
-EOF
-			if [ "${_has_gtk3_bar}" -eq 1 ]; then
-				printf 'spawn-at-startup "sh" "-c" "env GDK_BACKEND=%s WWM_TERM=%s WWM_BROWSER=%s WWM_FILES=%s WWM_EMACS=%s WWM_MENU=%s WWM_FONT=%s WWM_SCHEME=%s WWM_WM=niri PYTHONDONTWRITEBYTECODE=1 python3 -B %s >| %s/wwm-bar.log 2>&1"\n' \
-					"${_bar_gdk}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_ui_font}" "${_scheme}" "${_bar_script}" "${_log_dir}" >> "${_niri_cfg}"
-			fi
-			_ret=0
-			_exec_wayland niri --config "${_niri_cfg}" || _ret=$?
-			rm -f "${_niri_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		wayfire)
-			_wf_cfg="${_run_dir}/wayfire-wm-$$.ini"
-			cat << EOF >| "${_wf_cfg}"
-[core]
-plugins = autostart command wm-actions resize move grid
-close_top_view = <super> KEY_Q
-[command]
-binding_term = <super> KEY_ENTER
-command_term = ${_term_script}
-binding_browser = <super> KEY_B
-command_browser = ${_browser_script}
-binding_emacs = <super> KEY_E
-command_emacs = ${_emacs_script}
-binding_files = <super> KEY_F
-command_files = ${_files_script}
-binding_menu = <super> KEY_D
-command_menu = ${_menu_script}
-EOF
-			if [ "${_has_gtk3_bar}" -eq 1 ]; then
-				cat << EOF >> "${_wf_cfg}"
-[autostart]
-bar = sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="wayfire" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
-EOF
-			fi
-			_ret=0
-			_exec_wayland wayfire -c "${_wf_cfg}" || _ret=$?
-			rm -f "${_wf_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		dwl)
-			_dwl_startup="${_run_dir}/dwl-startup-$$.sh"
-			cat << EOF >| "${_dwl_startup}"
-#!/usr/bin/env sh
-if [ "${_has_gtk3_bar}" -eq 1 ]; then
-	env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="dwl" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
-fi
-exec ${_wm_term}
-EOF
-			chmod 0755 "${_dwl_startup}"
-			_ret=0
-			_exec_wayland dwl -s "${_dwl_startup}" || _ret=$?
-			rm -f "${_dwl_startup}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		hikari)
-			_hikari_cfg="${_run_dir}/hikari-wm-$$.conf"
-			cat << EOF >| "${_hikari_cfg}"
-ui {
-  border = 2
-  gap = 4
-  active = 0x${_hex_accent}
-  inactive = 0x${_hex_border}
-}
-actions {
-  terminal = "${_term_script}"
-  browser = "${_browser_script}"
-  emacs = "${_emacs_script}"
-  files = "${_files_script}"
-}
-bindings {
-  keyboard {
-    "L+Return" = action-terminal
-    "CA+t" = action-terminal
-    "L+b" = action-browser
-    "L+e" = action-emacs
-    "L+f" = action-files
-    "L+q" = view-quit
-    "LS+q" = quit
-  }
-}
-EOF
-			_ret=0
-			_exec_wayland hikari -c "${_hikari_cfg}" || _ret=$?
-			rm -f "${_hikari_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		weston)
-			_weston_cfg="${_run_dir}/weston-wm-$$.ini"
-			cat << EOF >| "${_weston_cfg}"
-[core]
-xwayland=true
-[shell]
-background-color=0xff${_hex_root}
-panel-position=top
-[keyboard]
-keymap_layout=br
-keymap_model=abnt2
-repeat-delay=200
-repeat-rate=50
-[launcher]
-path=${_term_script}
-[launcher]
-path=${_browser_script}
-[launcher]
-path=${_emacs_script}
-EOF
-			_ret=0
-			_exec_wayland weston --config="${_weston_cfg}" || _ret=$?
-			rm -f "${_weston_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
+		sway)              _exec_wayland sway -c "${_work}/sway.conf" || _ret=$? ;;
+		labwc)             _exec_wayland labwc -C "${_work}/labwc" || _ret=$? ;;
+		river)             _exec_wayland river -c "${_work}/river.sh" || _ret=$? ;;
+		Hyprland|hyprland) _exec_wayland "${_target_wm}" --config "${_work}/hyprland.conf" || _ret=$? ;;
+		niri)              _exec_wayland niri --config "${_work}/niri.kdl" || _ret=$? ;;
+		wayfire)           _exec_wayland wayfire -c "${_work}/wayfire.ini" || _ret=$? ;;
+		dwl)               _exec_wayland dwl -s "${_work}/dwl-startup.sh" || _ret=$? ;;
+		hikari)            _exec_wayland hikari -c "${_work}/hikari.conf" || _ret=$? ;;
+		weston)            _exec_wayland weston --config="${_work}/weston.ini" || _ret=$? ;;
 		cage)
-			_ret=0
 			if [ "${_wm_term}" = "foot -o dpi-aware=no" ]; then
 				_exec_wayland cage -s -- foot -o dpi-aware=no || _ret=$?
 			else
 				_exec_wayland cage -s -- "${_wm_term}" || _ret=$?
 			fi
-			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		*)
-			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
-			if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-				_dsks_err "Compositor Wayland '${_target_wm}' não suportado pelo wwm."
-			fi
-			return 127
 			;;
 	esac
+	command rm -rf -- "${_work}" 2> "/dev/null" || true
+	_work=""
+	return "${_ret}"
 }
 alias window-manager-wayland="window_manager_wayland" wwm="window_manager_wayland"
 
@@ -3267,111 +2704,23 @@ _dsks_xwm_run() {
 		return 127
 	fi
 
+	case "${_target_wm}" in
+		openbox|cwm|fvwm3|fvwm|fluxbox|icewm|jwm|pekwm|dwm|twm|matchbox|matchbox-window-manager) ;;
+		*)
+			if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
+				_dsks_err "Gerenciador X11 '${_target_wm}' não suportado pelo xwm."
+			fi
+			return 127
+			;;
+	esac
+
+	_dsks_ensure_py_bridge || return 1
+
 	_X11_FLAVOR_OVERRIDE="${_flavor}"
 	_x11_session_env "${_flavor}"
 	_valid_theme="${XCURSOR_THEME:-Adwaita}"
-
 	_scheme="${_RESOLVED_COLOR_SCHEME:-dark}"
-	_c_root="#181b20" _c_bg="#1e222a" _c_panel="#2a2e38" _c_menu_bg="#1e222a" _c_fg="#ffffff" _c_muted="#9a9996" _c_dis="#5e5c64" _c_border="#3b404d" _c_accent="#3daee9" _c_urgent="#e05263"
-	if [ "${_scheme}" = "light" ]; then
-		_c_root="#f6f5f4"
-		_c_bg="#f6f5f4"
-		_c_panel="#ffffff"
-		_c_menu_bg="#ffffff"
-		_c_fg="#241f31"
-		_c_muted="#5e5c64"
-		_c_dis="#9a9996"
-		_c_border="#cdc7c2"
-	fi
-
 	_ui_font="$(_resolve_desktop_font "${_flavor}")"
-
-	_xwm_theme_dir="${HOME}/.local/share/themes/xwm-kiosk/openbox-3"
-	mkdir -p "${_xwm_theme_dir}" 2> "/dev/null" || true
-	cat << OTM >| "${_xwm_theme_dir}/themerc"
-border.width: 2
-border.color: ${_c_border}
-padding.width: 8
-padding.height: 5
-window.handle.width: 0
-window.client.padding.width: 0
-
-window.active.border.color: ${_c_accent}
-window.active.title.bg: flat solid
-window.active.title.bg.color: ${_c_panel}
-window.active.label.bg: flat solid
-window.active.label.bg.color: ${_c_panel}
-window.active.label.text.color: ${_c_fg}
-window.active.handle.bg: flat solid
-window.active.handle.bg.color: ${_c_panel}
-window.active.grip.bg: flat solid
-window.active.grip.bg.color: ${_c_accent}
-window.active.button.unpressed.bg: parentrelative
-window.active.button.unpressed.image.color: ${_c_fg}
-window.active.button.pressed.bg: flat solid
-window.active.button.pressed.bg.color: ${_c_accent}
-window.active.button.pressed.image.color: #ffffff
-window.active.button.hover.bg: flat solid
-window.active.button.hover.bg.color: ${_c_accent}
-window.active.button.hover.image.color: #ffffff
-window.active.button.disabled.bg: parentrelative
-window.active.button.disabled.image.color: ${_c_dis}
-window.inactive.border.color: ${_c_border}
-window.inactive.title.bg: flat solid
-window.inactive.title.bg.color: ${_c_bg}
-window.inactive.label.bg: flat solid
-window.inactive.label.bg.color: ${_c_bg}
-window.inactive.label.text.color: ${_c_muted}
-window.inactive.handle.bg: flat solid
-window.inactive.handle.bg.color: ${_c_bg}
-window.inactive.grip.bg: flat solid
-window.inactive.grip.bg.color: ${_c_panel}
-window.inactive.button.unpressed.bg: parentrelative
-window.inactive.button.unpressed.image.color: ${_c_muted}
-window.inactive.button.pressed.bg: flat solid
-window.inactive.button.pressed.bg.color: ${_c_border}
-window.inactive.button.pressed.image.color: ${_c_fg}
-window.inactive.button.hover.bg: flat solid
-window.inactive.button.hover.bg.color: ${_c_border}
-window.inactive.button.hover.image.color: ${_c_fg}
-window.inactive.button.disabled.bg: parentrelative
-window.inactive.button.disabled.image.color: ${_c_dis}
-osd.border.width: 2
-osd.border.color: ${_c_accent}
-osd.bg: flat solid
-osd.bg.color: ${_c_panel}
-osd.label.bg: parentrelative
-osd.label.text.color: ${_c_fg}
-osd.hilight.bg: flat solid
-osd.hilight.bg.color: ${_c_accent}
-osd.unhilight.bg: flat solid
-osd.unhilight.bg.color: ${_c_bg}
-osd.button.unpressed.bg: flat solid
-osd.button.unpressed.bg.color: ${_c_bg}
-osd.button.unpressed.text.color: ${_c_fg}
-osd.button.unpressed.border.color: ${_c_border}
-osd.button.pressed.bg: flat solid
-osd.button.pressed.bg.color: ${_c_accent}
-osd.button.pressed.text.color: #ffffff
-osd.button.pressed.border.color: ${_c_accent}
-osd.button.focused.bg: flat solid
-osd.button.focused.bg.color: ${_c_accent}
-osd.button.focused.text.color: #ffffff
-osd.button.focused.border.color: ${_c_accent}
-menu.border.width: 2
-menu.border.color: ${_c_border}
-menu.title.bg: flat solid
-menu.title.bg.color: ${_c_bg}
-menu.title.text.color: ${_c_accent}
-menu.items.bg: flat solid
-menu.items.bg.color: ${_c_menu_bg}
-menu.items.text.color: ${_c_fg}
-menu.items.disabled.text.color: ${_c_dis}
-menu.items.active.bg: flat solid
-menu.items.active.bg.color: ${_c_accent}
-menu.items.active.text.color: #ffffff
-menu.separator.color: ${_c_border}
-OTM
 
 	_wm_x11_term="xterm"
 	_t=""
@@ -3382,542 +2731,71 @@ OTM
 		fi
 	done
 
-	_run_dir="${XDG_RUNTIME_DIR:-/tmp}"
-	_term_script="${_run_dir}/xwm-term-$$.sh"
-	_browser_script="${_run_dir}/xwm-browser-$$.sh"
-	_files_script="${_run_dir}/xwm-files-$$.sh"
-	_emacs_script="${_run_dir}/xwm-emacs-$$.sh"
-	_menu_script="${_run_dir}/xwm-menu-$$.sh"
-	_bar_script="${_run_dir}/xwm-bar-$$.py"
-	_rofi_theme="${_run_dir}/xwm-rofi-$$.rasi"
+	_run_dir="$(_dsks_runtime_dir)"
+	_work=""
+	trap 'if [ -n "${_work:-}" ]; then command rm -rf -- "${_work}" 2> "/dev/null" || true; fi' EXIT INT TERM
+	_work="$(_dsks_mktemp_dir "${_run_dir}" "xwm-session-")" || return 1
 
-	_has_gtk3_bar=0
-	if command -v python3 > "/dev/null" 2>&1 && env PYTHONDONTWRITEBYTECODE=1 python3 -B -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' > "/dev/null" 2>&1; then
-		_has_gtk3_bar=1
-		_generate_wwm_bar_script "${_bar_script}"
-	fi
-
-	cat << EOF >| "${_term_script}"
-#!/usr/bin/env sh
-exec ${_wm_x11_term} "\$@"
-EOF
-	chmod 0755 "${_term_script}"
-
-	cat << 'EOF' >| "${_browser_script}"
-#!/usr/bin/env sh
-for _b in firefox chromium google-chrome-stable google-chrome brave-browser; do
-	if command -v "${_b}" > "/dev/null" 2>&1; then
-		exec "${_b}" "$@"
-	fi
-done
-EOF
-	chmod 0755 "${_browser_script}"
-
-	cat << EOF >| "${_files_script}"
-#!/usr/bin/env sh
-for _fm in nautilus dolphin thunar pcmanfm caja nemo; do
-	if command -v "\${_fm}" > "/dev/null" 2>&1; then
-		exec "\${_fm}" "\$@"
-	fi
-done
-exec ${_wm_x11_term} -e sh -c 'ls -la; exec sh'
-EOF
-	chmod 0755 "${_files_script}"
-
-	cat << 'EOF' >| "${_emacs_script}"
-#!/usr/bin/env sh
-for _e in emacs-gtk+x11 emacs-x11 emacs-lucid emacs-gtk emacs-nw emacs; do
-	if command -v "${_e}" > "/dev/null" 2>&1; then
-		exec "${_e}" "$@"
-	fi
-done
-EOF
-	chmod 0755 "${_emacs_script}"
-
-	_write_rofi_theme "${_rofi_theme}" "${_c_bg}" "${_c_panel}" "${_c_fg}" "${_c_border}" "${_c_accent}" "${_c_urgent}"
-
-	cat << EOF >| "${_menu_script}"
-#!/usr/bin/env sh
-if command -v rofi > "/dev/null" 2>&1; then
-	exec rofi -show drun -theme "${_rofi_theme}"
-elif command -v dmenu_run > "/dev/null" 2>&1; then
-	exec dmenu_run -nb "${_c_bg}" -nf "${_c_fg}" -sb "${_c_accent}" -sf "#ffffff"
-else
-	exec ${_wm_x11_term}
-fi
-EOF
-	chmod 0755 "${_menu_script}"
+	_dsk_py_raw session render-x11 -- \
+		--work-dir "${_work}" \
+		--wm="${_target_wm}" \
+		--scheme="${_scheme}" \
+		--ui-font="${_ui_font}" \
+		--wm-term="${_wm_x11_term}" \
+		--dsk-dir "${_DSK_DIR:-}" \
+		--python-bin "${_DSK_PY:-python3}" \
+		--home "${HOME:-}" \
+		--gtk3="${_SESSION_GTK3_MODE:-auto}" || return $?
 
 	_X11_SESSION_BG_CMD=""
-	if [ "${_has_gtk3_bar}" -eq 1 ]; then
-		_X11_SESSION_BG_CMD="exec env GDK_BACKEND=x11 WWM_TERM=\"${_term_script}\" WWM_BROWSER=\"${_browser_script}\" WWM_FILES=\"${_files_script}\" WWM_EMACS=\"${_emacs_script}\" WWM_MENU=\"${_menu_script}\" WWM_FONT=\"${_ui_font}\" WWM_SCHEME=\"${_scheme}\" WWM_WM=\"${_target_wm}\" PYTHONDONTWRITEBYTECODE=1 python3 -B \"${_bar_script}\""
+	if [ -x "${_work}/bar-launch.sh" ]; then
+		_X11_SESSION_BG_CMD="exec $(_dsks_sh_quote "${_work}/bar-launch.sh")"
 	fi
 
 	_ret=0
 	case "${_target_wm}" in
 		openbox)
-			_ob_menu_cfg="${_run_dir}/openbox-menu-$$.xml"
-			_ob_wm_cfg="${_run_dir}/openbox-wm-$$.xml"
-			_ob_cursor_overlay=""
-			_prev_x11_cursor_overlay="${_X11_CURSOR_OVERLAY_DIR:-}"
-			_ob_cursor_overlay="$(_prepare_openbox_cursor_overlay "${_valid_theme}" "${_run_dir}/xcursor-ob-$$")"
-			if [ -n "${_ob_cursor_overlay}" ]; then
-				export _X11_CURSOR_OVERLAY_DIR="${_ob_cursor_overlay}"
-			else
-				unset _X11_CURSOR_OVERLAY_DIR
-			fi
-			_generate_openbox_menu_xml "${_ob_menu_cfg}" "${_browser_script}" "${_term_script}" "${_files_script}" "${_emacs_script}" "${_wm_x11_term}"
-			cat << EOF >| "${_ob_wm_cfg}"
-<?xml version="1.0" encoding="UTF-8"?>
-<openbox_config xmlns="http://openbox.org/3.4/rc">
-  <theme>
-    <name>xwm-kiosk</name>
-    <titleLayout>NLIMC</titleLayout>
-    <keepBorder>no</keepBorder>
-    <animateIconify>no</animateIconify>
-    <font place="ActiveWindow"><name>${_ui_font}</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font>
-    <font place="InactiveWindow"><name>${_ui_font}</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font>
-    <font place="MenuHeader"><name>${_ui_font}</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font>
-    <font place="MenuItem"><name>${_ui_font}</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font>
-    <font place="ActiveOnScreenDisplay"><name>${_ui_font}</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font>
-    <font place="InactiveOnScreenDisplay"><name>${_ui_font}</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font>
-  </theme>
-  <margins>
-    <top>32</top>
-    <bottom>0</bottom>
-    <left>0</left>
-    <right>0</right>
-  </margins>
-  <mouse>
-    <dragThreshold>1</dragThreshold>
-    <doubleClickTime>500</doubleClickTime>
-    <screenEdgeWarpTime>0</screenEdgeWarpTime>
-    <screenEdgeWarpMouse>false</screenEdgeWarpMouse>
-    <context name="Frame">
-      <mousebind button="A-Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="A-Left" action="Drag"><action name="Move"/></mousebind>
-      <mousebind button="A-Right" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="A-Right" action="Drag"><action name="Resize"/></mousebind>
-    </context>
-    <context name="Titlebar">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Move"/></mousebind>
-      <mousebind button="Left" action="DoubleClick"><action name="ToggleMaximize"/></mousebind>
-    </context>
-    <context name="Top">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"><edge>top</edge></action></mousebind>
-    </context>
-    <context name="Bottom">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"><edge>bottom</edge></action></mousebind>
-    </context>
-    <context name="Left">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"><edge>left</edge></action></mousebind>
-    </context>
-    <context name="Right">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"><edge>right</edge></action></mousebind>
-    </context>
-    <context name="TLCorner">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"/></mousebind>
-    </context>
-    <context name="TRCorner">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"/></mousebind>
-    </context>
-    <context name="BLCorner">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"/></mousebind>
-    </context>
-    <context name="BRCorner">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"/></mousebind>
-    </context>
-    <context name="Handle">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"><edge>bottom</edge></action></mousebind>
-    </context>
-    <context name="BLGrip">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"/></mousebind>
-    </context>
-    <context name="BRGrip">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Drag"><action name="Resize"/></mousebind>
-    </context>
-    <context name="Iconify">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Click"><action name="Iconify"/></mousebind>
-    </context>
-    <context name="Maximize">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Click"><action name="ToggleMaximize"/></mousebind>
-    </context>
-    <context name="Close">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Left" action="Click"><action name="Close"/></mousebind>
-    </context>
-    <context name="Client">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Middle" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-      <mousebind button="Right" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
-    </context>
-    <context name="Root">
-      <mousebind button="Middle" action="Press">
-        <action name="ShowMenu"><menu>client-list-combined-menu</menu></action>
-      </mousebind>
-      <mousebind button="Right" action="Press">
-        <action name="ShowMenu"><menu>root-menu</menu></action>
-      </mousebind>
-    </context>
-  </mouse>
-  <menu>
-    <file>${_ob_menu_cfg}</file>
-  </menu>
-  <keyboard>
-    <keybind key="W-Return"><action name="Execute"><command>${_term_script}</command></action></keybind>
-    <keybind key="C-A-t"><action name="Execute"><command>${_term_script}</command></action></keybind>
-    <keybind key="W-b"><action name="Execute"><command>${_browser_script}</command></action></keybind>
-    <keybind key="W-e"><action name="Execute"><command>${_emacs_script}</command></action></keybind>
-    <keybind key="W-f"><action name="Execute"><command>${_files_script}</command></action></keybind>
-    <keybind key="W-m"><action name="ToggleMaximize"/></keybind>
-    <keybind key="A-F4"><action name="Close"/></keybind>
-    <keybind key="W-q"><action name="Close"/></keybind>
-    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
-    <keybind key="W-Tab"><action name="NextWindow"/></keybind>
-    <keybind key="W-1"><action name="GoToDesktop"><to>1</to></action></keybind>
-    <keybind key="W-2"><action name="GoToDesktop"><to>2</to></action></keybind>
-    <keybind key="W-3"><action name="GoToDesktop"><to>3</to></action></keybind>
-    <keybind key="W-4"><action name="GoToDesktop"><to>4</to></action></keybind>
-    <keybind key="W-5"><action name="GoToDesktop"><to>5</to></action></keybind>
-    <keybind key="W-6"><action name="GoToDesktop"><to>6</to></action></keybind>
-    <keybind key="W-7"><action name="GoToDesktop"><to>7</to></action></keybind>
-    <keybind key="W-8"><action name="GoToDesktop"><to>8</to></action></keybind>
-    <keybind key="W-9"><action name="GoToDesktop"><to>9</to></action></keybind>
-    <keybind key="W-S-1"><action name="SendToDesktop"><to>1</to></action></keybind>
-    <keybind key="W-S-2"><action name="SendToDesktop"><to>2</to></action></keybind>
-    <keybind key="W-S-3"><action name="SendToDesktop"><to>3</to></action></keybind>
-    <keybind key="W-S-4"><action name="SendToDesktop"><to>4</to></action></keybind>
-    <keybind key="W-S-5"><action name="SendToDesktop"><to>5</to></action></keybind>
-    <keybind key="W-S-6"><action name="SendToDesktop"><to>6</to></action></keybind>
-    <keybind key="W-S-7"><action name="SendToDesktop"><to>7</to></action></keybind>
-    <keybind key="W-S-8"><action name="SendToDesktop"><to>8</to></action></keybind>
-    <keybind key="W-S-9"><action name="SendToDesktop"><to>9</to></action></keybind>
-    <keybind key="W-S-q"><action name="Exit"/></keybind>
-  </keyboard>
-  <desktops>
-    <number>1</number>
-    <firstdesk>1</firstdesk>
-    <names>
-      <name>1</name>
-    </names>
-    <popupTime>0</popupTime>
-  </desktops>
-  <applications>
-    <application name="wwm-bar">
-      <decor>no</decor>
-      <position><x>0</x><y>0</y></position>
-      <desktop>all</desktop>
-      <layer>above</layer>
-      <skip_taskbar>yes</skip_taskbar>
-      <skip_pager>yes</skip_pager>
-      <focus>no</focus>
-    </application>
-    <application class="wwm-bar">
-      <decor>no</decor>
-      <position><x>0</x><y>0</y></position>
-      <desktop>all</desktop>
-      <layer>above</layer>
-      <skip_taskbar>yes</skip_taskbar>
-      <skip_pager>yes</skip_pager>
-      <focus>no</focus>
-    </application>
-    <application class="Wwm-bar">
-      <decor>no</decor>
-      <position><x>0</x><y>0</y></position>
-      <desktop>all</desktop>
-      <layer>above</layer>
-      <skip_taskbar>yes</skip_taskbar>
-      <skip_pager>yes</skip_pager>
-      <focus>no</focus>
-    </application>
-  </applications>
-</openbox_config>
-EOF
-			_ret=0
-			_exec_x11 openbox --config-file "${_ob_wm_cfg}" || _ret=$?
-			if [ -n "${_prev_x11_cursor_overlay}" ]; then
-				export _X11_CURSOR_OVERLAY_DIR="${_prev_x11_cursor_overlay}"
-			else
-				unset _X11_CURSOR_OVERLAY_DIR
-			fi
-			rm -rf "${_run_dir}/xcursor-ob-$$" 2> "/dev/null" || true
-			rm -f "${_ob_menu_cfg}" "${_ob_wm_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
+			_ob_cursor_overlay="$(_prepare_openbox_cursor_overlay "${_valid_theme}" "${_work}/xcursor-ob")"
+			(
+				if [ -n "${_ob_cursor_overlay}" ]; then
+					export _X11_CURSOR_OVERLAY_DIR="${_ob_cursor_overlay}"
+				else
+					unset _X11_CURSOR_OVERLAY_DIR
+				fi
+				_exec_x11 openbox --config-file "${_work}/openbox/rc.xml"
+			) || _ret=$?
 			;;
 		cwm)
-			_cwm_cfg="${_run_dir}/cwmrc-wm-$$"
-			cat << EOF >| "${_cwm_cfg}"
-borderwidth 2
-color activeborder "${_c_accent}"
-color inactiveborder "${_c_border}"
-color groupborder "${_c_accent}"
-color urgencyborder "${_c_urgent}"
-color menubg "${_c_bg}"
-color menufg "${_c_fg}"
-color font "${_c_fg}"
-color selfont "#ffffff"
-fontname "${_ui_font}:pixelsize=11:bold"
-gap 32 0 0 0
-ignore wwm-bar
-sticky yes
-autogroup 1 "xterm,XTerm"
-autogroup 1 "emacs,Emacs"
-bind-key 4-Return "${_term_script}"
-bind-key CM-t "${_term_script}"
-bind-key 4-b "${_browser_script}"
-bind-key 4-e "${_emacs_script}"
-bind-key 4-f "${_files_script}"
-bind-key 4-m window-maximize
-bind-key M-Tab window-cycle
-bind-key 4-Tab window-cycle
-bind-key 4-q window-close
-bind-key M-F4 window-close
-bind-key 4S-q quit
-EOF
-			_ret=0
-			_exec_x11 cwm -c "${_cwm_cfg}" || _ret=$?
-			rm -f "${_cwm_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
+			_exec_x11 cwm -c "${_work}/cwmrc" || _ret=$?
 			;;
 		fvwm3|fvwm)
-			_fvwm_cfg="${_run_dir}/fvwm-wm-$$.conf"
-			cat << EOF >| "${_fvwm_cfg}"
-DesktopSize 1x1
-EwmhBaseStruts 0 0 32 0
-Style * BorderWidth 2, HandleWidth 2
-Style * HilightBorderColor ${_c_accent}, BorderColor ${_c_border}
-Style * HilightFore ${_c_fg}, HilightBack ${_c_panel}
-Style * ForeColor ${_c_muted}, BackColor ${_c_bg}
-Style * Font "xft:${_ui_font}:size=10:bold"
-Style "wwm-bar" !Title, !Borders, !Handles, Sticky, WindowListSkip, CirculateSkip, StaysOnTop, PositionPlacement 0 0, FixedPosition
-Key Return A 4 Exec exec ${_term_script}
-Key b A 4 Exec exec ${_browser_script}
-Key e A 4 Exec exec ${_emacs_script}
-Key f A 4 Exec exec ${_files_script}
-Key m A 4 Maximize 100 100
-Key Tab A 4 Next (AcceptsFocus) Focus
-Key Tab A M Next (AcceptsFocus) Focus
-Key q A 4 Close
-Key F4 A M Close
-Key q A 4S Quit
-EOF
-			_ret=0
-			_exec_x11 "${_fvwm_bin}" -f "${_fvwm_cfg}" || _ret=$?
-			rm -f "${_fvwm_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
+			_exec_x11 "${_fvwm_bin}" -f "${_work}/fvwm.conf" || _ret=$?
 			;;
 		fluxbox)
-			_fb_dir="${_run_dir}/fluxbox-wm-$$"
-			mkdir -p "${_fb_dir}"
-			cat << EOF >| "${_fb_dir}/keys"
-Mod4 Return :Exec ${_term_script}
-Control Mod1 t :Exec ${_term_script}
-Mod4 b :Exec ${_browser_script}
-Mod4 e :Exec ${_emacs_script}
-Mod4 f :Exec ${_files_script}
-Mod4 m :Maximize
-Mod1 Tab :NextWindow
-Mod4 Tab :NextWindow
-Mod4 q :Close
-Mod1 F4 :Close
-Mod4 Shift q :Exit
-EOF
-			cat << EOF >| "${_fb_dir}/overlay"
-background: solid
-background.color: ${_c_root}
-window.borderWidth: 2
-window.borderColor: ${_c_border}
-window.title.focus.color: ${_c_panel}
-window.title.unfocus.color: ${_c_bg}
-window.label.focus.textColor: ${_c_fg}
-window.label.unfocus.textColor: ${_c_muted}
-window.frame.focusColor: ${_c_accent}
-window.frame.unfocusColor: ${_c_border}
-EOF
-			cat << 'EOF' >| "${_fb_dir}/apps"
-[app] (name=wwm-bar)
-  [Sticky] {yes}
-  [Layer] {AboveDock}
-  [Deco] {NONE}
-  [Position] (UPPERLEFT) {0 0}
-[end]
-[app] (class=wwm-bar)
-  [Sticky] {yes}
-  [Layer] {AboveDock}
-  [Deco] {NONE}
-  [Position] (UPPERLEFT) {0 0}
-[end]
-EOF
-			cat << EOF >| "${_fb_dir}/init"
-session.screen0.workspaces: 1
-session.screen0.toolbar.visible: false
-session.screen0.struts: 0,0,32,0
-session.keyFile: ${_fb_dir}/keys
-session.styleOverlay: ${_fb_dir}/overlay
-session.appsFile: ${_fb_dir}/apps
-EOF
-			_ret=0
-			_exec_x11 fluxbox -rc "${_fb_dir}/init" || _ret=$?
-			rm -rf "${_fb_dir}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
+			_exec_x11 fluxbox -rc "${_work}/fluxbox/init" || _ret=$?
 			;;
 		icewm)
-			_ice_dir="${_run_dir}/icewm-wm-$$"
-			mkdir -p "${_ice_dir}"
-			cat << EOF >| "${_ice_dir}/preferences"
-WorkspaceNames=" 1 "
-ShowTaskBar=0
-BorderSizeX=2
-BorderSizeY=2
-DesktopBackgroundColor="${_c_root}"
-ColorActiveTitleBar="${_c_panel}"
-ColorNormalTitleBar="${_c_bg}"
-ColorActiveTitleBarText="${_c_fg}"
-ColorNormalTitleBarText="${_c_muted}"
-ColorActiveBorder="${_c_accent}"
-ColorNormalBorder="${_c_border}"
-EOF
-			cat << EOF >| "${_ice_dir}/keys"
-key "Super+Return" ${_term_script}
-key "Ctrl+Alt+t" ${_term_script}
-key "Super+b" ${_browser_script}
-key "Super+e" ${_emacs_script}
-key "Super+f" ${_files_script}
-EOF
-			cat << 'EOF' >| "${_ice_dir}/winoptions"
-wwm-bar.ignoreTaskBar: 1
-wwm-bar.dTitleBar: 0
-wwm-bar.dBorder: 0
-wwm-bar.allWorkspaces: 1
-EOF
-			_ret=0
-			ICEWM_PRIVCFG="${_ice_dir}" _exec_x11 icewm -c "${_ice_dir}/preferences" || _ret=$?
-			rm -rf "${_ice_dir}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
+			(
+				export ICEWM_PRIVCFG="${_work}/icewm"
+				_exec_x11 icewm -c "${_work}/icewm/preferences"
+			) || _ret=$?
 			;;
 		jwm)
-			_jwm_cfg="${_run_dir}/jwm-wm-$$.xml"
-			cat << EOF >| "${_jwm_cfg}"
-<?xml version="1.0"?>
-<JWM>
-  <Desktops width="1" height="1">
-    <Background type="solid">${_c_root}</Background>
-  </Desktops>
-  <WindowStyle>
-    <Font>${_ui_font}-10:bold</Font>
-    <Width>2</Width>
-    <Height>22</Height>
-    <Foreground>${_c_muted}</Foreground>
-    <Background>${_c_bg}</Background>
-    <Outline>${_c_border}</Outline>
-    <Active>
-      <Foreground>${_c_fg}</Foreground>
-      <Background>${_c_panel}</Background>
-      <Outline>${_c_accent}</Outline>
-    </Active>
-  </WindowStyle>
-  <Group>
-    <Name>wwm-bar</Name>
-    <Option>nolist</Option>
-    <Option>noborder</Option>
-    <Option>notitle</Option>
-    <Option>sticky</Option>
-    <Option>layer:above</Option>
-  </Group>
-  <Key mask="4" key="Return">exec:${_term_script}</Key>
-  <Key mask="CA" key="t">exec:${_term_script}</Key>
-  <Key mask="4" key="b">exec:${_browser_script}</Key>
-  <Key mask="4" key="e">exec:${_emacs_script}</Key>
-  <Key mask="4" key="f">exec:${_files_script}</Key>
-  <Key mask="4" key="m">maximize</Key>
-  <Key mask="A" key="Tab">next</Key>
-  <Key mask="4" key="Tab">next</Key>
-  <Key mask="4" key="q">close</Key>
-  <Key mask="A" key="F4">close</Key>
-  <Key mask="4S" key="q">exit</Key>
-</JWM>
-EOF
-			_ret=0
-			_exec_x11 jwm -f "${_jwm_cfg}" || _ret=$?
-			rm -f "${_jwm_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
+			_exec_x11 jwm -f "${_work}/jwm.xml" || _ret=$?
 			;;
 		pekwm)
-			_pekwm_dir="${_run_dir}/pekwm-wm-$$"
-			mkdir -p "${_pekwm_dir}"
-			cat << EOF >| "${_pekwm_dir}/config"
-Files {
-    Keys = "${_pekwm_dir}/keys"
-    AutoProps = "${_pekwm_dir}/autoproperties"
-}
-Screen {
-    Workspaces = "1"
-    EdgeSize = "2"
-    EdgeIndent = "True"
-}
-EOF
-			cat << EOF >| "${_pekwm_dir}/keys"
-Global {
-    KeyPress = "Mod4 Return" { Actions = "Exec ${_term_script}" }
-    KeyPress = "Ctrl Mod1 t" { Actions = "Exec ${_term_script}" }
-    KeyPress = "Mod4 b" { Actions = "Exec ${_browser_script}" }
-    KeyPress = "Mod4 e" { Actions = "Exec ${_emacs_script}" }
-    KeyPress = "Mod4 f" { Actions = "Exec ${_files_script}" }
-    KeyPress = "Mod4 m" { Actions = "Toggle Maximized True True" }
-    KeyPress = "Mod1 Tab" { Actions = "NextFrame EndRaise" }
-    KeyPress = "Mod4 Tab" { Actions = "NextFrame EndRaise" }
-    KeyPress = "Mod4 q" { Actions = "Close" }
-    KeyPress = "Mod4 Shift q" { Actions = "Exit" }
-}
-EOF
-			cat << 'EOF' >| "${_pekwm_dir}/autoproperties"
-Property = "wwm-bar,wwm-bar" {
-    Titlebar = "False";
-    Border = "False";
-    Sticky = "True";
-    Skip = "Taskbar FocusToggle";
-    Layer = "AboveDock";
-}
-EOF
-			_ret=0
-			_exec_x11 pekwm --config "${_pekwm_dir}/config" || _ret=$?
-			rm -rf "${_pekwm_dir}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
+			_exec_x11 pekwm --config "${_work}/pekwm/config" || _ret=$?
 			;;
 		dwm|twm)
-			_ret=0
 			_exec_x11 "${_target_wm}" || _ret=$?
-			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
 			;;
 		matchbox|matchbox-window-manager)
-			_ret=0
 			_exec_x11 sh -c '(command -v xterm > "/dev/null" 2>&1 && xterm &); exec matchbox-window-manager' || _ret=$?
-			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			return "${_ret}"
-			;;
-		*)
-			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
-			if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-				_dsks_err "Gerenciador X11 '${_target_wm}' não suportado pelo xwm."
-			fi
-			return 127
 			;;
 	esac
+	command rm -rf -- "${_work}" 2> "/dev/null" || true
+	_work=""
+	return "${_ret}"
 }
 alias window-manager-x11="window_manager_x11" xwm="window_manager_x11"
 
