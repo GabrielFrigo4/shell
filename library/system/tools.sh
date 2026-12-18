@@ -133,6 +133,8 @@ update-npm() {
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ut_exec "${_utd_root}" npm cache verify > "/dev/null" 2>&1 || true
 		_ui_ok "Pacotes globais do npm atualizados!"
+	else
+		_ui_err "Falha ao atualizar pacotes globais do npm (código ${_utd_rc})."
 	fi
 	unset _utd_mode _utd_prefix _utd_root
 	return "${_utd_rc}"
@@ -172,6 +174,8 @@ update-pnpm() {
 	if [ "${_utd_rc}" -eq 0 ]; then
 		env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm store prune > "/dev/null" 2>&1 || true
 		_ui_ok "Pacotes globais do pnpm atualizados!"
+	else
+		_ui_err "Falha ao atualizar pacotes globais do pnpm (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -205,6 +209,8 @@ update-bun() {
 	command bun update -g || _utd_rc=$?
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ui_ok "Pacotes globais do Bun atualizados!"
+	else
+		_ui_err "Falha ao atualizar pacotes globais do Bun (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -238,6 +244,8 @@ update-deno() {
 	command deno upgrade || _utd_rc=$?
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ui_ok "Deno atualizado!"
+	else
+		_ui_err "Falha ao atualizar Deno (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -276,6 +284,8 @@ update-uv() {
 	if [ "${_utd_rc}" -eq 0 ]; then
 		command uv cache prune > "/dev/null" 2>&1 || true
 		_ui_ok "Ferramentas uv atualizadas!"
+	else
+		_ui_err "Falha ao atualizar ferramentas uv (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -310,6 +320,8 @@ update-pipx() {
 	command pipx upgrade-all || _utd_rc=$?
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ui_ok "Aplicativos pipx atualizados!"
+	else
+		_ui_err "Falha ao atualizar aplicativos pipx (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -347,6 +359,8 @@ update-rustup() {
 	command rustup update || _utd_rc=$?
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ui_ok "Toolchains Rust atualizados!"
+	else
+		_ui_err "Falha ao atualizar toolchains Rust (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -385,6 +399,8 @@ update-cargo() {
 	command cargo install-update -a || _utd_rc=$?
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ui_ok "Binários Cargo atualizados!"
+	else
+		_ui_err "Falha ao atualizar binários Cargo (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -424,6 +440,8 @@ update-go() {
 	command gup update || _utd_rc=$?
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ui_ok "Binários Go atualizados!"
+	else
+		_ui_err "Falha ao atualizar binários Go (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -482,13 +500,15 @@ update-zig() {
 	fi
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ui_ok "Zig atualizado!"
+	else
+		_ui_err "Falha ao atualizar Zig (código ${_utd_rc})."
 	fi
 	unset _utd_mode _utd_zig_mgr
 	return "${_utd_rc}"
 }
 
 ### ================================
-### RUBY, PHP & POLYGLOT MANAGERS
+### RUBY / PHP & POLYGLOT MANAGERS
 ### ================================
 update-gem() {
 	_utd_mode="$(_ut_detect_mode "$@")"
@@ -526,12 +546,29 @@ update-gem() {
 	fi
 	_ui_step "Atualizando Ruby gems..."
 	_utd_rc=0
-	_ut_exec "${_utd_root}" gem update || _utd_rc=$?
+	_utd_log="$(mktemp "${TMPDIR:-/tmp}/ushell-gem.XXXXXX" 2> "/dev/null" || true)"
+	_utd_failed=""
+	if [ -n "${_utd_log}" ]; then
+		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update > "${_utd_log}" 2>&1 || _utd_rc=$?
+		cat "${_utd_log}"
+		if [ "${_utd_rc}" -eq 0 ]; then
+			if ! _utd_failed="$(_sys_py tools gem-check < "${_utd_log}")"; then
+				_utd_rc=1
+			fi
+		fi
+		rm -f -- "${_utd_log}" 2> "/dev/null" || true
+	else
+		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update || _utd_rc=$?
+	fi
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ut_exec "${_utd_root}" gem cleanup > "/dev/null" 2>&1 || true
 		_ui_ok "Ruby gems atualizadas!"
+	elif [ -n "${_utd_failed}" ]; then
+		_ui_err "Falha ao atualizar Ruby gems (${_utd_failed}). Verifique headers nativos (libyaml/ruby-devel) ou execute Setup/common/languages/ruby.sh."
+	else
+		_ui_err "Falha ao atualizar Ruby gems (código ${_utd_rc}). Verifique headers nativos (libyaml/ruby-devel)."
 	fi
-	unset _utd_mode _utd_gemdir _utd_root _utd_hdrdir
+	unset _utd_mode _utd_gemdir _utd_root _utd_hdrdir _utd_log _utd_failed
 	return "${_utd_rc}"
 }
 
@@ -564,6 +601,8 @@ update-composer() {
 	if [ "${_utd_rc}" -eq 0 ]; then
 		command composer clear-cache > "/dev/null" 2>&1 || true
 		_ui_ok "Pacotes globais do Composer atualizados!"
+	else
+		_ui_err "Falha ao atualizar pacotes globais do Composer (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
@@ -598,6 +637,8 @@ update-mise() {
 	if [ "${_utd_rc}" -eq 0 ]; then
 		command mise prune --yes > "/dev/null" 2>&1 || true
 		_ui_ok "Ferramentas mise atualizadas!"
+	else
+		_ui_err "Falha ao atualizar ferramentas mise (código ${_utd_rc})."
 	fi
 	unset _utd_mode
 	return "${_utd_rc}"
