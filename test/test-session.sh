@@ -250,13 +250,24 @@ env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_CONFIG_HOME="${_XDG_CFG}" \
 		printf "#!/bin/sh\nexit 0\n" >| "${_TMP}/myguiapp"
 		chmod 0755 "${_TMP}/myguiapp"
 		printf "[Desktop Entry]\nType=Application\nExec=myguiapp\nTerminal=false\n" >| "${XDG_DATA_HOME}/applications/org.test.myguiapp.desktop"
-		if PATH="${_TMP}:${PATH}" _is_terminal_app myguiapp; then
+		if ( PATH="${_TMP}:${PATH}"; _is_terminal_app myguiapp ); then
 			exit 40
 		fi
 		printf "[Desktop Entry]\nType=Application\nExec=mytermapp\nTerminal=true\n" >| "${XDG_DATA_HOME}/applications/mytermapp.desktop"
 		printf "#!/bin/sh\nexit 0\n" >| "${_TMP}/mytermapp"
 		chmod 0755 "${_TMP}/mytermapp"
-		PATH="${_TMP}:${PATH}" _is_terminal_app mytermapp || exit 41
+		( PATH="${_TMP}:${PATH}"; _is_terminal_app mytermapp ) || exit 41
+		printf "#!/bin/sh\nexit 0\n" >| "${_TMP}/my.gui.app"
+		chmod 0755 "${_TMP}/my.gui.app"
+		printf "[Desktop Entry]\nType=Application\nExec=/usr/bin/my.gui.app --flag\nTerminal=false\n" >| "${XDG_DATA_HOME}/applications/org.test.my.gui.app.desktop"
+		if ( PATH="${_TMP}:${PATH}"; _is_terminal_app my.gui.app ); then
+			exit 45
+		fi
+		printf "#!/bin/sh\nexit 0\n" >| "${_TMP}/my.lit.app"
+		chmod 0755 "${_TMP}/my.lit.app"
+		printf "[Desktop Entry]\nType=Application\nExec=/usr/bin/myXlitXapp\nTerminal=false\n" >| "${XDG_DATA_HOME}/applications/my.lit.app.desktop"
+		( PATH="${_TMP}:${PATH}"; _is_terminal_app my.lit.app ) || exit 46
+		_has_drm_card || true
 
 		_c1="$(_session_cmd_file printf "%s|%s\n" "hello world" "it'\''s")"
 		_c2="$(_session_cmd_file true)"
@@ -265,7 +276,7 @@ env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_CONFIG_HOME="${_XDG_CFG}" \
 		[ "${_out1}" = "hello world|it'\''s" ] || exit 43
 		[ ! -e "${_c1}" ] || exit 44
 		rm -f "${_c2}"
-	' 2>| "${_UNIT_ERR}" || { cat "${_UNIT_ERR}" >&2; _fail "POSIX session helper assertions failed"; }
+	' 2>| "${_UNIT_ERR}" || { _rc=$?; cat "${_UNIT_ERR}" >&2; _fail "POSIX session helper assertions failed (exit ${_rc})"; }
 
 if grep -q "PY_SPAWNED" "${_UNIT_ERR}"; then
 	_fail "POSIX session helpers spawned python3"
@@ -323,7 +334,7 @@ env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_STATE_HOME="${_XDG_STATE}" \
 		export DBUS_SESSION_BUS_ADDRESS="unix:path=/keep/bus"
 		IFS=":"
 		_rc=0
-		_SHELL_DISPATCH_PROBE=1 _exec_wayland nonexistent-comp || _rc=$?
+		( export _SHELL_DISPATCH_PROBE=1; _exec_wayland nonexistent-comp ) || _rc=$?
 		[ "${_rc}" -eq 127 ] || exit 50
 		_exec_wayland mock-comp
 		[ "${RAW_TTY}" = "keep-raw" ] || exit 51
@@ -331,13 +342,13 @@ env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_STATE_HOME="${_XDG_STATE}" \
 		[ "${DBUS_SESSION_BUS_ADDRESS}" = "unix:path=/keep/bus" ] || exit 53
 		[ "${IFS}" = ":" ] || exit 54
 		_rc2=0
-		MOCK_COMP_RC=127 _exec_wayland mock-comp 2> "/dev/null" || _rc2=$?
+		( export MOCK_COMP_RC=127; _exec_wayland mock-comp ) 2> "/dev/null" || _rc2=$?
 		[ "${_rc2}" -eq 1 ] || exit 55
 		unset IFS
 		_rc3=0
 		start_session way mock-comp || _rc3=$?
 		[ "${_rc3}" -eq 0 ] || exit 56
-	' 2>| "${_WL_ERR}" || { cat "${_WL_ERR}" >&2; _fail "_exec_wayland isolation or keyring test failed"; }
+	' 2>| "${_WL_ERR}" || { _rc=$?; cat "${_WL_ERR}" >&2; _fail "_exec_wayland isolation or keyring test failed (exit ${_rc})"; }
 
 if grep -q "PY_SPAWNED" "${_WL_ERR}"; then
 	_fail "_exec_wayland or start_session way spawned python3"
@@ -434,9 +445,9 @@ env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_CONFIG_HOME="${_XDG_CFG}" \
 		[ "${IFS}" = "," ] || exit 62
 		unset IFS
 		_rc_miss=0
-		PATH="'"${_ABSENT_PY_BIN}"'" _SHELL_DISPATCH_PROBE=1 _exec_x11 mock-xwm || _rc_miss=$?
+		( PATH="'"${_ABSENT_PY_BIN}"'"; export PATH; export _SHELL_DISPATCH_PROBE=1; _exec_x11 mock-xwm ) || _rc_miss=$?
 		[ "${_rc_miss}" -eq 127 ] || exit 63
-	' 2>| "${_X11_ERR}" || { cat "${_X11_ERR}" >&2; _fail "_exec_x11 E2E test failed"; }
+	' 2>| "${_X11_ERR}" || { _rc=$?; cat "${_X11_ERR}" >&2; _fail "_exec_x11 E2E test failed (exit ${_rc})"; }
 
 [ ! -e "${_KR_PWN}" ] || _fail "gnome-keyring-daemon command injection executed in xinit-session"
 if grep -Fq "${_COOKIE_VAL}" "${_XAUTH_ARGV}"; then
@@ -454,7 +465,7 @@ grep -Fqx "XEVIL=UNSET" "${_XINIT_TRACE}" || _fail "EVIL_VAR leaked inside xinit
 grep -Fqx "XTYPE=x11" "${_XINIT_TRACE}" || _fail "XDG_SESSION_TYPE not x11 inside xinit-session"
 grep -Fqx "XTRAP_OK" "${_X11_PARENT_OK}" || _fail "parent EXIT trap clobbered by _exec_x11"
 
-_X11_LEFTOVER="$(ls -A "${_RUN}" 2> "/dev/null" | grep '^xinit-session-' || true)"
+_X11_LEFTOVER="$(sh -c 'for _e in "$1/$2"*; do if [ -e "${_e}" ] || [ -L "${_e}" ]; then printf "%s\n" "${_e}"; fi; done' _ "${_RUN}" "xinit-session-")"
 [ -z "${_X11_LEFTOVER}" ] || _fail "xinit-session work dir leaked: ${_X11_LEFTOVER}"
 
 if ! _is_windows && ! grep -Fqx "MODE_SKIP=1" "${_XINIT_MODE}"; then
@@ -515,7 +526,7 @@ env HOME="${_HOME}" XDG_RUNTIME_DIR="${_RUN}" XDG_CONFIG_HOME="${_XDG_CFG}" \
 		window_manager_x11 -w ewm --gnome
 		window_manager_wayland kde
 		window_manager_x11 xfce
-	' 2>| "${_WM_ERR}" || { cat "${_WM_ERR}" >&2; _fail "wwm/xwm flag validation or delegation failed"; }
+	' 2>| "${_WM_ERR}" || { _rc=$?; cat "${_WM_ERR}" >&2; _fail "wwm/xwm flag validation or delegation failed (exit ${_rc})"; }
 
 if grep -q "PY_SPAWNED" "${_WM_ERR}"; then
 	_fail "wwm/xwm validation or ewm delegation spawned python3"

@@ -327,7 +327,7 @@ EOF
 	grep -q 'DISPATCH:graphical-launcher|0|-w' "${_TRACE}" || _fail "gui probe flag set on forced backend"
 	grep -q 'PARENT_TRAP_OK' "${_TRACE}" || _fail "parent EXIT trap was clobbered"
 
-	_leftover="$(ls -A "${_RUN}" 2> "/dev/null" | grep '^kiosk-' || true)"
+	_leftover="$(sh -c 'for _e in "$1/$2"*; do if [ -e "${_e}" ] || [ -L "${_e}" ]; then printf "%s\n" "${_e}"; fi; done' _ "${_RUN}" "kiosk-")"
 	[ -z "${_leftover}" ] || _fail "kiosk work_dir not cleaned up: ${_leftover}"
 
 	mkdir -p "${_HOME}/.local/lib"

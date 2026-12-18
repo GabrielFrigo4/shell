@@ -849,13 +849,42 @@ _dsks_check_desktop_file_kind() {
 	_dsks_cdf_path="$1"
 	_dsks_cdf_base="$2"
 	[ -f "${_dsks_cdf_path}" ] || return 0
-	if command grep -q -E "^Exec=([^ ]*/|)${_dsks_cdf_base}( |$)" "${_dsks_cdf_path}" 2> "/dev/null"; then
+	if _DSKS_CDF_BASE="${_dsks_cdf_base}" command awk '
+		BEGIN { found = 0 }
+		/^Exec=/ {
+			line = substr($0, 6)
+			sub(/[[:space:]].*$/, "", line)
+			n = split(line, parts, "/")
+			if (n > 0 && parts[n] == ENVIRON["_DSKS_CDF_BASE"]) {
+				found = 1
+				exit 0
+			}
+		}
+		END { exit(found ? 0 : 1) }
+	' "${_dsks_cdf_path}" 2> "/dev/null"; then
 		if command grep -q "^Terminal=true" "${_dsks_cdf_path}" 2> "/dev/null"; then
 			printf 'term\n'
 		elif command grep -q "^Type=Application" "${_dsks_cdf_path}" 2> "/dev/null"; then
 			printf 'gui\n'
 		fi
 	fi
+}
+
+_dsks_scan_desktop_dir() {
+	_dsks_sdd_dir="$1"
+	_dsks_sdd_base="$2"
+	command ls -A "${_dsks_sdd_dir}" 2> "/dev/null" | while IFS= read -r _dsks_sdd_fn; do
+		case "${_dsks_sdd_fn}" in
+			*".${_dsks_sdd_base}.desktop")
+				_dsks_sdd_hit="$(_dsks_check_desktop_file_kind "${_dsks_sdd_dir}/${_dsks_sdd_fn}" "${_dsks_sdd_base}")"
+				if [ -n "${_dsks_sdd_hit}" ]; then
+					printf '%s\n' "${_dsks_sdd_hit}"
+					break
+				fi
+				;;
+		esac
+	done
+	unset _dsks_sdd_dir _dsks_sdd_base _dsks_sdd_fn _dsks_sdd_hit
 }
 
 _is_terminal_app() {
@@ -888,19 +917,7 @@ _is_terminal_app() {
 		[ -d "${_dsks_ita_dir}" ] || continue
 		_dsks_ita_kind="$(_dsks_check_desktop_file_kind "${_dsks_ita_dir}/${_dsks_ita_base}.desktop" "${_dsks_ita_base}")"
 		if [ -z "${_dsks_ita_kind}" ]; then
-			_dsks_ita_kind="$(
-				command ls -A "${_dsks_ita_dir}" 2> "/dev/null" | while IFS= read -r _dsks_ita_fn; do
-					case "${_dsks_ita_fn}" in
-						*".${_dsks_ita_base}.desktop")
-							_dsks_ita_hit="$(_dsks_check_desktop_file_kind "${_dsks_ita_dir}/${_dsks_ita_fn}" "${_dsks_ita_base}")"
-							if [ -n "${_dsks_ita_hit}" ]; then
-								printf '%s\n' "${_dsks_ita_hit}"
-								break
-							fi
-							;;
-					esac
-				done
-			)"
+			_dsks_ita_kind="$(_dsks_scan_desktop_dir "${_dsks_ita_dir}" "${_dsks_ita_base}")"
 		fi
 		case "${_dsks_ita_kind}" in
 			term)
@@ -1021,20 +1038,23 @@ _has_exec_bin() {
 	return 1
 }
 
+_dsks_scan_drm_dir() {
+	command ls -A "/dev/dri" 2> "/dev/null" | while IFS= read -r _dsks_sdr_e; do
+		case "${_dsks_sdr_e}" in
+			card*)
+				if [ -c "/dev/dri/${_dsks_sdr_e}" ]; then
+					printf '1\n'
+					break
+				fi
+				;;
+		esac
+	done
+	unset _dsks_sdr_e
+}
+
 _has_drm_card() {
 	[ -d "/dev/dri" ] || return 1
-	_dsks_hdc_hit="$(
-		command ls -A "/dev/dri" 2> "/dev/null" | while IFS= read -r _dsks_hdc_e; do
-			case "${_dsks_hdc_e}" in
-				card*)
-					if [ -c "/dev/dri/${_dsks_hdc_e}" ]; then
-						printf '1\n'
-						break
-					fi
-					;;
-			esac
-		done
-	)"
+	_dsks_hdc_hit="$(_dsks_scan_drm_dir)"
 	if [ "${_dsks_hdc_hit}" = "1" ]; then
 		unset _dsks_hdc_hit
 		return 0
@@ -1176,6 +1196,7 @@ _exec_wayland() {
 	)
 }
 
+# shellcheck disable=SC2120
 _resolve_vt_arg() {
 	if [ -n "${1:-}" ]; then
 		_dsks_rva_tty="$1"
