@@ -8,15 +8,35 @@ from __future__ import annotations
 __lazy_modules__ = [
     "_desktop.apps",
     "_desktop.device",
+    "_desktop.kiosk",
     "_desktop.theme",
+    "argparse",
 ]
 
+import argparse
 import os
 import sys
+from pathlib import Path
+from typing import NoReturn
 
 import _compat
 
-from . import apps, device, theme
+from . import apps, device, kiosk, theme
+
+
+class _KioskArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser variant that converts CLI usage errors into `ValueError`."""
+
+    def error(self, message: str) -> NoReturn:
+        """Raise `ValueError` instead of terminating the interpreter.
+
+        Args:
+            message: Diagnostic error text produced by `argparse`.
+
+        Raises:
+            ValueError: Always raised with MESSAGE.
+        """
+        raise ValueError(message)
 
 
 def _strip_sep(args: list[str]) -> list[str]:
@@ -88,6 +108,23 @@ def _fail(message: str, code: int = 1) -> int:
     if message:
         sys.stderr.write(f"{message}\n")
     return code
+
+
+def _read_optional_snippet(path_str: str) -> str:
+    """Read a UTF-8 snippet file when PATH_STR is non-empty and exists.
+
+    Args:
+        path_str: Optional path to a generated shell snippet file.
+
+    Returns:
+        File contents, or `""` when PATH_STR is empty or absent.
+    """
+    if not path_str:
+        return ""
+    candidate = Path(path_str)
+    if not candidate.is_file():
+        return ""
+    return candidate.read_text(encoding="utf-8", errors="replace")
 
 
 def _dispatch_theme(subcmd: str, args: list[str]) -> int:
@@ -196,6 +233,142 @@ def _dispatch_device(subcmd: str, args: list[str]) -> int:
     return _fail(f"Subcomando device desconhecido: {subcmd}")
 
 
+def _parse_render_wayland(args: list[str]) -> kiosk.WaylandKioskSpec:
+    """Parse CLI flags for `kiosk render-wayland` into a `WaylandKioskSpec`.
+
+    Args:
+        args: Argument tokens following `kiosk render-wayland`.
+
+    Returns:
+        Populated `WaylandKioskSpec`.
+    """
+    parser = _KioskArgumentParser(prog="kiosk render-wayland", add_help=False, allow_abbrev=False)
+    parser.add_argument("--work-dir", required=True)
+    parser.add_argument("--wm", required=True)
+    parser.add_argument("--app", default="foot")
+    parser.add_argument("--is-terminal", action="store_true")
+    parser.add_argument("--has-xwayland", action="store_true")
+    parser.add_argument("--scheme", default="dark")
+    parser.add_argument("--ui-font", default="JetBrainsMono Nerd Font")
+    parser.add_argument("--cursor-theme", default="Adwaita")
+    parser.add_argument("--cursor-size", default="24")
+    parser.add_argument("--shell-bin", default=os.environ.get("SHELL", "") or "sh")
+    parser.add_argument("--dsk-dir", default="")
+    parser.add_argument("--python-bin", default=sys.executable or "python3")
+    parser.add_argument("--home", default=os.environ.get("HOME", ""))
+    parser.add_argument("--xdg-config-home", default=os.environ.get("XDG_CONFIG_HOME", ""))
+    parser.add_argument("--xdg-data-home", default=os.environ.get("XDG_DATA_HOME", ""))
+    parser.add_argument("--profile-repo-dir", default=os.environ.get("PROFILE_REPO_DIR", ""))
+    parser.add_argument("app_args", nargs="*")
+    ns = parser.parse_args(args)
+    return kiosk.WaylandKioskSpec(
+        work_dir=Path(ns.work_dir),
+        target_wm=ns.wm,
+        app=ns.app or "foot",
+        app_args=tuple(ns.app_args),
+        is_terminal=bool(ns.is_terminal),
+        has_xwayland=bool(ns.has_xwayland),
+        scheme=ns.scheme,
+        ui_font=ns.ui_font or "JetBrainsMono Nerd Font",
+        cursor_theme=ns.cursor_theme or "Adwaita",
+        cursor_size=ns.cursor_size or "24",
+        shell_bin=ns.shell_bin or "sh",
+        dsk_dir=ns.dsk_dir,
+        python_bin=ns.python_bin or sys.executable or "python3",
+        home=ns.home,
+        xdg_config_home=ns.xdg_config_home,
+        xdg_data_home=ns.xdg_data_home,
+        profile_repo_dir=ns.profile_repo_dir,
+    )
+
+
+def _parse_render_x11(args: list[str]) -> kiosk.X11KioskSpec:
+    """Parse CLI flags for `kiosk render-x11` into an `X11KioskSpec`.
+
+    Args:
+        args: Argument tokens following `kiosk render-x11`.
+
+    Returns:
+        Populated `X11KioskSpec`.
+    """
+    parser = _KioskArgumentParser(prog="kiosk render-x11", add_help=False, allow_abbrev=False)
+    parser.add_argument("--work-dir", required=True)
+    parser.add_argument("--wm", default="")
+    parser.add_argument("--is-terminal", action="store_true")
+    parser.add_argument("--scheme", default="dark")
+    parser.add_argument("--prefer-dark", default="1")
+    parser.add_argument("--ui-font", default="JetBrainsMono Nerd Font")
+    parser.add_argument("--gtk-theme", default="adw-gtk3-dark")
+    parser.add_argument("--icon-theme", default="Adwaita")
+    parser.add_argument("--cursor-theme", default="Adwaita")
+    parser.add_argument("--cursor-size", default="24")
+    parser.add_argument("--xcursor-path", default="")
+    parser.add_argument("--xdg-current-desktop", default="GNOME")
+    parser.add_argument("--desktop-session", default="gnome")
+    parser.add_argument("--adw-color-scheme", default="prefer-dark")
+    parser.add_argument("--shell-bin", default=os.environ.get("SHELL", "") or "sh")
+    parser.add_argument("--log-dir", default="")
+    parser.add_argument("--persistent-log", default="")
+    parser.add_argument("--picom-cfg", default="")
+    parser.add_argument("--dsk-dir", default="")
+    parser.add_argument("--python-bin", default=sys.executable or "python3")
+    parser.add_argument("--home", default=os.environ.get("HOME", ""))
+    parser.add_argument("--xdg-data-home", default=os.environ.get("XDG_DATA_HOME", ""))
+    parser.add_argument("--root-pixmap-file", default="")
+    parser.add_argument("--compositor-file", default="")
+    parser.add_argument("--gtk3", choices=("auto", "yes", "no"), default="auto")
+    ns = parser.parse_args(args)
+    return kiosk.X11KioskSpec(
+        work_dir=Path(ns.work_dir),
+        target_wm=ns.wm,
+        is_terminal=bool(ns.is_terminal),
+        scheme=ns.scheme,
+        prefer_dark=ns.prefer_dark or "1",
+        ui_font=ns.ui_font or "JetBrainsMono Nerd Font",
+        gtk_theme=ns.gtk_theme or "adw-gtk3-dark",
+        icon_theme=ns.icon_theme or "Adwaita",
+        cursor_theme=ns.cursor_theme or "Adwaita",
+        cursor_size=ns.cursor_size or "24",
+        xcursor_path=ns.xcursor_path,
+        xdg_current_desktop=ns.xdg_current_desktop or "GNOME",
+        desktop_session=ns.desktop_session or "gnome",
+        adw_color_scheme=ns.adw_color_scheme or "prefer-dark",
+        shell_bin=ns.shell_bin or "sh",
+        log_dir=ns.log_dir,
+        persistent_log=ns.persistent_log,
+        picom_cfg=ns.picom_cfg,
+        dsk_dir=ns.dsk_dir,
+        python_bin=ns.python_bin or sys.executable or "python3",
+        home=ns.home,
+        xdg_data_home=ns.xdg_data_home,
+        root_pixmap_block=_read_optional_snippet(ns.root_pixmap_file),
+        compositor_block=_read_optional_snippet(ns.compositor_file),
+        enable_tabbar=kiosk.has_gtk3(ns.gtk3),
+    )
+
+
+def _dispatch_kiosk(subcmd: str, args: list[str]) -> int:
+    """Dispatch `kiosk` subcommands (`mkdtemp`, `render-wayland`, `render-x11`).
+
+    Args:
+        subcmd: Subcommand name.
+        args: Positional or flag arguments after `--`.
+
+    Returns:
+        Process exit status.
+    """
+    if subcmd == "mkdtemp":
+        run_dir = _arg(args, 0, os.environ.get("XDG_RUNTIME_DIR", ""))
+        return _emit_line(str(kiosk.create_private_work_dir(run_dir)))
+    if subcmd == "render-wayland":
+        kiosk.stage_wayland_kiosk(_parse_render_wayland(args))
+        return 0
+    if subcmd == "render-x11":
+        kiosk.stage_x11_kiosk(_parse_render_x11(args))
+        return 0
+    return _fail(f"Subcomando kiosk desconhecido: {subcmd}")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the `_desktop.cli` dispatcher with ARGV.
 
@@ -220,6 +393,8 @@ def main(argv: list[str] | None = None) -> int:
             return _dispatch_apps(subcmd, args)
         if group == "device":
             return _dispatch_device(subcmd, args)
+        if group == "kiosk":
+            return _dispatch_kiosk(subcmd, args)
         return _fail(f"Grupo desconhecido: {group}")
     except ValueError as exc:
         return _fail(str(exc), 1)
