@@ -3,6 +3,91 @@
 # ----------------------------------------------------------------
 
 ### --------------------------------
+### INTERNAL SESSION HELPERS
+### --------------------------------
+_dsks_err() {
+	if command -v _ui_err > "/dev/null" 2>&1; then
+		_ui_err "$@"
+	else
+		printf 'ERRO: %s\n' "$*" >&2
+	fi
+}
+
+_dsks_get_os() {
+	if [ -n "${_DETECTED_OS:-}" ]; then
+		printf '%s\n' "${_DETECTED_OS}"
+		return 0
+	fi
+	if command -v _detect_os > "/dev/null" 2>&1; then
+		_detect_os
+		return 0
+	fi
+	command uname -s 2> "/dev/null" | command tr '[:upper:]' '[:lower:]'
+}
+
+_dsks_sh_quote() {
+	case "${1:-}" in
+		*\'*) printf "'%s'" "$(printf '%s' "$1" | command sed "s/'/'\\\\''/g")" ;;
+		*)    printf "'%s'" "${1:-}" ;;
+	esac
+}
+
+_dsks_py_str() {
+	printf "'%s'" "$(printf '%s' "${1:-}" | command tr -d '\r\n' | command sed "s/\\\\/\\\\\\\\/g; s/'/\\\\'/g")"
+}
+
+_dsks_desktop_dir() {
+	if [ -n "${_DSK_DIR:-}" ] && [ -d "${_DSK_DIR}/_desktop" ]; then
+		printf '%s\n' "${_DSK_DIR}"
+		return 0
+	fi
+	for _dsks_dd_c in \
+		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/desktop}" \
+		"${_repo:+${_repo}/library/desktop}" \
+		"${HOME:+${HOME}/.local/share/shell/library/desktop}" \
+		"${HOME:+${HOME}/.config/shell/library/desktop}" \
+		"${HOME:+${HOME}/.shell/library/desktop}" \
+		"/usr/local/share/shell/library/desktop" \
+		"./library/desktop"; do
+		if [ -n "${_dsks_dd_c}" ] && [ -d "${_dsks_dd_c}/_desktop" ]; then
+			(cd "${_dsks_dd_c}" 2> "/dev/null" && pwd) || printf '%s\n' "${_dsks_dd_c}"
+			unset _dsks_dd_c
+			return 0
+		fi
+	done
+	unset _dsks_dd_c
+	return 1
+}
+
+_dsks_export_keyring_env() {
+	_dsks_ke_out="${1:-}"
+	if [ -z "${_dsks_ke_out}" ]; then
+		unset _dsks_ke_out
+		return 0
+	fi
+	while IFS='=' read -r _dsks_ke_k _dsks_ke_v; do
+		case "${_dsks_ke_k}" in
+			SSH_AUTH_SOCK)         export SSH_AUTH_SOCK="${_dsks_ke_v}" ;;
+			GNOME_KEYRING_CONTROL) export GNOME_KEYRING_CONTROL="${_dsks_ke_v}" ;;
+			GNOME_KEYRING_PID)     export GNOME_KEYRING_PID="${_dsks_ke_v}" ;;
+			GPG_AGENT_INFO)        export GPG_AGENT_INFO="${_dsks_ke_v}" ;;
+		esac
+	done << EOF_DSKS_KR
+${_dsks_ke_out}
+EOF_DSKS_KR
+	unset _dsks_ke_out _dsks_ke_k _dsks_ke_v
+}
+
+_dsks_xml_escape() {
+	printf '%s' "${1:-}" | command sed \
+		-e 's/&/\&amp;/g' \
+		-e 's/</\&lt;/g' \
+		-e 's/>/\&gt;/g' \
+		-e 's/"/\&quot;/g' \
+		-e "s/'/\\&apos;/g"
+}
+
+### --------------------------------
 ### GRAPHICAL HELPERS
 ### --------------------------------
 _sanitize_graphical_env() {
@@ -12,126 +97,141 @@ _sanitize_graphical_env() {
 }
 
 _tty_env_snapshot() {
-	local _var _val _q
-	for _var in RAW_TTY LC_RAW_TTY UNIVERSAL_RAW_TTY FORCE_RAW_TTY NVIM_NOTTYFAST COLORTERM MICRO_TRUECOLOR; do
-		if eval "[ \"\${${_var}+set}\" = \"set\" ]"; then
-			eval "_val=\"\${${_var}}\""
-			case "${_val}" in
-				*\'*) _q="'$(printf '%s' "${_val}" | sed "s/'/'\\\\''/g")'" ;;
-				*)    _q="'${_val}'" ;;
-			esac
-			printf 'export %s=%s\n' "${_var}" "${_q}"
-		else
-			printf 'unset %s\n' "${_var}"
-		fi
-	done
+	if [ "${RAW_TTY+set}" = "set" ]; then
+		printf 'export RAW_TTY=%s\n' "$(_dsks_sh_quote "${RAW_TTY}")"
+	else
+		printf 'unset RAW_TTY\n'
+	fi
+	if [ "${LC_RAW_TTY+set}" = "set" ]; then
+		printf 'export LC_RAW_TTY=%s\n' "$(_dsks_sh_quote "${LC_RAW_TTY}")"
+	else
+		printf 'unset LC_RAW_TTY\n'
+	fi
+	if [ "${UNIVERSAL_RAW_TTY+set}" = "set" ]; then
+		printf 'export UNIVERSAL_RAW_TTY=%s\n' "$(_dsks_sh_quote "${UNIVERSAL_RAW_TTY}")"
+	else
+		printf 'unset UNIVERSAL_RAW_TTY\n'
+	fi
+	if [ "${FORCE_RAW_TTY+set}" = "set" ]; then
+		printf 'export FORCE_RAW_TTY=%s\n' "$(_dsks_sh_quote "${FORCE_RAW_TTY}")"
+	else
+		printf 'unset FORCE_RAW_TTY\n'
+	fi
+	if [ "${NVIM_NOTTYFAST+set}" = "set" ]; then
+		printf 'export NVIM_NOTTYFAST=%s\n' "$(_dsks_sh_quote "${NVIM_NOTTYFAST}")"
+	else
+		printf 'unset NVIM_NOTTYFAST\n'
+	fi
+	if [ "${COLORTERM+set}" = "set" ]; then
+		printf 'export COLORTERM=%s\n' "$(_dsks_sh_quote "${COLORTERM}")"
+	else
+		printf 'unset COLORTERM\n'
+	fi
+	if [ "${MICRO_TRUECOLOR+set}" = "set" ]; then
+		printf 'export MICRO_TRUECOLOR=%s\n' "$(_dsks_sh_quote "${MICRO_TRUECOLOR}")"
+	else
+		printf 'unset MICRO_TRUECOLOR\n'
+	fi
 	if [ "${_IS_RAW_TTY_CACHED+set}" = "set" ]; then
-		case "${_IS_RAW_TTY_CACHED}" in
-			*\'*) _q="'$(printf '%s' "${_IS_RAW_TTY_CACHED}" | sed "s/'/'\\\\''/g")'" ;;
-			*)    _q="'${_IS_RAW_TTY_CACHED}'" ;;
-		esac
-		printf '_IS_RAW_TTY_CACHED=%s\n' "${_q}"
+		printf '_IS_RAW_TTY_CACHED=%s\n' "$(_dsks_sh_quote "${_IS_RAW_TTY_CACHED}")"
 	else
 		printf 'unset _IS_RAW_TTY_CACHED\n'
 	fi
 }
 
 _get_shell_log_dir() {
-	local _log_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/logs"
-	[ -d "${_log_dir}" ] || mkdir -p "${_log_dir}" 2> "/dev/null" || true
-	printf '%s\n' "${_log_dir}"
+	_dsks_gld_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/logs"
+	if [ ! -d "${_dsks_gld_dir}" ]; then
+		command mkdir -p "${_dsks_gld_dir}" 2> "/dev/null" || true
+	fi
+	printf '%s\n' "${_dsks_gld_dir}"
+	unset _dsks_gld_dir
 }
 
 _resolve_graphical_app() {
-	local _target="${1:-}" _candidate
-	case "${_target}" in
+	_dsks_rga_target="${1:-}"
+	_dsks_rga_cand=""
+	case "${_dsks_rga_target}" in
 		vscode|code|code-oss|codium)
-			if ! command -v "${_target}" > "/dev/null" 2>&1; then
-				for _candidate in code code-oss codium vscode; do
-					if command -v "${_candidate}" > "/dev/null" 2>&1; then
-						echo "${_candidate}"
+			if ! command -v "${_dsks_rga_target}" > "/dev/null" 2>&1; then
+				for _dsks_rga_cand in code code-oss codium vscode; do
+					if command -v "${_dsks_rga_cand}" > "/dev/null" 2>&1; then
+						printf '%s\n' "${_dsks_rga_cand}"
+						unset _dsks_rga_target _dsks_rga_cand
 						return 0
 					fi
 				done
 			fi
 			;;
 		chrome|chromium|google-chrome)
-			if ! command -v "${_target}" > "/dev/null" 2>&1; then
-				for _candidate in chrome chromium google-chrome brave-browser brave; do
-					if command -v "${_candidate}" > "/dev/null" 2>&1; then
-						echo "${_candidate}"
+			if ! command -v "${_dsks_rga_target}" > "/dev/null" 2>&1; then
+				for _dsks_rga_cand in chrome chromium google-chrome brave-browser brave; do
+					if command -v "${_dsks_rga_cand}" > "/dev/null" 2>&1; then
+						printf '%s\n' "${_dsks_rga_cand}"
+						unset _dsks_rga_target _dsks_rga_cand
 						return 0
 					fi
 				done
 			fi
 			;;
 	esac
-	echo "${_target}"
+	printf '%s\n' "${_dsks_rga_target}"
+	unset _dsks_rga_target _dsks_rga_cand
 }
 
 _resolve_desktop_font() {
-	local _target_flavor="${1:-}" _font
+	_dsks_rdf_flavor="${1:-}"
+	_dsks_rdf_list=""
+	_dsks_rdf_font=""
 	if command -v fc-list > "/dev/null" 2>&1; then
-		if fc-list : family 2> "/dev/null" | grep -qi "JetBrainsMono Nerd Font"; then
+		_dsks_rdf_list="$(command fc-list : family 2> "/dev/null" || true)"
+	fi
+	if [ -n "${_dsks_rdf_list}" ]; then
+		if printf '%s\n' "${_dsks_rdf_list}" | command grep -qiF -- "JetBrainsMono Nerd Font"; then
 			printf '%s\n' "JetBrainsMono Nerd Font"
+			unset _dsks_rdf_flavor _dsks_rdf_list _dsks_rdf_font
 			return 0
 		fi
-		case "${_target_flavor}" in
+		case "${_dsks_rdf_flavor}" in
 			kde|plasma|lxqt)
-				if fc-list : family 2> "/dev/null" | grep -qi "^Noto Sans$"; then
-					printf '%s\n' "Noto Sans"
-					return 0
-				fi
+				set -- "Noto Sans"
 				;;
 			gnome|budgie)
-				for _font in "Adwaita Sans" "Cantarell"; do
-					if fc-list : family 2> "/dev/null" | grep -qi "^${_font}$"; then
-						printf '%s\n' "${_font}"
-						return 0
-					fi
-				done
+				set -- "Adwaita Sans" "Cantarell"
 				;;
 			pantheon)
-				for _font in "Inter" "Open Sans" "Cantarell"; do
-					if fc-list : family 2> "/dev/null" | grep -qi "^${_font}$"; then
-						printf '%s\n' "${_font}"
-						return 0
-					fi
-				done
+				set -- "Inter" "Open Sans" "Cantarell"
 				;;
 			deepin)
-				for _font in "Noto Sans" "Source Han Sans" "Cantarell"; do
-					if fc-list : family 2> "/dev/null" | grep -qi "^${_font}$"; then
-						printf '%s\n' "${_font}"
-						return 0
-					fi
-				done
+				set -- "Noto Sans" "Source Han Sans" "Cantarell"
 				;;
 			cosmic)
-				for _font in "Fira Sans" "Noto Sans"; do
-					if fc-list : family 2> "/dev/null" | grep -qi "^${_font}$"; then
-						printf '%s\n' "${_font}"
-						return 0
-					fi
-				done
+				set -- "Fira Sans" "Noto Sans"
 				;;
 			mate|cinnamon|xfce|lxde)
-				for _font in "Ubuntu" "DejaVu Sans"; do
-					if fc-list : family 2> "/dev/null" | grep -qi "^${_font}$"; then
-						printf '%s\n' "${_font}"
-						return 0
-					fi
-				done
+				set -- "Ubuntu" "DejaVu Sans"
+				;;
+			*)
+				set --
 				;;
 		esac
-		for _font in "Adwaita Sans" "Cantarell" "Noto Sans" "Ubuntu" "DejaVu Sans"; do
-			if fc-list : family 2> "/dev/null" | grep -qi "^${_font}$"; then
-				printf '%s\n' "${_font}"
+		for _dsks_rdf_font in "$@"; do
+			if printf '%s\n' "${_dsks_rdf_list}" | command grep -qiFx -- "${_dsks_rdf_font}"; then
+				printf '%s\n' "${_dsks_rdf_font}"
+				unset _dsks_rdf_flavor _dsks_rdf_list _dsks_rdf_font
+				return 0
+			fi
+		done
+		for _dsks_rdf_font in "Adwaita Sans" "Cantarell" "Noto Sans" "Ubuntu" "DejaVu Sans"; do
+			if printf '%s\n' "${_dsks_rdf_list}" | command grep -qiFx -- "${_dsks_rdf_font}"; then
+				printf '%s\n' "${_dsks_rdf_font}"
+				unset _dsks_rdf_flavor _dsks_rdf_list _dsks_rdf_font
 				return 0
 			fi
 		done
 	fi
 	printf '%s\n' "Sans"
+	unset _dsks_rdf_flavor _dsks_rdf_list _dsks_rdf_font
 }
 
 ### --------------------------------
@@ -139,435 +239,470 @@ _resolve_desktop_font() {
 ### --------------------------------
 _enable_numlock_console() {
 	if [ -t 0 ] || [ -c "/dev/tty" ]; then
-		command -v setleds > "/dev/null" 2>&1 && setleds -D +num > "/dev/null" 2>&1 || true
-		command -v kbdcontrol > "/dev/null" 2>&1 && kbdcontrol -l num > "/dev/null" 2>&1 || true
+		if command -v setleds > "/dev/null" 2>&1; then
+			command setleds -D +num > "/dev/null" 2>&1 || true
+		fi
+		if command -v kbdcontrol > "/dev/null" 2>&1; then
+			command kbdcontrol -l num > "/dev/null" 2>&1 || true
+		fi
+	fi
+}
+
+_dsks_find_cursor_dir() {
+	_dsks_fcd_name="${1:-}"
+	if [ -z "${_dsks_fcd_name}" ]; then
+		unset _dsks_fcd_name
+		return 1
+	fi
+	for _dsks_fcd_p in \
+		"${XDG_DATA_HOME:-${HOME}/.local/share}/icons" \
+		"${HOME}/.local/share/icons" \
+		"${HOME}/.icons" \
+		"/usr/local/share/icons" \
+		"/usr/share/icons"; do
+		if [ -d "${_dsks_fcd_p}/${_dsks_fcd_name}/cursors" ]; then
+			printf '%s\n' "${_dsks_fcd_p}/${_dsks_fcd_name}/cursors"
+			unset _dsks_fcd_name _dsks_fcd_p
+			return 0
+		fi
+	done
+	unset _dsks_fcd_name _dsks_fcd_p
+	return 1
+}
+
+_dsks_has_cursor_theme() {
+	_dsks_find_cursor_dir "${1:-}" > "/dev/null"
+}
+
+_dsks_gsettings_cursor() {
+	if command -v gsettings > "/dev/null" 2>&1; then
+		command gsettings get "$1" cursor-theme 2> "/dev/null" | command tr -d "'\"" || true
+	fi
+}
+
+_dsks_cursor_for_flavor() {
+	_dsks_cff_flavor="${1:-}"
+	_dsks_cff_probe_extra="${2:-0}"
+	_dsks_cff_theme=""
+	_dsks_cff_c=""
+	case "${_dsks_cff_flavor}" in
+		kde|plasma|lxqt)
+			_dsks_cff_theme="$(_resolve_cursor_theme "${_dsks_cff_flavor}" 2> "/dev/null" || printf 'breeze_cursors')"
+			;;
+		gnome|budgie)
+			_dsks_cff_theme="$(_dsks_gsettings_cursor "org.gnome.desktop.interface")"
+			[ -n "${_dsks_cff_theme}" ] || _dsks_cff_theme="Adwaita"
+			;;
+		pantheon)
+			_dsks_cff_theme="$(_dsks_gsettings_cursor "org.gnome.desktop.interface")"
+			[ -n "${_dsks_cff_theme}" ] || _dsks_cff_theme="elementary"
+			;;
+		deepin)
+			_dsks_cff_theme="$(_dsks_gsettings_cursor "com.deepin.dde.dock")"
+			[ -n "${_dsks_cff_theme}" ] || _dsks_cff_theme="bloom"
+			;;
+		cosmic)
+			_dsks_cff_theme="cosmic"
+			;;
+		mate)
+			_dsks_cff_theme="$(_dsks_gsettings_cursor "org.mate.peripherals-mouse")"
+			if [ -z "${_dsks_cff_theme}" ] && [ "${_dsks_cff_probe_extra}" = "1" ]; then
+				for _dsks_cff_c in mate Mate Adwaita; do
+					if _dsks_has_cursor_theme "${_dsks_cff_c}"; then
+						_dsks_cff_theme="${_dsks_cff_c}"
+						break
+					fi
+				done
+			fi
+			[ -n "${_dsks_cff_theme}" ] || _dsks_cff_theme="Adwaita"
+			;;
+		cinnamon)
+			_dsks_cff_theme="$(_dsks_gsettings_cursor "org.cinnamon.desktop.interface")"
+			if [ -z "${_dsks_cff_theme}" ] && [ "${_dsks_cff_probe_extra}" = "1" ]; then
+				for _dsks_cff_c in Bibata-Modern-Classic DMZ-White Adwaita; do
+					if _dsks_has_cursor_theme "${_dsks_cff_c}"; then
+						_dsks_cff_theme="${_dsks_cff_c}"
+						break
+					fi
+				done
+			fi
+			[ -n "${_dsks_cff_theme}" ] || _dsks_cff_theme="Adwaita"
+			;;
+		xfce|lxde)
+			_dsks_cff_theme="Adwaita"
+			;;
+	esac
+	[ -n "${_dsks_cff_theme}" ] && printf '%s\n' "${_dsks_cff_theme}"
+	unset _dsks_cff_flavor _dsks_cff_probe_extra _dsks_cff_theme _dsks_cff_c
+}
+
+_dsks_detect_running_flavor() {
+	if command -v pgrep > "/dev/null" 2>&1; then
+		_dsks_drf_uid="$(command id -u 2> "/dev/null" || printf '1000')"
+		for _dsks_drf_pair in \
+			"gnome-shell:gnome" \
+			"plasmashell:kde" \
+			"mate-session:mate" \
+			"cinnamon:cinnamon" \
+			"xfce4-session:xfce" \
+			"lxqt-session:lxqt" \
+			"lxsession:lxde" \
+			"budgie-daemon:budgie" \
+			"io.elementary.wingpanel:pantheon" \
+			"dde-desktop:deepin" \
+			"cosmic-comp:cosmic"; do
+			if command pgrep -u "${_dsks_drf_uid}" -x "${_dsks_drf_pair%%:*}" > "/dev/null" 2>&1; then
+				printf '%s\n' "${_dsks_drf_pair#*:}"
+				unset _dsks_drf_uid _dsks_drf_pair
+				return 0
+			fi
+		done
+		unset _dsks_drf_uid _dsks_drf_pair
+	fi
+	if [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then
+		case "${XDG_CURRENT_DESKTOP}" in
+			*GNOME*|*gnome*)         printf 'gnome\n' ;;
+			*KDE*|*kde*|*Plasma*)    printf 'kde\n' ;;
+			*MATE*|*mate*)           printf 'mate\n' ;;
+			*Cinnamon*|*cinnamon*)   printf 'cinnamon\n' ;;
+			*XFCE*|*xfce*)           printf 'xfce\n' ;;
+			*LXQt*|*lxqt*)           printf 'lxqt\n' ;;
+			*LXDE*|*lxde*)           printf 'lxde\n' ;;
+			*Budgie*|*budgie*)       printf 'budgie\n' ;;
+			*Pantheon*|*pantheon*)   printf 'pantheon\n' ;;
+			*Deepin*|*deepin*|*DDE*) printf 'deepin\n' ;;
+			*COSMIC*|*cosmic*)       printf 'cosmic\n' ;;
+		esac
 	fi
 }
 
 _setup_cursor_env() {
-	local _flavor="${1:-}" _c _p
-	export XCURSOR_PATH="${HOME}/.local/share/icons:${HOME}/.icons:/usr/local/share/icons:/usr/share/icons"
+	_dsks_sce_flavor="${1:-}"
+	_dsks_sce_scheme="${2:-}"
+	_dsks_sce_xdg_icons="${XDG_DATA_HOME:-${HOME}/.local/share}/icons"
+	if [ "${_dsks_sce_xdg_icons}" != "${HOME}/.local/share/icons" ]; then
+		export XCURSOR_PATH="${_dsks_sce_xdg_icons}:${HOME}/.local/share/icons:${HOME}/.icons:/usr/local/share/icons:/usr/share/icons"
+	else
+		export XCURSOR_PATH="${HOME}/.local/share/icons:${HOME}/.icons:/usr/local/share/icons:/usr/share/icons"
+	fi
 	export WLR_NO_HARDWARE_CURSORS=1
 
-	local _cursor_theme="" _target_size="${XCURSOR_SIZE:-24}"
-	case "${_flavor}" in
-		kde|plasma|lxqt)
-			_cursor_theme="$(_resolve_cursor_theme "${_flavor}" 2> "/dev/null" || echo "breeze_cursors")"
-			;;
-		gnome|budgie)
-			if command -v gsettings > "/dev/null" 2>&1; then
-				_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
-			fi
-			[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
-			;;
-		pantheon)
-			if command -v gsettings > "/dev/null" 2>&1; then
-				_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
-			fi
-			[ -z "${_cursor_theme}" ] && _cursor_theme="elementary"
-			;;
-		deepin)
-			if command -v gsettings > "/dev/null" 2>&1; then
-				_cursor_theme="$(gsettings get com.deepin.dde.dock cursor-theme 2> "/dev/null" | tr -d "'\"")"
-			fi
-			[ -z "${_cursor_theme}" ] && _cursor_theme="bloom"
-			;;
-		cosmic)
-			_cursor_theme="cosmic"
-			;;
-		mate)
-			if command -v gsettings > "/dev/null" 2>&1; then
-				_cursor_theme="$(gsettings get org.mate.peripherals-mouse cursor-theme 2> "/dev/null" | tr -d "'\"")"
-			fi
-			if [ -z "${_cursor_theme}" ]; then
-				for _c in mate Mate Adwaita; do
-					for _p in "${HOME}/.local/share/icons" "${HOME}/.icons" "/usr/local/share/icons" "/usr/share/icons"; do
-						if [ -d "${_p}/${_c}/cursors" ]; then
-							_cursor_theme="${_c}"
-							break 2
-						fi
-					done
-				done
-			fi
-			[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
-			;;
-		cinnamon)
-			if command -v gsettings > "/dev/null" 2>&1; then
-				_cursor_theme="$(gsettings get org.cinnamon.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
-			fi
-			if [ -z "${_cursor_theme}" ]; then
-				for _c in Bibata-Modern-Classic DMZ-White Adwaita; do
-					for _p in "${HOME}/.local/share/icons" "${HOME}/.icons" "/usr/local/share/icons" "/usr/share/icons"; do
-						if [ -d "${_p}/${_c}/cursors" ]; then
-							_cursor_theme="${_c}"
-							break 2
-						fi
-					done
-				done
-			fi
-			[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
-			;;
-		xfce|lxde)
-			_cursor_theme="Adwaita"
-			;;
-	esac
+	_dsks_sce_theme="$(_dsks_cursor_for_flavor "${_dsks_sce_flavor}" 1)"
+	_dsks_sce_size="${XCURSOR_SIZE:-24}"
 
-	if [ -z "${_cursor_theme}" ]; then
-		local _uid="$(id -u 2> "/dev/null" || echo 1000)"
-		if pgrep -u "${_uid}" -x gnome-shell > "/dev/null" 2>&1; then
-			_flavor="gnome"
-		elif pgrep -u "${_uid}" -x plasmashell > "/dev/null" 2>&1; then
-			_flavor="kde"
-		elif pgrep -u "${_uid}" -x mate-session > "/dev/null" 2>&1; then
-			_flavor="mate"
-		elif pgrep -u "${_uid}" -x cinnamon > "/dev/null" 2>&1; then
-			_flavor="cinnamon"
-		elif pgrep -u "${_uid}" -x xfce4-session > "/dev/null" 2>&1; then
-			_flavor="xfce"
-		elif pgrep -u "${_uid}" -x lxqt-session > "/dev/null" 2>&1; then
-			_flavor="lxqt"
-		elif pgrep -u "${_uid}" -x lxsession > "/dev/null" 2>&1; then
-			_flavor="lxde"
-		elif pgrep -u "${_uid}" -x budgie-daemon > "/dev/null" 2>&1; then
-			_flavor="budgie"
-		elif pgrep -u "${_uid}" -x io.elementary.wingpanel > "/dev/null" 2>&1; then
-			_flavor="pantheon"
-		elif pgrep -u "${_uid}" -x dde-desktop > "/dev/null" 2>&1; then
-			_flavor="deepin"
-		elif pgrep -u "${_uid}" -x cosmic-comp > "/dev/null" 2>&1; then
-			_flavor="cosmic"
-		elif [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then
-			case "${XDG_CURRENT_DESKTOP}" in
-				*GNOME*|*gnome*)        _flavor="gnome" ;;
-				*KDE*|*kde*|*Plasma*)   _flavor="kde" ;;
-				*MATE*|*mate*)          _flavor="mate" ;;
-				*Cinnamon*|*cinnamon*)  _flavor="cinnamon" ;;
-				*XFCE*|*xfce*)          _flavor="xfce" ;;
-				*LXQt*|*lxqt*)          _flavor="lxqt" ;;
-				*LXDE*|*lxde*)          _flavor="lxde" ;;
-				*Budgie*|*budgie*)      _flavor="budgie" ;;
-				*Pantheon*|*pantheon*)  _flavor="pantheon" ;;
-				*Deepin*|*deepin*|*DDE*) _flavor="deepin" ;;
-				*COSMIC*|*cosmic*)      _flavor="cosmic" ;;
-			esac
-		fi
-
-		case "${_flavor}" in
-			kde|lxqt)
-				_cursor_theme="$(_resolve_cursor_theme "${_flavor}" 2> "/dev/null" || echo "breeze_cursors")"
-				;;
-			gnome|budgie)
-				if command -v gsettings > "/dev/null" 2>&1; then
-					_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
-				fi
-				[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
-				;;
-			pantheon)
-				if command -v gsettings > "/dev/null" 2>&1; then
-					_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
-				fi
-				[ -z "${_cursor_theme}" ] && _cursor_theme="elementary"
-				;;
-			deepin)
-				if command -v gsettings > "/dev/null" 2>&1; then
-					_cursor_theme="$(gsettings get com.deepin.dde.dock cursor-theme 2> "/dev/null" | tr -d "'\"")"
-				fi
-				[ -z "${_cursor_theme}" ] && _cursor_theme="bloom"
-				;;
-			cosmic)
-				_cursor_theme="cosmic"
-				;;
-			mate)
-				if command -v gsettings > "/dev/null" 2>&1; then
-					_cursor_theme="$(gsettings get org.mate.peripherals-mouse cursor-theme 2> "/dev/null" | tr -d "'\"")"
-				fi
-				[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
-				;;
-			cinnamon)
-				if command -v gsettings > "/dev/null" 2>&1; then
-					_cursor_theme="$(gsettings get org.cinnamon.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
-				fi
-				[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
-				;;
-			xfce|lxde)
-				_cursor_theme="Adwaita"
-				;;
-		esac
+	if [ -z "${_dsks_sce_theme}" ]; then
+		_dsks_sce_flavor="$(_dsks_detect_running_flavor)"
+		_dsks_sce_theme="$(_dsks_cursor_for_flavor "${_dsks_sce_flavor}" 0)"
 	fi
 
-	if [ -z "${_cursor_theme}" ]; then
+	if [ -z "${_dsks_sce_theme}" ]; then
 		if command -v gnome-shell > "/dev/null" 2>&1; then
-			if command -v gsettings > "/dev/null" 2>&1; then
-				_cursor_theme="$(gsettings get org.gnome.desktop.interface cursor-theme 2> "/dev/null" | tr -d "'\"")"
-			fi
-			[ -z "${_cursor_theme}" ] && _cursor_theme="Adwaita"
+			_dsks_sce_theme="$(_dsks_gsettings_cursor "org.gnome.desktop.interface")"
+			[ -n "${_dsks_sce_theme}" ] || _dsks_sce_theme="Adwaita"
 		elif command -v plasmashell > "/dev/null" 2>&1 || command -v startplasma-wayland > "/dev/null" 2>&1 || command -v startplasma-x11 > "/dev/null" 2>&1; then
-			_cursor_theme="$(_resolve_cursor_theme kde 2> "/dev/null" || echo "breeze_cursors")"
+			_dsks_sce_theme="$(_resolve_cursor_theme kde 2> "/dev/null" || printf 'breeze_cursors')"
 		elif command -v mate-session > "/dev/null" 2>&1; then
-			_cursor_theme="Adwaita"
+			_dsks_sce_theme="Adwaita"
 		elif command -v cinnamon-session > "/dev/null" 2>&1; then
-			_cursor_theme="Adwaita"
+			_dsks_sce_theme="Adwaita"
 		elif command -v xfce4-session > "/dev/null" 2>&1; then
-			_cursor_theme="Adwaita"
+			_dsks_sce_theme="Adwaita"
 		elif command -v lxqt-session > "/dev/null" 2>&1; then
-			_cursor_theme="$(_resolve_cursor_theme lxqt 2> "/dev/null" || echo "breeze_cursors")"
+			_dsks_sce_theme="$(_resolve_cursor_theme lxqt 2> "/dev/null" || printf 'breeze_cursors')"
 		elif command -v lxsession > "/dev/null" 2>&1; then
-			_cursor_theme="Adwaita"
+			_dsks_sce_theme="Adwaita"
 		elif command -v budgie-desktop > "/dev/null" 2>&1; then
-			_cursor_theme="Adwaita"
+			_dsks_sce_theme="Adwaita"
 		elif command -v pantheon-session > "/dev/null" 2>&1 || command -v io.elementary.wingpanel > "/dev/null" 2>&1; then
-			_cursor_theme="elementary"
+			_dsks_sce_theme="elementary"
 		elif command -v startdde > "/dev/null" 2>&1 || command -v dde-session > "/dev/null" 2>&1; then
-			_cursor_theme="bloom"
+			_dsks_sce_theme="bloom"
 		elif command -v cosmic-session > "/dev/null" 2>&1 || command -v cosmic-comp > "/dev/null" 2>&1; then
-			_cursor_theme="cosmic"
+			_dsks_sce_theme="cosmic"
 		fi
 	fi
 
-	local _valid_theme=""
-	if [ -z "${_cursor_theme}" ] && command -v _resolve_cursor_theme > "/dev/null" 2>&1; then
-		_cursor_theme="$(_resolve_cursor_theme "${_flavor}" 2> "/dev/null" || true)"
+	if [ -z "${_dsks_sce_theme}" ] && command -v _resolve_cursor_theme > "/dev/null" 2>&1; then
+		_dsks_sce_theme="$(_resolve_cursor_theme "${_dsks_sce_flavor}" 2> "/dev/null" || true)"
 	fi
-	if [ -n "${_cursor_theme}" ]; then
-		for _p in "${HOME}/.local/share/icons" "${HOME}/.icons" "/usr/local/share/icons" "/usr/share/icons"; do
-			if [ -d "${_p}/${_cursor_theme}/cursors" ]; then
-				_valid_theme="${_cursor_theme}"
+
+	_dsks_sce_valid=""
+	if [ -n "${_dsks_sce_theme}" ] && _dsks_has_cursor_theme "${_dsks_sce_theme}"; then
+		_dsks_sce_valid="${_dsks_sce_theme}"
+	fi
+	if [ -z "${_dsks_sce_valid}" ]; then
+		for _dsks_sce_c in "Adwaita" "Bibata-Modern-Classic" "breeze_cursors" "elementary" "bloom" "cosmic" "DMZ-White" "default"; do
+			if _dsks_has_cursor_theme "${_dsks_sce_c}"; then
+				_dsks_sce_valid="${_dsks_sce_c}"
 				break
 			fi
 		done
 	fi
+	[ -n "${_dsks_sce_valid}" ] || _dsks_sce_valid="default"
 
-	if [ -z "${_valid_theme}" ]; then
-		for _c in "Adwaita" "Bibata-Modern-Classic" "breeze_cursors" "elementary" "bloom" "cosmic" "DMZ-White" "default"; do
-			for _p in "${HOME}/.local/share/icons" "${HOME}/.icons" "/usr/local/share/icons" "/usr/share/icons"; do
-				if [ -d "${_p}/${_c}/cursors" ]; then
-					_valid_theme="${_c}"
-					break 2
-				fi
-			done
-		done
-	fi
-	[ -z "${_valid_theme}" ] && _valid_theme="default"
+	export XCURSOR_THEME="${_dsks_sce_valid}" XCURSOR_SIZE="${_dsks_sce_size}"
 
-	export XCURSOR_THEME="${_valid_theme}" XCURSOR_SIZE="${_target_size}"
-
-	local _color_scheme="${2:-}"
-	if [ -z "${_color_scheme}" ]; then
+	if [ -z "${_dsks_sce_scheme}" ]; then
 		if command -v _detect_color_scheme > "/dev/null" 2>&1; then
-			_color_scheme="$(_detect_color_scheme "${_flavor}" 2> "/dev/null" || echo "dark")"
+			_dsks_sce_scheme="$(_detect_color_scheme "${_dsks_sce_flavor}" 2> "/dev/null" || printf 'dark')"
 		else
-			_color_scheme="dark"
+			_dsks_sce_scheme="dark"
 		fi
 	fi
 
-	local _icon_theme=""
+	_dsks_sce_icon=""
 	if command -v _resolve_icon_theme > "/dev/null" 2>&1; then
-		_icon_theme="$(_resolve_icon_theme "${_flavor}" "${_color_scheme}" 2> "/dev/null" || true)"
+		_dsks_sce_icon="$(_resolve_icon_theme "${_dsks_sce_flavor}" "${_dsks_sce_scheme}" 2> "/dev/null" || true)"
 	fi
-	if [ -z "${_icon_theme}" ]; then
-		case "${_flavor}" in
+	if [ -z "${_dsks_sce_icon}" ]; then
+		case "${_dsks_sce_flavor}" in
 			kde|plasma|lxqt)
-				if [ "${_color_scheme}" = "light" ]; then
-					_icon_theme="breeze"
+				if [ "${_dsks_sce_scheme}" = "light" ]; then
+					_dsks_sce_icon="breeze"
 				else
-					_icon_theme="breeze-dark"
+					_dsks_sce_icon="breeze-dark"
 				fi
 				;;
-			pantheon) _icon_theme="elementary" ;;
-			deepin)   _icon_theme="bloom" ;;
-			cosmic)   _icon_theme="cosmic" ;;
-			*)        _icon_theme="Adwaita" ;;
+			pantheon) _dsks_sce_icon="elementary" ;;
+			deepin)   _dsks_sce_icon="bloom" ;;
+			cosmic)   _dsks_sce_icon="cosmic" ;;
+			*)        _dsks_sce_icon="Adwaita" ;;
 		esac
 	fi
 
-	local _xdg_icons_default="${XDG_DATA_HOME:-${HOME}/.local/share}/icons/default"
-	mkdir -p "${HOME}/.icons/default" "${_xdg_icons_default}" 2> "/dev/null" || true
-	local _idx_dst
-	for _idx_dst in "${HOME}/.icons/default/index.theme" "${_xdg_icons_default}/index.theme"; do
-		[ -L "${_idx_dst}" ] && rm -f "${_idx_dst}" 2> "/dev/null" || true
-		printf '[Icon Theme]\nName=Default\nInherits=%s\n' "${_valid_theme}" >| "${_idx_dst}" 2> "/dev/null" || true
+	_dsks_sce_def_dir="${_dsks_sce_xdg_icons}/default"
+	command mkdir -p "${HOME}/.icons/default" "${_dsks_sce_def_dir}" 2> "/dev/null" || true
+	for _dsks_sce_idx in "${HOME}/.icons/default/index.theme" "${_dsks_sce_def_dir}/index.theme"; do
+		if [ -L "${_dsks_sce_idx}" ]; then
+			command rm -f "${_dsks_sce_idx}" 2> "/dev/null" || true
+		fi
+		printf '[Icon Theme]\nName=Default\nInherits=%s\n' "${_dsks_sce_valid}" >| "${_dsks_sce_idx}" 2> "/dev/null" || true
 	done
 
-	local _de_key="${_flavor:-$(_detect_desktop_theme 2> "/dev/null" || echo "gnome")}"
-	case "${_de_key}" in
-		kde|plasma)   _de_key="kde" ;;
-		gnome)        _de_key="gnome" ;;
-		cosmic)       _de_key="cosmic" ;;
-		xfce)         _de_key="xfce" ;;
-		mate)         _de_key="mate" ;;
-		cinnamon)     _de_key="cinnamon" ;;
-		lxqt)         _de_key="lxqt" ;;
-		lxde)         _de_key="lxde" ;;
-		budgie)       _de_key="budgie" ;;
-		pantheon)     _de_key="pantheon" ;;
-		deepin|dde)   _de_key="deepin" ;;
-		*)            _de_key="gnome" ;;
+	_dsks_sce_de="${_dsks_sce_flavor}"
+	if [ -z "${_dsks_sce_de}" ]; then
+		if command -v _detect_desktop_theme > "/dev/null" 2>&1; then
+			_dsks_sce_de="$(_detect_desktop_theme 2> "/dev/null" || printf 'gnome')"
+		else
+			_dsks_sce_de="gnome"
+		fi
+	fi
+	case "${_dsks_sce_de}" in
+		kde|plasma) _dsks_sce_de="kde" ;;
+		gnome)      _dsks_sce_de="gnome" ;;
+		cosmic)     _dsks_sce_de="cosmic" ;;
+		xfce)       _dsks_sce_de="xfce" ;;
+		mate)       _dsks_sce_de="mate" ;;
+		cinnamon)   _dsks_sce_de="cinnamon" ;;
+		lxqt)       _dsks_sce_de="lxqt" ;;
+		lxde)       _dsks_sce_de="lxde" ;;
+		budgie)     _dsks_sce_de="budgie" ;;
+		pantheon)   _dsks_sce_de="pantheon" ;;
+		deepin|dde) _dsks_sce_de="deepin" ;;
+		*)          _dsks_sce_de="gnome" ;;
 	esac
 
-	local _gtk_theme_val=""
+	_dsks_sce_gtk=""
 	if command -v _resolve_gtk_theme > "/dev/null" 2>&1; then
-		_gtk_theme_val="$(_resolve_gtk_theme "${_de_key}" "${_color_scheme}" 2> "/dev/null" || true)"
+		_dsks_sce_gtk="$(_resolve_gtk_theme "${_dsks_sce_de}" "${_dsks_sce_scheme}" 2> "/dev/null" || true)"
 	fi
-	if [ -z "${_gtk_theme_val}" ]; then
-		if [ "${_de_key}" = "kde" ] || [ "${_de_key}" = "lxqt" ]; then
-			[ "${_color_scheme}" = "light" ] && _gtk_theme_val="Breeze" || _gtk_theme_val="Breeze-Dark"
+	if [ -z "${_dsks_sce_gtk}" ]; then
+		if [ "${_dsks_sce_de}" = "kde" ] || [ "${_dsks_sce_de}" = "lxqt" ]; then
+			[ "${_dsks_sce_scheme}" = "light" ] && _dsks_sce_gtk="Breeze" || _dsks_sce_gtk="Breeze-Dark"
 		else
-			[ "${_color_scheme}" = "light" ] && _gtk_theme_val="adw-gtk3" || _gtk_theme_val="adw-gtk3-dark"
+			[ "${_dsks_sce_scheme}" = "light" ] && _dsks_sce_gtk="adw-gtk3" || _dsks_sce_gtk="adw-gtk3-dark"
 		fi
 	fi
 
-	local _prefer_dark=1
-	[ "${_color_scheme}" = "light" ] && _prefer_dark=0
+	_dsks_sce_dark=1
+	[ "${_dsks_sce_scheme}" = "light" ] && _dsks_sce_dark=0
 
-	_sync_gtk_settings_ini "${_de_key}" "${_gtk_theme_val}" "${_icon_theme}" "${_valid_theme}" "${_target_size}" "${_prefer_dark}"
+	_sync_gtk_settings_ini "${_dsks_sce_de}" "${_dsks_sce_gtk}" "${_dsks_sce_icon}" "${_dsks_sce_valid}" "${_dsks_sce_size}" "${_dsks_sce_dark}"
 
 	if [ -n "${DISPLAY:-}" ]; then
 		if command -v xrdb > "/dev/null" 2>&1; then
-			printf "Xcursor.theme: %s\nXcursor.size: %s\nXcursor.theme_core: true\nXTerm*cursorBlink: always\nXTerm*cursorOnTime: 600\nXTerm*cursorOffTime: 600\n" "${_valid_theme}" "${_target_size}" | xrdb -merge - > "/dev/null" 2>&1 || true
+			printf 'Xcursor.theme: %s\nXcursor.size: %s\nXcursor.theme_core: true\nXTerm*cursorBlink: always\nXTerm*cursorOnTime: 600\nXTerm*cursorOffTime: 600\n' "${_dsks_sce_valid}" "${_dsks_sce_size}" | command xrdb -merge - > "/dev/null" 2>&1 || true
 		fi
-		command -v xsetroot > "/dev/null" 2>&1 && xsetroot -cursor_name left_ptr > "/dev/null" 2>&1 || true
+		if command -v xsetroot > "/dev/null" 2>&1; then
+			command xsetroot -cursor_name left_ptr > "/dev/null" 2>&1 || true
+		fi
 	fi
 	if command -v gsettings > "/dev/null" 2>&1; then
-		case "${_de_key}" in
+		case "${_dsks_sce_de}" in
 			gnome|budgie|pantheon|mate|cinnamon|xfce|lxde)
-				gsettings set org.gnome.desktop.interface cursor-theme "${_valid_theme}" > "/dev/null" 2>&1 || true
-				gsettings set org.gnome.desktop.interface cursor-size "${_target_size}" > "/dev/null" 2>&1 || true
-				gsettings set org.gnome.desktop.interface cursor-blink true > "/dev/null" 2>&1 || true
-				gsettings set org.gnome.desktop.interface cursor-blink-time 1200 > "/dev/null" 2>&1 || true
-				gsettings set org.gnome.desktop.interface icon-theme "${_icon_theme}" > "/dev/null" 2>&1 || true
+				command gsettings set org.gnome.desktop.interface cursor-theme "${_dsks_sce_valid}" > "/dev/null" 2>&1 || true
+				command gsettings set org.gnome.desktop.interface cursor-size "${_dsks_sce_size}" > "/dev/null" 2>&1 || true
+				command gsettings set org.gnome.desktop.interface cursor-blink true > "/dev/null" 2>&1 || true
+				command gsettings set org.gnome.desktop.interface cursor-blink-time 1200 > "/dev/null" 2>&1 || true
+				command gsettings set org.gnome.desktop.interface icon-theme "${_dsks_sce_icon}" > "/dev/null" 2>&1 || true
 				;;
 		esac
 	fi
+	unset _dsks_sce_flavor _dsks_sce_scheme _dsks_sce_xdg_icons _dsks_sce_theme _dsks_sce_size \
+		_dsks_sce_valid _dsks_sce_c _dsks_sce_icon _dsks_sce_def_dir _dsks_sce_idx \
+		_dsks_sce_de _dsks_sce_gtk _dsks_sce_dark
 }
 
 _prepare_openbox_cursor_overlay() {
-	local _theme_name="${1:-}" _overlay_dir="${2:-}" _p _real_cursors="" _target_cursors _name
-	[ -n "${_theme_name}" ] && [ -n "${_overlay_dir}" ] || return 0
-	for _p in "${HOME}/.local/share/icons" "${HOME}/.icons" "/usr/local/share/icons" "/usr/share/icons"; do
-		if [ -d "${_p}/${_theme_name}/cursors" ]; then
-			_real_cursors="${_p}/${_theme_name}/cursors"
-			break
-		fi
-	done
-	[ -n "${_real_cursors}" ] || return 0
-	if [ -e "${_real_cursors}/size_ver" ] && [ -e "${_real_cursors}/size_hor" ] && \
-		[ -e "${_real_cursors}/size_fdiag" ] && [ -e "${_real_cursors}/size_bdiag" ]; then
-		_target_cursors="${_overlay_dir}/${_theme_name}/cursors"
-		if mkdir -p "${_target_cursors}" 2> "/dev/null"; then
-			for _name in top_side bottom_side; do
-				ln -sf "${_real_cursors}/size_ver" "${_target_cursors}/${_name}" 2> "/dev/null" || true
-			done
-			for _name in left_side right_side; do
-				ln -sf "${_real_cursors}/size_hor" "${_target_cursors}/${_name}" 2> "/dev/null" || true
-			done
-			for _name in top_left_corner bottom_right_corner bd_double_arrow; do
-				ln -sf "${_real_cursors}/size_fdiag" "${_target_cursors}/${_name}" 2> "/dev/null" || true
-			done
-			for _name in top_right_corner bottom_left_corner fd_double_arrow; do
-				ln -sf "${_real_cursors}/size_bdiag" "${_target_cursors}/${_name}" 2> "/dev/null" || true
-			done
-			printf '%s\n' "${_overlay_dir}"
-		fi
+	_dsks_pco_theme="${1:-}"
+	_dsks_pco_dir="${2:-}"
+	if [ -z "${_dsks_pco_theme}" ] || [ -z "${_dsks_pco_dir}" ]; then
+		unset _dsks_pco_theme _dsks_pco_dir
+		return 0
 	fi
+	_dsks_pco_real="$(_dsks_find_cursor_dir "${_dsks_pco_theme}" || true)"
+	if [ -z "${_dsks_pco_real}" ]; then
+		unset _dsks_pco_theme _dsks_pco_dir _dsks_pco_real
+		return 0
+	fi
+	if [ -e "${_dsks_pco_real}/size_ver" ] && [ -e "${_dsks_pco_real}/size_hor" ] && \
+		[ -e "${_dsks_pco_real}/size_fdiag" ] && [ -e "${_dsks_pco_real}/size_bdiag" ]; then
+		_dsks_pco_dst="${_dsks_pco_dir}/${_dsks_pco_theme}/cursors"
+		if command mkdir -p "${_dsks_pco_dst}" 2> "/dev/null"; then
+			for _dsks_pco_name in top_side bottom_side; do
+				command ln -sf "${_dsks_pco_real}/size_ver" "${_dsks_pco_dst}/${_dsks_pco_name}" 2> "/dev/null" || true
+			done
+			for _dsks_pco_name in left_side right_side; do
+				command ln -sf "${_dsks_pco_real}/size_hor" "${_dsks_pco_dst}/${_dsks_pco_name}" 2> "/dev/null" || true
+			done
+			for _dsks_pco_name in top_left_corner bottom_right_corner bd_double_arrow; do
+				command ln -sf "${_dsks_pco_real}/size_fdiag" "${_dsks_pco_dst}/${_dsks_pco_name}" 2> "/dev/null" || true
+			done
+			for _dsks_pco_name in top_right_corner bottom_left_corner fd_double_arrow; do
+				command ln -sf "${_dsks_pco_real}/size_bdiag" "${_dsks_pco_dst}/${_dsks_pco_name}" 2> "/dev/null" || true
+			done
+			printf '%s\n' "${_dsks_pco_dir}"
+		fi
+		unset _dsks_pco_dst _dsks_pco_name
+	fi
+	unset _dsks_pco_theme _dsks_pco_dir _dsks_pco_real
 }
 
 _set_ini_key() {
-	local _ini_file="$1" _key="$2" _val="$3"
-	if grep -q "^${_key}=" "${_ini_file}" 2> "/dev/null"; then
-		sed "s|^${_key}=.*|${_key}=${_val}|" "${_ini_file}" >| "${_ini_file}.1" 2> "/dev/null" && mv -f "${_ini_file}.1" "${_ini_file}" 2> "/dev/null" || rm -f "${_ini_file}.1" 2> "/dev/null" || true
+	_dsks_ini_file="$1"
+	_dsks_ini_key="$2"
+	_dsks_ini_val="$3"
+	if [ -f "${_dsks_ini_file}" ]; then
+		_dsks_ini_dir="$(command dirname "${_dsks_ini_file}" 2> "/dev/null" || printf '.')"
+		_dsks_ini_tmp="$(command mktemp "${_dsks_ini_dir}/.ini-tmp-XXXXXX" 2> "/dev/null" || printf '%s.1' "${_dsks_ini_file}")"
+		if _DSKS_INI_K="${_dsks_ini_key}" _DSKS_INI_V="${_dsks_ini_val}" command awk '
+			BEGIN { k = ENVIRON["_DSKS_INI_K"]; v = ENVIRON["_DSKS_INI_V"]; pref = k "="; plen = length(pref); done = 0 }
+			substr($0, 1, plen) == pref {
+				if (!done) { print pref v; done = 1 }
+				next
+			}
+			{ print }
+			END { if (!done) print pref v }
+		' "${_dsks_ini_file}" >| "${_dsks_ini_tmp}" 2> "/dev/null"; then
+			command mv -f "${_dsks_ini_tmp}" "${_dsks_ini_file}" 2> "/dev/null" || command rm -f "${_dsks_ini_tmp}" 2> "/dev/null" || true
+		else
+			command rm -f "${_dsks_ini_tmp}" 2> "/dev/null" || true
+		fi
+		unset _dsks_ini_dir _dsks_ini_tmp
 	else
-		printf '%s=%s\n' "${_key}" "${_val}" >> "${_ini_file}" 2> "/dev/null" || true
+		printf '%s=%s\n' "${_dsks_ini_key}" "${_dsks_ini_val}" >> "${_dsks_ini_file}" 2> "/dev/null" || true
 	fi
+	unset _dsks_ini_file _dsks_ini_key _dsks_ini_val
 }
 
 _sync_gtk_settings_ini() {
-	local _de_key="${1:-gnome}" _gtk_theme_val="${2:-adw-gtk3-dark}" _icon_theme="${3:-Adwaita}"
-	local _valid_theme="${4:-Adwaita}" _target_size="${5:-24}" _prefer_dark="${6:-1}"
-	local _cfg_base="${XDG_CONFIG_HOME:-${HOME}/.config}"
-	local _data_base="${XDG_DATA_HOME:-${HOME}/.local/share}"
-	local _gtk_ver _rt_dir _rt_file _cfg_tmp _symlink
+	_dsks_sgs_de="${1:-gnome}"
+	_dsks_sgs_gtk="${2:-adw-gtk3-dark}"
+	_dsks_sgs_icon="${3:-Adwaita}"
+	_dsks_sgs_cur="${4:-Adwaita}"
+	_dsks_sgs_size="${5:-24}"
+	_dsks_sgs_dark="${6:-1}"
+	_dsks_sgs_cfg="${XDG_CONFIG_HOME:-${HOME}/.config}"
+	_dsks_sgs_data="${XDG_DATA_HOME:-${HOME}/.local/share}"
 
-	for _gtk_ver in gtk-3.0 gtk-4.0; do
-		_rt_dir="${_data_base}/profile/runtime/${_gtk_ver}"
-		mkdir -p "${_rt_dir}" 2> "/dev/null" || true
-		_rt_file="${_rt_dir}/settings-${_de_key}.ini"
-		_cfg_tmp="${_rt_file}.tmp.$$"
-		if [ -f "${_rt_file}" ]; then
-			cat "${_rt_file}" >| "${_cfg_tmp}" 2> "/dev/null" || true
+	for _dsks_sgs_ver in gtk-3.0 gtk-4.0; do
+		_dsks_sgs_rdir="${_dsks_sgs_data}/profile/runtime/${_dsks_sgs_ver}"
+		command mkdir -p "${_dsks_sgs_rdir}" 2> "/dev/null" || true
+		_dsks_sgs_rfile="${_dsks_sgs_rdir}/settings-${_dsks_sgs_de}.ini"
+		_dsks_sgs_tmp="$(command mktemp "${_dsks_sgs_rdir}/.settings-tmp-XXXXXX" 2> "/dev/null" || printf '%s.tmp.%s' "${_dsks_sgs_rfile}" "$$")"
+		if [ -f "${_dsks_sgs_rfile}" ]; then
+			command cat "${_dsks_sgs_rfile}" >| "${_dsks_sgs_tmp}" 2> "/dev/null" || true
 		else
-			printf '[Settings]\n' >| "${_cfg_tmp}" 2> "/dev/null" || true
+			printf '[Settings]\n' >| "${_dsks_sgs_tmp}" 2> "/dev/null" || true
 		fi
 
-		_set_ini_key "${_cfg_tmp}" "gtk-cursor-theme-name" "${_valid_theme}"
-		_set_ini_key "${_cfg_tmp}" "gtk-cursor-theme-size" "${_target_size}"
-		_set_ini_key "${_cfg_tmp}" "gtk-cursor-blink" "true"
-		_set_ini_key "${_cfg_tmp}" "gtk-cursor-blink-time" "1200"
-		_set_ini_key "${_cfg_tmp}" "gtk-icon-theme-name" "${_icon_theme}"
-		_set_ini_key "${_cfg_tmp}" "gtk-theme-name" "${_gtk_theme_val}"
-		_set_ini_key "${_cfg_tmp}" "gtk-application-prefer-dark-theme" "${_prefer_dark}"
+		_set_ini_key "${_dsks_sgs_tmp}" "gtk-cursor-theme-name" "${_dsks_sgs_cur}"
+		_set_ini_key "${_dsks_sgs_tmp}" "gtk-cursor-theme-size" "${_dsks_sgs_size}"
+		_set_ini_key "${_dsks_sgs_tmp}" "gtk-cursor-blink" "true"
+		_set_ini_key "${_dsks_sgs_tmp}" "gtk-cursor-blink-time" "1200"
+		_set_ini_key "${_dsks_sgs_tmp}" "gtk-icon-theme-name" "${_dsks_sgs_icon}"
+		_set_ini_key "${_dsks_sgs_tmp}" "gtk-theme-name" "${_dsks_sgs_gtk}"
+		_set_ini_key "${_dsks_sgs_tmp}" "gtk-application-prefer-dark-theme" "${_dsks_sgs_dark}"
 
-		mv -f "${_cfg_tmp}" "${_rt_file}" 2> "/dev/null" || true
-		rm -f "${_cfg_tmp}" "${_cfg_tmp}.1" 2> "/dev/null" || true
+		command mv -f "${_dsks_sgs_tmp}" "${_dsks_sgs_rfile}" 2> "/dev/null" || true
+		command rm -f "${_dsks_sgs_tmp}" "${_dsks_sgs_tmp}.1" 2> "/dev/null" || true
 
-		_symlink="${_cfg_base}/${_gtk_ver}/settings.ini"
-		mkdir -p "${_cfg_base}/${_gtk_ver}" 2> "/dev/null" || true
-		rm -f "${_symlink}" 2> "/dev/null" || true
-		ln -s "${_rt_file}" "${_symlink}" 2> "/dev/null" || cp -f "${_rt_file}" "${_symlink}" 2> "/dev/null" || true
+		_dsks_sgs_link="${_dsks_sgs_cfg}/${_dsks_sgs_ver}/settings.ini"
+		command mkdir -p "${_dsks_sgs_cfg}/${_dsks_sgs_ver}" 2> "/dev/null" || true
+		command rm -f "${_dsks_sgs_link}" 2> "/dev/null" || true
+		command ln -s "${_dsks_sgs_rfile}" "${_dsks_sgs_link}" 2> "/dev/null" || command cp -f "${_dsks_sgs_rfile}" "${_dsks_sgs_link}" 2> "/dev/null" || true
 	done
+	unset _dsks_sgs_de _dsks_sgs_gtk _dsks_sgs_icon _dsks_sgs_cur _dsks_sgs_size _dsks_sgs_dark \
+		_dsks_sgs_cfg _dsks_sgs_data _dsks_sgs_ver _dsks_sgs_rdir _dsks_sgs_rfile _dsks_sgs_tmp _dsks_sgs_link
 }
 
 if ! command -v _propagate_session_theme_env > "/dev/null" 2>&1; then
-	[ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/library/desktop/theme.sh" ] && . "${SHELL_REPO_DIR}/library/desktop/theme.sh"
+	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/library/desktop/theme.sh" ]; then
+		# shellcheck disable=SC1091
+		. "${SHELL_REPO_DIR}/library/desktop/theme.sh"
+	fi
 fi
 
 ### --------------------------------
 ### WAYLAND & X11 SESSION ENV
 ### --------------------------------
 _apply_common_theme_exports() {
-	local _theme_flavor="$1" _color_scheme="$2" _is_full_de="${3:-0}"
-	export _RESOLVED_THEME_FLAVOR="${_theme_flavor}"
-	export _RESOLVED_COLOR_SCHEME="${_color_scheme}"
+	_dsks_acte_flavor="$1"
+	_dsks_acte_scheme="$2"
+	_dsks_acte_full="${3:-0}"
+	export _RESOLVED_THEME_FLAVOR="${_dsks_acte_flavor}"
+	export _RESOLVED_COLOR_SCHEME="${_dsks_acte_scheme}"
 	export SAL_USE_VCLPLUGIN="gtk3"
 
-	local _gtk_theme=""
+	_dsks_acte_gtk=""
 	if command -v _resolve_gtk_theme > "/dev/null" 2>&1; then
-		_gtk_theme="$(_resolve_gtk_theme "${_theme_flavor}" "${_color_scheme}" 2> "/dev/null" || true)"
+		_dsks_acte_gtk="$(_resolve_gtk_theme "${_dsks_acte_flavor}" "${_dsks_acte_scheme}" 2> "/dev/null" || true)"
 	fi
-	if [ -z "${_gtk_theme}" ]; then
-		if [ "${_theme_flavor}" = "kde" ] || [ "${_theme_flavor}" = "lxqt" ]; then
-			[ "${_color_scheme}" = "light" ] && _gtk_theme="Breeze" || _gtk_theme="Breeze-Dark"
+	if [ -z "${_dsks_acte_gtk}" ]; then
+		if [ "${_dsks_acte_flavor}" = "kde" ] || [ "${_dsks_acte_flavor}" = "lxqt" ]; then
+			[ "${_dsks_acte_scheme}" = "light" ] && _dsks_acte_gtk="Breeze" || _dsks_acte_gtk="Breeze-Dark"
 		else
-			[ "${_color_scheme}" = "light" ] && _gtk_theme="adw-gtk3" || _gtk_theme="adw-gtk3-dark"
+			[ "${_dsks_acte_scheme}" = "light" ] && _dsks_acte_gtk="adw-gtk3" || _dsks_acte_gtk="adw-gtk3-dark"
 		fi
 	fi
 
-	local _icon_theme="Adwaita"
+	_dsks_acte_icon="Adwaita"
 	if command -v _resolve_icon_theme > "/dev/null" 2>&1; then
-		_icon_theme="$(_resolve_icon_theme "${_theme_flavor}" "${_color_scheme}" 2> "/dev/null" || echo "Adwaita")"
+		_dsks_acte_icon="$(_resolve_icon_theme "${_dsks_acte_flavor}" "${_dsks_acte_scheme}" 2> "/dev/null" || printf 'Adwaita')"
 	fi
-	export _RESOLVED_ICON_THEME="${_icon_theme}"
+	export _RESOLVED_ICON_THEME="${_dsks_acte_icon}"
 
-	if [ "${_is_full_de}" -eq 1 ]; then
+	if [ "${_dsks_acte_full}" -eq 1 ]; then
 		unset GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME ADW_DEBUG_COLOR_SCHEME QT_STYLE_OVERRIDE 2> "/dev/null" || true
 	else
-		export GTK_THEME="${_gtk_theme}"
-		if [ "${_color_scheme}" = "light" ]; then
+		export GTK_THEME="${_dsks_acte_gtk}"
+		if [ "${_dsks_acte_scheme}" = "light" ]; then
 			export GTK_APPLICATION_PREFER_DARK_THEME=0 ADW_DEBUG_COLOR_SCHEME="default"
 		else
 			export GTK_APPLICATION_PREFER_DARK_THEME=1 ADW_DEBUG_COLOR_SCHEME="prefer-dark"
 		fi
 	fi
 
-	case "${_theme_flavor}" in
+	case "${_dsks_acte_flavor}" in
 		kde|plasma)
 			export XDG_CURRENT_DESKTOP="KDE" DESKTOP_SESSION="${DESKTOP_SESSION:-kde}" QT_QPA_PLATFORMTHEME="kde"
-			if [ "${_is_full_de}" -eq 0 ]; then
+			if [ "${_dsks_acte_full}" -eq 0 ]; then
 				export QT_STYLE_OVERRIDE="Breeze"
 			fi
 			;;
 		lxqt)
 			export XDG_CURRENT_DESKTOP="LXQt" DESKTOP_SESSION="${DESKTOP_SESSION:-lxqt}" QT_QPA_PLATFORMTHEME="lxqt"
-			[ "${_is_full_de}" -eq 0 ] && export QT_STYLE_OVERRIDE="Breeze"
+			[ "${_dsks_acte_full}" -eq 0 ] && export QT_STYLE_OVERRIDE="Breeze"
 			;;
 		cosmic)
 			export XDG_CURRENT_DESKTOP="COSMIC" DESKTOP_SESSION="${DESKTOP_SESSION:-cosmic}" QT_QPA_PLATFORMTHEME="cosmic"
@@ -582,7 +717,7 @@ _apply_common_theme_exports() {
 			export XDG_CURRENT_DESKTOP="DDE" DESKTOP_SESSION="${DESKTOP_SESSION:-deepin}" QT_QPA_PLATFORMTHEME="deepin"
 			;;
 		*)
-			case "${_theme_flavor}" in
+			case "${_dsks_acte_flavor}" in
 				cinnamon) export XDG_CURRENT_DESKTOP="X-Cinnamon" DESKTOP_SESSION="${DESKTOP_SESSION:-cinnamon}" ;;
 				mate)     export XDG_CURRENT_DESKTOP="MATE" DESKTOP_SESSION="${DESKTOP_SESSION:-mate}" ;;
 				xfce)     export XDG_CURRENT_DESKTOP="XFCE" DESKTOP_SESSION="${DESKTOP_SESSION:-xfce}" ;;
@@ -590,7 +725,7 @@ _apply_common_theme_exports() {
 				*)        export XDG_CURRENT_DESKTOP="GNOME" DESKTOP_SESSION="${DESKTOP_SESSION:-gnome}" ;;
 			esac
 			unset QT_STYLE_OVERRIDE 2> "/dev/null" || true
-			if [ -f "${HOME}/.config/qt6ct/qt6ct.conf" ] || command -v qt6ct > "/dev/null" 2>&1; then
+			if [ -f "${XDG_CONFIG_HOME:-${HOME}/.config}/qt6ct/qt6ct.conf" ] || [ -f "${HOME}/.config/qt6ct/qt6ct.conf" ] || command -v qt6ct > "/dev/null" 2>&1; then
 				export QT_QPA_PLATFORMTHEME="qt6ct"
 			elif [ "${XDG_CURRENT_DESKTOP}" = "GNOME" ]; then
 				export QT_QPA_PLATFORMTHEME="gnome"
@@ -600,12 +735,20 @@ _apply_common_theme_exports() {
 			;;
 	esac
 	export DESKTOP_SESSION="${DESKTOP_SESSION:-gnome}"
+	unset _dsks_acte_flavor _dsks_acte_scheme _dsks_acte_full _dsks_acte_gtk _dsks_acte_icon
 }
 
 _wayland_session_env() {
-	local _target_flavor="${1:-}" _is_full_de="${2:-0}"
-	[ -z "${XDG_RUNTIME_DIR:-}" ] && export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
-	[ ! -d "${XDG_RUNTIME_DIR}" ] && mkdir -p -m 0700 "${XDG_RUNTIME_DIR}" 2> "/dev/null" || true
+	_dsks_wse_target="${1:-}"
+	_dsks_wse_full="${2:-0}"
+	if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+		_dsks_wse_uid="$(command id -u 2> "/dev/null" || printf '1000')"
+		export XDG_RUNTIME_DIR="/tmp/runtime-${_dsks_wse_uid}"
+		unset _dsks_wse_uid
+	fi
+	if [ ! -d "${XDG_RUNTIME_DIR}" ]; then
+		command mkdir -p -m 0700 "${XDG_RUNTIME_DIR}" 2> "/dev/null" || true
+	fi
 
 	unset DISPLAY XAUTHORITY 2> "/dev/null" || true
 	export XDG_SESSION_TYPE="wayland"
@@ -615,133 +758,197 @@ _wayland_session_env() {
 	export MOZ_ENABLE_WAYLAND=1 GTK_USE_PORTAL=1 ELECTRON_OZONE_PLATFORM_HINT="auto"
 	export QT_QPA_PLATFORM="wayland;xcb"
 
-	local _theme_flavor="$(_detect_desktop_theme "${_target_flavor}" 2> "/dev/null" || echo "gnome")"
-	local _color_scheme="dark"
+	_dsks_wse_flavor="gnome"
+	if command -v _detect_desktop_theme > "/dev/null" 2>&1; then
+		_dsks_wse_flavor="$(_detect_desktop_theme "${_dsks_wse_target}" 2> "/dev/null" || printf 'gnome')"
+	elif [ -n "${_dsks_wse_target}" ]; then
+		_dsks_wse_flavor="${_dsks_wse_target}"
+	fi
+	_dsks_wse_scheme="dark"
 	if command -v _detect_color_scheme > "/dev/null" 2>&1; then
-		_color_scheme="$(_detect_color_scheme "${_theme_flavor}" 2> "/dev/null" || echo "dark")"
+		_dsks_wse_scheme="$(_detect_color_scheme "${_dsks_wse_flavor}" 2> "/dev/null" || printf 'dark')"
 	fi
 
-	_apply_common_theme_exports "${_theme_flavor}" "${_color_scheme}" "${_is_full_de}"
-	_setup_cursor_env "${_theme_flavor}" "${_color_scheme}"
-	_propagate_session_theme_env "${_theme_flavor}"
+	_apply_common_theme_exports "${_dsks_wse_flavor}" "${_dsks_wse_scheme}" "${_dsks_wse_full}"
+	_setup_cursor_env "${_dsks_wse_flavor}" "${_dsks_wse_scheme}"
+	if command -v _propagate_session_theme_env > "/dev/null" 2>&1; then
+		_propagate_session_theme_env "${_dsks_wse_flavor}"
+	fi
 	_enable_numlock_console
+	unset _dsks_wse_target _dsks_wse_full _dsks_wse_flavor _dsks_wse_scheme
 }
 
 _x11_session_env() {
-	local _target_flavor="${1:-}" _is_full_de="${2:-0}"
+	_dsks_xse_target="${1:-}"
+	_dsks_xse_full="${2:-0}"
 	unset WAYLAND_DISPLAY 2> "/dev/null" || true
 	export XDG_SESSION_TYPE="x11" GDK_BACKEND="x11" QT_QPA_PLATFORM="xcb" SDL_VIDEODRIVER="x11" CLUTTER_BACKEND="x11"
 	export XORG_RUN_AS_USER_OK=1 XKB_DEFAULT_LAYOUT="br" XKB_DEFAULT_MODEL="abnt2" XKB_DEFAULT_OPTIONS="numpad:mac"
 	export vblank_mode=3 __GL_SYNC_TO_VBLANK=1
 
-	local _theme_flavor="$(_detect_desktop_theme "${_target_flavor}" 2> "/dev/null" || echo "gnome")"
-	local _color_scheme="dark"
+	_dsks_xse_flavor="gnome"
+	if command -v _detect_desktop_theme > "/dev/null" 2>&1; then
+		_dsks_xse_flavor="$(_detect_desktop_theme "${_dsks_xse_target}" 2> "/dev/null" || printf 'gnome')"
+	elif [ -n "${_dsks_xse_target}" ]; then
+		_dsks_xse_flavor="${_dsks_xse_target}"
+	fi
+	_dsks_xse_scheme="dark"
 	if command -v _detect_color_scheme > "/dev/null" 2>&1; then
-		_color_scheme="$(_detect_color_scheme "${_theme_flavor}" 2> "/dev/null" || echo "dark")"
+		_dsks_xse_scheme="$(_detect_color_scheme "${_dsks_xse_flavor}" 2> "/dev/null" || printf 'dark')"
 	fi
 
-	_apply_common_theme_exports "${_theme_flavor}" "${_color_scheme}" "${_is_full_de}"
+	_apply_common_theme_exports "${_dsks_xse_flavor}" "${_dsks_xse_scheme}" "${_dsks_xse_full}"
 
-	local _xres_target="${HOME}/.Xresources" _xres_src=""
-	if [ -f "${HOME}/.local/share/profile/terminals/xterm/Xresources" ]; then
-		_xres_src="${HOME}/.local/share/profile/terminals/xterm/Xresources"
-	elif [ -f "${PROFILE_DIR:-${PROFILE_REPO_DIR:-}}/terminals/xterm/Xresources" ]; then
-		_xres_src="${PROFILE_DIR:-${PROFILE_REPO_DIR}}/terminals/xterm/Xresources"
+	_dsks_xse_dst="${HOME}/.Xresources"
+	_dsks_xse_src=""
+	_dsks_xse_xdg="${XDG_DATA_HOME:-${HOME}/.local/share}/profile/terminals/xterm/Xresources"
+	_dsks_xse_prof="${PROFILE_DIR:-${PROFILE_REPO_DIR:-}}/terminals/xterm/Xresources"
+	if [ -f "${_dsks_xse_xdg}" ]; then
+		_dsks_xse_src="${_dsks_xse_xdg}"
+	elif [ -f "${HOME}/.local/share/profile/terminals/xterm/Xresources" ]; then
+		_dsks_xse_src="${HOME}/.local/share/profile/terminals/xterm/Xresources"
+	elif [ -n "${PROFILE_DIR:-${PROFILE_REPO_DIR:-}}" ] && [ -f "${_dsks_xse_prof}" ]; then
+		_dsks_xse_src="${_dsks_xse_prof}"
 	fi
-	if [ -n "${_xres_src}" ]; then
-		if [ ! -f "${_xres_target}" ] || ! cmp -s "${_xres_src}" "${_xres_target}" 2> "/dev/null"; then
-			cp -f "${_xres_src}" "${_xres_target}" 2> "/dev/null" || true
+	if [ -n "${_dsks_xse_src}" ]; then
+		if [ ! -f "${_dsks_xse_dst}" ] || ! command cmp -s "${_dsks_xse_src}" "${_dsks_xse_dst}" 2> "/dev/null"; then
+			command cp -f "${_dsks_xse_src}" "${_dsks_xse_dst}" 2> "/dev/null" || true
 		fi
 	fi
 
-	_setup_cursor_env "${_theme_flavor}" "${_color_scheme}"
-	_propagate_session_theme_env "${_theme_flavor}"
+	_setup_cursor_env "${_dsks_xse_flavor}" "${_dsks_xse_scheme}"
+	if command -v _propagate_session_theme_env > "/dev/null" 2>&1; then
+		_propagate_session_theme_env "${_dsks_xse_flavor}"
+	fi
 	_enable_numlock_console
+	unset _dsks_xse_target _dsks_xse_full _dsks_xse_flavor _dsks_xse_scheme \
+		_dsks_xse_dst _dsks_xse_src _dsks_xse_xdg _dsks_xse_prof
 }
 
 _freebsd_vt_bounce() {
-	local _os_name="$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]')"
-	if [ "${_os_name}" = "freebsd" ]; then
-		local _cur_tty="$(tty 2> "/dev/null" || true)"
-		case "${_cur_tty}" in
+	if [ "$(_dsks_get_os)" = "freebsd" ]; then
+		_dsks_fvb_tty="$(command tty 2> "/dev/null" || true)"
+		case "${_dsks_fvb_tty}" in
 			/dev/ttyv[0-9a-fA-F]*)
-				local _hex="$(printf '%s\n' "${_cur_tty}" | sed -n 's#.*/ttyv\([0-9a-fA-F]\{1,2\}\)$#\1#p')"
-				if [ -n "${_hex}" ]; then
-					local _vt_idx=$(( 0x${_hex} + 1 ))
-					local _target_vt=1
-					[ "${_vt_idx}" -eq 1 ] && _target_vt=2
-					command vidcontrol -s "${_target_vt}" < "${_cur_tty}" > "/dev/null" 2>&1 || true
-					command vidcontrol -s "${_vt_idx}" < "${_cur_tty}" > "/dev/null" 2>&1 || echo -n $'\ec'
+				_dsks_fvb_hex="$(printf '%s\n' "${_dsks_fvb_tty}" | command sed -n 's#.*/ttyv\([0-9a-fA-F]\{1,2\}\)$#\1#p')"
+				if [ -n "${_dsks_fvb_hex}" ]; then
+					_dsks_fvb_idx=$(( 0x${_dsks_fvb_hex} + 1 ))
+					_dsks_fvb_target=1
+					[ "${_dsks_fvb_idx}" -eq 1 ] && _dsks_fvb_target=2
+					command vidcontrol -s "${_dsks_fvb_target}" < "${_dsks_fvb_tty}" > "/dev/null" 2>&1 || true
+					command vidcontrol -s "${_dsks_fvb_idx}" < "${_dsks_fvb_tty}" > "/dev/null" 2>&1 || command awk 'BEGIN { printf "%cc", 27 }'
 				fi
+				unset _dsks_fvb_hex _dsks_fvb_idx _dsks_fvb_target
 				;;
 		esac
+		unset _dsks_fvb_tty
+	fi
+}
+
+_dsks_check_desktop_file_kind() {
+	_dsks_cdf_path="$1"
+	_dsks_cdf_base="$2"
+	[ -f "${_dsks_cdf_path}" ] || return 0
+	if command grep -q -E "^Exec=([^ ]*/|)${_dsks_cdf_base}( |$)" "${_dsks_cdf_path}" 2> "/dev/null"; then
+		if command grep -q "^Terminal=true" "${_dsks_cdf_path}" 2> "/dev/null"; then
+			printf 'term\n'
+		elif command grep -q "^Type=Application" "${_dsks_cdf_path}" 2> "/dev/null"; then
+			printf 'gui\n'
+		fi
 	fi
 }
 
 _is_terminal_app() {
-	local _target="${1:-}"
-	[ -z "${_target}" ] && return 0
+	_dsks_ita_target="${1:-}"
+	if [ -z "${_dsks_ita_target}" ]; then
+		unset _dsks_ita_target
+		return 0
+	fi
 
-	local _base="${_target##*/}"
-	case "${_base}" in
+	_dsks_ita_base="${_dsks_ita_target##*/}"
+	case "${_dsks_ita_base}" in
 		code*|vscode*|codium*|firefox*|chrome*|chromium*|google-chrome*|brave*|microsoft-edge*|vivaldi*|opera*|librewolf*|zen*|epiphany*|falkon*|qutebrowser*|electron*|emacs*|gimp*|inkscape*|blender*|libreoffice*|soffice*|onlyoffice*|desktopeditors*|vlc*|mpv*|celluloid*|wireshark*|kate*|geany*|zed*|antigravity*|kdeconnect*|thunderbird*|telegram*|discord*|vesktop*|slack*|spotify*|steam*|obs*|zathura*|evince*|papers*|okular*|pcmanfm*|thunar*|dolphin*|nautilus*|nemo*|caja*|pavucontrol*|pwvucontrol*|wezterm*|alacritty*|kitty*|foot*|xterm*|konsole*)
+			unset _dsks_ita_target _dsks_ita_base
 			return 1
 			;;
 	esac
-	local _bin_path=""
-	if [ -f "${_target}" ] && [ -x "${_target}" ]; then
-		_bin_path="${_target}"
-	else
-		_bin_path="$(command -v "${_base}" 2> "/dev/null" || true)"
-	fi
-	[ -z "${_bin_path}" ] && return 0
 
-	local _xdg_dir _desktop_file
-	for _xdg_dir in /usr/share/applications /usr/local/share/applications "${XDG_DATA_HOME:-${HOME}/.local/share}/applications" /var/lib/flatpak/exports/share/applications; do
-		[ -d "${_xdg_dir}" ] || continue
-		for _desktop_file in "${_xdg_dir}/${_base}.desktop" "${_xdg_dir}/"*".${_base}.desktop"; do
-			[ -f "${_desktop_file}" ] || continue
-			if command grep -q -E "^Exec=([^ ]*/|)${_base}( |$)" "${_desktop_file}" 2> "/dev/null"; then
-				if command grep -q "^Terminal=true" "${_desktop_file}" 2> "/dev/null"; then
-					return 0
-				elif command grep -q "^Type=Application" "${_desktop_file}" 2> "/dev/null"; then
-					return 1
-				fi
-			fi
-		done
+	_dsks_ita_bin=""
+	if [ -f "${_dsks_ita_target}" ] && [ -x "${_dsks_ita_target}" ]; then
+		_dsks_ita_bin="${_dsks_ita_target}"
+	else
+		_dsks_ita_bin="$(command -v "${_dsks_ita_base}" 2> "/dev/null" || true)"
+	fi
+	if [ -z "${_dsks_ita_bin}" ]; then
+		unset _dsks_ita_target _dsks_ita_base _dsks_ita_bin
+		return 0
+	fi
+
+	for _dsks_ita_dir in /usr/share/applications /usr/local/share/applications "${XDG_DATA_HOME:-${HOME}/.local/share}/applications" /var/lib/flatpak/exports/share/applications; do
+		[ -d "${_dsks_ita_dir}" ] || continue
+		_dsks_ita_kind="$(_dsks_check_desktop_file_kind "${_dsks_ita_dir}/${_dsks_ita_base}.desktop" "${_dsks_ita_base}")"
+		if [ -z "${_dsks_ita_kind}" ]; then
+			_dsks_ita_kind="$(
+				command ls -A "${_dsks_ita_dir}" 2> "/dev/null" | while IFS= read -r _dsks_ita_fn; do
+					case "${_dsks_ita_fn}" in
+						*".${_dsks_ita_base}.desktop")
+							_dsks_ita_hit="$(_dsks_check_desktop_file_kind "${_dsks_ita_dir}/${_dsks_ita_fn}" "${_dsks_ita_base}")"
+							if [ -n "${_dsks_ita_hit}" ]; then
+								printf '%s\n' "${_dsks_ita_hit}"
+								break
+							fi
+							;;
+					esac
+				done
+			)"
+		fi
+		case "${_dsks_ita_kind}" in
+			term)
+				unset _dsks_ita_target _dsks_ita_base _dsks_ita_bin _dsks_ita_dir _dsks_ita_kind _dsks_cdf_path _dsks_cdf_base
+				return 0
+				;;
+			gui)
+				unset _dsks_ita_target _dsks_ita_base _dsks_ita_bin _dsks_ita_dir _dsks_ita_kind _dsks_cdf_path _dsks_cdf_base
+				return 1
+				;;
+		esac
 	done
 
 	if command -v realpath > "/dev/null" 2>&1; then
-		_bin_path="$(command realpath "${_bin_path}" 2> "/dev/null" || echo "${_bin_path}")"
+		_dsks_ita_bin="$(command realpath "${_dsks_ita_bin}" 2> "/dev/null" || printf '%s' "${_dsks_ita_bin}")"
 	elif command -v readlink > "/dev/null" 2>&1; then
-		_bin_path="$(command readlink -f "${_bin_path}" 2> "/dev/null" || echo "${_bin_path}")"
+		_dsks_ita_bin="$(command readlink -f "${_dsks_ita_bin}" 2> "/dev/null" || printf '%s' "${_dsks_ita_bin}")"
 	fi
 
-	if [ -f "${_bin_path}" ] && command -v readelf > "/dev/null" 2>&1; then
-		local _needed_libs
-		_needed_libs="$(command readelf -d "${_bin_path}" 2> "/dev/null" | command grep "(NEEDED)" | command sed -n 's/.*\[\(lib[^]]*\)\].*/\1/p' || true)"
-		if [ -n "${_needed_libs}" ]; then
-			if printf '%s\n' "${_needed_libs}" | command grep -qiE "libwayland-client|libX11|libxcb|libgtk|libgdk|libQt|libfltk|libwx|libFOX|libglfw|libSDL|libraylib|libsfml|liballegro|libGL\.|libEGL\.|libGLES|libvulkan" > "/dev/null" 2>&1; then
+	if [ -f "${_dsks_ita_bin}" ] && command -v readelf > "/dev/null" 2>&1; then
+		_dsks_ita_libs="$(command readelf -d "${_dsks_ita_bin}" 2> "/dev/null" | command grep "(NEEDED)" | command sed -n 's/.*\[\(lib[^]]*\)\].*/\1/p' || true)"
+		if [ -n "${_dsks_ita_libs}" ]; then
+			if printf '%s\n' "${_dsks_ita_libs}" | command grep -qiE "libwayland-client|libX11|libxcb|libgtk|libgdk|libQt|libfltk|libwx|libFOX|libglfw|libSDL|libraylib|libsfml|liballegro|libGL\.|libEGL\.|libGLES|libvulkan" > "/dev/null" 2>&1; then
+				unset _dsks_ita_target _dsks_ita_base _dsks_ita_bin _dsks_ita_dir _dsks_ita_kind _dsks_ita_libs _dsks_cdf_path _dsks_cdf_base
 				return 1
 			fi
+			unset _dsks_ita_target _dsks_ita_base _dsks_ita_bin _dsks_ita_dir _dsks_ita_kind _dsks_ita_libs _dsks_cdf_path _dsks_cdf_base
 			return 0
 		fi
 	fi
 
-	if [ -f "${_bin_path}" ]; then
-		case "$(command head -n 1 "${_bin_path}" 2> "/dev/null" || true)" in
+	if [ -f "${_dsks_ita_bin}" ]; then
+		case "$(command head -n 1 "${_dsks_ita_bin}" 2> "/dev/null" || true)" in
 			"#!"*sh*)
-				if command grep -qiE "(chrome|chromium|firefox|code|electron|gtk|qt|x11|wayland)" "${_bin_path}" 2> "/dev/null"; then
+				if command grep -qiE "(chrome|chromium|firefox|code|electron|gtk|qt|x11|wayland)" "${_dsks_ita_bin}" 2> "/dev/null"; then
+					unset _dsks_ita_target _dsks_ita_base _dsks_ita_bin _dsks_ita_dir _dsks_ita_kind _dsks_ita_libs _dsks_cdf_path _dsks_cdf_base
 					return 1
 				fi
-				return 0
 				;;
 			"#!"*python*|"#!"*node*|"#!"*ruby*|"#!"*perl*)
-				command grep -q -E "(tkinter|PyQt|PySide|gi\.repository\.Gtk|pygame|wx)" "${_bin_path}" 2> "/dev/null" && return 1
-				return 0
+				if command grep -q -E "(tkinter|PyQt|PySide|gi\.repository\.Gtk|pygame|wx)" "${_dsks_ita_bin}" 2> "/dev/null"; then
+					unset _dsks_ita_target _dsks_ita_base _dsks_ita_bin _dsks_ita_dir _dsks_ita_kind _dsks_ita_libs _dsks_cdf_path _dsks_cdf_base
+					return 1
+				fi
 				;;
 		esac
 	fi
+	unset _dsks_ita_target _dsks_ita_base _dsks_ita_bin _dsks_ita_dir _dsks_ita_kind _dsks_ita_libs _dsks_cdf_path _dsks_cdf_base
 	return 0
 }
 
@@ -749,67 +956,114 @@ _is_terminal_app() {
 ### SESSION COMMAND QUOTING
 ### --------------------------------
 _session_quote_args() {
-	local _arg _line=""
-	for _arg in "$@"; do
-		_line="${_line} '$(printf '%s' "${_arg}" | sed "s/'/'\\\\''/g")'"
+	_dsks_sqa_line=""
+	for _dsks_sqa_arg in "$@"; do
+		_dsks_sqa_line="${_dsks_sqa_line} $(_dsks_sh_quote "${_dsks_sqa_arg}")"
 	done
-	printf '%s\n' "${_line# }"
+	printf '%s\n' "${_dsks_sqa_line# }"
+	unset _dsks_sqa_line _dsks_sqa_arg
 }
 
 _session_cmd_file() {
-	local _file="${XDG_RUNTIME_DIR:-/tmp}/session-cmd-$$.sh"
-	printf '#!/usr/bin/env sh\nrm -f "$0"\nexec %s\n' "$(_session_quote_args "$@")" >| "${_file}"
-	chmod 0700 "${_file}"
-	printf '%s\n' "${_file}"
+	_dsks_scf_dir="${XDG_RUNTIME_DIR:-/tmp}"
+	_dsks_scf_file="$(
+		umask 0077
+		command mktemp "${_dsks_scf_dir}/session-cmd-XXXXXX" 2> "/dev/null" || {
+			_dsks_scf_fb="${_dsks_scf_dir}/session-cmd-$$.sh"
+			: >| "${_dsks_scf_fb}"
+			printf '%s\n' "${_dsks_scf_fb}"
+		}
+	)"
+	_dsks_scf_quoted="$(_session_quote_args "$@")"
+	printf '#!/usr/bin/env sh\nrm -f "$0"\nexec %s\n' "${_dsks_scf_quoted}" >| "${_dsks_scf_file}"
+	command chmod 0700 "${_dsks_scf_file}"
+	printf '%s\n' "${_dsks_scf_file}"
+	unset _dsks_scf_dir _dsks_scf_file _dsks_scf_quoted
 }
 
 ### --------------------------------
 ### PREFLIGHT & XORG DIAGNOSTICS
 ### --------------------------------
 _has_exec_bin() {
-	local _bin="${1:-}" _path_rest="${PATH:-}" _dir
-	[ -z "${_bin}" ] && return 1
-	case "${_bin}" in
-		*/*) [ -x "${_bin}" ] && [ ! -d "${_bin}" ] && return 0 || return 1 ;;
+	_dsks_heb_bin="${1:-}"
+	if [ -z "${_dsks_heb_bin}" ]; then
+		unset _dsks_heb_bin
+		return 1
+	fi
+	case "${_dsks_heb_bin}" in
+		*/*)
+			if [ -x "${_dsks_heb_bin}" ] && [ ! -d "${_dsks_heb_bin}" ]; then
+				unset _dsks_heb_bin
+				return 0
+			fi
+			unset _dsks_heb_bin
+			return 1
+			;;
 	esac
-	[ -z "${_path_rest}" ] && return 1
+	_dsks_heb_rest="${PATH:-}"
+	if [ -z "${_dsks_heb_rest}" ]; then
+		unset _dsks_heb_bin _dsks_heb_rest
+		return 1
+	fi
 	while :; do
-		_dir="${_path_rest%%:*}"
-		[ -z "${_dir}" ] && _dir="."
-		if [ -x "${_dir}/${_bin}" ] && [ ! -d "${_dir}/${_bin}" ]; then
+		_dsks_heb_dir="${_dsks_heb_rest%%:*}"
+		[ -n "${_dsks_heb_dir}" ] || _dsks_heb_dir="."
+		if [ -x "${_dsks_heb_dir}/${_dsks_heb_bin}" ] && [ ! -d "${_dsks_heb_dir}/${_dsks_heb_bin}" ]; then
+			unset _dsks_heb_bin _dsks_heb_rest _dsks_heb_dir
 			return 0
 		fi
-		case "${_path_rest}" in
-			*:*) _path_rest="${_path_rest#*:}" ;;
-			*) break ;;
+		case "${_dsks_heb_rest}" in
+			*:*) _dsks_heb_rest="${_dsks_heb_rest#*:}" ;;
+			*)   break ;;
 		esac
 	done
+	unset _dsks_heb_bin _dsks_heb_rest _dsks_heb_dir
 	return 1
 }
 
 _has_drm_card() {
-	local _dri
-	for _dri in /dev/dri/card*; do
-		[ -c "${_dri}" ] && return 0
-	done
+	[ -d "/dev/dri" ] || return 1
+	_dsks_hdc_hit="$(
+		command ls -A "/dev/dri" 2> "/dev/null" | while IFS= read -r _dsks_hdc_e; do
+			case "${_dsks_hdc_e}" in
+				card*)
+					if [ -c "/dev/dri/${_dsks_hdc_e}" ]; then
+						printf '1\n'
+						break
+					fi
+					;;
+			esac
+		done
+	)"
+	if [ "${_dsks_hdc_hit}" = "1" ]; then
+		unset _dsks_hdc_hit
+		return 0
+	fi
+	unset _dsks_hdc_hit
 	return 1
 }
 
 _is_full_de_cmd() {
-	local _cmd="${1##*/}"
-	case "${_cmd}" in
+	_dsks_ifd_cmd="${1##*/}"
+	case "${_dsks_ifd_cmd}" in
 		startplasma-wayland|plasma-wayland-session|startplasma-x11|startkde|gnome-session|gnome-shell|startxfce4|xfce4-session|mate-session|cinnamon-session|cinnamon-session-wayland|startlxqt|lxqt-wayland-session|startlxqt-wayland|lxqt-session|startlxde|lxsession|budgie-desktop|pantheon-session|startdde|dde-session|cosmic-session|start-cosmic)
+			unset _dsks_ifd_cmd
 			return 0
 			;;
 	esac
+	unset _dsks_ifd_cmd
 	return 1
 }
 
 _preflight_wayland() {
-	local _bin="${1:-}"
-	_has_exec_bin "${_bin}" || return 127
+	_dsks_pfw_bin="${1:-}"
+	if ! _has_exec_bin "${_dsks_pfw_bin}"; then
+		unset _dsks_pfw_bin
+		return 127
+	fi
+	unset _dsks_pfw_bin
 	if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WLR_BACKENDS:-}" ] && [ "${SHELL_ALLOW_NO_DRM:-0}" != "1" ]; then
-		case "$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]')" in
+		case "$(_dsks_get_os)" in
 			linux|freebsd)
 				_has_drm_card || return 127
 				;;
@@ -822,242 +1076,164 @@ _preflight_wayland() {
 }
 
 _x11_driver_preflight() {
-	local _log_target="${1:-}"
-	local _os_name="$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]')"
-	[ "${_os_name}" = "freebsd" ] || return 0
-	_has_drm_card && return 0
-	if [ -n "${_log_target}" ]; then
-		printf 'WARNING: /dev/dri/card* ausente: Xorg usará fallback scfb (verifique kld_list i915kms/amdgpu).\n' >> "${_log_target}" 2> "/dev/null" || true
+	_dsks_xdp_log="${1:-}"
+	if [ "$(_dsks_get_os)" != "freebsd" ]; then
+		unset _dsks_xdp_log
+		return 0
 	fi
+	if _has_drm_card; then
+		unset _dsks_xdp_log
+		return 0
+	fi
+	if [ -n "${_dsks_xdp_log}" ]; then
+		printf 'WARNING: /dev/dri/card* ausente: Xorg usará fallback scfb (verifique kld_list i915kms/amdgpu).\n' >> "${_dsks_xdp_log}" 2> "/dev/null" || true
+	fi
+	unset _dsks_xdp_log
 }
 
 ### --------------------------------
 ### GRAPHICAL SESSION LAUNCHERS
 ### --------------------------------
+_dsks_run_with_dbus() {
+	if command -v dbus-run-session > "/dev/null" 2>&1; then
+		dbus-run-session -- "$@"
+	elif command -v dbus-launch > "/dev/null" 2>&1; then
+		dbus-launch --exit-with-session "$@"
+	else
+		"$@"
+	fi
+}
+
 _exec_wayland() {
-	local _bin="${1:-}"
-	if ! _preflight_wayland "${_bin}"; then
+	_dsks_ew_bin="${1:-}"
+	if ! _preflight_wayland "${_dsks_ew_bin}"; then
 		if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-			if ! _has_exec_bin "${_bin}"; then
-				_ui_err "Compositor Wayland '${_bin}' não está instalado."
+			if ! _has_exec_bin "${_dsks_ew_bin}"; then
+				_dsks_err "Compositor Wayland '${_dsks_ew_bin}' não está instalado."
 			elif [ "${_WAYLAND_REQUIRE_XWAYLAND:-0}" = "1" ] && [ -z "${DISPLAY:-}" ] && ! _has_exec_bin "Xwayland"; then
-				_ui_err "Xwayland não encontrado para sessão Wayland '${_bin}'."
+				_dsks_err "Xwayland não encontrado para sessão Wayland '${_dsks_ew_bin}'."
 			else
-				_ui_err "Nenhum dispositivo DRM (/dev/dri/card*) disponível para iniciar '${_bin}'."
+				_dsks_err "Nenhum dispositivo DRM (/dev/dri/card*) disponível para iniciar '${_dsks_ew_bin}'."
 			fi
 		fi
+		unset _dsks_ew_bin
 		return 127
 	fi
-	local _tty_snapshot="$(_tty_env_snapshot)"
-	_sanitize_graphical_env
-	local _log_dir="$(_get_shell_log_dir)"
-	local _log_file="${_log_dir}/wayland-session.log"
-	: >| "${_log_file}" 2> "/dev/null" || true
-	local _ret=0
-	local _is_full_de=0
+	unset _dsks_ew_bin
+	(
+		unset IFS
+		_dsks_ew_target="${1:-}"
+		_dsks_ew_ck=""
+		trap '[ -n "${_dsks_ew_ck:-}" ] && command rm -f -- "${_dsks_ew_ck}" 2> "/dev/null" || true' EXIT INT TERM
+		_sanitize_graphical_env
+		_dsks_ew_log_dir="$(_get_shell_log_dir)"
+		_dsks_ew_log="${_dsks_ew_log_dir}/wayland-session.log"
+		: >| "${_dsks_ew_log}" 2> "/dev/null" || true
+		_dsks_ew_full=0
 
-	if [ "${_SESSION_IS_FULL_DE:-0}" = "1" ] || _is_full_de_cmd "${_bin}"; then
-		_is_full_de=1
-		_wayland_session_env "${_WAYLAND_FLAVOR_OVERRIDE:-}" 1
-	fi
-
-	unset DBUS_SESSION_BUS_ADDRESS SYSTEMD_EXEC_PID MANAGERPID
-	export MOZ_DBUS_REMOTE=0 MOZ_NO_REMOTE=1
-
-	if [ "${_is_full_de}" -eq 1 ]; then
-		unset GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME ADW_DEBUG_COLOR_SCHEME QT_STYLE_OVERRIDE 2> "/dev/null" || true
-	fi
-
-	if command -v gnome-keyring-daemon > "/dev/null" 2>&1; then
-		eval "$(gnome-keyring-daemon --start --components=secrets,ssh,pkcs11 2>> "${_log_file}")" > "/dev/null" 2>&1 || true
-		[ -n "${SSH_AUTH_SOCK:-}" ] && export SSH_AUTH_SOCK
-		if command -v dbus-update-activation-environment > "/dev/null" 2>&1; then
-			dbus-update-activation-environment --systemd SSH_AUTH_SOCK DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP >> "${_log_file}" 2>&1 || \
-			dbus-update-activation-environment SSH_AUTH_SOCK DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP >> "${_log_file}" 2>&1 || true
+		if [ "${_SESSION_IS_FULL_DE:-0}" = "1" ] || _is_full_de_cmd "${_dsks_ew_target}"; then
+			_dsks_ew_full=1
+			_wayland_session_env "${_WAYLAND_FLAVOR_OVERRIDE:-}" 1
 		fi
-	fi
 
-	local _os_name="$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]')"
-	if [ "${_os_name}" = "freebsd" ]; then
-		if command -v ck-launch-session > "/dev/null" 2>&1; then
-			local _ck_cmd="$(_session_cmd_file "$@")"
-			if command -v dbus-run-session > "/dev/null" 2>&1; then
-				dbus-run-session -- ck-launch-session "${_ck_cmd}" >> "${_log_file}" 2>&1
-				_ret=$?
-			elif command -v dbus-launch > "/dev/null" 2>&1; then
-				dbus-launch --exit-with-session ck-launch-session "${_ck_cmd}" >> "${_log_file}" 2>&1
-				_ret=$?
-			else
-				ck-launch-session "${_ck_cmd}" >> "${_log_file}" 2>&1
-				_ret=$?
+		unset DBUS_SESSION_BUS_ADDRESS SYSTEMD_EXEC_PID MANAGERPID
+		export MOZ_DBUS_REMOTE=0 MOZ_NO_REMOTE=1
+
+		if [ "${_dsks_ew_full}" -eq 1 ]; then
+			unset GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME ADW_DEBUG_COLOR_SCHEME QT_STYLE_OVERRIDE 2> "/dev/null" || true
+		fi
+
+		if command -v gnome-keyring-daemon > "/dev/null" 2>&1; then
+			_dsks_ew_kr="$(gnome-keyring-daemon --start --components=secrets,ssh,pkcs11 2>> "${_dsks_ew_log}" || true)"
+			_dsks_export_keyring_env "${_dsks_ew_kr}"
+			unset _dsks_ew_kr
+			if command -v dbus-update-activation-environment > "/dev/null" 2>&1; then
+				dbus-update-activation-environment --systemd SSH_AUTH_SOCK DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP >> "${_dsks_ew_log}" 2>&1 || \
+					dbus-update-activation-environment SSH_AUTH_SOCK DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP >> "${_dsks_ew_log}" 2>&1 || true
 			fi
-			rm -f "${_ck_cmd}" 2> "/dev/null" || true
-		elif command -v dbus-run-session > "/dev/null" 2>&1; then
-			dbus-run-session -- "$@" >> "${_log_file}" 2>&1
-			_ret=$?
-		elif command -v dbus-launch > "/dev/null" 2>&1; then
-			dbus-launch --exit-with-session "$@" >> "${_log_file}" 2>&1
-			_ret=$?
-		else
-			"$@" >> "${_log_file}" 2>&1
-			_ret=$?
 		fi
-	else
-		if command -v dbus-run-session > "/dev/null" 2>&1; then
-			dbus-run-session -- "$@" >> "${_log_file}" 2>&1
-			_ret=$?
-		elif command -v dbus-launch > "/dev/null" 2>&1; then
-			dbus-launch --exit-with-session "$@" >> "${_log_file}" 2>&1
-			_ret=$?
+
+		_dsks_ew_ret=0
+		if [ "$(_dsks_get_os)" = "freebsd" ] && command -v ck-launch-session > "/dev/null" 2>&1; then
+			# shellcheck disable=SC2034
+			_dsks_ew_ck="$(_session_cmd_file "$@")"
+			_dsks_run_with_dbus ck-launch-session "${_dsks_ew_ck}" >> "${_dsks_ew_log}" 2>&1 || _dsks_ew_ret=$?
 		else
-			"$@" >> "${_log_file}" 2>&1
-			_ret=$?
+			_dsks_run_with_dbus "$@" >> "${_dsks_ew_log}" 2>&1 || _dsks_ew_ret=$?
 		fi
-	fi
 
-	eval "${_tty_snapshot}"
-	_freebsd_vt_bounce > "/dev/null" 2>&1 || true
-	command -v _restore_tty_cursor > "/dev/null" 2>&1 && { _restore_tty_cursor > "/dev/null" 2>&1 || true; }
-	[ "${_ret}" -eq 127 ] && _ret=1
+		_freebsd_vt_bounce > "/dev/null" 2>&1 || true
+		if command -v _restore_tty_cursor > "/dev/null" 2>&1; then
+			_restore_tty_cursor > "/dev/null" 2>&1 || true
+		fi
+		[ "${_dsks_ew_ret}" -eq 127 ] && _dsks_ew_ret=1
 
-	if [ "${_ret}" -ne 0 ]; then
-		_ui_err "Sessão Wayland encerrou com erro (código ${_ret}). Log: ${_log_file}"
-		return "${_ret}"
-	fi
-	return 0
+		if [ "${_dsks_ew_ret}" -ne 0 ]; then
+			_dsks_err "Sessão Wayland encerrou com erro (código ${_dsks_ew_ret}). Log: ${_dsks_ew_log}"
+			exit "${_dsks_ew_ret}"
+		fi
+		exit 0
+	)
 }
 
 _resolve_vt_arg() {
-	local _cur_tty="${1:-$(tty 2> "/dev/null" || true)}" _hex _num
-	case "${_cur_tty}" in
+	if [ -n "${1:-}" ]; then
+		_dsks_rva_tty="$1"
+	else
+		_dsks_rva_tty="$(command tty 2> "/dev/null" || true)"
+	fi
+	case "${_dsks_rva_tty}" in
 		/dev/ttyv[0-9a-fA-F]*|/dev/ttyC[0-9a-fA-F]*|/dev/ttyE[0-9a-fA-F]*)
-			_hex="$(printf '%s\n' "${_cur_tty}" | sed -n 's#.*/tty[vCE]\([0-9a-fA-F]\{1,2\}\)$#\1#p')"
-			[ -n "${_hex}" ] && echo "vt$(( 0x${_hex} + 1 ))"
+			_dsks_rva_hex="$(printf '%s\n' "${_dsks_rva_tty}" | command sed -n 's#.*/tty[vCE]\([0-9a-fA-F]\{1,2\}\)$#\1#p')"
+			[ -n "${_dsks_rva_hex}" ] && printf 'vt%d\n' "$(( 0x${_dsks_rva_hex} + 1 ))"
+			unset _dsks_rva_hex
 			;;
 		/dev/tty[0-9]*)
-			_num="$(printf '%s\n' "${_cur_tty}" | sed -n 's#.*/tty\([0-9]\{1,3\}\)$#\1#p')"
-			[ -n "${_num}" ] && echo "vt${_num}"
+			_dsks_rva_num="$(printf '%s\n' "${_dsks_rva_tty}" | command sed -n 's#.*/tty\([0-9]\{1,3\}\)$#\1#p')"
+			[ -n "${_dsks_rva_num}" ] && printf 'vt%s\n' "${_dsks_rva_num}"
+			unset _dsks_rva_num
 			;;
 	esac
+	unset _dsks_rva_tty
 }
 
 _resolve_free_display() {
-	local _d=0
-	while [ "${_d}" -lt 256 ]; do
-		if [ ! -e "/tmp/.X${_d}-lock" ] && [ ! -S "/tmp/.X11-unix/X${_d}" ]; then
-			if ! { [ -r "/proc/net/unix" ] && command grep -qE "/tmp/\.X11-unix/X${_d}([[:space:]]|$)" "/proc/net/unix" 2> "/dev/null"; }; then
-				echo ":${_d}"
+	_dsks_rfd_d=0
+	while [ "${_dsks_rfd_d}" -lt 256 ]; do
+		if [ ! -e "/tmp/.X${_dsks_rfd_d}-lock" ] && [ ! -S "/tmp/.X11-unix/X${_dsks_rfd_d}" ]; then
+			if ! { [ -r "/proc/net/unix" ] && command grep -qE "/tmp/\.X11-unix/X${_dsks_rfd_d}([[:space:]]|$)" "/proc/net/unix" 2> "/dev/null"; }; then
+				printf ':%d\n' "${_dsks_rfd_d}"
+				unset _dsks_rfd_d
 				return 0
 			fi
 		fi
-		_d=$((_d + 1))
+		_dsks_rfd_d=$(( _dsks_rfd_d + 1 ))
 	done
-	echo ":0"
+	printf ':0\n'
+	unset _dsks_rfd_d
 }
 
 _emit_x11_root_pixmap_block() {
-	local _root_bg="${1:-#181b20}"
-	cat << EOF
-if command -v xsetroot > "/dev/null" 2>&1; then
-	xsetroot -solid "${_root_bg}" -cursor_name left_ptr > "/dev/null" 2>&1 || true
-fi
-if command -v python3 > "/dev/null" 2>&1; then
-	python3 - "${_root_bg}" << 'EOF_ROOTPMAP' > "/dev/null" 2>&1 || true
-import ctypes
-import ctypes.util
-import glob
-import sys
-
-def _set_xcursor_root():
-    x11_path = ctypes.util.find_library("X11")
-    xc_path = ctypes.util.find_library("Xcursor")
-    if not x11_path:
-        for pat in ("/usr/local/lib/libX11.so*", "/usr/lib/*/libX11.so*", "/usr/lib/libX11.so*"):
-            hits = sorted(glob.glob(pat))
-            if hits:
-                x11_path = hits[0]
-                break
-    if not xc_path:
-        for pat in ("/usr/local/lib/libXcursor.so*", "/usr/lib/*/libXcursor.so*", "/usr/lib/libXcursor.so*"):
-            hits = sorted(glob.glob(pat))
-            if hits:
-                xc_path = hits[0]
-                break
-    if not x11_path or not xc_path:
-        return False
-    libx11 = ctypes.CDLL(x11_path)
-    libxc = ctypes.CDLL(xc_path)
-    libx11.XOpenDisplay.argtypes = [ctypes.c_char_p]
-    libx11.XOpenDisplay.restype = ctypes.c_void_p
-    libx11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
-    libx11.XDefaultRootWindow.restype = ctypes.c_ulong
-    libxc.XcursorLibraryLoadCursor.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-    libxc.XcursorLibraryLoadCursor.restype = ctypes.c_ulong
-    libx11.XDefineCursor.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong]
-    libx11.XDefineCursor.restype = ctypes.c_int
-    libx11.XFreeCursor.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
-    libx11.XFreeCursor.restype = ctypes.c_int
-    libx11.XFlush.argtypes = [ctypes.c_void_p]
-    libx11.XFlush.restype = ctypes.c_int
-    libx11.XCloseDisplay.argtypes = [ctypes.c_void_p]
-    libx11.XCloseDisplay.restype = ctypes.c_int
-    dpy = libx11.XOpenDisplay(None)
-    if not dpy:
-        return False
-    try:
-        root_win = libx11.XDefaultRootWindow(dpy)
-        cur = libxc.XcursorLibraryLoadCursor(dpy, b"left_ptr")
-        if not cur:
-            return False
-        libx11.XDefineCursor(dpy, root_win, cur)
-        libx11.XFreeCursor(dpy, cur)
-        libx11.XFlush(dpy)
-        return True
-    finally:
-        libx11.XCloseDisplay(dpy)
-
-hex_bg = sys.argv[1].lstrip("#")
-if len(hex_bg) == 6:
-    try:
-        from Xlib import display, X, Xatom
-        r = int(hex_bg[0:2], 16)
-        g = int(hex_bg[2:4], 16)
-        b = int(hex_bg[4:6], 16)
-        d = display.Display()
-        try:
-            scr = d.screen()
-            root = scr.root
-            cmap = scr.default_colormap
-            pixel = cmap.alloc_color(r * 257, g * 257, b * 257).pixel
-            pmap = root.create_pixmap(1, 1, scr.root_depth)
-            gc = pmap.create_gc(foreground=pixel, background=pixel)
-            pmap.fill_rectangle(gc, 0, 0, 1, 1)
-            gc.free()
-            atom_xr = d.intern_atom("_XROOTPMAP_ID")
-            atom_es = d.intern_atom("ESETROOT_PMAP_ID")
-            root.change_property(atom_xr, Xatom.PIXMAP, 32, [pmap.id])
-            root.change_property(atom_es, Xatom.PIXMAP, 32, [pmap.id])
-            root.change_attributes(background_pixmap=pmap.id)
-            root.clear_area(0, 0, 0, 0, False)
-            d.set_close_down_mode(X.RetainPermanent)
-            d.sync()
-        finally:
-            d.close()
-    except Exception:
-        pass
-
-try:
-    _set_xcursor_root()
-except Exception:
-    pass
-EOF_ROOTPMAP
-fi
-EOF
+	_dsks_erp_bg="${1:-#181b20}"
+	_dsks_erp_qbg="$(_dsks_sh_quote "${_dsks_erp_bg}")"
+	_dsks_erp_dir="$(_dsks_desktop_dir 2> "/dev/null" || true)"
+	printf 'if command -v xsetroot > "/dev/null" 2>&1; then\n'
+	printf '\txsetroot -solid %s -cursor_name left_ptr > "/dev/null" 2>&1 || true\n' "${_dsks_erp_qbg}"
+	printf 'fi\n'
+	if [ -n "${_dsks_erp_dir}" ]; then
+		_dsks_erp_qdir="$(_dsks_sh_quote "${_dsks_erp_dir}")"
+		_dsks_erp_qpkg="$(_dsks_sh_quote "${_dsks_erp_dir}/_desktop")"
+		printf 'if command -v python3 > "/dev/null" 2>&1 && [ -d %s ]; then\n' "${_dsks_erp_qpkg}"
+		printf '\tenv PYTHONPATH=%s PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHON_LAZY_IMPORTS=all python3 -B -m _desktop.x11_root %s > "/dev/null" 2>&1 || true\n' "${_dsks_erp_qdir}" "${_dsks_erp_qbg}"
+		printf 'fi\n'
+		unset _dsks_erp_qdir _dsks_erp_qpkg
+	fi
+	unset _dsks_erp_bg _dsks_erp_qbg _dsks_erp_dir
 }
 
 _write_picom_conf() {
-	local _picom_cfg="$1"
-	cat << 'EOF' >| "${_picom_cfg}"
+	_dsks_wpc_cfg="$1"
+	cat << 'EOF_DSKS_PICOM' >| "${_dsks_wpc_cfg}"
 backend = "glx";
 vsync = true;
 use-damage = false;
@@ -1071,61 +1247,63 @@ inactive-opacity = 1.0;
 active-opacity = 1.0;
 corner-radius = 0;
 dithered-present = false;
-EOF
+EOF_DSKS_PICOM
+	unset _dsks_wpc_cfg
 }
 
 _emit_x11_compositor_block() {
-	local _picom_cfg="$1"
-	local _picom_log="$2"
-	local _xcompmgr_log="$3"
-	cat << EOF
+	_dsks_exc_cfg="$1"
+	_dsks_exc_plog="$2"
+	_dsks_exc_xlog="$3"
+	cat << EOF_DSKS_COMP
 if [ "\${X11_NO_COMPOSITOR:-0}" != "1" ]; then
 	if command -v picom > "/dev/null" 2>&1; then
-		: >| "${_picom_log}" 2> "/dev/null" || true
+		: >| "${_dsks_exc_plog}" 2> "/dev/null" || true
 		if ! { pgrep -x picom > "/dev/null" 2>&1 || pkill -0 -x picom > "/dev/null" 2>&1; }; then
 			_picom_log_flag=""
 			picom --help 2> "/dev/null" | grep -q -- "--log-file" && _picom_log_flag="--log-file"
 			if [ -n "\${_picom_log_flag}" ]; then
-				picom --config "${_picom_cfg}" -b "\${_picom_log_flag}" "${_picom_log}" >| "${_picom_log}" 2>&1 || \
-					picom --config "${_picom_cfg}" --backend xrender -b "\${_picom_log_flag}" "${_picom_log}" >| "${_picom_log}" 2>&1 || true
+				picom --config "${_dsks_exc_cfg}" -b "\${_picom_log_flag}" "${_dsks_exc_plog}" >| "${_dsks_exc_plog}" 2>&1 || \
+					picom --config "${_dsks_exc_cfg}" --backend xrender -b "\${_picom_log_flag}" "${_dsks_exc_plog}" >| "${_dsks_exc_plog}" 2>&1 || true
 			else
-				picom --config "${_picom_cfg}" -b >| "${_picom_log}" 2>&1 || \
-					picom --config "${_picom_cfg}" --backend xrender -b >| "${_picom_log}" 2>&1 || true
+				picom --config "${_dsks_exc_cfg}" -b >| "${_dsks_exc_plog}" 2>&1 || \
+					picom --config "${_dsks_exc_cfg}" --backend xrender -b >| "${_dsks_exc_plog}" 2>&1 || true
 			fi
 		fi
 	elif command -v xcompmgr > "/dev/null" 2>&1; then
 		{ pgrep -x xcompmgr > "/dev/null" 2>&1 || pkill -0 -x xcompmgr > "/dev/null" 2>&1; } || \
-			xcompmgr -c -C -b >| "${_xcompmgr_log}" 2>&1 || true
+			xcompmgr -c -C -b >| "${_dsks_exc_xlog}" 2>&1 || true
 	fi
 fi
-EOF
+EOF_DSKS_COMP
+	unset _dsks_exc_cfg _dsks_exc_plog _dsks_exc_xlog
 }
 
 _write_rofi_theme() {
-	local _out_file="$1"
-	local _c_bg="$2"
-	local _c_panel="$3"
-	local _c_fg="$4"
-	local _c_border="$5"
-	local _c_accent="$6"
-	local _c_urgent="$7"
-	cat << EOF >| "${_out_file}"
+	_dsks_wrt_out="$1"
+	_dsks_wrt_bg="$2"
+	_dsks_wrt_panel="$3"
+	_dsks_wrt_fg="$4"
+	_dsks_wrt_border="$5"
+	_dsks_wrt_accent="$6"
+	_dsks_wrt_urgent="$7"
+	cat << EOF_DSKS_ROFI >| "${_dsks_wrt_out}"
 @theme "default"
 * {
-    background: ${_c_bg};
-    lightbg: ${_c_panel};
-    foreground: ${_c_fg};
-    lightfg: ${_c_accent};
-    blue: ${_c_accent};
-    red: ${_c_urgent};
-    separatorcolor: ${_c_border};
-    border-color: ${_c_accent};
-    selected-normal-background: ${_c_accent};
+    background: ${_dsks_wrt_bg};
+    lightbg: ${_dsks_wrt_panel};
+    foreground: ${_dsks_wrt_fg};
+    lightfg: ${_dsks_wrt_accent};
+    blue: ${_dsks_wrt_accent};
+    red: ${_dsks_wrt_urgent};
+    separatorcolor: ${_dsks_wrt_border};
+    border-color: ${_dsks_wrt_accent};
+    selected-normal-background: ${_dsks_wrt_accent};
     selected-normal-foreground: #ffffff;
-    selected-active-background: ${_c_accent};
+    selected-active-background: ${_dsks_wrt_accent};
     selected-active-foreground: #ffffff;
-    alternate-normal-background: ${_c_panel};
-    alternate-normal-foreground: ${_c_fg};
+    alternate-normal-background: ${_dsks_wrt_panel};
+    alternate-normal-foreground: ${_dsks_wrt_fg};
 }
 window {
     width: 420px;
@@ -1133,9 +1311,9 @@ window {
     anchor: northeast;
     x-offset: -6px;
     y-offset: 34px;
-    background-color: ${_c_bg};
+    background-color: ${_dsks_wrt_bg};
     border: 2px;
-    border-color: ${_c_accent};
+    border-color: ${_dsks_wrt_accent};
     border-radius: 6px;
     padding: 8px;
 }
@@ -1145,163 +1323,204 @@ listview {
     fixed-height: false;
     scrollbar: true;
     border: 1px solid 0px 0px;
-    border-color: ${_c_border};
+    border-color: ${_dsks_wrt_border};
     padding: 6px 0px 0px;
     spacing: 4px;
 }
 inputbar {
-    background-color: ${_c_panel};
-    text-color: ${_c_fg};
+    background-color: ${_dsks_wrt_panel};
+    text-color: ${_dsks_wrt_fg};
     padding: 6px 8px;
     margin: 0px 0px 6px 0px;
     border: 1px;
-    border-color: ${_c_border};
+    border-color: ${_dsks_wrt_border};
     border-radius: 4px;
 }
 element {
     padding: 6px 8px;
     border-radius: 4px;
 }
-EOF
+EOF_DSKS_ROFI
+	unset _dsks_wrt_out _dsks_wrt_bg _dsks_wrt_panel _dsks_wrt_fg _dsks_wrt_border _dsks_wrt_accent _dsks_wrt_urgent
+}
+
+_dsks_emit_x11_theme_block() {
+	if [ "$1" -eq 1 ]; then
+		printf 'unset GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME ADW_DEBUG_COLOR_SCHEME QT_STYLE_OVERRIDE 2> "/dev/null" || true\n'
+	else
+		printf 'export GTK_THEME=%s\n' "$(_dsks_sh_quote "$2")"
+		printf 'export GTK_APPLICATION_PREFER_DARK_THEME=%s\n' "$3"
+		printf 'export ADW_DEBUG_COLOR_SCHEME=%s\n' "$(_dsks_sh_quote "$4")"
+		if [ -n "${5:-}" ]; then
+			printf 'export QT_STYLE_OVERRIDE=%s\n' "$(_dsks_sh_quote "$5")"
+		fi
+	fi
 }
 
 _exec_x11() {
-	local _tty_snapshot="$(_tty_env_snapshot)"
-	_sanitize_graphical_env
 	if ! { _has_exec_bin "startx" || _has_exec_bin "xinit"; }; then
-		if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-			_ui_err "xinit ou startx não encontrado para sessão Xorg."
-		fi
-		eval "${_tty_snapshot}"
+		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _dsks_err "xinit ou startx não encontrado para sessão Xorg."
 		return 127
 	fi
 	if ! { _has_exec_bin "Xorg" || _has_exec_bin "X"; }; then
-		if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-			_ui_err "Servidor Xorg não encontrado."
-		fi
-		eval "${_tty_snapshot}"
+		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _dsks_err "Servidor Xorg não encontrado."
 		return 127
 	fi
 	if [ "$#" -gt 0 ] && ! _has_exec_bin "$1"; then
-		if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-			_ui_err "Executável X11 '$1' não encontrado."
-		fi
-		eval "${_tty_snapshot}"
+		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _dsks_err "Executável X11 '$1' não encontrado."
 		return 127
 	fi
+	(
+		unset IFS
+		_sanitize_graphical_env
+		_dsks_ex_work=""
+		_dsks_ex_display=""
+		_dsks_ex_xauth_added=0
+		_dsks_ex_cleanup() {
+			if [ -n "${_dsks_ex_work:-}" ]; then
+				command rm -rf -- "${_dsks_ex_work}" 2> "/dev/null" || true
+			fi
+			if [ "${_dsks_ex_xauth_added:-0}" -eq 1 ] && [ -n "${_dsks_ex_display:-}" ] && command -v xauth > "/dev/null" 2>&1; then
+				_dsks_ex_xauth_added=0
+				command xauth -q remove "${_dsks_ex_display}" > "/dev/null" 2>&1 || true
+			fi
+		}
+		trap '_dsks_ex_cleanup' EXIT INT TERM
 
-	local _is_full_de=0
-	if [ "${_X11_SESSION_IS_FULL_DE:-0}" = "1" ] || { [ "$#" -gt 0 ] && _is_full_de_cmd "$1"; }; then
-		_is_full_de=1
-	fi
+		_dsks_ex_full=0
+		if [ "${_X11_SESSION_IS_FULL_DE:-0}" = "1" ] || { [ "$#" -gt 0 ] && _is_full_de_cmd "$1"; }; then
+			_dsks_ex_full=1
+		fi
 
-	local _had_display=1
-	[ -z "${DISPLAY:-}" ] && _had_display=0
+		unset DBUS_SESSION_BUS_ADDRESS SYSTEMD_EXEC_PID MANAGERPID
+		export MOZ_DBUS_REMOTE=0 MOZ_NO_REMOTE=1
 
-	unset DBUS_SESSION_BUS_ADDRESS SYSTEMD_EXEC_PID MANAGERPID
-	export MOZ_DBUS_REMOTE=0 MOZ_NO_REMOTE=1
+		_dsks_ex_display="$(_resolve_free_display)"
+		_x11_session_env "${_X11_FLAVOR_OVERRIDE:-}" "${_dsks_ex_full}"
+		export DISPLAY="${_dsks_ex_display}"
 
-	local _target_display="$(_resolve_free_display)"
-	_x11_session_env "${_X11_FLAVOR_OVERRIDE:-}" "${_is_full_de}"
-	local _display="${_target_display}"
-	export DISPLAY="${_display}"
+		_dsks_ex_log_dir="$(_get_shell_log_dir)"
+		_dsks_ex_log="${_dsks_ex_log_dir}/xorg-session.log"
+		command rm -f "${_dsks_ex_log}" 2> "/dev/null" || true
+		: >| "${_dsks_ex_log}" 2> "/dev/null" || true
+		_x11_driver_preflight "${_dsks_ex_log}"
 
-	local _log_dir="$(_get_shell_log_dir)"
-	local _persistent_log="${_log_dir}/xorg-session.log"
-	rm -f "${_persistent_log}" 2> "/dev/null" || true
-	: >| "${_persistent_log}" 2> "/dev/null" || true
-	_x11_driver_preflight "${_persistent_log}"
+		_dsks_ex_run="${XDG_RUNTIME_DIR:-/tmp}"
+		if [ ! -d "${_dsks_ex_run}" ]; then
+			command mkdir -p -m 0700 "${_dsks_ex_run}" 2> "/dev/null" || true
+		fi
+		_dsks_ex_work="$(umask 0077; command mktemp -d "${_dsks_ex_run}/xinit-session-XXXXXX" 2> "/dev/null" || true)"
+		if [ -z "${_dsks_ex_work}" ] || [ ! -d "${_dsks_ex_work}" ]; then
+			_dsks_err "Falha ao criar diretório temporário privado para sessão Xorg."
+			exit 1
+		fi
+		command chmod 0700 "${_dsks_ex_work}" 2> "/dev/null" || true
 
-	local _session_cmd=""
-	if [ "$#" -gt 0 ]; then
-		_session_cmd="$(_session_quote_args "$@")"
-	else
-		local _rc
-		for _rc in "${HOME}/.xinitrc" "${HOME}/.xsession" "${HOME}/.Xclients"; do
-			[ -f "${_rc}" ] && { _session_cmd="$(_session_quote_args sh "${_rc}")"; break; }
-		done
-		[ -z "${_session_cmd}" ] && _session_cmd="'xterm'"
-	fi
-
-	local _theme_flavor="${_RESOLVED_THEME_FLAVOR:-$(_detect_desktop_theme "${_X11_FLAVOR_OVERRIDE:-}" 2> "/dev/null" || echo "gnome")}"
-	local _color_scheme="${_RESOLVED_COLOR_SCHEME:-$(_detect_color_scheme "${_theme_flavor}" 2> "/dev/null" || echo "dark")}"
-	local _ui_font="$(_resolve_desktop_font "${_theme_flavor}" 2> "/dev/null" || echo "Sans")"
-	local _valid_theme="${XCURSOR_THEME:-Adwaita}"
-	local _xcursor_overlay="${_X11_CURSOR_OVERLAY_DIR:-}" _own_cursor_overlay=0
-	if [ -z "${_xcursor_overlay}" ] && [ "$#" -gt 0 ]; then
-		case "${1##*/}" in
-			openbox)
-				_xcursor_overlay="$(_prepare_openbox_cursor_overlay "${_valid_theme}" "${XDG_RUNTIME_DIR:-/tmp}/xcursor-ob-x11-$$")"
-				[ -n "${_xcursor_overlay}" ] && _own_cursor_overlay=1
-				;;
-		esac
-	fi
-	local _xcursor_path="${XCURSOR_PATH:-${HOME}/.local/share/icons:${HOME}/.icons:/usr/local/share/icons:/usr/share/icons}"
-	if [ -n "${_xcursor_overlay}" ] && [ -d "${_xcursor_overlay}" ]; then
-		_xcursor_path="${_xcursor_overlay}:${_xcursor_path}"
-	fi
-	local _icon_theme="${_RESOLVED_ICON_THEME:-Adwaita}"
-	local _gtk_theme="${GTK_THEME:-}"
-	if [ -z "${_gtk_theme}" ] && command -v _resolve_gtk_theme > "/dev/null" 2>&1; then
-		_gtk_theme="$(_resolve_gtk_theme "${_theme_flavor}" "${_color_scheme}" 2> "/dev/null" || true)"
-	fi
-	if [ -z "${_gtk_theme}" ]; then
-		[ "${_color_scheme}" = "light" ] && _gtk_theme="adw-gtk3" || _gtk_theme="adw-gtk3-dark"
-	fi
-
-	local _prefer_dark=1 _adw_scheme="prefer-dark" _root_bg="${BREEZE_ADWAITA_ROOT_BG:-#181b20}"
-	if [ "${_color_scheme}" = "light" ]; then
-		_prefer_dark=0
-		_adw_scheme="default"
-		_root_bg="#f6f5f4"
-	fi
-
-	local _bg_cmd="${_X11_SESSION_BG_CMD:-}"
-	local _vt_arg="$(_resolve_vt_arg)"
-	local _xinit_script="${XDG_RUNTIME_DIR:-/tmp}/xinit-session-$$.sh"
-	local _xsettings_host_cfg="${XDG_RUNTIME_DIR:-/tmp}/xsettingsd-session-$$.conf"
-	local _picom_cfg="${XDG_RUNTIME_DIR:-/tmp}/picom-session-$$.conf"
-	cat << EOF >| "${_xinit_script}"
-#!/usr/bin/env sh
-unset DBUS_SESSION_BUS_ADDRESS SYSTEMD_EXEC_PID MANAGERPID
-export MOZ_DBUS_REMOTE=0 MOZ_NO_REMOTE=1
-export EMACS_OS_MODE="${EMACS_OS_MODE:-}"
-export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}"
-export DESKTOP_SESSION="${DESKTOP_SESSION:-gnome}"
-export SAL_USE_VCLPLUGIN="gtk3"
-export vblank_mode=3
-export __GL_SYNC_TO_VBLANK=1
-EOF
-
-	if [ "${_is_full_de}" -eq 1 ]; then
-		cat << 'EOF' >> "${_xinit_script}"
-unset GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME ADW_DEBUG_COLOR_SCHEME QT_STYLE_OVERRIDE 2> "/dev/null" || true
-EOF
-	else
-		cat << EOF >> "${_xinit_script}"
-export GTK_THEME="${_gtk_theme}"
-export GTK_APPLICATION_PREFER_DARK_THEME=${_prefer_dark}
-export ADW_DEBUG_COLOR_SCHEME="${_adw_scheme}"
-${QT_STYLE_OVERRIDE:+export QT_STYLE_OVERRIDE="${QT_STYLE_OVERRIDE}"}
-EOF
-	fi
-
-	cat << EOF >> "${_xinit_script}"
-if [ -z "\${ENVIRONMENT_SESSION_WRAPPED:-}" ]; then
-	export ENVIRONMENT_SESSION_WRAPPED=1
-	if [ "\$(uname -s)" = "FreeBSD" ] && command -v ck-launch-session > "/dev/null" 2>&1; then
-		if command -v dbus-run-session > "/dev/null" 2>&1; then
-			exec dbus-run-session -- ck-launch-session "\$0" "\$@"
-		elif command -v dbus-launch > "/dev/null" 2>&1; then
-			exec dbus-launch --exit-with-session ck-launch-session "\$0" "\$@"
+		_dsks_ex_cmd=""
+		if [ "$#" -gt 0 ]; then
+			_dsks_ex_cmd="$(_session_quote_args "$@")"
 		else
-			exec ck-launch-session "\$0" "\$@"
+			for _dsks_ex_rc in "${HOME}/.xinitrc" "${HOME}/.xsession" "${HOME}/.Xclients"; do
+				if [ -f "${_dsks_ex_rc}" ]; then
+					_dsks_ex_cmd="$(_session_quote_args sh "${_dsks_ex_rc}")"
+					break
+				fi
+			done
+			[ -n "${_dsks_ex_cmd}" ] || _dsks_ex_cmd="'xterm'"
+		fi
+
+		_dsks_ex_flavor="${_RESOLVED_THEME_FLAVOR:-}"
+		if [ -z "${_dsks_ex_flavor}" ]; then
+			if command -v _detect_desktop_theme > "/dev/null" 2>&1; then
+				_dsks_ex_flavor="$(_detect_desktop_theme "${_X11_FLAVOR_OVERRIDE:-}" 2> "/dev/null" || printf 'gnome')"
+			else
+				_dsks_ex_flavor="gnome"
+			fi
+		fi
+		_dsks_ex_scheme="${_RESOLVED_COLOR_SCHEME:-}"
+		if [ -z "${_dsks_ex_scheme}" ]; then
+			if command -v _detect_color_scheme > "/dev/null" 2>&1; then
+				_dsks_ex_scheme="$(_detect_color_scheme "${_dsks_ex_flavor}" 2> "/dev/null" || printf 'dark')"
+			else
+				_dsks_ex_scheme="dark"
+			fi
+		fi
+		_dsks_ex_font="$(_resolve_desktop_font "${_dsks_ex_flavor}" 2> "/dev/null" || printf 'Sans')"
+		_dsks_ex_cur="${XCURSOR_THEME:-Adwaita}"
+		_dsks_ex_cur_sz="${XCURSOR_SIZE:-24}"
+		_dsks_ex_overlay="${_X11_CURSOR_OVERLAY_DIR:-}"
+		if [ -z "${_dsks_ex_overlay}" ] && [ "$#" -gt 0 ]; then
+			case "${1##*/}" in
+				openbox)
+					_dsks_ex_overlay="$(_prepare_openbox_cursor_overlay "${_dsks_ex_cur}" "${_dsks_ex_work}/xcursor-ob")"
+					;;
+			esac
+		fi
+		_dsks_ex_cpath="${XCURSOR_PATH:-${XDG_DATA_HOME:-${HOME}/.local/share}/icons:${HOME}/.local/share/icons:${HOME}/.icons:/usr/local/share/icons:/usr/share/icons}"
+		if [ -n "${_dsks_ex_overlay}" ] && [ -d "${_dsks_ex_overlay}" ]; then
+			_dsks_ex_cpath="${_dsks_ex_overlay}:${_dsks_ex_cpath}"
+		fi
+		_dsks_ex_icon="${_RESOLVED_ICON_THEME:-Adwaita}"
+		_dsks_ex_gtk="${GTK_THEME:-}"
+		if [ -z "${_dsks_ex_gtk}" ] && command -v _resolve_gtk_theme > "/dev/null" 2>&1; then
+			_dsks_ex_gtk="$(_resolve_gtk_theme "${_dsks_ex_flavor}" "${_dsks_ex_scheme}" 2> "/dev/null" || true)"
+		fi
+		if [ -z "${_dsks_ex_gtk}" ]; then
+			[ "${_dsks_ex_scheme}" = "light" ] && _dsks_ex_gtk="adw-gtk3" || _dsks_ex_gtk="adw-gtk3-dark"
+		fi
+
+		_dsks_ex_dark=1
+		_dsks_ex_adw="prefer-dark"
+		_dsks_ex_root_bg="${BREEZE_ADWAITA_ROOT_BG:-#181b20}"
+		if [ "${_dsks_ex_scheme}" = "light" ]; then
+			_dsks_ex_dark=0
+			_dsks_ex_adw="default"
+			_dsks_ex_root_bg="#f6f5f4"
+		fi
+
+		_dsks_ex_bg_cmd="${_X11_SESSION_BG_CMD:-}"
+		_dsks_ex_vt="$(_resolve_vt_arg)"
+		_dsks_ex_script="${_dsks_ex_work}/xinit-session.sh"
+		_dsks_ex_xset_cfg="${_dsks_ex_work}/xsettingsd.conf"
+		_dsks_ex_picom_cfg="${_dsks_ex_work}/picom.conf"
+		_dsks_ex_auth="${_dsks_ex_work}/serverauth"
+		_dsks_ex_q_emacs="$(_dsks_sh_quote "${EMACS_OS_MODE:-}")"
+		_dsks_ex_q_xcd="$(_dsks_sh_quote "${XDG_CURRENT_DESKTOP:-GNOME}")"
+		_dsks_ex_q_ds="$(_dsks_sh_quote "${DESKTOP_SESSION:-gnome}")"
+		_dsks_ex_q_cpath="$(_dsks_sh_quote "${_dsks_ex_cpath}")"
+		_dsks_ex_q_cur="$(_dsks_sh_quote "${_dsks_ex_cur}")"
+		_dsks_ex_q_cur_sz="$(_dsks_sh_quote "${_dsks_ex_cur_sz}")"
+		_dsks_ex_q_xset_cfg="$(_dsks_sh_quote "${_dsks_ex_xset_cfg}")"
+		_dsks_ex_q_xset_log="$(_dsks_sh_quote "${_dsks_ex_log_dir}/xsettingsd.log")"
+		_dsks_ex_q_bar_log="$(_dsks_sh_quote "${_dsks_ex_log_dir}/wwm-bar.log")"
+
+		{
+			printf '#!/usr/bin/env sh\n'
+			printf 'unset DBUS_SESSION_BUS_ADDRESS SYSTEMD_EXEC_PID MANAGERPID\n'
+			printf 'export MOZ_DBUS_REMOTE=0 MOZ_NO_REMOTE=1\n'
+			printf 'export EMACS_OS_MODE=%s\n' "${_dsks_ex_q_emacs}"
+			printf 'export XDG_CURRENT_DESKTOP=%s\n' "${_dsks_ex_q_xcd}"
+			printf 'export DESKTOP_SESSION=%s\n' "${_dsks_ex_q_ds}"
+			printf 'export SAL_USE_VCLPLUGIN="gtk3"\n'
+			printf 'export vblank_mode=3\n'
+			printf 'export __GL_SYNC_TO_VBLANK=1\n'
+			_dsks_emit_x11_theme_block "${_dsks_ex_full}" "${_dsks_ex_gtk}" "${_dsks_ex_dark}" "${_dsks_ex_adw}" "${QT_STYLE_OVERRIDE:-}"
+			cat << 'EOF_DSKS_XWRAP'
+if [ -z "${ENVIRONMENT_SESSION_WRAPPED:-}" ]; then
+	export ENVIRONMENT_SESSION_WRAPPED=1
+	if [ "$(uname -s)" = "FreeBSD" ] && command -v ck-launch-session > "/dev/null" 2>&1; then
+		if command -v dbus-run-session > "/dev/null" 2>&1; then
+			exec dbus-run-session -- ck-launch-session "$0" "$@"
+		elif command -v dbus-launch > "/dev/null" 2>&1; then
+			exec dbus-launch --exit-with-session ck-launch-session "$0" "$@"
+		else
+			exec ck-launch-session "$0" "$@"
 		fi
 	else
 		if command -v dbus-run-session > "/dev/null" 2>&1; then
-			exec dbus-run-session -- "\$0" "\$@"
+			exec dbus-run-session -- "$0" "$@"
 		elif command -v dbus-launch > "/dev/null" 2>&1; then
-			exec dbus-launch --exit-with-session "\$0" "\$@"
+			exec dbus-launch --exit-with-session "$0" "$@"
 		fi
 	fi
 fi
@@ -1313,41 +1532,28 @@ export GDK_BACKEND="x11"
 export QT_QPA_PLATFORM="xcb"
 export SDL_VIDEODRIVER="x11"
 export CLUTTER_BACKEND="x11"
-export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}"
-export DESKTOP_SESSION="${DESKTOP_SESSION:-gnome}"
-export SAL_USE_VCLPLUGIN="gtk3"
-export vblank_mode=3
-export __GL_SYNC_TO_VBLANK=1
-export QT_QPA_PLATFORMTHEME="\${QT_QPA_PLATFORMTHEME:-qt6ct}"
-export XCURSOR_PATH="${_xcursor_path}"
-export XCURSOR_THEME="${_valid_theme}"
-export XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
-export XCURSOR_THEME_CORE="true"
-EOF
-
-	if [ "${_is_full_de}" -eq 1 ]; then
-		cat << 'EOF' >> "${_xinit_script}"
-unset GTK_THEME GTK_APPLICATION_PREFER_DARK_THEME ADW_DEBUG_COLOR_SCHEME QT_STYLE_OVERRIDE 2> "/dev/null" || true
-EOF
-	else
-		cat << EOF >> "${_xinit_script}"
-export GTK_THEME="${_gtk_theme}"
-export GTK_APPLICATION_PREFER_DARK_THEME=${_prefer_dark}
-export ADW_DEBUG_COLOR_SCHEME="${_adw_scheme}"
-${QT_STYLE_OVERRIDE:+export QT_STYLE_OVERRIDE="${QT_STYLE_OVERRIDE}"}
-EOF
-	fi
-
-	cat << EOF >> "${_xinit_script}"
-if [ -f "\${HOME}/.Xresources" ] && command -v xrdb > "/dev/null" 2>&1; then
-	xrdb -merge "\${HOME}/.Xresources" > "/dev/null" 2>&1 || true
+EOF_DSKS_XWRAP
+			printf 'export XDG_CURRENT_DESKTOP=%s\n' "${_dsks_ex_q_xcd}"
+			printf 'export DESKTOP_SESSION=%s\n' "${_dsks_ex_q_ds}"
+			printf 'export SAL_USE_VCLPLUGIN="gtk3"\n'
+			printf 'export vblank_mode=3\n'
+			printf 'export __GL_SYNC_TO_VBLANK=1\n'
+			printf 'export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"\n'
+			printf 'export XCURSOR_PATH=%s\n' "${_dsks_ex_q_cpath}"
+			printf 'export XCURSOR_THEME=%s\n' "${_dsks_ex_q_cur}"
+			printf 'export XCURSOR_SIZE=%s\n' "${_dsks_ex_q_cur_sz}"
+			printf 'export XCURSOR_THEME_CORE="true"\n'
+			_dsks_emit_x11_theme_block "${_dsks_ex_full}" "${_dsks_ex_gtk}" "${_dsks_ex_dark}" "${_dsks_ex_adw}" "${QT_STYLE_OVERRIDE:-}"
+			cat << 'EOF_DSKS_XRDB'
+if [ -f "${HOME}/.Xresources" ] && command -v xrdb > "/dev/null" 2>&1; then
+	xrdb -merge "${HOME}/.Xresources" > "/dev/null" 2>&1 || true
 fi
 if command -v xrdb > "/dev/null" 2>&1; then
-	printf "Xcursor.theme: %s\nXcursor.size: %s\nXcursor.theme_core: true\n" "${_valid_theme}" "${XCURSOR_SIZE:-24}" | xrdb -merge - > "/dev/null" 2>&1 || true
+	printf 'Xcursor.theme: %s\nXcursor.size: %s\nXcursor.theme_core: true\n' "${XCURSOR_THEME}" "${XCURSOR_SIZE}" | xrdb -merge - > "/dev/null" 2>&1 || true
 fi
-EOF
-	_emit_x11_root_pixmap_block "${_root_bg}" >> "${_xinit_script}"
-	cat << EOF >> "${_xinit_script}"
+EOF_DSKS_XRDB
+			_emit_x11_root_pixmap_block "${_dsks_ex_root_bg}"
+			cat << 'EOF_DSKS_XINIT_BODY'
 if command -v setxkbmap > "/dev/null" 2>&1; then
 	setxkbmap -model abnt2 -layout br -option numpad:mac > "/dev/null" 2>&1 || true
 fi
@@ -1360,8 +1566,20 @@ if command -v numlockx > "/dev/null" 2>&1; then
 fi
 
 if command -v gnome-keyring-daemon > "/dev/null" 2>&1; then
-	eval "\$(gnome-keyring-daemon --start --components=secrets,ssh,pkcs11 2> "/dev/null")" > "/dev/null" 2>&1 || true
-	[ -n "\${SSH_AUTH_SOCK:-}" ] && export SSH_AUTH_SOCK
+	_kr_out="$(gnome-keyring-daemon --start --components=secrets,ssh,pkcs11 2> "/dev/null" || true)"
+	if [ -n "${_kr_out}" ]; then
+		while IFS='=' read -r _kr_k _kr_v; do
+			case "${_kr_k}" in
+				SSH_AUTH_SOCK)         export SSH_AUTH_SOCK="${_kr_v}" ;;
+				GNOME_KEYRING_CONTROL) export GNOME_KEYRING_CONTROL="${_kr_v}" ;;
+				GNOME_KEYRING_PID)     export GNOME_KEYRING_PID="${_kr_v}" ;;
+				GPG_AGENT_INFO)        export GPG_AGENT_INFO="${_kr_v}" ;;
+			esac
+		done << EOF_KR_ENV
+${_kr_out}
+EOF_KR_ENV
+	fi
+	unset _kr_out _kr_k _kr_v
 	if command -v dbus-update-activation-environment > "/dev/null" 2>&1; then
 		dbus-update-activation-environment --systemd SSH_AUTH_SOCK DISPLAY XDG_CURRENT_DESKTOP > "/dev/null" 2>&1 || \
 		dbus-update-activation-environment SSH_AUTH_SOCK DISPLAY XDG_CURRENT_DESKTOP > "/dev/null" 2>&1 || true
@@ -1370,327 +1588,316 @@ fi
 
 if command -v xrandr > "/dev/null" 2>&1; then
 	xrandr 2> "/dev/null" | grep " connected" | cut -d ' ' -f1 | while IFS= read -r _out; do
-		[ -n "\${_out}" ] || continue
-		xrandr --output "\${_out}" --set "TearFree" "on" > "/dev/null" 2>&1 || true
+		[ -n "${_out}" ] || continue
+		xrandr --output "${_out}" --set "TearFree" "on" > "/dev/null" 2>&1 || true
 	done
 fi
 
 _xset_pid=""
 _bg_pid=""
 _cleanup_x11_helpers() {
-	[ -n "\${_bg_pid}" ] && kill "\${_bg_pid}" 2> "/dev/null" || true
-	[ -n "\${_xset_pid}" ] && kill "\${_xset_pid}" 2> "/dev/null" || true
+	[ -n "${_bg_pid}" ] && kill "${_bg_pid}" 2> "/dev/null" || true
+	[ -n "${_xset_pid}" ] && kill "${_xset_pid}" 2> "/dev/null" || true
 }
 trap '_cleanup_x11_helpers' EXIT TERM INT
-EOF
-
-	if [ "${_is_full_de}" -eq 0 ]; then
-		_write_picom_conf "${_picom_cfg}"
-		cat << EOF >> "${_xinit_script}"
+EOF_DSKS_XINIT_BODY
+			if [ "${_dsks_ex_full}" -eq 0 ]; then
+				_write_picom_conf "${_dsks_ex_picom_cfg}"
+				cat << EOF_DSKS_XSET
 if command -v xsettingsd > "/dev/null" 2>&1; then
-	_xsettings_cfg="${_xsettings_host_cfg}"
+	_xsettings_cfg=${_dsks_ex_q_xset_cfg}
 	cat << EOF_XSET >| "\${_xsettings_cfg}"
-Net/ThemeName "${_gtk_theme}"
-Net/IconThemeName "${_icon_theme}"
-Gtk/CursorThemeName "${_valid_theme}"
+Net/ThemeName "${_dsks_ex_gtk}"
+Net/IconThemeName "${_dsks_ex_icon}"
+Gtk/CursorThemeName "${_dsks_ex_cur}"
 Gtk/CursorThemeSize \${XCURSOR_SIZE}
-Gtk/FontName "${_ui_font} 11"
-Gtk/ApplicationPreferDarkTheme ${_prefer_dark}
+Gtk/FontName "${_dsks_ex_font} 11"
+Gtk/ApplicationPreferDarkTheme ${_dsks_ex_dark}
 EOF_XSET
-	xsettingsd -c "\${_xsettings_cfg}" >| "${_log_dir}/xsettingsd.log" 2>&1 &
+	xsettingsd -c "\${_xsettings_cfg}" >| ${_dsks_ex_q_xset_log} 2>&1 &
 	_xset_pid=\$!
 fi
-EOF
-		_emit_x11_compositor_block "${_picom_cfg}" "${_log_dir}/picom.log" "${_log_dir}/xcompmgr.log" >> "${_xinit_script}"
-	fi
-
-	if [ -n "${_bg_cmd}" ]; then
-		cat << EOF >> "${_xinit_script}"
-( sleep 0.25; ${_bg_cmd} ) >| "${_log_dir}/wwm-bar.log" 2>&1 &
-_bg_pid=\$!
-EOF
-	fi
-
-	cat << EOF >> "${_xinit_script}"
-${_session_cmd}
-_wm_ret=\$?
-_cleanup_x11_helpers
-exit "\${_wm_ret}"
-EOF
-	chmod 0755 "${_xinit_script}"
-
-	local _server_auth="${XDG_RUNTIME_DIR:-/tmp}/.serverauth-session-$$"
-	local _xinit_ret=0
-	local _use_auth=0
-
-	if command -v xauth > "/dev/null" 2>&1; then
-		( umask 0077; rm -f "${_server_auth}"; : >| "${_server_auth}"; [ -f "${HOME}/.Xauthority" ] || : >| "${HOME}/.Xauthority" ) 2> "/dev/null" || true
-		local _cookie=""
-		if command -v mcookie > "/dev/null" 2>&1; then
-			_cookie="$(command mcookie 2> "/dev/null" || true)"
-		elif [ -r "/dev/urandom" ] && command -v hexdump > "/dev/null" 2>&1; then
-			_cookie="$(command dd if=/dev/urandom bs=16 count=1 2> "/dev/null" | command hexdump -e '16/1 "%02x"' 2> "/dev/null" || true)"
-		elif [ -r "/dev/urandom" ] && command -v od > "/dev/null" 2>&1; then
-			_cookie="$(command dd if=/dev/urandom bs=16 count=1 2> "/dev/null" | command od -An -tx1 2> "/dev/null" | tr -d ' \n' || true)"
-		fi
-		if [ -n "${_cookie}" ]; then
-			if command xauth -q -f "${_server_auth}" add "${_display}" . "${_cookie}" > "/dev/null" 2>&1; then
-				command xauth -q add "${_display}" . "${_cookie}" > "/dev/null" 2>&1 || true
-				_use_auth=1
+EOF_DSKS_XSET
+				_emit_x11_compositor_block "${_dsks_ex_picom_cfg}" "${_dsks_ex_log_dir}/picom.log" "${_dsks_ex_log_dir}/xcompmgr.log"
 			fi
-		fi
-	fi
+			if [ -n "${_dsks_ex_bg_cmd}" ]; then
+				printf '( sleep 0.25; %s ) >| %s 2>&1 &\n' "${_dsks_ex_bg_cmd}" "${_dsks_ex_q_bar_log}"
+				printf '_bg_pid=$!\n'
+			fi
+			printf '%s\n' "${_dsks_ex_cmd}"
+			printf '_wm_ret=$?\n'
+			printf '_cleanup_x11_helpers\n'
+			printf 'exit "${_wm_ret}"\n'
+		} >| "${_dsks_ex_script}"
+		command chmod 0700 "${_dsks_ex_script}"
 
-	if _has_exec_bin "xinit" && [ "${_use_auth}" -eq 1 ]; then
-		if [ -n "${_vt_arg}" ]; then
-			command xinit "${_xinit_script}" -- "${_display}" "${_vt_arg}" "-auth" "${_server_auth}" >> "${_persistent_log}" 2>&1
-		else
-			command xinit "${_xinit_script}" -- "${_display}" "-auth" "${_server_auth}" >> "${_persistent_log}" 2>&1
+		_dsks_ex_use_auth=0
+		if command -v xauth > "/dev/null" 2>&1; then
+			( umask 0077; : >| "${_dsks_ex_auth}"; [ -f "${HOME}/.Xauthority" ] || : >| "${HOME}/.Xauthority" ) 2> "/dev/null" || true
+			_dsks_ex_cookie=""
+			if command -v mcookie > "/dev/null" 2>&1; then
+				_dsks_ex_cookie="$(command mcookie 2> "/dev/null" || true)"
+			elif [ -r "/dev/urandom" ] && command -v hexdump > "/dev/null" 2>&1; then
+				_dsks_ex_cookie="$(command dd if=/dev/urandom bs=16 count=1 2> "/dev/null" | command hexdump -e '16/1 "%02x"' 2> "/dev/null" || true)"
+			elif [ -r "/dev/urandom" ] && command -v od > "/dev/null" 2>&1; then
+				_dsks_ex_cookie="$(command dd if=/dev/urandom bs=16 count=1 2> "/dev/null" | command od -An -tx1 2> "/dev/null" | command tr -d ' \n' || true)"
+			fi
+			if [ -n "${_dsks_ex_cookie}" ]; then
+				if printf 'add %s . %s\n' "${_dsks_ex_display}" "${_dsks_ex_cookie}" | command xauth -q -f "${_dsks_ex_auth}" source - > "/dev/null" 2>&1; then
+					if printf 'add %s . %s\n' "${_dsks_ex_display}" "${_dsks_ex_cookie}" | command xauth -q source - > "/dev/null" 2>&1; then
+						# shellcheck disable=SC2034
+						_dsks_ex_xauth_added=1
+					fi
+					_dsks_ex_use_auth=1
+				fi
+			fi
+			unset _dsks_ex_cookie
 		fi
-		_xinit_ret=$?
-		[ "${_xinit_ret}" -eq 127 ] && _xinit_ret=1
-	elif _has_exec_bin "startx"; then
-		if [ -n "${_vt_arg}" ]; then
-			command startx "${_xinit_script}" -- "${_display}" "${_vt_arg}" >> "${_persistent_log}" 2>&1
-		else
-			command startx "${_xinit_script}" -- "${_display}" >> "${_persistent_log}" 2>&1
-		fi
-		_xinit_ret=$?
-		[ "${_xinit_ret}" -eq 127 ] && _xinit_ret=1
-	elif _has_exec_bin "xinit"; then
-		if [ -n "${_vt_arg}" ]; then
-			command xinit "${_xinit_script}" -- "${_display}" "${_vt_arg}" >> "${_persistent_log}" 2>&1
-		else
-			command xinit "${_xinit_script}" -- "${_display}" >> "${_persistent_log}" 2>&1
-		fi
-		_xinit_ret=$?
-		[ "${_xinit_ret}" -eq 127 ] && _xinit_ret=1
-	else
-		_xinit_ret=127
-		if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-			_ui_err "xinit ou startx não encontrado para sessão Xorg."
-		fi
-	fi
-	[ "${_own_cursor_overlay}" -eq 1 ] && [ -n "${_xcursor_overlay}" ] && rm -rf "${_xcursor_overlay}" 2> "/dev/null" || true
-	rm -f "${_server_auth}" "${_xinit_script}" "${_xsettings_host_cfg}" "${_picom_cfg}" 2> "/dev/null" || true
-	command -v xauth > "/dev/null" 2>&1 && command xauth -q remove "${_display}" > "/dev/null" 2>&1 || true
 
-	if [ "${_xinit_ret}" -ne 0 ] && [ "${_xinit_ret}" -ne 127 ]; then
-		_ui_err "Sessão Xorg encerrou com erro (código ${_xinit_ret}). Log: ${_persistent_log}"
-	fi
+		_dsks_ex_ret=0
+		if _has_exec_bin "xinit" && [ "${_dsks_ex_use_auth}" -eq 1 ]; then
+			if [ -n "${_dsks_ex_vt}" ]; then
+				command xinit "${_dsks_ex_script}" -- "${_dsks_ex_display}" "${_dsks_ex_vt}" "-auth" "${_dsks_ex_auth}" >> "${_dsks_ex_log}" 2>&1 || _dsks_ex_ret=$?
+			else
+				command xinit "${_dsks_ex_script}" -- "${_dsks_ex_display}" "-auth" "${_dsks_ex_auth}" >> "${_dsks_ex_log}" 2>&1 || _dsks_ex_ret=$?
+			fi
+			[ "${_dsks_ex_ret}" -eq 127 ] && _dsks_ex_ret=1
+		elif _has_exec_bin "startx"; then
+			if [ -n "${_dsks_ex_vt}" ]; then
+				command startx "${_dsks_ex_script}" -- "${_dsks_ex_display}" "${_dsks_ex_vt}" >> "${_dsks_ex_log}" 2>&1 || _dsks_ex_ret=$?
+			else
+				command startx "${_dsks_ex_script}" -- "${_dsks_ex_display}" >> "${_dsks_ex_log}" 2>&1 || _dsks_ex_ret=$?
+			fi
+			[ "${_dsks_ex_ret}" -eq 127 ] && _dsks_ex_ret=1
+		elif _has_exec_bin "xinit"; then
+			if [ -n "${_dsks_ex_vt}" ]; then
+				command xinit "${_dsks_ex_script}" -- "${_dsks_ex_display}" "${_dsks_ex_vt}" >> "${_dsks_ex_log}" 2>&1 || _dsks_ex_ret=$?
+			else
+				command xinit "${_dsks_ex_script}" -- "${_dsks_ex_display}" >> "${_dsks_ex_log}" 2>&1 || _dsks_ex_ret=$?
+			fi
+			[ "${_dsks_ex_ret}" -eq 127 ] && _dsks_ex_ret=1
+		else
+			_dsks_ex_ret=127
+			[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _dsks_err "xinit ou startx não encontrado para sessão Xorg."
+		fi
 
-	[ "${_had_display}" -eq 0 ] && unset DISPLAY
-	eval "${_tty_snapshot}"
-	_freebsd_vt_bounce > "/dev/null" 2>&1 || true
-	command -v _restore_tty_cursor > "/dev/null" 2>&1 && { _restore_tty_cursor > "/dev/null" 2>&1 || true; }
-	return "${_xinit_ret}"
+		if [ "${_dsks_ex_ret}" -ne 0 ] && [ "${_dsks_ex_ret}" -ne 127 ]; then
+			_dsks_err "Sessão Xorg encerrou com erro (código ${_dsks_ex_ret}). Log: ${_dsks_ex_log}"
+		fi
+		_freebsd_vt_bounce > "/dev/null" 2>&1 || true
+		if command -v _restore_tty_cursor > "/dev/null" 2>&1; then
+			_restore_tty_cursor > "/dev/null" 2>&1 || true
+		fi
+		exit "${_dsks_ex_ret}"
+	)
 }
 
 _has_wayland() {
 	[ -n "${WAYLAND_DISPLAY:-}" ] && return 0
-
-	local _session_dir
-	for _session_dir in /usr/share/wayland-sessions /usr/local/share/wayland-sessions "${XDG_DATA_HOME:-${HOME}/.local/share}/wayland-sessions"; do
-		if [ -d "${_session_dir}" ] && [ -n "$(command ls -A "${_session_dir}" 2> "/dev/null")" ]; then
+	for _dsks_hw_dir in /usr/share/wayland-sessions /usr/local/share/wayland-sessions "${XDG_DATA_HOME:-${HOME}/.local/share}/wayland-sessions"; do
+		if [ -d "${_dsks_hw_dir}" ] && [ -n "$(command ls -A "${_dsks_hw_dir}" 2> "/dev/null" || true)" ]; then
+			unset _dsks_hw_dir
 			return 0
 		fi
 	done
-
+	unset _dsks_hw_dir
 	if [ -f "${HOME}/.local/lib/libewm_core.so" ] || [ -f "${HOME}/.local/lib/libewm.so" ]; then
 		return 0
 	fi
-
-	local _compositor
-	for _compositor in cage river labwc sway gnome-shell startplasma-wayland cosmic-session Hyprland hyprland niri wayfire dwl hikari weston ewm; do
-		_has_exec_bin "${_compositor}" && return 0
+	for _dsks_hw_comp in cage river labwc sway gnome-shell startplasma-wayland cosmic-session Hyprland hyprland niri wayfire dwl hikari weston ewm; do
+		if _has_exec_bin "${_dsks_hw_comp}"; then
+			unset _dsks_hw_comp
+			return 0
+		fi
 	done
+	unset _dsks_hw_comp
 	return 1
 }
 
 _has_x11() {
 	[ -n "${DISPLAY:-}" ] && return 0
-	local _xbin _session_dir
-	for _xbin in Xorg X xinit startx; do
-		_has_exec_bin "${_xbin}" && return 0
-	done
-	for _session_dir in /usr/share/xsessions /usr/local/share/xsessions /usr/X11R7/share/xsessions /usr/X11R6/share/xsessions "${XDG_DATA_HOME:-${HOME}/.local/share}/xsessions"; do
-		if [ -d "${_session_dir}" ] && [ -n "$(command ls -A "${_session_dir}" 2> "/dev/null")" ]; then
+	for _dsks_hx_bin in Xorg X xinit startx; do
+		if _has_exec_bin "${_dsks_hx_bin}"; then
+			unset _dsks_hx_bin
 			return 0
 		fi
 	done
+	unset _dsks_hx_bin
+	for _dsks_hx_dir in /usr/share/xsessions /usr/local/share/xsessions /usr/X11R7/share/xsessions /usr/X11R6/share/xsessions "${XDG_DATA_HOME:-${HOME}/.local/share}/xsessions"; do
+		if [ -d "${_dsks_hx_dir}" ] && [ -n "$(command ls -A "${_dsks_hx_dir}" 2> "/dev/null" || true)" ]; then
+			unset _dsks_hx_dir
+			return 0
+		fi
+	done
+	unset _dsks_hx_dir
 	return 1
 }
 
-_dispatch_display_server() {
-	local _base_target="${1:-}"
-	[ "$#" -ge 1 ] && shift
-
-	local _arg
-	for _arg in "$@"; do
-		case "${_arg}" in
-			-l|--list|--pipeline)
-				_show_wm_pipeline "all"
-				return 0
-				;;
-		esac
-	done
-
-	local _forced_backend=""
-	for _arg in "$@"; do
-		case "${_arg}" in
-			--sway|--labwc|--river|--cage|--hyprland|--niri|--wayfire|--dwl|--hikari|--weston|--ewm)
-				_forced_backend="wayland"
-				;;
-			--openbox|--cwm|--dwm|--fvwm3|--fvwm|--fluxbox|--icewm|--jwm|--pekwm|--twm|--matchbox|--matchbox-window-manager)
-				_forced_backend="x11"
-				;;
-		esac
-	done
-
-	local _idx=1 _curr="" _val="" _next_idx=0
-	while [ "${_idx}" -le "$#" ]; do
-		eval "_curr=\${${_idx}}"
-		case "${_curr}" in
-			-w|--wm)
-				_next_idx=$(( _idx + 1 ))
-				if [ "${_next_idx}" -le "$#" ]; then
-					eval "_val=\${${_next_idx}}"
-					case "${_val}" in
-						sway|labwc|river|cage|hyprland|niri|wayfire|dwl|hikari|weston|ewm)
-							_forced_backend="wayland"
-							;;
-						openbox|cwm|dwm|fvwm3|fvwm|fluxbox|icewm|jwm|pekwm|twm|matchbox|matchbox-window-manager)
-							_forced_backend="x11"
-							;;
-					esac
-				fi
-				;;
-			--wm=*)
-				_val="${_curr#--wm=}"
-				case "${_val}" in
-					sway|labwc|river|cage|hyprland|niri|wayfire|dwl|hikari|weston|ewm)
-						_forced_backend="wayland"
-						;;
-					openbox|cwm|dwm|fvwm3|fvwm|fluxbox|icewm|jwm|pekwm|twm|matchbox|matchbox-window-manager)
-						_forced_backend="x11"
-						;;
-				esac
-				;;
-		esac
-		_idx=$(( _idx + 1 ))
-	done
-
-	local _fn=""
-	case "${_base_target}" in
-		window-manager|window_manager)             _fn="window_manager" ;;
-		graphical-launcher|graphical_launcher)     _fn="graphical_launcher" ;;
-		desktop-session|desktop_session)           _fn="desktop_session" ;;
-		start-session|start_session)               _fn="start_session" ;;
-		emacs-window-manager|emacs_window_manager) _fn="emacs_window_manager" ;;
-		*) _fn="$(printf '%s' "${_base_target}" | tr '-' '_')" ;;
+_dsks_wm_backend() {
+	case "${1:-}" in
+		sway|labwc|river|cage|hyprland|Hyprland|niri|wayfire|dwl|hikari|weston|ewm)
+			printf 'wayland\n'
+			;;
+		openbox|cwm|dwm|fvwm3|fvwm|fluxbox|icewm|jwm|pekwm|twm|matchbox|matchbox-window-manager)
+			printf 'x11\n'
+			;;
 	esac
-
-	if [ "${_forced_backend}" = "wayland" ] || [ "${_forced_backend}" = "x11" ]; then
-		local _prev_forced_probe="${_SHELL_DISPATCH_PROBE:-}" _forced_ret=127
-		unset _SHELL_DISPATCH_PROBE
-		if [ "${_forced_backend}" = "wayland" ]; then
-			"${_fn}_wayland" "$@"
-			_forced_ret=$?
-		else
-			"${_fn}_x11" "$@"
-			_forced_ret=$?
-		fi
-		if [ -n "${_prev_forced_probe}" ]; then
-			export _SHELL_DISPATCH_PROBE="${_prev_forced_probe}"
-		fi
-		return "${_forced_ret}"
-	fi
-
-	local _disp_ret=127
-	if _has_wayland && command -v "${_fn}_wayland" > "/dev/null" 2>&1; then
-		"${_fn}_wayland" "$@"
-		_disp_ret=$?
-		[ "${_disp_ret}" -ne 127 ] && return "${_disp_ret}"
-	fi
-	if _has_x11 && command -v "${_fn}_x11" > "/dev/null" 2>&1; then
-		"${_fn}_x11" "$@"
-		_disp_ret=$?
-		[ "${_disp_ret}" -ne 127 ] && return "${_disp_ret}"
-	fi
-	if [ "${_disp_ret}" -eq 127 ]; then
-		_ui_err "Nenhum backend gráfico suportado (Wayland ou X11) disponível para '${_base_target}'."
-	fi
-	return "${_disp_ret}"
 }
 
-_try_wayland() {
-	local _bin _ret=127 _prev_probe="${_SHELL_DISPATCH_PROBE:-}"
-	export _SHELL_DISPATCH_PROBE=1
-	for _bin in "$@"; do
-		_has_exec_bin "${_bin}" || continue
-		if [ "${_bin}" = "gnome-session" ]; then
-			export XDG_SESSION_TYPE="wayland"
-			_exec_wayland gnome-session --session=gnome
-			_ret=$?
-		elif [ "${_bin}" = "gnome-shell" ]; then
-			export XDG_SESSION_TYPE="wayland"
-			_exec_wayland gnome-shell --wayland
-			_ret=$?
-		else
-			_exec_wayland "${_bin}"
-			_ret=$?
+_dispatch_display_server() {
+	_dsks_disp_base="${1:-}"
+	[ "$#" -ge 1 ] && shift
+
+	_dsks_disp_backend=""
+	_dsks_disp_expect_wm=0
+	for _dsks_disp_arg in "$@"; do
+		if [ "${_dsks_disp_expect_wm}" -eq 1 ]; then
+			_dsks_disp_expect_wm=0
+			_dsks_disp_hit="$(_dsks_wm_backend "${_dsks_disp_arg}")"
+			[ -n "${_dsks_disp_hit}" ] && _dsks_disp_backend="${_dsks_disp_hit}"
+			continue
 		fi
-		if [ "${_ret}" -ne 127 ]; then
-			if [ -n "${_prev_probe}" ]; then
-				export _SHELL_DISPATCH_PROBE="${_prev_probe}"
-			else
-				unset _SHELL_DISPATCH_PROBE
-			fi
-			return "${_ret}"
-		fi
+		case "${_dsks_disp_arg}" in
+			--)
+				break
+				;;
+			-l|--list|--pipeline)
+				_show_wm_pipeline "all"
+				unset _dsks_disp_base _dsks_disp_backend _dsks_disp_expect_wm _dsks_disp_arg _dsks_disp_hit
+				return 0
+				;;
+			-w|--wm)
+				_dsks_disp_expect_wm=1
+				;;
+			--wm=*)
+				_dsks_disp_hit="$(_dsks_wm_backend "${_dsks_disp_arg#--wm=}")"
+				[ -n "${_dsks_disp_hit}" ] && _dsks_disp_backend="${_dsks_disp_hit}"
+				;;
+			--sway|--labwc|--river|--cage|--hyprland|--niri|--wayfire|--dwl|--hikari|--weston|--ewm)
+				_dsks_disp_backend="wayland"
+				;;
+			--openbox|--cwm|--dwm|--fvwm3|--fvwm|--fluxbox|--icewm|--jwm|--pekwm|--twm|--matchbox|--matchbox-window-manager)
+				_dsks_disp_backend="x11"
+				;;
+		esac
 	done
-	if [ -n "${_prev_probe}" ]; then
-		export _SHELL_DISPATCH_PROBE="${_prev_probe}"
+
+	case "${_dsks_disp_base}" in
+		window-manager|window_manager)             _dsks_disp_fn="window_manager" ;;
+		graphical-launcher|graphical_launcher)     _dsks_disp_fn="graphical_launcher" ;;
+		desktop-session|desktop_session)           _dsks_disp_fn="desktop_session" ;;
+		start-session|start_session)               _dsks_disp_fn="start_session" ;;
+		emacs-window-manager|emacs_window_manager) _dsks_disp_fn="emacs_window_manager" ;;
+		*) _dsks_disp_fn="$(printf '%s' "${_dsks_disp_base}" | command tr '-' '_')" ;;
+	esac
+
+	if [ "${_dsks_disp_backend}" = "wayland" ] || [ "${_dsks_disp_backend}" = "x11" ]; then
+		_dsks_disp_prev_probe="${_SHELL_DISPATCH_PROBE:-}"
+		unset _SHELL_DISPATCH_PROBE
+		_dsks_disp_ret=0
+		if [ "${_dsks_disp_backend}" = "wayland" ]; then
+			"${_dsks_disp_fn}_wayland" "$@" || _dsks_disp_ret=$?
+		else
+			"${_dsks_disp_fn}_x11" "$@" || _dsks_disp_ret=$?
+		fi
+		_restore_probe_flag "${_dsks_disp_prev_probe}"
+		_dsks_disp_out="${_dsks_disp_ret}"
+		unset _dsks_disp_base _dsks_disp_backend _dsks_disp_expect_wm _dsks_disp_arg _dsks_disp_hit \
+			_dsks_disp_fn _dsks_disp_prev_probe _dsks_disp_ret
+		return "${_dsks_disp_out}"
+	fi
+
+	_dsks_disp_ret=127
+	if _has_wayland && command -v "${_dsks_disp_fn}_wayland" > "/dev/null" 2>&1; then
+		_dsks_disp_ret=0
+		"${_dsks_disp_fn}_wayland" "$@" || _dsks_disp_ret=$?
+		if [ "${_dsks_disp_ret}" -ne 127 ]; then
+			_dsks_disp_out="${_dsks_disp_ret}"
+			unset _dsks_disp_base _dsks_disp_backend _dsks_disp_expect_wm _dsks_disp_arg _dsks_disp_hit \
+				_dsks_disp_fn _dsks_disp_ret
+			return "${_dsks_disp_out}"
+		fi
+	fi
+	if _has_x11 && command -v "${_dsks_disp_fn}_x11" > "/dev/null" 2>&1; then
+		_dsks_disp_ret=0
+		"${_dsks_disp_fn}_x11" "$@" || _dsks_disp_ret=$?
+		if [ "${_dsks_disp_ret}" -ne 127 ]; then
+			_dsks_disp_out="${_dsks_disp_ret}"
+			unset _dsks_disp_base _dsks_disp_backend _dsks_disp_expect_wm _dsks_disp_arg _dsks_disp_hit \
+				_dsks_disp_fn _dsks_disp_ret
+			return "${_dsks_disp_out}"
+		fi
+	fi
+	if [ "${_dsks_disp_ret}" -eq 127 ]; then
+		_dsks_err "Nenhum backend gráfico suportado (Wayland ou X11) disponível para '${_dsks_disp_base}'."
+	fi
+	_dsks_disp_out="${_dsks_disp_ret}"
+	unset _dsks_disp_base _dsks_disp_backend _dsks_disp_expect_wm _dsks_disp_arg _dsks_disp_hit \
+		_dsks_disp_fn _dsks_disp_ret
+	return "${_dsks_disp_out}"
+}
+
+_restore_probe_flag() {
+	if [ -n "${1:-}" ]; then
+		export _SHELL_DISPATCH_PROBE="$1"
 	else
 		unset _SHELL_DISPATCH_PROBE
 	fi
+}
+
+_try_wayland() {
+	_dsks_tw_prev="${_SHELL_DISPATCH_PROBE:-}"
+	export _SHELL_DISPATCH_PROBE=1
+	for _dsks_tw_bin in "$@"; do
+		_has_exec_bin "${_dsks_tw_bin}" || continue
+		_dsks_tw_ret=0
+		if [ "${_dsks_tw_bin}" = "gnome-session" ]; then
+			( export XDG_SESSION_TYPE="wayland"; _exec_wayland gnome-session --session=gnome ) || _dsks_tw_ret=$?
+		elif [ "${_dsks_tw_bin}" = "gnome-shell" ]; then
+			( export XDG_SESSION_TYPE="wayland"; _exec_wayland gnome-shell --wayland ) || _dsks_tw_ret=$?
+		else
+			_exec_wayland "${_dsks_tw_bin}" || _dsks_tw_ret=$?
+		fi
+		if [ "${_dsks_tw_ret}" -ne 127 ]; then
+			_restore_probe_flag "${_dsks_tw_prev}"
+			_dsks_tw_out="${_dsks_tw_ret}"
+			unset _dsks_tw_prev _dsks_tw_bin _dsks_tw_ret
+			return "${_dsks_tw_out}"
+		fi
+	done
+	_restore_probe_flag "${_dsks_tw_prev}"
+	unset _dsks_tw_prev _dsks_tw_bin _dsks_tw_ret
 	return 127
 }
 
 _try_xorg() {
-	local _bin _ret=127 _resolved="" _prev_probe="${_SHELL_DISPATCH_PROBE:-}"
+	_dsks_tx_prev="${_SHELL_DISPATCH_PROBE:-}"
 	export _SHELL_DISPATCH_PROBE=1
-	for _bin in "$@"; do
-		_has_exec_bin "${_bin}" || continue
-		_resolved="$(command -v "${_bin}" 2> "/dev/null" || true)"
-		[ -x "${_resolved}" ] || _resolved="${_bin}"
-		if [ "${_bin}" = "gnome-session" ]; then
-			_exec_x11 "${_resolved}" --session=gnome-xorg
-			_ret=$?
+	for _dsks_tx_bin in "$@"; do
+		_has_exec_bin "${_dsks_tx_bin}" || continue
+		_dsks_tx_res="$(command -v "${_dsks_tx_bin}" 2> "/dev/null" || true)"
+		[ -x "${_dsks_tx_res}" ] || _dsks_tx_res="${_dsks_tx_bin}"
+		_dsks_tx_ret=0
+		if [ "${_dsks_tx_bin}" = "gnome-session" ]; then
+			_exec_x11 "${_dsks_tx_res}" --session=gnome-xorg || _dsks_tx_ret=$?
 		else
-			_exec_x11 "${_resolved}"
-			_ret=$?
+			_exec_x11 "${_dsks_tx_res}" || _dsks_tx_ret=$?
 		fi
-		if [ "${_ret}" -ne 127 ]; then
-			if [ -n "${_prev_probe}" ]; then
-				export _SHELL_DISPATCH_PROBE="${_prev_probe}"
-			else
-				unset _SHELL_DISPATCH_PROBE
-			fi
-			return "${_ret}"
+		if [ "${_dsks_tx_ret}" -ne 127 ]; then
+			_restore_probe_flag "${_dsks_tx_prev}"
+			_dsks_tx_out="${_dsks_tx_ret}"
+			unset _dsks_tx_prev _dsks_tx_bin _dsks_tx_res _dsks_tx_ret
+			return "${_dsks_tx_out}"
 		fi
 	done
-	if [ -n "${_prev_probe}" ]; then
-		export _SHELL_DISPATCH_PROBE="${_prev_probe}"
-	else
-		unset _SHELL_DISPATCH_PROBE
-	fi
+	_restore_probe_flag "${_dsks_tx_prev}"
+	unset _dsks_tx_prev _dsks_tx_bin _dsks_tx_res _dsks_tx_ret
 	return 127
 }
 
 _wayland_drm_missing() {
 	[ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WLR_BACKENDS:-}" ] && [ "${SHELL_ALLOW_NO_DRM:-0}" != "1" ] || return 1
-	case "$(_detect_os 2> "/dev/null" || uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]')" in
+	case "$(_dsks_get_os)" in
 		linux|freebsd)
 			_has_drm_card || return 0
 			;;
@@ -1717,35 +1924,30 @@ _wayland_cand_list() {
 		hikari)        printf '%s\n' "hikari" ;;
 		weston)        printf '%s\n' "weston" ;;
 		"")            printf '%s\n' "startplasma-wayland plasma-wayland-session gnome-session Hyprland hyprland sway cosmic-session start-cosmic lxqt-wayland-session startlxqt-wayland budgie-desktop pantheon-session startdde niri-session niri river wayfire labwc dwl hikari weston" ;;
-		*)             printf '%s\n' "${1}" ;;
+		*)             printf '%s\n' "$1" ;;
 	esac
 }
 
 _has_wayland_candidate_bin() {
-	local _cand_list="" _w_bin=""
-	_cand_list="$(_wayland_cand_list "${1:-}")"
-	while [ -n "${_cand_list}" ]; do
-		case "${_cand_list}" in
+	_dsks_hwc_list="$(_wayland_cand_list "${1:-}")"
+	while [ -n "${_dsks_hwc_list}" ]; do
+		case "${_dsks_hwc_list}" in
 			*" "*)
-				_w_bin="${_cand_list%% *}"
-				_cand_list="${_cand_list#* }"
+				_dsks_hwc_bin="${_dsks_hwc_list%% *}"
+				_dsks_hwc_list="${_dsks_hwc_list#* }"
 				;;
 			*)
-				_w_bin="${_cand_list}"
-				_cand_list=""
+				_dsks_hwc_bin="${_dsks_hwc_list}"
+				_dsks_hwc_list=""
 				;;
 		esac
-		[ -n "${_w_bin}" ] && _has_exec_bin "${_w_bin}" && return 0
+		if [ -n "${_dsks_hwc_bin}" ] && _has_exec_bin "${_dsks_hwc_bin}"; then
+			unset _dsks_hwc_list _dsks_hwc_bin
+			return 0
+		fi
 	done
+	unset _dsks_hwc_list _dsks_hwc_bin
 	return 1
-}
-
-_restore_probe_flag() {
-	if [ -n "${1:-}" ]; then
-		export _SHELL_DISPATCH_PROBE="${1}"
-	else
-		unset _SHELL_DISPATCH_PROBE
-	fi
 }
 
 _start_wayland() {
@@ -1767,7 +1969,7 @@ _start_wayland() {
 		hikari)        _try_wayland hikari ;;
 		weston)        _try_wayland weston ;;
 		"")            _try_wayland startplasma-wayland plasma-wayland-session gnome-session Hyprland hyprland sway cosmic-session start-cosmic lxqt-wayland-session startlxqt-wayland budgie-desktop pantheon-session startdde niri-session niri river wayfire labwc dwl hikari weston ;;
-		*)             _try_wayland "${1}" ;;
+		*)             _try_wayland "$1" ;;
 	esac
 }
 
@@ -1801,117 +2003,124 @@ _start_xorg() {
 				_exec_x11
 				return $?
 			fi
-			local _xret=127
-			_try_xorg startplasma-x11 startxfce4 gnome-session mate-session cinnamon-session startlxqt startlxde budgie-desktop pantheon-session startdde cosmic-session openbox-session openbox fvwm3 fvwm
-			_xret=$?
-			[ "${_xret}" -ne 127 ] && return "${_xret}"
+			_dsks_sx_ret=0
+			_try_xorg startplasma-x11 startxfce4 gnome-session mate-session cinnamon-session startlxqt startlxde budgie-desktop pantheon-session startdde cosmic-session openbox-session openbox fvwm3 fvwm || _dsks_sx_ret=$?
+			if [ "${_dsks_sx_ret}" -ne 127 ]; then
+				_dsks_sx_out="${_dsks_sx_ret}"
+				unset _dsks_sx_ret
+				return "${_dsks_sx_out}"
+			fi
+			unset _dsks_sx_ret
 			_exec_x11
 			return $?
 			;;
-		*) _try_xorg "${1}" ;;
+		*) _try_xorg "$1" ;;
 	esac
 }
 
 start_session() {
-	local _type=""
-	local _env=""
-	while [ "$#" -gt 0 ]; do
-		case "$1" in
-			way|wayland)   _type="way"; shift ;;
-			xorg|x11)      _type="xorg"; shift ;;
-			-g|--gnome)    _env="gnome"; shift ;;
-			-k|--kde)      _env="kde"; shift ;;
-			-x|--xfce)     _env="xfce"; shift ;;
-			-m|--mate)     _env="mate"; shift ;;
-			-c|--cinnamon) _env="cinnamon"; shift ;;
-			--lxqt)        _env="lxqt"; shift ;;
-			--lxde)        _env="lxde"; shift ;;
-			--budgie)      _env="budgie"; shift ;;
-			--pantheon)    _env="pantheon"; shift ;;
-			--deepin)      _env="deepin"; shift ;;
-			--cosmic)      _env="cosmic"; shift ;;
-			--)            shift; break ;;
-			*)
-				if [ -z "${_type}" ]; then
-					case "$1" in
-						way*|xorg*|x11*) _type="$1" ;;
-						*) _env="$1" ;;
-					esac
-				elif [ -z "${_env}" ]; then
-					_env="$1"
+	(
+		unset IFS
+		_dsks_ss_type=""
+		_dsks_ss_env=""
+		while [ "$#" -gt 0 ]; do
+			case "$1" in
+				way|wayland)   _dsks_ss_type="way"; shift ;;
+				xorg|x11)      _dsks_ss_type="xorg"; shift ;;
+				-g|--gnome)    _dsks_ss_env="gnome"; shift ;;
+				-k|--kde)      _dsks_ss_env="kde"; shift ;;
+				-x|--xfce)     _dsks_ss_env="xfce"; shift ;;
+				-m|--mate)     _dsks_ss_env="mate"; shift ;;
+				-c|--cinnamon) _dsks_ss_env="cinnamon"; shift ;;
+				--lxqt)        _dsks_ss_env="lxqt"; shift ;;
+				--lxde)        _dsks_ss_env="lxde"; shift ;;
+				--budgie)      _dsks_ss_env="budgie"; shift ;;
+				--pantheon)    _dsks_ss_env="pantheon"; shift ;;
+				--deepin)      _dsks_ss_env="deepin"; shift ;;
+				--cosmic)      _dsks_ss_env="cosmic"; shift ;;
+				--)            shift; break ;;
+				*)
+					if [ -z "${_dsks_ss_type}" ]; then
+						case "$1" in
+							way*|xorg*|x11*) _dsks_ss_type="$1" ;;
+							*)               _dsks_ss_env="$1" ;;
+						esac
+					elif [ -z "${_dsks_ss_env}" ]; then
+						_dsks_ss_env="$1"
+					fi
+					shift
+					;;
+			esac
+		done
+		_dsks_ss_ret=127
+		_dsks_ss_orig_probe="${_SHELL_DISPATCH_PROBE:-}"
+		_WAYLAND_FLAVOR_OVERRIDE="${_dsks_ss_env}"
+		_X11_FLAVOR_OVERRIDE="${_dsks_ss_env}"
+		case "${_dsks_ss_type}" in
+			way|wayland)
+				_dsks_ss_ret=0
+				_start_wayland "${_dsks_ss_env}" || _dsks_ss_ret=$?
+				if [ "${_dsks_ss_ret}" -eq 127 ] && [ "${_dsks_ss_orig_probe:-0}" != "1" ]; then
+					if _has_wayland_candidate_bin "${_dsks_ss_env}"; then
+						if [ "${_WAYLAND_REQUIRE_XWAYLAND:-0}" = "1" ] && [ -z "${DISPLAY:-}" ] && ! _has_exec_bin "Xwayland"; then
+							_dsks_err "Xwayland não encontrado para sessão Wayland '${_dsks_ss_env:-detectado}'."
+						elif _wayland_drm_missing; then
+							_dsks_err "Nenhum dispositivo DRM (/dev/dri/card*) disponível para sessão Wayland '${_dsks_ss_env:-detectado}'."
+						else
+							_dsks_err "Nenhum compositor Wayland '${_dsks_ss_env:-detectado}' encontrado."
+						fi
+					else
+						_dsks_err "Nenhum compositor Wayland '${_dsks_ss_env:-detectado}' encontrado."
+					fi
 				fi
-				shift
+				exit "${_dsks_ss_ret}"
+				;;
+			xorg|x11)
+				_dsks_ss_ret=0
+				_start_xorg "${_dsks_ss_env}" || _dsks_ss_ret=$?
+				if [ "${_dsks_ss_ret}" -eq 127 ] && [ "${_dsks_ss_orig_probe:-0}" != "1" ]; then
+					if ! _has_exec_bin "startx" && ! _has_exec_bin "xinit"; then
+						_dsks_err "Nenhum iniciador Xorg (xinit/startx) encontrado no PATH."
+					elif ! _has_exec_bin "Xorg" && ! _has_exec_bin "X"; then
+						_dsks_err "Servidor Xorg (Xorg/X) não encontrado no PATH."
+					else
+						_dsks_err "Nenhum ambiente Xorg '${_dsks_ss_env:-detectado}' encontrado."
+					fi
+				fi
+				exit "${_dsks_ss_ret}"
+				;;
+			"")
+				export _SHELL_DISPATCH_PROBE=1
+				_dsks_ss_ret=0
+				_start_wayland "${_dsks_ss_env}" || _dsks_ss_ret=$?
+				if [ "${_dsks_ss_ret}" -eq 127 ]; then
+					_dsks_ss_ret=0
+					_start_xorg "${_dsks_ss_env}" || _dsks_ss_ret=$?
+				fi
+				_restore_probe_flag "${_dsks_ss_orig_probe}"
+				if [ "${_dsks_ss_ret}" -eq 127 ] && [ "${_dsks_ss_orig_probe:-0}" != "1" ]; then
+					_dsks_err "Nenhum ambiente gráfico encontrado."
+				fi
+				exit "${_dsks_ss_ret}"
+				;;
+			*)
+				_WAYLAND_FLAVOR_OVERRIDE="${_dsks_ss_type}"
+				_X11_FLAVOR_OVERRIDE="${_dsks_ss_type}"
+				export _SHELL_DISPATCH_PROBE=1
+				_dsks_ss_ret=0
+				_start_wayland "${_dsks_ss_type}" || _dsks_ss_ret=$?
+				if [ "${_dsks_ss_ret}" -eq 127 ]; then
+					_dsks_ss_ret=0
+					_start_xorg "${_dsks_ss_type}" || _dsks_ss_ret=$?
+				fi
+				_restore_probe_flag "${_dsks_ss_orig_probe}"
+				if [ "${_dsks_ss_ret}" -eq 127 ] && [ "${_dsks_ss_orig_probe:-0}" != "1" ]; then
+					_dsks_err "Ambiente '${_dsks_ss_type}' não encontrado."
+				fi
+				exit "${_dsks_ss_ret}"
 				;;
 		esac
-	done
-	local _ret=127
-	local _orig_probe="${_SHELL_DISPATCH_PROBE:-}"
-	local _WAYLAND_FLAVOR_OVERRIDE="${_env}"
-	local _X11_FLAVOR_OVERRIDE="${_env}"
-	case "${_type}" in
-		way|wayland)
-			_start_wayland "${_env}"
-			_ret=$?
-			if [ "${_ret}" -eq 127 ] && [ "${_orig_probe:-0}" != "1" ]; then
-				if _has_wayland_candidate_bin "${_env}"; then
-					if [ "${_WAYLAND_REQUIRE_XWAYLAND:-0}" = "1" ] && [ -z "${DISPLAY:-}" ] && ! _has_exec_bin "Xwayland"; then
-						_ui_err "Xwayland não encontrado para sessão Wayland '${_env:-detectado}'."
-					elif _wayland_drm_missing; then
-						_ui_err "Nenhum dispositivo DRM (/dev/dri/card*) disponível para sessão Wayland '${_env:-detectado}'."
-					else
-						_ui_err "Nenhum compositor Wayland '${_env:-detectado}' encontrado."
-					fi
-				else
-					_ui_err "Nenhum compositor Wayland '${_env:-detectado}' encontrado."
-				fi
-			fi
-			return "${_ret}"
-			;;
-		xorg|x11)
-			_start_xorg "${_env}"
-			_ret=$?
-			if [ "${_ret}" -eq 127 ] && [ "${_orig_probe:-0}" != "1" ]; then
-				if ! _has_exec_bin "startx" && ! _has_exec_bin "xinit"; then
-					_ui_err "Nenhum iniciador Xorg (xinit/startx) encontrado no PATH."
-				elif ! _has_exec_bin "Xorg" && ! _has_exec_bin "X"; then
-					_ui_err "Servidor Xorg (Xorg/X) não encontrado no PATH."
-				else
-					_ui_err "Nenhum ambiente Xorg '${_env:-detectado}' encontrado."
-				fi
-			fi
-			return "${_ret}"
-			;;
-		"")
-			export _SHELL_DISPATCH_PROBE=1
-			_start_wayland "${_env}"
-			_ret=$?
-			if [ "${_ret}" -eq 127 ]; then
-				_start_xorg "${_env}"
-				_ret=$?
-			fi
-			_restore_probe_flag "${_orig_probe}"
-			if [ "${_ret}" -eq 127 ] && [ "${_orig_probe:-0}" != "1" ]; then
-				_ui_err "Nenhum ambiente gráfico encontrado."
-			fi
-			return "${_ret}"
-			;;
-		*)
-			_WAYLAND_FLAVOR_OVERRIDE="${_type}"
-			_X11_FLAVOR_OVERRIDE="${_type}"
-			export _SHELL_DISPATCH_PROBE=1
-			_start_wayland "${_type}"
-			_ret=$?
-			if [ "${_ret}" -eq 127 ]; then
-				_start_xorg "${_type}"
-				_ret=$?
-			fi
-			_restore_probe_flag "${_orig_probe}"
-			if [ "${_ret}" -eq 127 ] && [ "${_orig_probe:-0}" != "1" ]; then
-				_ui_err "Ambiente '${_type}' não encontrado."
-			fi
-			return "${_ret}"
-			;;
-	esac
+	)
 }
 alias start-session="start_session"
 
@@ -1925,1980 +2134,75 @@ alias desktop-session-x11="desktop_session_x11" xorg="desktop_session_x11" x11="
 ### DESKTOP MENU & BAR
 ### --------------------------------
 _generate_wwm_bar_script() {
-	local _out_script="$1"
-	cat << 'EOF_WBAR' >| "${_out_script}"
-import os, re, sys, time, subprocess, json, datetime, shutil
-import gi
-gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GLib
-
-try:
-    from gi.repository import GdkX11
-except Exception:
-    GdkX11 = None
-
-try:
-    from Xlib import display as xlib_display, X as xlib_X, Xatom as xlib_Xatom
-    HAS_XLIB = True
-except Exception:
-    HAS_XLIB = False
-
-BAR_H = 32
-TILE_GAP = 4
-
-class WwmBar(Gtk.Window):
-    def __init__(self):
-        super().__init__(type=Gtk.WindowType.TOPLEVEL)
-        self.set_wmclass("wwm-bar", "wwm-bar")
-        self.set_title("wwm-bar")
-        self.set_decorated(False)
-        self.set_resizable(False)
-        self.set_accept_focus(False)
-        self.set_focus_on_map(False)
-        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
-        self.set_keep_above(True)
-        self.set_skip_taskbar_hint(True)
-        self.set_skip_pager_hint(True)
-        self.stick()
-
-        screen = Gdk.Screen.get_default()
-        self.screen_w = screen.get_width() if screen else 1920
-        self.screen_h = screen.get_height() if screen else 1080
-
-        self.has_sway = bool(os.environ.get("SWAYSOCK") and shutil.which("swaymsg"))
-        self.has_hypr = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("hyprctl"))
-        self.has_niri = bool(os.environ.get("NIRI_SOCKET") and shutil.which("niri"))
-        wm_env = os.environ.get("WWM_WM", "").strip().lower()
-        wayland_wms = {"sway", "labwc", "river", "hyprland", "niri", "wayfire", "dwl", "hikari", "weston", "cage"}
-        self.is_wayland = bool(os.environ.get("WAYLAND_DISPLAY") or wm_env in wayland_wms or self.has_sway or self.has_hypr or self.has_niri)
-        self.is_x11 = bool(os.environ.get("DISPLAY") and not self.is_wayland and not self.has_sway and not self.has_hypr and not self.has_niri)
-        self.is_x11_tiling = bool(os.environ.get("DISPLAY") and not self.is_wayland and wm_env != "dwm")
-
-        if self.has_sway:
-            try:
-                ores = subprocess.run(["swaymsg", "-t", "get_outputs"], capture_output=True, text=True, timeout=1.0)
-                outputs = json.loads(ores.stdout or "[]")
-                chosen = None
-                for out in outputs:
-                    if out.get("focused"):
-                        chosen = out
-                        break
-                    if chosen is None and out.get("active"):
-                        chosen = out
-                if chosen and isinstance(chosen.get("rect"), dict):
-                    rw = int(chosen["rect"].get("width") or 0)
-                    rh = int(chosen["rect"].get("height") or 0)
-                    if rw > 0 and rh > 0:
-                        self.screen_w = rw
-                        self.screen_h = rh
-            except Exception:
-                pass
-
-        self.set_default_size(self.screen_w, BAR_H)
-        self.set_size_request(self.screen_w, BAR_H)
-        self.move(0, 0)
-
-        self.xdisp = None
-        if HAS_XLIB and os.environ.get("DISPLAY") and not self.is_wayland:
-            try:
-                self.xdisp = xlib_display.Display()
-                xscreen = self.xdisp.screen()
-                if xscreen.width_in_pixels > 0 and xscreen.height_in_pixels > 0:
-                    self.screen_w = xscreen.width_in_pixels
-                    self.screen_h = xscreen.height_in_pixels
-                    self.set_default_size(self.screen_w, BAR_H)
-                    self.set_size_request(self.screen_w, BAR_H)
-            except Exception:
-                self.xdisp = None
-
-        self.supports_moveresize = False
-        self.skip_types = set()
-        if self.xdisp is not None:
-            self.atom_supported = self.xdisp.intern_atom("_NET_SUPPORTED")
-            self.atom_client_list = self.xdisp.intern_atom("_NET_CLIENT_LIST")
-            self.atom_active = self.xdisp.intern_atom("_NET_ACTIVE_WINDOW")
-            self.atom_cur_desk = self.xdisp.intern_atom("_NET_CURRENT_DESKTOP")
-            self.atom_wm_desk = self.xdisp.intern_atom("_NET_WM_DESKTOP")
-            self.atom_wtype = self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE")
-            self.atom_wm_state = self.xdisp.intern_atom("_NET_WM_STATE")
-            self.atom_icccm_state = self.xdisp.intern_atom("WM_STATE")
-            self.atom_normal_hints = self.xdisp.intern_atom("WM_NORMAL_HINTS")
-            self.atom_size_hints = self.xdisp.intern_atom("WM_SIZE_HINTS")
-            self.atom_hidden = self.xdisp.intern_atom("_NET_WM_STATE_HIDDEN")
-            self.atom_fullscreen = self.xdisp.intern_atom("_NET_WM_STATE_FULLSCREEN")
-            self.atom_max_vert = self.xdisp.intern_atom("_NET_WM_STATE_MAXIMIZED_VERT")
-            self.atom_max_horz = self.xdisp.intern_atom("_NET_WM_STATE_MAXIMIZED_HORZ")
-            self.atom_frame_extents = self.xdisp.intern_atom("_NET_FRAME_EXTENTS")
-            self.atom_moveresize = self.xdisp.intern_atom("_NET_MOVERESIZE_WINDOW")
-            self.atom_net_name = self.xdisp.intern_atom("_NET_WM_NAME")
-            self.atom_utf8 = self.xdisp.intern_atom("UTF8_STRING")
-            self.skip_types = {
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_DOCK"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_DESKTOP"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_MENU"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_TOOLBAR"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_SPLASH"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_UTILITY"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_DIALOG"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_NOTIFICATION"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_DROPDOWN_MENU"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_POPUP_MENU"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_TOOLTIP"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_COMBO"),
-                self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_DND"),
-            }
-            try:
-                sup = self.xdisp.screen().root.get_full_property(self.atom_supported, xlib_Xatom.ATOM)
-                if sup and sup.value and self.atom_moveresize in set(sup.value):
-                    self.supports_moveresize = True
-            except Exception:
-                self.supports_moveresize = False
-
-        self.managed_workspaces = {1}
-        self.current_fallback_ws = 1
-        self.last_ws_state = None
-        self.last_win_state = None
-        self.tiling_state_key = None
-        self.manual_override = False
-        self.tile_settle_deadline = 0.0
-        self.settled_geoms = {}
-        self.target_client_geoms = {}
-        self.last_extents = {}
-        self.learned_extents = (2, 2, 27, 2) if wm_env == "openbox" else (0, 0, 0, 0)
-        self._reactive_source_id = 0
-
-        self.connect("map-event", self._on_map_event)
-        self.realize()
-        self.pin_bar()
-        self.setup_struts()
-
-        scheme = os.environ.get("WWM_SCHEME", "dark").strip().lower()
-        if scheme == "light":
-            win_bg = "#f6f5f4"
-            btn_bg = "#ffffff"
-            border = "#cdc7c2"
-            fg = "#241f31"
-            muted = "#5e5c64"
-            accent = "#3daee9"
-            accent_fg = "#ffffff"
-            danger = "#e05263"
-            tab_active_bg = "#3daee9"
-        else:
-            win_bg = "#1e222a"
-            btn_bg = "#2a2e38"
-            border = "#3b404d"
-            fg = "#ffffff"
-            muted = "#9a9996"
-            accent = "#3daee9"
-            accent_fg = "#ffffff"
-            danger = "#e05263"
-            tab_active_bg = "#3daee9"
-
-        font_name = os.environ.get("WWM_FONT", "JetBrainsMono Nerd Font")
-        css_provider = Gtk.CssProvider()
-        css = f"""
-        window {{
-            background-color: {win_bg};
-            background-image: none;
-            border-bottom: 1px solid {border};
-            padding: 0;
-            margin: 0;
-        }}
-        * {{
-            font-family: "{font_name}", "JetBrainsMono Nerd Font", monospace;
-            font-size: 11px;
-        }}
-        button {{
-            background-image: none;
-            box-shadow: none;
-            text-shadow: none;
-            border-radius: 6px;
-        }}
-        button.app-btn {{
-            background-color: {btn_bg};
-            background-image: none;
-            color: {fg};
-            border: 1px solid {border};
-            border-radius: 6px;
-            padding: 2px 10px;
-            margin: 3px 2px;
-            min-height: 22px;
-        }}
-        button.app-btn:hover {{
-            background-color: {accent};
-            background-image: none;
-            color: {accent_fg};
-            border-color: {accent};
-        }}
-        button.ws-inactive {{
-            background-color: {btn_bg};
-            background-image: none;
-            color: {muted};
-            border: 1px solid {border};
-            border-radius: 6px;
-            padding: 2px 8px;
-            margin: 3px 2px;
-            min-width: 24px;
-            min-height: 22px;
-        }}
-        button.ws-inactive:hover {{
-            background-color: {btn_bg};
-            background-image: none;
-            color: {fg};
-            border-color: {accent};
-        }}
-        button.ws-active {{
-            background-color: {tab_active_bg};
-            background-image: none;
-            color: {accent_fg};
-            border: 1px solid {accent};
-            border-radius: 6px;
-            padding: 2px 8px;
-            margin: 3px 2px;
-            min-width: 24px;
-            min-height: 22px;
-            font-weight: bold;
-        }}
-        button.ws-active:hover {{
-            background-color: {accent};
-            background-image: none;
-            color: {accent_fg};
-            border-color: {accent};
-        }}
-        button.ws-ctrl-btn {{
-            background-color: {btn_bg};
-            background-image: none;
-            color: {fg};
-            border: 1px solid {border};
-            border-radius: 6px;
-            padding: 2px 7px;
-            margin: 3px 2px;
-            min-width: 22px;
-            min-height: 22px;
-            font-weight: bold;
-        }}
-        button.ws-ctrl-btn:hover {{
-            background-color: {accent};
-            background-image: none;
-            color: {accent_fg};
-            border-color: {accent};
-        }}
-        button.win-tab {{
-            background-color: {btn_bg};
-            background-image: none;
-            color: {muted};
-            border: 1px solid {border};
-            border-radius: 6px;
-            padding: 2px 10px;
-            margin: 3px 2px;
-            min-height: 22px;
-        }}
-        button.win-tab:hover {{
-            background-color: {btn_bg};
-            background-image: none;
-            color: {fg};
-            border-color: {accent};
-        }}
-        button.win-tab-active {{
-            background-color: {tab_active_bg};
-            background-image: none;
-            color: {accent_fg};
-            border: 1px solid {accent};
-            border-radius: 6px;
-            padding: 2px 10px;
-            margin: 3px 2px;
-            min-height: 22px;
-            font-weight: bold;
-        }}
-        button.win-tab-active:hover {{
-            background-color: {accent};
-            background-image: none;
-            color: {accent_fg};
-            border-color: {accent};
-        }}
-        button.danger-btn {{
-            background-color: {btn_bg};
-            background-image: none;
-            color: {fg};
-            border: 1px solid {border};
-            border-radius: 6px;
-            padding: 2px 10px;
-            margin: 3px 2px;
-            min-height: 22px;
-        }}
-        button.danger-btn:hover {{
-            background-color: {danger};
-            background-image: none;
-            color: #ffffff;
-            border-color: {danger};
-        }}
-        label.clock-lbl {{
-            color: {muted};
-            font-size: 11px;
-            margin: 0 10px;
-        }}
-        """
-        css_provider.load_from_data(css.encode("utf-8"))
-        Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(),
-            css_provider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
-
-        main_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        self.add(main_box)
-
-        self.ws_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        main_box.pack_start(self.ws_box, False, False, 4)
-
-        ws_ctrl_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        btn_add = Gtk.Button(label="+")
-        btn_add.get_style_context().add_class("ws-ctrl-btn")
-        btn_add.connect("clicked", self.on_add_ws)
-        ws_ctrl_box.pack_start(btn_add, False, False, 0)
-
-        btn_del = Gtk.Button(label="-")
-        btn_del.get_style_context().add_class("ws-ctrl-btn")
-        btn_del.connect("clicked", self.on_del_ws)
-        ws_ctrl_box.pack_start(btn_del, False, False, 0)
-        main_box.pack_start(ws_ctrl_box, False, False, 2)
-
-        center_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
-        scroll.set_shadow_type(Gtk.ShadowType.NONE)
-        self.tabs_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        scroll.add(self.tabs_box)
-        center_box.pack_start(scroll, True, True, 4)
-        main_box.pack_start(center_box, True, True, 0)
-
-        actions_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        main_box.pack_end(actions_box, False, False, 4)
-
-        self.clock_lbl = Gtk.Label()
-        self.clock_lbl.get_style_context().add_class("clock-lbl")
-        actions_box.pack_end(self.clock_lbl, False, False, 0)
-
-        btn_exit = Gtk.Button(label="Exit")
-        btn_exit.get_style_context().add_class("danger-btn")
-        btn_exit.connect("clicked", self.on_exit_session)
-        actions_box.pack_end(btn_exit, False, False, 0)
-
-        btn_close = Gtk.Button(label="Close")
-        btn_close.get_style_context().add_class("danger-btn")
-        btn_close.connect("clicked", self.on_close_app)
-        actions_box.pack_end(btn_close, False, False, 0)
-
-        actions = [
-            ("Menu", os.environ.get("WWM_MENU", "")),
-            ("Emacs", os.environ.get("WWM_EMACS", "")),
-            ("Files", os.environ.get("WWM_FILES", "")),
-            ("Terminal", os.environ.get("WWM_TERM", "")),
-            ("Web Browser", os.environ.get("WWM_BROWSER", "")),
-        ]
-        for name, cmd in actions:
-            if not cmd:
-                continue
-            b = Gtk.Button(label=name)
-            b.get_style_context().add_class("app-btn")
-            b.connect("clicked", lambda widget, c=cmd: self.run_cmd(c))
-            actions_box.pack_end(b, False, False, 0)
-
-        self.show_all()
-        self.pin_bar()
-        self.setup_struts()
-        self._setup_x11_watch()
-        self.refresh_tick()
-        self.update_clock()
-        GLib.timeout_add(250, self.refresh_tick)
-        GLib.timeout_add(1000, self.update_clock)
-        GLib.timeout_add(300, self._deferred_pin)
-
-    def _deferred_pin(self):
-        self.pin_bar()
-        self.setup_struts()
-        return False
-
-    def _on_map_event(self, widget=None, event=None):
-        self.pin_bar()
-        self.setup_struts()
-        return False
-
-    def _setup_x11_watch(self):
-        if not self.is_x11 or self.xdisp is None:
-            return
-        try:
-            root = self.xdisp.screen().root
-            root.change_attributes(event_mask=xlib_X.SubstructureNotifyMask | xlib_X.PropertyChangeMask)
-            self.xdisp.flush()
-            GLib.io_add_watch(self.xdisp.fileno(), GLib.IO_IN, self._on_x11_io)
-        except Exception:
-            pass
-
-    def _run_reactive_tick(self):
-        self._reactive_source_id = 0
-        self.refresh_tick()
-        return False
-
-    def _on_x11_io(self, source=None, condition=None):
-        if self.xdisp is None:
-            return False
-        relevant = False
-        self_xid = self._self_xid()
-        try:
-            while self.xdisp.pending_events() > 0:
-                ev = self.xdisp.next_event()
-                ev_win = getattr(ev, "window", None)
-                ev_wid = getattr(ev_win, "id", 0) if ev_win else 0
-                if self_xid and ev_wid == self_xid:
-                    continue
-                etype = getattr(ev, "type", None)
-                if etype in (
-                    xlib_X.MapNotify,
-                    xlib_X.UnmapNotify,
-                    xlib_X.DestroyNotify,
-                    xlib_X.ConfigureNotify,
-                    xlib_X.ReparentNotify,
-                ):
-                    relevant = True
-                elif etype == xlib_X.PropertyNotify:
-                    atom = getattr(ev, "atom", None)
-                    if atom in (
-                        self.atom_client_list,
-                        self.atom_active,
-                        self.atom_cur_desk,
-                        self.atom_wm_desk,
-                        self.atom_wm_state,
-                        self.atom_icccm_state,
-                        self.atom_frame_extents,
-                        self.atom_net_name,
-                    ):
-                        relevant = True
-        except Exception:
-            return False
-        if relevant and not self._reactive_source_id:
-            self._reactive_source_id = GLib.timeout_add(20, self._run_reactive_tick)
-        return True
-
-    def _spawn(self, args, shell=False):
-        try:
-            subprocess.Popen(
-                args,
-                shell=shell,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL,
-            )
-        except Exception:
-            pass
-
-    def _self_xid(self):
-        try:
-            gdk_win = self.get_window()
-            if gdk_win is not None:
-                if GdkX11 is not None and hasattr(GdkX11.X11Window, "get_xid"):
-                    return int(GdkX11.X11Window.get_xid(gdk_win))
-                if hasattr(gdk_win, "get_xid"):
-                    return int(gdk_win.get_xid())
-        except Exception:
-            pass
-        return 0
-
-    def pin_bar(self):
-        try:
-            self.move(0, 0)
-            self.resize(self.screen_w, BAR_H)
-            self.stick()
-            self.set_keep_above(True)
-            self.set_skip_taskbar_hint(True)
-            self.set_skip_pager_hint(True)
-        except Exception:
-            pass
-        if self.has_sway:
-            self._spawn([
-                "swaymsg",
-                f'[instance="wwm-bar"] floating enable, sticky enable, border none, move absolute position 0 0, resize set {self.screen_w} px {BAR_H} px',
-            ])
-        if not self.is_x11:
-            return
-        xid = self._self_xid()
-        if not xid:
-            return
-        if self.xdisp is not None:
-            try:
-                from Xlib import protocol
-                win = self.xdisp.create_resource_object("window", xid)
-                root = self.xdisp.screen().root
-                atom_desk = self.xdisp.intern_atom("_NET_WM_DESKTOP")
-                atom_state = self.xdisp.intern_atom("_NET_WM_STATE")
-                atom_sticky = self.xdisp.intern_atom("_NET_WM_STATE_STICKY")
-                atom_above = self.xdisp.intern_atom("_NET_WM_STATE_ABOVE")
-                atom_skip_tb = self.xdisp.intern_atom("_NET_WM_STATE_SKIP_TASKBAR")
-                atom_skip_pg = self.xdisp.intern_atom("_NET_WM_STATE_SKIP_PAGER")
-                win.configure(x=0, y=0, width=self.screen_w, height=BAR_H)
-                win.change_property(atom_desk, xlib_Xatom.CARDINAL, 32, [0xFFFFFFFF])
-                ev_desk = protocol.event.ClientMessage(
-                    window=win,
-                    client_type=atom_desk,
-                    data=(32, [0xFFFFFFFF, 2, 0, 0, 0]),
-                )
-                root.send_event(ev_desk, event_mask=xlib_X.SubstructureRedirectMask | xlib_X.SubstructureNotifyMask)
-                win.change_property(atom_state, xlib_Xatom.ATOM, 32, [atom_sticky, atom_above, atom_skip_tb, atom_skip_pg])
-                for s1, s2 in ((atom_sticky, atom_above), (atom_skip_tb, atom_skip_pg)):
-                    ev_state = protocol.event.ClientMessage(
-                        window=win,
-                        client_type=atom_state,
-                        data=(32, [1, s1, s2, 2, 0]),
-                    )
-                    root.send_event(ev_state, event_mask=xlib_X.SubstructureRedirectMask | xlib_X.SubstructureNotifyMask)
-                win.raise_window()
-                self.xdisp.flush()
-                return
-            except Exception:
-                pass
-        if shutil.which("xprop"):
-            try:
-                subprocess.run(
-                    ["xprop", "-id", str(xid), "-f", "_NET_WM_DESKTOP", "32c", "-set", "_NET_WM_DESKTOP", "0xffffffff"],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-            except Exception:
-                pass
-        if shutil.which("wmctrl"):
-            try:
-                subprocess.run(["wmctrl", "-i", "-r", hex(xid), "-t", "-1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                subprocess.run(["wmctrl", "-i", "-r", hex(xid), "-b", "add,sticky,above"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                subprocess.run(["wmctrl", "-i", "-r", hex(xid), "-b", "add,skip_taskbar,skip_pager"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                subprocess.run(["wmctrl", "-i", "-r", hex(xid), "-e", f"0,0,0,{self.screen_w},{BAR_H}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except Exception:
-                pass
-        elif shutil.which("xdotool"):
-            try:
-                subprocess.run(["xdotool", "windowmove", str(xid), "0", "0"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                subprocess.run(["xdotool", "windowsize", str(xid), str(self.screen_w), str(BAR_H)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                subprocess.run(["xdotool", "windowraise", str(xid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except Exception:
-                pass
-
-    def setup_struts(self):
-        if not self.is_x11:
-            return
-        try:
-            xid = self._self_xid()
-            if not xid:
-                return
-            end_x = max(0, self.screen_w - 1)
-            if self.xdisp is not None:
-                try:
-                    win = self.xdisp.create_resource_object("window", xid)
-                    atom_sp = self.xdisp.intern_atom("_NET_WM_STRUT_PARTIAL")
-                    atom_st = self.xdisp.intern_atom("_NET_WM_STRUT")
-                    win.change_property(atom_sp, xlib_Xatom.CARDINAL, 32, [0, 0, BAR_H, 0, 0, 0, 0, 0, 0, end_x, 0, 0])
-                    win.change_property(atom_st, xlib_Xatom.CARDINAL, 32, [0, 0, BAR_H, 0])
-                    self.xdisp.flush()
-                    return
-                except Exception:
-                    pass
-            if shutil.which("xprop"):
-                sp = f"0, 0, {BAR_H}, 0, 0, 0, 0, 0, 0, {end_x}, 0, 0"
-                st = f"0, 0, {BAR_H}, 0"
-                subprocess.run(
-                    ["xprop", "-id", str(xid), "-f", "_NET_WM_STRUT_PARTIAL", "32c", "-set", "_NET_WM_STRUT_PARTIAL", sp],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                subprocess.run(
-                    ["xprop", "-id", str(xid), "-f", "_NET_WM_STRUT", "32c", "-set", "_NET_WM_STRUT", st],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-        except Exception:
-            pass
-
-    def run_cmd(self, cmd):
-        if not cmd:
-            return
-        if self.has_sway:
-            self._spawn(["swaymsg", "exec", cmd])
-        else:
-            self._spawn(cmd, shell=True)
-
-    def on_exit_session(self, widget=None):
-        exit_cmd = os.environ.get("WWM_EXIT_CMD", "")
-        if exit_cmd:
-            self._spawn(exit_cmd, shell=True)
-        elif self.has_sway:
-            self._spawn(["swaymsg", "exit"])
-        elif self.has_hypr:
-            self._spawn(["hyprctl", "dispatch", "exit"])
-        elif self.has_niri:
-            self._spawn(["niri", "msg", "action", "quit", "--skip-confirmation"])
-        elif os.environ.get("RIVER_SOCKET") and shutil.which("riverctl"):
-            self._spawn(["riverctl", "exit"])
-        elif os.environ.get("WWM_WM") == "labwc" and shutil.which("labwc"):
-            self._spawn(["labwc", "--exit"])
-        elif os.environ.get("WWM_WM") == "openbox" and shutil.which("openbox"):
-            self._spawn(["openbox", "--exit"])
-        elif os.environ.get("DISPLAY"):
-            wm_hint = os.environ.get("WWM_WM", "")
-            if wm_hint == "openbox" and shutil.which("openbox"):
-                self._spawn(["openbox", "--exit"])
-            elif wm_hint == "jwm" and shutil.which("jwm"):
-                self._spawn(["jwm", "-exit"])
-            elif wm_hint == "icewm" and shutil.which("pkill"):
-                self._spawn(["pkill", "-TERM", "-x", "icewm"])
-            elif wm_hint in ("fvwm3", "fvwm") and shutil.which("pkill"):
-                self._spawn(["pkill", "-TERM", "-x", wm_hint])
-            elif wm_hint and shutil.which("pkill"):
-                self._spawn(["pkill", "-TERM", "-x", wm_hint])
-            else:
-                Gtk.main_quit()
-        else:
-            Gtk.main_quit()
-
-    def get_target_app_con_id(self):
-        try:
-            res = subprocess.run(["swaymsg", "-t", "get_tree"], capture_output=True, text=True)
-            root = json.loads(res.stdout)
-        except Exception:
-            return None
-
-        def find_focused_workspace(node):
-            if node.get("type") == "workspace":
-                def has_focus(n):
-                    if n.get("focused"):
-                        return True
-                    for c in n.get("nodes", []) + n.get("floating_nodes", []):
-                        if has_focus(c):
-                            return True
-                    return False
-                if has_focus(node):
-                    return node
-            for c in node.get("nodes", []) + node.get("floating_nodes", []):
-                r = find_focused_workspace(c)
-                if r:
-                    return r
-            return None
-
-        ws = find_focused_workspace(root)
-        if not ws:
-            return None
-
-        def collect_app_leaves(node):
-            leaves = []
-            children = node.get("nodes", []) + node.get("floating_nodes", [])
-            name = str(node.get("name") or "")
-            app_id = str(node.get("app_id") or "")
-            win_props = node.get("window_properties") or {}
-            instance = str(win_props.get("instance") or "")
-            is_bar = (name == "wwm-bar" or app_id == "wwm-bar" or instance == "wwm-bar")
-            if not children:
-                if not is_bar and node.get("id") and node.get("type") != "workspace":
-                    leaves.append(node)
-            else:
-                for c in children:
-                    leaves.extend(collect_app_leaves(c))
-            return leaves
-
-        candidates = collect_app_leaves(ws)
-        if not candidates:
-            return None
-        for c in candidates:
-            if c.get("focused"):
-                return c.get("id")
-        ws_focus = ws.get("focus", [])
-        for f_id in ws_focus:
-            for c in candidates:
-                if c.get("id") == f_id:
-                    return f_id
-        return candidates[0].get("id")
-
-    def on_close_app(self, widget=None):
-        if self.has_sway:
-            target_id = self.get_target_app_con_id()
-            if target_id is not None:
-                self._spawn(["swaymsg", f"[con_id={target_id}] kill"])
-        elif self.has_hypr:
-            self._spawn(["hyprctl", "dispatch", "killactive"])
-        elif self.has_niri:
-            self._spawn(["niri", "msg", "action", "close-window"])
-        elif os.environ.get("RIVER_SOCKET") and shutil.which("riverctl"):
-            self._spawn(["riverctl", "close"])
-        else:
-            if shutil.which("xdotool"):
-                try:
-                    res = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True)
-                    act_id = res.stdout.strip()
-                    self_xid = str(self._self_xid() or "")
-                    if act_id and act_id != self_xid:
-                        self._spawn(["xdotool", "windowclose", act_id])
-                        return
-                except Exception:
-                    pass
-            if shutil.which("wmctrl"):
-                self._spawn(["wmctrl", "-c", ":ACTIVE:"])
-            elif shutil.which("wlrctl"):
-                self._spawn(["wlrctl", "window", "close"])
-
-    def update_clock(self):
-        now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-        self.clock_lbl.set_text(now)
-        return True
-
-    def get_workspaces_info(self):
-        if self.has_sway:
-            focused_num = 1
-            used_nums = set()
-            try:
-                res = subprocess.run(["swaymsg", "-t", "get_workspaces"], capture_output=True, text=True)
-                ws_list = json.loads(res.stdout)
-                for ws in ws_list:
-                    num = ws.get("num")
-                    if num is not None:
-                        used_nums.add(num)
-                    if ws.get("focused"):
-                        focused_num = num
-            except Exception:
-                focused_num = 1
-                used_nums = {1}
-            all_ws = sorted(list(self.managed_workspaces.union(used_nums)))
-            return all_ws, focused_num
-
-        if self.has_hypr:
-            focused_num = 1
-            used_nums = set()
-            try:
-                ws_res = subprocess.run(["hyprctl", "workspaces", "-j"], capture_output=True, text=True)
-                act_res = subprocess.run(["hyprctl", "activeworkspace", "-j"], capture_output=True, text=True)
-                for ws in json.loads(ws_res.stdout or "[]"):
-                    wid = ws.get("id")
-                    if isinstance(wid, int) and wid > 0:
-                        used_nums.add(wid)
-                act = json.loads(act_res.stdout or "{}")
-                if isinstance(act.get("id"), int) and act.get("id") > 0:
-                    focused_num = act["id"]
-            except Exception:
-                used_nums = {1}
-            all_ws = sorted(list(self.managed_workspaces.union(used_nums)))
-            return all_ws, focused_num
-
-        if self.has_niri:
-            focused_num = 1
-            used_nums = set()
-            try:
-                res = subprocess.run(["niri", "msg", "-j", "workspaces"], capture_output=True, text=True)
-                for ws in json.loads(res.stdout or "[]"):
-                    idx = ws.get("idx")
-                    if isinstance(idx, int) and idx > 0:
-                        used_nums.add(idx)
-                        if ws.get("is_focused"):
-                            focused_num = idx
-            except Exception:
-                used_nums = {1}
-            all_ws = sorted(list(self.managed_workspaces.union(used_nums)))
-            return all_ws, focused_num
-
-        wm_name = os.environ.get("WWM_WM", "")
-        if wm_name == "cwm":
-            used_nums = set(self.managed_workspaces)
-            focused_num = self.current_fallback_ws
-            if self.xdisp is not None:
-                try:
-                    root = self.xdisp.screen().root
-                    atom_cur = self.xdisp.intern_atom("_NET_CURRENT_DESKTOP")
-                    cur_p = root.get_full_property(atom_cur, xlib_Xatom.CARDINAL)
-                    if cur_p and cur_p.value:
-                        focused_num = max(1, int(cur_p.value[0]) + 1)
-                        used_nums.add(focused_num)
-                except Exception:
-                    pass
-            elif shutil.which("wmctrl"):
-                try:
-                    res = subprocess.run(["wmctrl", "-d"], capture_output=True, text=True)
-                    for l in res.stdout.splitlines():
-                        parts = l.split()
-                        if len(parts) >= 2 and "*" in parts[1]:
-                            focused_num = int(parts[0]) + 1
-                            used_nums.add(focused_num)
-                            break
-                except Exception:
-                    pass
-            if shutil.which("wmctrl"):
-                try:
-                    lres = subprocess.run(["wmctrl", "-l"], capture_output=True, text=True)
-                    self_xid = self._self_xid()
-                    for line in lres.stdout.splitlines():
-                        parts = line.split(None, 3)
-                        if len(parts) >= 3:
-                            wid = int(parts[0], 16)
-                            title = parts[3] if len(parts) == 4 else ""
-                            if wid == self_xid or title == "wwm-bar":
-                                continue
-                            wdesk = int(parts[1])
-                            if wdesk >= 0:
-                                used_nums.add(wdesk + 1)
-                except Exception:
-                    pass
-            return sorted(list(used_nums or {1})), focused_num
-
-        if shutil.which("wmctrl"):
-            try:
-                res = subprocess.run(["wmctrl", "-d"], capture_output=True, text=True)
-                lines = [l.strip() for l in res.stdout.strip().split("\n") if l.strip()]
-                if lines:
-                    all_ws = []
-                    focused_num = 1
-                    for l in lines:
-                        parts = l.split()
-                        idx = int(parts[0]) + 1
-                        all_ws.append(idx)
-                        if "*" in parts[1]:
-                            focused_num = idx
-                    return all_ws, focused_num
-            except Exception:
-                pass
-
-        if self.xdisp is not None:
-            try:
-                root = self.xdisp.screen().root
-                atom_num = self.xdisp.intern_atom("_NET_NUMBER_OF_DESKTOPS")
-                atom_cur = self.xdisp.intern_atom("_NET_CURRENT_DESKTOP")
-                num_p = root.get_full_property(atom_num, xlib_Xatom.CARDINAL)
-                cur_p = root.get_full_property(atom_cur, xlib_Xatom.CARDINAL)
-                total = int(num_p.value[0]) if num_p and num_p.value else 1
-                cur = int(cur_p.value[0]) if cur_p and cur_p.value else 0
-                if total >= 1:
-                    return list(range(1, total + 1)), max(1, min(total, cur + 1))
-            except Exception:
-                pass
-
-        all_ws = sorted(list(self.managed_workspaces))
-        return all_ws, self.current_fallback_ws
-
-    def get_windows(self):
-        windows = []
-        if self.has_sway:
-            try:
-                res = subprocess.run(["swaymsg", "-t", "get_tree"], capture_output=True, text=True)
-                root = json.loads(res.stdout or "{}")
-                def find_focused_ws(node):
-                    if node.get("type") == "workspace":
-                        def has_focus(n):
-                            if n.get("focused"):
-                                return True
-                            return any(has_focus(c) for c in n.get("nodes", []) + n.get("floating_nodes", []))
-                        if has_focus(node):
-                            return node
-                    for c in node.get("nodes", []) + node.get("floating_nodes", []):
-                        r = find_focused_ws(c)
-                        if r:
-                            return r
-                    return None
-                ws = find_focused_ws(root) or root
-                def collect(node):
-                    children = node.get("nodes", []) + node.get("floating_nodes", [])
-                    name = str(node.get("name") or "")
-                    app_id = str(node.get("app_id") or "")
-                    win_props = node.get("window_properties") or {}
-                    inst = str(win_props.get("instance") or "")
-                    is_bar = (name == "wwm-bar" or app_id == "wwm-bar" or inst == "wwm-bar")
-                    if not children:
-                        if not is_bar and node.get("id") and node.get("type") not in ("workspace", "output", "root"):
-                            title = name or app_id or win_props.get("class") or "Window"
-                            windows.append((str(node.get("id")), title, bool(node.get("focused"))))
-                    else:
-                        for c in children:
-                            collect(c)
-                collect(ws)
-            except Exception:
-                pass
-            return windows
-
-        if self.has_hypr:
-            try:
-                c_res = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True)
-                a_res = subprocess.run(["hyprctl", "activewindow", "-j"], capture_output=True, text=True)
-                w_res = subprocess.run(["hyprctl", "activeworkspace", "-j"], capture_output=True, text=True)
-                active_addr = json.loads(a_res.stdout or "{}").get("address", "")
-                active_ws_id = json.loads(w_res.stdout or "{}").get("id")
-                for c in json.loads(c_res.stdout or "[]"):
-                    if active_ws_id is not None and (c.get("workspace") or {}).get("id") != active_ws_id:
-                        continue
-                    cls = str(c.get("class") or "")
-                    title = str(c.get("title") or cls or "Window")
-                    if cls == "wwm-bar" or title == "wwm-bar":
-                        continue
-                    addr = c.get("address", "")
-                    if addr:
-                        windows.append((addr, title, addr == active_addr))
-            except Exception:
-                pass
-            return windows
-
-        if self.has_niri:
-            try:
-                ws_res = subprocess.run(["niri", "msg", "-j", "workspaces"], capture_output=True, text=True)
-                active_ws_id = None
-                for ws in json.loads(ws_res.stdout or "[]"):
-                    if ws.get("is_focused"):
-                        active_ws_id = ws.get("id")
-                        break
-                res = subprocess.run(["niri", "msg", "-j", "windows"], capture_output=True, text=True)
-                for w in json.loads(res.stdout or "[]"):
-                    if active_ws_id is not None and w.get("workspace_id") != active_ws_id:
-                        continue
-                    app_id = str(w.get("app_id") or "")
-                    title = str(w.get("title") or app_id or "Window")
-                    if app_id == "wwm-bar" or title == "wwm-bar":
-                        continue
-                    wid = w.get("id")
-                    if wid is not None:
-                        windows.append((str(wid), title, bool(w.get("is_focused"))))
-            except Exception:
-                pass
-            return windows
-
-        self_xid = self._self_xid()
-        if self.xdisp is not None:
-            try:
-                root = self.xdisp.screen().root
-                atom_client_list = self.xdisp.intern_atom("_NET_CLIENT_LIST")
-                atom_active = self.xdisp.intern_atom("_NET_ACTIVE_WINDOW")
-                atom_net_name = self.xdisp.intern_atom("_NET_WM_NAME")
-                atom_utf8 = self.xdisp.intern_atom("UTF8_STRING")
-                atom_wtype = self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE")
-                atom_dock = self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_DOCK")
-                atom_cur_desk = self.xdisp.intern_atom("_NET_CURRENT_DESKTOP")
-                atom_wm_desk = self.xdisp.intern_atom("_NET_WM_DESKTOP")
-
-                cur_desk = None
-                cur_prop = root.get_full_property(atom_cur_desk, xlib_Xatom.CARDINAL)
-                if cur_prop and cur_prop.value:
-                    cur_desk = int(cur_prop.value[0])
-
-                act_prop = root.get_full_property(atom_active, xlib_Xatom.WINDOW)
-                active_wid = act_prop.value[0] if act_prop and act_prop.value else 0
-                if not active_wid:
-                    try:
-                        focus_win = self.xdisp.get_input_focus().focus
-                        if hasattr(focus_win, "id"):
-                            active_wid = focus_win.id
-                    except Exception:
-                        pass
-
-                prop = root.get_full_property(atom_client_list, xlib_Xatom.WINDOW)
-                wids = list(prop.value) if prop and prop.value else []
-                if not wids:
-                    for child in root.query_tree().children:
-                        try:
-                            attrs = child.get_attributes()
-                            if attrs.map_state == xlib_X.IsViewable and not attrs.override_redirect:
-                                wids.append(child.id)
-                        except Exception:
-                            pass
-
-                for wid in wids:
-                    if wid == self_xid:
-                        continue
-                    try:
-                        win = self.xdisp.create_resource_object("window", wid)
-                        wtype = win.get_full_property(atom_wtype, xlib_Xatom.ATOM)
-                        if wtype and atom_dock in wtype.value:
-                            continue
-                        wclass = win.get_wm_class()
-                        if wclass and "wwm-bar" in wclass:
-                            continue
-                        if cur_desk is not None:
-                            dprop = win.get_full_property(atom_wm_desk, xlib_Xatom.CARDINAL)
-                            if dprop and dprop.value:
-                                wdesk = int(dprop.value[0])
-                                if wdesk != cur_desk and wdesk != 0xFFFFFFFF:
-                                    continue
-                        title = ""
-                        nprop = win.get_full_property(atom_net_name, atom_utf8)
-                        if nprop and nprop.value:
-                            raw = nprop.value
-                            title = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
-                        if not title:
-                            title = win.get_wm_name() or ""
-                        if not title and wclass:
-                            title = wclass[1] or wclass[0]
-                        if title == "wwm-bar":
-                            continue
-                        windows.append((str(wid), title or f"Window {wid}", wid == active_wid))
-                    except Exception:
-                        continue
-                return windows
-            except Exception:
-                pass
-
-        if shutil.which("wmctrl"):
-            try:
-                active_wid = 0
-                cur_desk = None
-                dres = subprocess.run(["wmctrl", "-d"], capture_output=True, text=True)
-                for dl in dres.stdout.splitlines():
-                    dparts = dl.split()
-                    if len(dparts) >= 2 and "*" in dparts[1]:
-                        cur_desk = int(dparts[0])
-                        break
-                if shutil.which("xprop"):
-                    ap = subprocess.run(["xprop", "-root", "_NET_ACTIVE_WINDOW"], capture_output=True, text=True)
-                    if "0x" in ap.stdout:
-                        active_wid = int(ap.stdout.strip().split()[-1], 16)
-                res = subprocess.run(["wmctrl", "-l"], capture_output=True, text=True)
-                for line in res.stdout.splitlines():
-                    parts = line.split(None, 3)
-                    if len(parts) >= 3:
-                        wid = int(parts[0], 16)
-                        if wid == self_xid:
-                            continue
-                        try:
-                            wdesk = int(parts[1])
-                            if cur_desk is not None and wdesk not in (-1, cur_desk):
-                                continue
-                        except Exception:
-                            pass
-                        title = parts[3] if len(parts) == 4 else "Window"
-                        if title == "wwm-bar":
-                            continue
-                        windows.append((str(wid), title, wid == active_wid))
-            except Exception:
-                pass
-            return windows
-
-        if shutil.which("xdotool"):
-            try:
-                act_res = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True)
-                active_str = act_res.stdout.strip()
-                res = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", ""], capture_output=True, text=True)
-                for w_str in res.stdout.splitlines():
-                    w_str = w_str.strip()
-                    if not w_str or w_str == str(self_xid):
-                        continue
-                    n_res = subprocess.run(["xdotool", "getwindowname", w_str], capture_output=True, text=True)
-                    title = n_res.stdout.strip()
-                    if not title or title == "wwm-bar":
-                        continue
-                    windows.append((w_str, title, w_str == active_str))
-            except Exception:
-                pass
-        return windows
-
-    def focus_window(self, wid):
-        if self.has_sway:
-            self._spawn(["swaymsg", f"[con_id={wid}]", "focus"])
-        elif self.has_hypr:
-            self._spawn(["hyprctl", "dispatch", "focuswindow", f"address:{wid}"])
-        elif self.has_niri:
-            self._spawn(["niri", "msg", "action", "focus-window", "--id", str(wid)])
-        else:
-            focused = False
-            if self.xdisp is not None:
-                try:
-                    from Xlib import protocol
-                    xid = int(wid)
-                    win = self.xdisp.create_resource_object("window", xid)
-                    root = self.xdisp.screen().root
-                    atom_active = self.xdisp.intern_atom("_NET_ACTIVE_WINDOW")
-                    ev = protocol.event.ClientMessage(
-                        window=win,
-                        client_type=atom_active,
-                        data=(32, [2, xlib_X.CurrentTime, 0, 0, 0])
-                    )
-                    root.send_event(ev, event_mask=xlib_X.SubstructureRedirectMask | xlib_X.SubstructureNotifyMask)
-                    win.raise_window()
-                    win.set_input_focus(xlib_X.RevertToPointerRoot, xlib_X.CurrentTime)
-                    self.xdisp.flush()
-                    focused = True
-                except Exception:
-                    pass
-            if shutil.which("wmctrl"):
-                self._spawn(["wmctrl", "-i", "-a", hex(int(wid))])
-            elif not focused and shutil.which("xdotool"):
-                self._spawn(["xdotool", "windowactivate", str(wid)])
-
-    def set_desktop_count(self, count):
-        count = max(1, int(count))
-        wm_name = os.environ.get("WWM_WM", "")
-        if self.has_sway or self.has_hypr or self.has_niri or wm_name == "cwm":
-            return
-        if self.xdisp is not None:
-            try:
-                from Xlib import protocol
-                root = self.xdisp.screen().root
-                atom_num = self.xdisp.intern_atom("_NET_NUMBER_OF_DESKTOPS")
-                ev = protocol.event.ClientMessage(
-                    window=root,
-                    client_type=atom_num,
-                    data=(32, [count, 0, 0, 0, 0]),
-                )
-                root.send_event(ev, event_mask=xlib_X.SubstructureRedirectMask | xlib_X.SubstructureNotifyMask)
-                self.xdisp.sync()
-            except Exception:
-                pass
-        if shutil.which("wmctrl"):
-            try:
-                subprocess.run(["wmctrl", "-n", str(count)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5)
-            except Exception:
-                pass
-
-    def _move_x11_window_desk(self, wid, target_desk):
-        if self.xdisp is not None:
-            try:
-                from Xlib import protocol
-                win = self.xdisp.create_resource_object("window", int(wid))
-                root = self.xdisp.screen().root
-                atom_desk = self.xdisp.intern_atom("_NET_WM_DESKTOP")
-                ev = protocol.event.ClientMessage(
-                    window=win,
-                    client_type=atom_desk,
-                    data=(32, [int(target_desk), 2, 0, 0, 0]),
-                )
-                root.send_event(ev, event_mask=xlib_X.SubstructureRedirectMask | xlib_X.SubstructureNotifyMask)
-                self.xdisp.sync()
-                return
-            except Exception:
-                pass
-        if shutil.which("wmctrl"):
-            try:
-                subprocess.run(["wmctrl", "-i", "-r", hex(int(wid)), "-t", str(int(target_desk))], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5)
-            except Exception:
-                pass
-
-    def _list_x11_window_desks(self):
-        items = []
-        self_xid = self._self_xid()
-        if self.xdisp is not None:
-            try:
-                root = self.xdisp.screen().root
-                atom_client_list = self.xdisp.intern_atom("_NET_CLIENT_LIST")
-                atom_wm_desk = self.xdisp.intern_atom("_NET_WM_DESKTOP")
-                atom_wtype = self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE")
-                atom_dock = self.xdisp.intern_atom("_NET_WM_WINDOW_TYPE_DOCK")
-                prop = root.get_full_property(atom_client_list, xlib_Xatom.WINDOW)
-                wids = list(prop.value) if prop and prop.value else []
-                for wid in wids:
-                    if wid == self_xid:
-                        continue
-                    try:
-                        win = self.xdisp.create_resource_object("window", wid)
-                        wtype = win.get_full_property(atom_wtype, xlib_Xatom.ATOM)
-                        if wtype and atom_dock in wtype.value:
-                            continue
-                        wclass = win.get_wm_class()
-                        if wclass and "wwm-bar" in wclass:
-                            continue
-                        dprop = win.get_full_property(atom_wm_desk, xlib_Xatom.CARDINAL)
-                        if dprop and dprop.value:
-                            items.append((wid, int(dprop.value[0])))
-                    except Exception:
-                        continue
-                return items
-            except Exception:
-                pass
-        if shutil.which("wmctrl"):
-            try:
-                res = subprocess.run(["wmctrl", "-l"], capture_output=True, text=True, timeout=1.5)
-                for line in res.stdout.splitlines():
-                    parts = line.split(None, 3)
-                    if len(parts) >= 3:
-                        wid = int(parts[0], 16)
-                        title = parts[3] if len(parts) == 4 else ""
-                        if wid == self_xid or title == "wwm-bar":
-                            continue
-                        items.append((wid, int(parts[1])))
-            except Exception:
-                pass
-        return items
-
-    def switch_ws(self, num):
-        if self.has_sway:
-            self._spawn(["swaymsg", "workspace", "number", str(num)])
-        elif self.has_hypr:
-            self._spawn(["hyprctl", "dispatch", "workspace", str(num)])
-        elif self.has_niri:
-            self._spawn(["niri", "msg", "action", "focus-workspace", str(num)])
-        else:
-            if self.xdisp is not None:
-                try:
-                    from Xlib import protocol
-                    root = self.xdisp.screen().root
-                    atom_cur = self.xdisp.intern_atom("_NET_CURRENT_DESKTOP")
-                    ev = protocol.event.ClientMessage(
-                        window=root,
-                        client_type=atom_cur,
-                        data=(32, [max(0, int(num) - 1), xlib_X.CurrentTime, 0, 0, 0]),
-                    )
-                    root.send_event(ev, event_mask=xlib_X.SubstructureRedirectMask | xlib_X.SubstructureNotifyMask)
-                    self.xdisp.sync()
-                except Exception:
-                    pass
-            if shutil.which("wmctrl"):
-                try:
-                    subprocess.run(["wmctrl", "-s", str(max(0, int(num) - 1))], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5)
-                except Exception:
-                    pass
-            elif shutil.which("xdotool"):
-                try:
-                    subprocess.run(["xdotool", "set_desktop", str(max(0, int(num) - 1))], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5)
-                except Exception:
-                    pass
-        self.current_fallback_ws = num
-        self.refresh_tick()
-
-    def on_add_ws(self, widget=None):
-        all_ws, focused_num = self.get_workspaces_info()
-        next_num = (max(all_ws) + 1) if all_ws else 1
-        self.managed_workspaces.add(next_num)
-        self.set_desktop_count(max(next_num, len(all_ws) + 1))
-        self.switch_ws(next_num)
-
-    def on_del_ws(self, widget=None):
-        all_ws, focused_num = self.get_workspaces_info()
-        if len(all_ws) > 1:
-            remaining = [w for w in all_ws if w != focused_num]
-            lower = [w for w in remaining if w < focused_num]
-            target_num = max(lower) if lower else min(remaining)
-            if self.has_sway:
-                subprocess.run(
-                    ["swaymsg", f"[workspace=__focused__] move container to workspace number {target_num}"],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                self.managed_workspaces.discard(focused_num)
-                self.switch_ws(target_num)
-            elif self.has_hypr or self.has_niri:
-                self.managed_workspaces.discard(focused_num)
-                self.switch_ws(target_num)
-            else:
-                wm_name = os.environ.get("WWM_WM", "")
-                del_idx = focused_num - 1
-                if wm_name == "cwm":
-                    for wid, wdesk in self._list_x11_window_desks():
-                        if wdesk == del_idx:
-                            self._move_x11_window_desk(wid, target_num - 1)
-                    self.managed_workspaces.discard(focused_num)
-                    self.switch_ws(target_num)
-                else:
-                    final_num = target_num if target_num < focused_num else max(1, target_num - 1)
-                    final_idx = final_num - 1
-                    for wid, wdesk in self._list_x11_window_desks():
-                        if wdesk < 0 or wdesk == 0xFFFFFFFF:
-                            continue
-                        if wdesk == del_idx:
-                            if final_idx != del_idx:
-                                self._move_x11_window_desk(wid, final_idx)
-                        elif wdesk > del_idx:
-                            self._move_x11_window_desk(wid, wdesk - 1)
-                    self.switch_ws(final_num)
-                    self.set_desktop_count(len(remaining))
-                    self.managed_workspaces = set(range(1, len(remaining) + 1))
-                    self.refresh_tick()
-
-    def update_workspaces(self):
-        all_ws, focused_num = self.get_workspaces_info()
-        current_state = (tuple(all_ws), focused_num)
-        if current_state == self.last_ws_state:
-            return
-        self.last_ws_state = current_state
-
-        for child in self.ws_box.get_children():
-            self.ws_box.remove(child)
-
-        for num in all_ws:
-            b = Gtk.Button(label=str(num))
-            if num == focused_num:
-                b.get_style_context().add_class("ws-active")
-            else:
-                b.get_style_context().add_class("ws-inactive")
-            b.connect("clicked", lambda widget, n=num: self.switch_ws(n))
-            self.ws_box.pack_start(b, False, False, 0)
-        self.ws_box.show_all()
-
-    def update_windows(self):
-        windows = self.get_windows()
-        current_state = tuple((str(w), str(t), bool(f)) for w, t, f in windows)
-        if current_state == self.last_win_state:
-            return
-        self.last_win_state = current_state
-
-        for child in self.tabs_box.get_children():
-            self.tabs_box.remove(child)
-
-        for wid, title, is_active in windows:
-            short = (title[:28] + "...") if len(title) > 31 else title
-            b = Gtk.Button(label=short)
-            b.set_tooltip_text(title)
-            if is_active:
-                b.get_style_context().add_class("win-tab-active")
-            else:
-                b.get_style_context().add_class("win-tab")
-            b.connect("clicked", lambda widget, w=wid: self.focus_window(w))
-            self.tabs_box.pack_start(b, False, False, 0)
-        self.tabs_box.show_all()
-
-    def _get_tile_state(self):
-        self_xid = self._self_xid()
-        cur_desk = 0
-        tile_wids = []
-        if self.xdisp is not None:
-            try:
-                root = self.xdisp.screen().root
-                cur_prop = root.get_full_property(self.atom_cur_desk, xlib_Xatom.CARDINAL)
-                if cur_prop and cur_prop.value:
-                    cur_desk = int(cur_prop.value[0])
-                prop = root.get_full_property(self.atom_client_list, xlib_Xatom.WINDOW)
-                wids = list(prop.value) if prop and prop.value else []
-                if not wids:
-                    for child in root.query_tree().children:
-                        cid = getattr(child, "id", 0)
-                        if cid:
-                            wids.append(cid)
-                for wid in wids:
-                    if not wid or wid == self_xid:
-                        continue
-                    try:
-                        win = self.xdisp.create_resource_object("window", wid)
-                        attrs = win.get_attributes()
-                        if not attrs or attrs.override_redirect or attrs.map_state != xlib_X.IsViewable:
-                            continue
-                        wclass = win.get_wm_class()
-                        if wclass and any("wwm-bar" in str(c).lower() for c in wclass):
-                            continue
-                        nprop = win.get_full_property(self.atom_net_name, self.atom_utf8)
-                        wname = ""
-                        if nprop and nprop.value:
-                            raw = nprop.value
-                            wname = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
-                        if not wname:
-                            wname = win.get_wm_name() or ""
-                        if wname == "wwm-bar":
-                            continue
-                        if win.get_wm_transient_for():
-                            continue
-                        wtype = win.get_full_property(self.atom_wtype, xlib_Xatom.ATOM)
-                        if wtype and wtype.value and any(t in self.skip_types for t in wtype.value):
-                            continue
-                        istate = win.get_full_property(self.atom_icccm_state, 0)
-                        if istate and istate.value and int(istate.value[0]) != 1:
-                            continue
-                        sprop = win.get_full_property(self.atom_wm_state, xlib_Xatom.ATOM)
-                        if sprop and sprop.value:
-                            states = set(sprop.value)
-                            if self.atom_hidden in states or self.atom_fullscreen in states:
-                                continue
-                        dprop = win.get_full_property(self.atom_wm_desk, xlib_Xatom.CARDINAL)
-                        if dprop and dprop.value:
-                            wdesk = int(dprop.value[0])
-                            if wdesk != cur_desk and wdesk != 0xFFFFFFFF:
-                                continue
-                        tile_wids.append(wid)
-                    except Exception:
-                        continue
-                return cur_desk, tile_wids
-            except Exception:
-                pass
-
-        if shutil.which("xprop"):
-            try:
-                rp = subprocess.run(
-                    ["xprop", "-root", "_NET_CURRENT_DESKTOP", "_NET_CLIENT_LIST"],
-                    capture_output=True, text=True, timeout=1.0
-                )
-                cand_wids = []
-                for line in (rp.stdout or "").splitlines():
-                    if line.startswith("_NET_CURRENT_DESKTOP"):
-                        m = re.search(r"=\s*(\d+)", line)
-                        if m:
-                            cur_desk = int(m.group(1))
-                    elif line.startswith("_NET_CLIENT_LIST") and "not found" not in line:
-                        for tok in re.findall(r"0x[0-9a-fA-F]+", line):
-                            wid = int(tok, 16)
-                            if wid > 0 and wid != self_xid and wid not in cand_wids:
-                                cand_wids.append(wid)
-                for wid in cand_wids:
-                    try:
-                        wp = subprocess.run(
-                            ["xprop", "-id", hex(wid), "_NET_WM_WINDOW_TYPE", "_NET_WM_STATE", "WM_TRANSIENT_FOR", "WM_STATE", "_NET_WM_DESKTOP", "WM_CLASS"],
-                            capture_output=True, text=True, timeout=0.5
-                        )
-                        if wp.returncode != 0:
-                            continue
-                        out = wp.stdout or ""
-                        if "BadWindow" in out or re.search(r"window state:\s*(Withdrawn|Iconic)", out, re.I):
-                            continue
-                        skip = False
-                        for l in out.splitlines():
-                            if l.startswith("WM_TRANSIENT_FOR("):
-                                skip = True
-                                break
-                            if l.startswith("WM_CLASS(") and "wwm-bar" in l.lower():
-                                skip = True
-                                break
-                            if l.startswith("_NET_WM_STATE(") and ("_NET_WM_STATE_HIDDEN" in l or "_NET_WM_STATE_FULLSCREEN" in l):
-                                skip = True
-                                break
-                            if l.startswith("_NET_WM_WINDOW_TYPE("):
-                                for st in ("DOCK", "DESKTOP", "MENU", "TOOLBAR", "SPLASH", "UTILITY", "DIALOG", "NOTIFICATION", "DROPDOWN_MENU", "POPUP_MENU", "TOOLTIP", "COMBO", "DND"):
-                                    if f"_NET_WM_WINDOW_TYPE_{st}" in l:
-                                        skip = True
-                                        break
-                                if skip:
-                                    break
-                            if l.startswith("_NET_WM_DESKTOP("):
-                                dm = re.search(r"=\s*(\d+)", l)
-                                if dm:
-                                    wd = int(dm.group(1))
-                                    if wd != cur_desk and wd != 0xFFFFFFFF:
-                                        skip = True
-                                        break
-                        if not skip:
-                            tile_wids.append(wid)
-                    except Exception:
-                        continue
-            except Exception:
-                pass
-        return cur_desk, tile_wids
-
-    def _read_frame_extents(self, wid):
-        if self.xdisp is not None:
-            try:
-                win = self.xdisp.create_resource_object("window", wid)
-                prop = win.get_full_property(self.atom_frame_extents, xlib_Xatom.CARDINAL)
-                if prop and prop.value and len(prop.value) >= 4:
-                    ext = (int(prop.value[0]), int(prop.value[1]), int(prop.value[2]), int(prop.value[3]))
-                    if any(v > 0 for v in ext):
-                        self.learned_extents = ext
-                        return ext
-                geom = win.get_geometry()
-                bw = int(getattr(geom, "border_width", 0) or 0)
-                if bw > 0:
-                    return (bw, bw, bw, bw)
-            except Exception:
-                pass
-            return self.learned_extents
-        if shutil.which("xprop"):
-            try:
-                res = subprocess.run(
-                    ["xprop", "-id", hex(wid), "_NET_FRAME_EXTENTS"],
-                    capture_output=True, text=True, timeout=0.5
-                )
-                for line in (res.stdout or "").splitlines():
-                    if line.startswith("_NET_FRAME_EXTENTS("):
-                        nums = [int(x) for x in re.findall(r"\d+", line.split("=", 1)[-1])]
-                        if len(nums) >= 4 and any(v > 0 for v in nums[:4]):
-                            ext = (nums[0], nums[1], nums[2], nums[3])
-                            self.learned_extents = ext
-                            return ext
-            except Exception:
-                pass
-        return self.learned_extents
-
-    def _strip_resize_inc(self, wid):
-        if self.xdisp is None:
-            return
-        try:
-            win = self.xdisp.create_resource_object("window", wid)
-            prop = win.get_full_property(self.atom_normal_hints, self.atom_size_hints)
-            if prop and prop.value and len(prop.value) >= 11:
-                vals = [int(v) for v in prop.value]
-                flags = vals[0]
-                if (flags & 0xC0) or vals[9] > 1 or vals[10] > 1:
-                    vals[0] = flags & ~0xC0
-                    vals[9] = 1
-                    vals[10] = 1
-                    win.change_property(self.atom_normal_hints, self.atom_size_hints, 32, vals)
-        except Exception:
-            pass
-
-    def _read_win_geom(self, wid):
-        if self.xdisp is not None:
-            try:
-                win = self.xdisp.create_resource_object("window", wid)
-                root = self.xdisp.screen().root
-                g = win.get_geometry()
-                pos = root.translate_coords(win, 0, 0)
-                return (int(pos.x), int(pos.y), int(g.width), int(g.height))
-            except Exception:
-                return None
-        if shutil.which("xdotool"):
-            try:
-                res = subprocess.run(
-                    ["xdotool", "getwindowgeometry", "--shell", str(wid)],
-                    capture_output=True, text=True, timeout=0.5
-                )
-                vals = {}
-                for line in (res.stdout or "").splitlines():
-                    if "=" in line:
-                        k, v = line.split("=", 1)
-                        if v.strip().lstrip("-").isdigit():
-                            vals[k.strip()] = int(v.strip())
-                if all(k in vals for k in ("X", "Y", "WIDTH", "HEIGHT")):
-                    return (vals["X"], vals["Y"], vals["WIDTH"], vals["HEIGHT"])
-            except Exception:
-                pass
-        return None
-
-    def _unmaximize_win(self, wid):
-        if self.xdisp is not None:
-            try:
-                from Xlib import protocol
-                win = self.xdisp.create_resource_object("window", wid)
-                sprop = win.get_full_property(self.atom_wm_state, xlib_Xatom.ATOM)
-                if sprop and sprop.value:
-                    states = set(sprop.value)
-                    if self.atom_max_vert in states or self.atom_max_horz in states:
-                        root = self.xdisp.screen().root
-                        ev = protocol.event.ClientMessage(
-                            window=win,
-                            client_type=self.atom_wm_state,
-                            data=(32, [0, self.atom_max_vert, self.atom_max_horz, 2, 0]),
-                        )
-                        root.send_event(ev, event_mask=xlib_X.SubstructureRedirectMask | xlib_X.SubstructureNotifyMask)
-                        self.xdisp.sync()
-                return
-            except Exception:
-                pass
-        if shutil.which("wmctrl"):
-            try:
-                subprocess.run(
-                    ["wmctrl", "-i", "-r", hex(wid), "-b", "remove,maximized_vert,maximized_horz"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=0.8
-                )
-            except Exception:
-                pass
-        elif shutil.which("xdotool"):
-            try:
-                subprocess.run(
-                    ["xdotool", "windowstate", "--remove", "MAXIMIZED_VERT", "--remove", "MAXIMIZED_HORZ", str(wid)],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=0.8
-                )
-            except Exception:
-                pass
-
-    def _place_win(self, wid, sx, sy, sw, sh, extents):
-        l, r, t, b = extents
-        cw = max(64, int(sw) - l - r)
-        ch = max(64, int(sh) - t - b)
-        sx = int(sx)
-        sy = max(BAR_H, int(sy))
-        self.target_client_geoms[wid] = (sx + l, sy + t, cw, ch)
-        self._strip_resize_inc(wid)
-        self._unmaximize_win(wid)
-        if self.xdisp is not None:
-            try:
-                win = self.xdisp.create_resource_object("window", wid)
-                if self.supports_moveresize:
-                    from Xlib import protocol
-                    root = self.xdisp.screen().root
-                    flags = 1 | (0xF << 8) | (2 << 12)
-                    ev = protocol.event.ClientMessage(
-                        window=win,
-                        client_type=self.atom_moveresize,
-                        data=(32, [flags, sx, sy, cw, ch]),
-                    )
-                    root.send_event(ev, event_mask=xlib_X.SubstructureRedirectMask | xlib_X.SubstructureNotifyMask)
-                else:
-                    win.configure(x=sx, y=sy, width=cw, height=ch)
-                self.xdisp.sync()
-                return
-            except Exception:
-                pass
-        if shutil.which("wmctrl"):
-            try:
-                subprocess.run(
-                    ["wmctrl", "-i", "-r", hex(wid), "-e", f"0,{sx},{sy},{cw},{ch}"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=0.8
-                )
-                return
-            except Exception:
-                pass
-        if shutil.which("xdotool"):
-            try:
-                subprocess.run(["xdotool", "windowmove", str(wid), str(sx), str(sy)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=0.8)
-                subprocess.run(["xdotool", "windowsize", str(wid), str(cw), str(ch)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=0.8)
-            except Exception:
-                pass
-
-    def _apply_master_stack(self, tile_wids, extents_map):
-        if not tile_wids:
-            return
-        work_x = TILE_GAP
-        work_y = BAR_H + TILE_GAP
-        work_w = max(128, self.screen_w - 2 * TILE_GAP)
-        work_h = max(128, self.screen_h - BAR_H - 2 * TILE_GAP)
-
-        def split_tile(wids, rx, ry, rw, rh):
-            if not wids:
-                return
-            if len(wids) == 1:
-                self._place_win(wids[0], rx, ry, rw, rh, extents_map.get(wids[0], self.learned_extents))
-                return
-            if rw >= rh:
-                w1 = (rw - TILE_GAP) // 2
-                w2 = max(64, rw - TILE_GAP - w1)
-                self._place_win(wids[0], rx, ry, w1, rh, extents_map.get(wids[0], self.learned_extents))
-                split_tile(wids[1:], rx + w1 + TILE_GAP, ry, w2, rh)
-            else:
-                h1 = (rh - TILE_GAP) // 2
-                h2 = max(64, rh - TILE_GAP - h1)
-                self._place_win(wids[0], rx, ry, rw, h1, extents_map.get(wids[0], self.learned_extents))
-                split_tile(wids[1:], rx, ry + h1 + TILE_GAP, rw, h2)
-
-        split_tile(tile_wids, work_x, work_y, work_w, work_h)
-
-    def _settle_recheck(self):
-        self.apply_x11_tiling()
-        return False
-
-    def _record_settled_geoms(self, tile_wids):
-        self.settled_geoms = {}
-        for wid in tile_wids:
-            g = self._read_win_geom(wid)
-            if g is not None:
-                self.settled_geoms[wid] = g
-
-    def apply_x11_tiling(self):
-        if not self.is_x11_tiling:
-            return
-        cur_desk, tile_wids = self._get_tile_state()
-        state_key = (cur_desk, tuple(tile_wids))
-        now = time.monotonic()
-
-        extents_map = {}
-        for wid in tile_wids:
-            extents_map[wid] = self._read_frame_extents(wid)
-
-        if state_key != self.tiling_state_key:
-            self.tiling_state_key = state_key
-            self.manual_override = False
-            self.last_extents = dict(extents_map)
-            self.target_client_geoms = {}
-            self._apply_master_stack(tile_wids, extents_map)
-            self.tile_settle_deadline = now + 0.65
-            self._record_settled_geoms(tile_wids)
-            for delay in (60, 160, 350):
-                GLib.timeout_add(delay, self._settle_recheck)
-            return
-
-        if not tile_wids:
-            return
-
-        if not self.manual_override and extents_map != self.last_extents:
-            self.last_extents = dict(extents_map)
-            self.target_client_geoms = {}
-            self._apply_master_stack(tile_wids, extents_map)
-            self.tile_settle_deadline = now + 0.65
-            self._record_settled_geoms(tile_wids)
-            for delay in (60, 160, 350):
-                GLib.timeout_add(delay, self._settle_recheck)
-            return
-
-        if now < self.tile_settle_deadline:
-            if not self.manual_override:
-                needs_retry = False
-                for wid in tile_wids:
-                    g = self._read_win_geom(wid)
-                    tgt = self.target_client_geoms.get(wid)
-                    if g is not None and tgt is not None and any(abs(g[i] - tgt[i]) > 4 for i in range(4)):
-                        needs_retry = True
-                        break
-                if needs_retry:
-                    self._apply_master_stack(tile_wids, extents_map)
-            self._record_settled_geoms(tile_wids)
-            return
-
-        if not self.manual_override:
-            for wid in tile_wids:
-                g = self._read_win_geom(wid)
-                if g is not None:
-                    prev_g = self.settled_geoms.get(wid)
-                    if prev_g is None:
-                        self.settled_geoms[wid] = g
-                    elif any(abs(g[i] - prev_g[i]) > 16 for i in range(4)):
-                        self.manual_override = True
-                        break
-
-    def refresh_tick(self):
-        self.apply_x11_tiling()
-        self.update_workspaces()
-        self.update_windows()
-        return True
-
-win = WwmBar()
-Gtk.main()
+	_dsks_gw_out="${1:-}"
+	if [ -z "${_dsks_gw_out}" ]; then
+		unset _dsks_gw_out
+		return 1
+	fi
+	_dsks_gw_dir="$(_dsks_desktop_dir 2> "/dev/null" || true)"
+	_dsks_gw_pystr="$(_dsks_py_str "${_dsks_gw_dir}")"
+	cat << EOF_WBAR >| "${_dsks_gw_out}"
+#!/usr/bin/env python3
+"""Launch the modular desktop top bar runtime."""
+
+import os
+import sys
+
+sys.dont_write_bytecode = True
+_DSK_DIR = os.environ.get("WWM_DSK_DIR") or ${_dsks_gw_pystr}
+if _DSK_DIR and _DSK_DIR not in sys.path:
+    sys.path.insert(0, _DSK_DIR)
+
+from _desktop.wwm_bar import main
+
+raise SystemExit(main())
 EOF_WBAR
-	chmod 0755 "${_out_script}"
+	command chmod 0755 "${_dsks_gw_out}"
+	unset _dsks_gw_out _dsks_gw_dir _dsks_gw_pystr
 }
 
 _generate_openbox_menu_xml() {
-	local _out_menu="$1"
-	local _b_cmd="$2"
-	local _t_cmd="$3"
-	local _f_cmd="$4"
-	local _e_cmd="$5"
-	local _w_term="$6"
-
-	local _gen_ok=0
-	if command -v python3 > "/dev/null" 2>&1; then
-		python3 - "${_out_menu}" "${_b_cmd}" "${_t_cmd}" "${_f_cmd}" "${_e_cmd}" "${_w_term}" << 'EOF_PY_MENU' > "/dev/null" 2>&1
-import os, sys, re, shlex, shutil
-
-menu_file = sys.argv[1]
-browser_cmd = sys.argv[2]
-term_cmd = sys.argv[3]
-files_cmd = sys.argv[4]
-emacs_cmd = sys.argv[5]
-wm_term = sys.argv[6] if len(sys.argv) > 6 else "xterm"
-
-dirs = [
-    os.path.expanduser("~/.local/share/applications"),
-    os.path.expanduser("~/.local/share/flatpak/exports/share/applications"),
-    "/var/lib/flatpak/exports/share/applications",
-    "/usr/local/share/applications",
-    "/usr/share/applications"
-]
-
-def extract_bin(cmd):
-    try:
-        parts = shlex.split(cmd)
-    except Exception:
-        parts = cmd.split()
-    if not parts:
-        return None
-    idx = 0
-    if parts[0] == "env":
-        idx = 1
-        while idx < len(parts) and "=" in parts[idx]:
-            idx += 1
-    elif "=" in parts[0]:
-        while idx < len(parts) and "=" in parts[idx]:
-            idx += 1
-    if idx < len(parts):
-        return parts[idx]
-    return None
-
-def xml_escape(s):
-    return (s.replace("&", "&amp;")
-             .replace("<", "&lt;")
-             .replace(">", "&gt;")
-             .replace('"', "&quot;")
-             .replace("'", "&apos;"))
-
-CATEGORIES = [
-    ("cat-editors", "Editors", {"TextEditor", "IDE"}),
-    ("cat-dev", "Development", {"Development", "Building", "Debugger", "RevisionControl", "Translation", "WebDevelopment"}),
-    ("cat-net", "Internet", {"Network", "WebBrowser", "Email", "InstantMessaging", "Chat", "FileTransfer", "P2P", "RemoteAccess", "Feed"}),
-    ("cat-office", "Office", {"Office", "WordProcessor", "Spreadsheet", "Presentation", "Database", "Publishing", "Viewer", "PDF", "Calendar", "ContactManagement"}),
-    ("cat-graphics", "Graphics", {"Graphics", "2DGraphics", "3DGraphics", "VectorGraphics", "RasterGraphics", "Photography", "Scanning", "OCR"}),
-    ("cat-media", "Media Player", {"AudioVideo", "Audio", "Video", "Player", "Recorder", "Midi", "Mixer", "Sequencer", "Tuner", "TV", "Music"}),
-    ("cat-tools", "Tools", {"Utility", "Accessories", "Archiving", "Compression", "Calculator", "Clock", "FileTools", "TextTools", "Accessibility"}),
-    ("cat-sys", "System", {"System", "Settings", "HardwareSettings", "DesktopSettings", "PackageManager", "TerminalEmulator", "FileManager", "Monitor", "Security"}),
-]
-
-cat_map = {c[0]: [] for c in CATEGORIES}
-seen_files = set()
-seen_names = set()
-
-for d in dirs:
-    if not os.path.isdir(d):
-        continue
-    for fname in sorted(os.listdir(d)):
-        if not fname.endswith(".desktop"):
-            continue
-        if fname in seen_files:
-            continue
-        seen_files.add(fname)
-        fpath = os.path.join(d, fname)
-
-        in_entry = False
-        data = {}
-        try:
-            with open(fpath, "r", encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    line = line.strip()
-                    if line.startswith("["):
-                        in_entry = (line == "[Desktop Entry]")
-                        continue
-                    if not in_entry or "=" not in line or line.startswith("#"):
-                        continue
-                    k, v = line.split("=", 1)
-                    k = k.strip()
-                    v = v.strip()
-                    if k not in data:
-                        data[k] = v
-        except Exception:
-            continue
-
-        if data.get("Type") != "Application":
-            continue
-        if data.get("NoDisplay", "false").lower() == "true":
-            continue
-        if data.get("Hidden", "false").lower() == "true":
-            continue
-
-        name = data.get("Name")
-        exec_cmd = data.get("Exec")
-        if not name or not exec_cmd:
-            continue
-
-        try_exec = data.get("TryExec")
-        if try_exec and not shutil.which(try_exec):
-            continue
-
-        clean_exec = re.sub(r"%[a-zA-Z]", "", exec_cmd).strip()
-        clean_exec = re.sub(r"@@[uUfF]?\s*@@?", "", clean_exec).strip()
-        clean_exec = re.sub(r"\s+", " ", clean_exec)
-        target_bin = extract_bin(clean_exec)
-        if not target_bin or not shutil.which(target_bin):
-            continue
-
-        if target_bin == "emacsclient" or clean_exec.startswith("emacsclient"):
-            clean_exec = emacs_cmd
-
-        norm_name = name.strip()
-        if norm_name.lower() in seen_names:
-            continue
-        seen_names.add(norm_name.lower())
-
-        app_cats = set(c for c in data.get("Categories", "").split(";") if c)
-        terminal = data.get("Terminal", "false").lower() == "true"
-
-        assigned_cat = "cat-sys"
-        for cat_id, _, cat_keys in CATEGORIES:
-            if app_cats.intersection(cat_keys):
-                assigned_cat = cat_id
-                break
-
-        cat_map[assigned_cat].append({
-            "name": norm_name,
-            "exec": clean_exec,
-            "terminal": terminal
-        })
-
-lines = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<openbox_menu xmlns="http://openbox.org/3.4/menu">',
-    '  <menu id="root-menu" label="Universal Environment">',
-    '    <item label="Web Browser">',
-    f'      <action name="Execute"><command>{xml_escape(browser_cmd)}</command></action>',
-    '    </item>',
-    '    <item label="Terminal">',
-    f'      <action name="Execute"><command>{xml_escape(term_cmd)}</command></action>',
-    '    </item>',
-    '    <item label="Files">',
-    f'      <action name="Execute"><command>{xml_escape(files_cmd)}</command></action>',
-    '    </item>',
-    '    <item label="Emacs">',
-    f'      <action name="Execute"><command>{xml_escape(emacs_cmd)}</command></action>',
-    '    </item>',
-    '    <separator/>'
-]
-
-for cat_id, cat_title, _ in CATEGORIES:
-    apps_in_cat = cat_map.get(cat_id, [])
-    if not apps_in_cat:
-        continue
-    apps_in_cat.sort(key=lambda x: x["name"].lower())
-    lines.append(f'    <menu id="{cat_id}" label="{cat_title}">')
-    for a in apps_in_cat:
-        s_name = xml_escape(a["name"][:36])
-        raw_cmd = a["exec"]
-        if a["terminal"]:
-            esc_sh = raw_cmd.replace("'", "'\\''")
-            full_cmd = f"{wm_term} -e sh -c '{esc_sh}'"
-        else:
-            esc_sh = raw_cmd.replace("'", "'\\''")
-            full_cmd = f"sh -c '{esc_sh}'"
-        s_cmd = xml_escape(full_cmd)
-        lines.append(f'      <item label="{s_name}"><action name="Execute"><command>{s_cmd}</command></action></item>')
-    lines.append('    </menu>')
-
-lines.extend([
-    '    <separator/>',
-    '    <item label="Reconfigure">',
-    '      <action name="Reconfigure"/>',
-    '    </item>',
-    '    <item label="Exit">',
-    '      <action name="Exit"/>',
-    '    </item>',
-    '  </menu>',
-    '</openbox_menu>'
-])
-
-with open(menu_file, "w", encoding="utf-8") as f:
-    f.write("\n".join(lines) + "\n")
-EOF_PY_MENU
-		[ $? -eq 0 ] && [ -s "${_out_menu}" ] && _gen_ok=1
+	_dsks_om_out="${1:-}"
+	_dsks_om_b="${2:-}"
+	_dsks_om_t="${3:-}"
+	_dsks_om_f="${4:-}"
+	_dsks_om_e="${5:-}"
+	_dsks_om_term="${6:-xterm}"
+	if [ -z "${_dsks_om_out}" ]; then
+		unset _dsks_om_out _dsks_om_b _dsks_om_t _dsks_om_f _dsks_om_e _dsks_om_term
+		return 1
 	fi
-
-	if [ "${_gen_ok}" -ne 1 ]; then
-		local _cid _target_cat _tuple _t_key _rest _t_id _t_label _t_file _r_dir _app_dir _df _d_name _d_exec _s_name _s_exec _d_cat
-		_r_dir="${XDG_RUNTIME_DIR:-/tmp}"
-		for _cid in editors dev net office graphics media tools sys; do
-			: >| "${_r_dir}/menu-cat-${_cid}-$$.xml"
-		done
-		for _app_dir in "${HOME}/.local/share/applications" "${HOME}/.local/share/flatpak/exports/share/applications" "/var/lib/flatpak/exports/share/applications" "/usr/local/share/applications" "/usr/share/applications"; do
-			[ -d "${_app_dir}" ] || continue
-			for _df in "${_app_dir}"/*.desktop; do
-				[ -f "${_df}" ] || continue
-				_d_name="$(grep -m 1 '^Name=' "${_df}" 2> "/dev/null" | cut -d= -f2- | tr -d '\r\n' || true)"
-				_d_exec="$(grep -m 1 '^Exec=' "${_df}" 2> "/dev/null" | cut -d= -f2- | sed 's/[[:space:]]*%[a-zA-Z]//g' | tr -d '\r\n' || true)"
-				[ -z "${_d_name}" ] || [ -z "${_d_exec}" ] && continue
-				grep -q -E '^(NoDisplay|Hidden)=true' "${_df}" 2> "/dev/null" && continue
-				case "${_d_exec}" in
-					emacsclient*) _d_exec="${_e_cmd}" ;;
-				esac
-				_s_name="$(printf '%s' "${_d_name}" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g')"
-				_s_exec="$(printf '%s' "${_d_exec}" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g')"
-				_d_cat="$(grep -m 1 '^Categories=' "${_df}" 2> "/dev/null" | cut -d= -f2- | tr -d '\r\n' || true)"
-				case "${_d_cat}" in
-					*TextEditor*|*IDE*) _target_cat="editors" ;;
-					*Development*|*Building*|*Debugger*|*RevisionControl*|*Translation*|*WebDevelopment*) _target_cat="dev" ;;
-					*Network*|*WebBrowser*|*Email*|*InstantMessaging*|*Chat*|*FileTransfer*|*P2P*|*RemoteAccess*|*Feed*) _target_cat="net" ;;
-					*Office*|*WordProcessor*|*Spreadsheet*|*Presentation*|*Database*|*Publishing*|*Viewer*|*PDF*|*Calendar*|*ContactManagement*) _target_cat="office" ;;
-					*Graphics*|*2DGraphics*|*3DGraphics*|*VectorGraphics*|*RasterGraphics*|*Photography*|*Scanning*|*OCR*) _target_cat="graphics" ;;
-					*AudioVideo*|*Audio*|*Video*|*Player*|*Recorder*|*Midi*|*Mixer*|*Sequencer*|*Tuner*|*TV*|*Music*) _target_cat="media" ;;
-					*Utility*|*Accessories*|*Archiving*|*Compression*|*Calculator*|*Clock*|*FileTools*|*TextTools*|*Accessibility*) _target_cat="tools" ;;
-					*) _target_cat="sys" ;;
-				esac
-				printf '      <item label="%s"><action name="Execute"><command>sh -c &apos;%s&apos;</command></action></item>\n' "${_s_name}" "${_s_exec}" >> "${_r_dir}/menu-cat-${_target_cat}-$$.xml"
-			done
-		done
-		cat << EOF >| "${_out_menu}"
+	_dsks_om_ok=0
+	_dsks_om_dir="$(_dsks_desktop_dir 2> "/dev/null" || true)"
+	if [ -n "${_dsks_om_dir}" ] && [ -f "${_dsks_om_dir}/_desktop/openbox_menu.py" ] && command -v python3 > "/dev/null" 2>&1; then
+		if env PYTHONPATH="${_dsks_om_dir}" PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHON_LAZY_IMPORTS=all \
+			python3 -B -m _desktop.openbox_menu "${_dsks_om_out}" "${_dsks_om_b}" "${_dsks_om_t}" "${_dsks_om_f}" "${_dsks_om_e}" "${_dsks_om_term}" > "/dev/null" 2>&1 \
+			&& [ -s "${_dsks_om_out}" ]; then
+			_dsks_om_ok=1
+		fi
+	fi
+	if [ "${_dsks_om_ok}" -ne 1 ]; then
+		_dsks_om_xb="$(_dsks_xml_escape "${_dsks_om_b}")"
+		_dsks_om_xt="$(_dsks_xml_escape "${_dsks_om_t}")"
+		_dsks_om_xf="$(_dsks_xml_escape "${_dsks_om_f}")"
+		_dsks_om_xe="$(_dsks_xml_escape "${_dsks_om_e}")"
+		command mkdir -p "$(command dirname "${_dsks_om_out}")" 2> "/dev/null" || true
+		cat << EOF_OM >| "${_dsks_om_out}"
 <?xml version="1.0" encoding="UTF-8"?>
 <openbox_menu xmlns="http://openbox.org/3.4/menu">
   <menu id="root-menu" label="Universal Environment">
     <item label="Web Browser">
-      <action name="Execute"><command>${_b_cmd}</command></action>
+      <action name="Execute"><command>${_dsks_om_xb}</command></action>
     </item>
     <item label="Terminal">
-      <action name="Execute"><command>${_t_cmd}</command></action>
+      <action name="Execute"><command>${_dsks_om_xt}</command></action>
     </item>
     <item label="Files">
-      <action name="Execute"><command>${_f_cmd}</command></action>
+      <action name="Execute"><command>${_dsks_om_xf}</command></action>
     </item>
     <item label="Emacs">
-      <action name="Execute"><command>${_e_cmd}</command></action>
+      <action name="Execute"><command>${_dsks_om_xe}</command></action>
     </item>
-    <separator/>
-EOF
-		for _tuple in "editors:cat-editors:Editors" "dev:cat-dev:Development" "net:cat-net:Internet" "office:cat-office:Office" "graphics:cat-graphics:Graphics" "media:cat-media:Media Player" "tools:cat-tools:Tools" "sys:cat-sys:System"; do
-			_t_key="${_tuple%%:*}"
-			_rest="${_tuple#*:}"
-			_t_id="${_rest%%:*}"
-			_t_label="${_rest#*:}"
-			_t_file="${_r_dir}/menu-cat-${_t_key}-$$.xml"
-			if [ -s "${_t_file}" ]; then
-				printf '    <menu id="%s" label="%s">\n' "${_t_id}" "${_t_label}" >> "${_out_menu}"
-				cat "${_t_file}" >> "${_out_menu}"
-				printf '    </menu>\n' >> "${_out_menu}"
-			fi
-			rm -f "${_t_file}" 2> "/dev/null" || true
-		done
-		cat << EOF >> "${_out_menu}"
     <separator/>
     <item label="Reconfigure">
       <action name="Reconfigure"/>
@@ -3908,80 +2212,109 @@ EOF
     </item>
   </menu>
 </openbox_menu>
-EOF
+EOF_OM
+		unset _dsks_om_xb _dsks_om_xt _dsks_om_xf _dsks_om_xe
 	fi
+	unset _dsks_om_out _dsks_om_b _dsks_om_t _dsks_om_f _dsks_om_e _dsks_om_term _dsks_om_ok _dsks_om_dir
 }
 
 ### --------------------------------
 ### WAYLAND WINDOW MANAGERS
 ### --------------------------------
 window_manager_wayland() {
-	unset EMACS_OS_MODE
-	local _flavor="" _selected_wm=""
+	_dsks_wwm_flavor=""
+	_dsks_wwm_sel=""
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 			-l|--list|--pipeline)
 				_show_wm_pipeline "wayland"
+				unset _dsks_wwm_flavor _dsks_wwm_sel
 				return 0
 				;;
 			-w|--wm)
-				if [ "$#" -ge 2 ]; then
-					_selected_wm="$2"
-					shift 2
-				else
-					shift
+				if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+					_dsks_err "Opção '$1' requer o nome do gerenciador de janelas."
+					unset _dsks_wwm_flavor _dsks_wwm_sel
+					return 2
 				fi
+				_dsks_wwm_sel="$2"
+				shift 2
 				;;
 			--wm=*)
-				_selected_wm="${1#--wm=}"
+				_dsks_wwm_sel="${1#--wm=}"
+				if [ -z "${_dsks_wwm_sel}" ]; then
+					_dsks_err "Opção '--wm=' requer o nome do gerenciador de janelas."
+					unset _dsks_wwm_flavor _dsks_wwm_sel
+					return 2
+				fi
 				shift
 				;;
 			--sway|--labwc|--river|--cage|--hyprland|--niri|--wayfire|--dwl|--hikari|--weston|--ewm)
-				_selected_wm="${1#--}"
+				_dsks_wwm_sel="${1#--}"
 				shift
 				;;
-			-g|--gnome)    _flavor="gnome"; shift ;;
-			-k|--kde)      _flavor="kde"; shift ;;
-			-x|--xfce)     _flavor="xfce"; shift ;;
-			-m|--mate)     _flavor="mate"; shift ;;
-			-c|--cinnamon) _flavor="cinnamon"; shift ;;
-			--lxqt)        _flavor="lxqt"; shift ;;
-			--lxde)        _flavor="lxde"; shift ;;
-			--budgie)      _flavor="budgie"; shift ;;
-			--pantheon)    _flavor="pantheon"; shift ;;
-			--deepin)      _flavor="deepin"; shift ;;
-			--cosmic)      _flavor="cosmic"; shift ;;
+			-g|--gnome)    _dsks_wwm_flavor="gnome"; shift ;;
+			-k|--kde)      _dsks_wwm_flavor="kde"; shift ;;
+			-x|--xfce)     _dsks_wwm_flavor="xfce"; shift ;;
+			-m|--mate)     _dsks_wwm_flavor="mate"; shift ;;
+			-c|--cinnamon) _dsks_wwm_flavor="cinnamon"; shift ;;
+			--lxqt)        _dsks_wwm_flavor="lxqt"; shift ;;
+			--lxde)        _dsks_wwm_flavor="lxde"; shift ;;
+			--budgie)      _dsks_wwm_flavor="budgie"; shift ;;
+			--pantheon)    _dsks_wwm_flavor="pantheon"; shift ;;
+			--deepin)      _dsks_wwm_flavor="deepin"; shift ;;
+			--cosmic)      _dsks_wwm_flavor="cosmic"; shift ;;
 			--)            shift; break ;;
 			*)             break ;;
 		esac
 	done
 
 	if [ "$#" -gt 0 ]; then
-		start-session way "$@"
+		unset _dsks_wwm_flavor _dsks_wwm_sel
+		( unset EMACS_OS_MODE; start_session way "$@" )
 		return $?
 	fi
 
-	if [ "${_selected_wm}" = "ewm" ]; then
-		if [ -n "${_flavor}" ]; then
-			emacs_window_manager_wayland "--${_flavor}"
+	if [ "${_dsks_wwm_sel}" = "ewm" ]; then
+		_dsks_wwm_ef="${_dsks_wwm_flavor}"
+		unset _dsks_wwm_flavor _dsks_wwm_sel
+		_dsks_wwm_rc=0
+		if [ -n "${_dsks_wwm_ef}" ]; then
+			( unset EMACS_OS_MODE; emacs_window_manager_wayland "--${_dsks_wwm_ef}" ) || _dsks_wwm_rc=$?
 		else
-			emacs_window_manager_wayland
+			( unset EMACS_OS_MODE; emacs_window_manager_wayland ) || _dsks_wwm_rc=$?
 		fi
-		return $?
+		unset _dsks_wwm_ef
+		return "${_dsks_wwm_rc}"
 	fi
 
-	local _target_wm="${_selected_wm}"
+	_dsks_wwm_rc=0
+	(
+		unset IFS
+		unset EMACS_OS_MODE
+		_dsks_wwm_run "${_dsks_wwm_flavor}" "${_dsks_wwm_sel}"
+	) || _dsks_wwm_rc=$?
+	unset _dsks_wwm_flavor _dsks_wwm_sel
+	return "${_dsks_wwm_rc}"
+}
+
+_dsks_wwm_run() {
+	_flavor="${1:-}"
+	_selected_wm="${2:-}"
+	_target_wm="${_selected_wm}"
 	if [ -n "${_target_wm}" ]; then
 		if [ "${_target_wm}" = "hyprland" ] && ! _has_exec_bin "hyprland" && _has_exec_bin "Hyprland"; then
 			_target_wm="Hyprland"
 		elif ! _has_exec_bin "${_target_wm}"; then
 			if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-				_ui_err "Compositor Wayland '${_target_wm}' não está instalado."
+				_dsks_err "Compositor Wayland '${_target_wm}' não está instalado."
 			fi
 			return 127
 		fi
 	else
-		local _w_cand _w_rest _w_any_bin=0
+		_w_cand=""
+		_w_rest=""
+		_w_any_bin=0
 		_w_rest="$(_get_wayland_wm_pipeline | tr '\n\t' '  ')"
 		while [ -n "${_w_rest}" ]; do
 			case "${_w_rest}" in
@@ -4014,38 +2347,38 @@ window_manager_wayland() {
 		if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
 			if [ "${_w_any_bin:-0}" -eq 1 ]; then
 				if [ "${_WAYLAND_REQUIRE_XWAYLAND:-0}" = "1" ] && [ -z "${DISPLAY:-}" ] && ! _has_exec_bin "Xwayland"; then
-					_ui_err "Xwayland não encontrado para sessão Wayland."
+					_dsks_err "Xwayland não encontrado para sessão Wayland."
 				elif _wayland_drm_missing; then
-					_ui_err "Nenhum dispositivo DRM (/dev/dri/card*) disponível para iniciar compositor Wayland."
+					_dsks_err "Nenhum dispositivo DRM (/dev/dri/card*) disponível para iniciar compositor Wayland."
 				else
-					_ui_err "Nenhum compositor Wayland compatível encontrado."
+					_dsks_err "Nenhum compositor Wayland compatível encontrado."
 				fi
 			else
-				_ui_err "Nenhum compositor Wayland instalado no pipeline."
+				_dsks_err "Nenhum compositor Wayland instalado no pipeline."
 			fi
 		fi
 		return 127
 	fi
 
-	local _check_bin="${_target_wm}"
+	_check_bin="${_target_wm}"
 	if ! _preflight_wayland "${_check_bin}"; then
 		if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
 			if ! _has_exec_bin "${_check_bin}"; then
-				_ui_err "Compositor Wayland '${_check_bin}' não está instalado."
+				_dsks_err "Compositor Wayland '${_check_bin}' não está instalado."
 			elif [ "${_WAYLAND_REQUIRE_XWAYLAND:-0}" = "1" ] && [ -z "${DISPLAY:-}" ] && ! _has_exec_bin "Xwayland"; then
-				_ui_err "Xwayland não encontrado para sessão Wayland '${_check_bin}'."
+				_dsks_err "Xwayland não encontrado para sessão Wayland '${_check_bin}'."
 			else
-				_ui_err "Nenhum dispositivo DRM (/dev/dri/card*) disponível para iniciar '${_check_bin}'."
+				_dsks_err "Nenhum dispositivo DRM (/dev/dri/card*) disponível para iniciar '${_check_bin}'."
 			fi
 		fi
 		return 127
 	fi
 
-	local _WAYLAND_FLAVOR_OVERRIDE="${_flavor}"
+	_WAYLAND_FLAVOR_OVERRIDE="${_flavor}"
 	_wayland_session_env "${_flavor}"
 
-	local _scheme="${_RESOLVED_COLOR_SCHEME:-dark}"
-	local _c_root="#181b20" _c_bg="#1e222a" _c_panel="#2a2e38" _c_fg="#ffffff" _c_muted="#9a9996" _c_border="#3b404d" _c_accent="#3daee9" _c_urgent="#e05263"
+	_scheme="${_RESOLVED_COLOR_SCHEME:-dark}"
+	_c_root="#181b20" _c_bg="#1e222a" _c_panel="#2a2e38" _c_fg="#ffffff" _c_muted="#9a9996" _c_border="#3b404d" _c_accent="#3daee9" _c_urgent="#e05263"
 	if [ "${_scheme}" = "light" ]; then
 		_c_root="#f6f5f4"
 		_c_bg="#f6f5f4"
@@ -4054,14 +2387,15 @@ window_manager_wayland() {
 		_c_muted="#5e5c64"
 		_c_border="#cdc7c2"
 	fi
-	local _hex_root="${_c_root#\#}" _hex_bg="${_c_bg#\#}" _hex_panel="${_c_panel#\#}" _hex_fg="${_c_fg#\#}" _hex_border="${_c_border#\#}" _hex_accent="${_c_accent#\#}" _hex_urgent="${_c_urgent#\#}"
+	_hex_root="${_c_root#\#}" _hex_bg="${_c_bg#\#}" _hex_fg="${_c_fg#\#}" _hex_border="${_c_border#\#}" _hex_accent="${_c_accent#\#}"
 
-	local _cur_theme="${XCURSOR_THEME:-Adwaita}"
-	local _cur_size="${XCURSOR_SIZE:-24}"
-	local _ui_font="$(_resolve_desktop_font "${_flavor}")"
-	local _log_dir="$(_get_shell_log_dir)"
+	_cur_theme="${XCURSOR_THEME:-Adwaita}"
+	_cur_size="${XCURSOR_SIZE:-24}"
+	_ui_font="$(_resolve_desktop_font "${_flavor}")"
+	_log_dir="$(_get_shell_log_dir)"
 
-	local _wm_term="foot -o dpi-aware=no" _t
+	_wm_term="foot -o dpi-aware=no"
+	_t=""
 	for _t in foot alacritty kitty xterm; do
 		if command -v "${_t}" > "/dev/null" 2>&1; then
 			[ "${_t}" = "foot" ] && _wm_term="foot -o dpi-aware=no" || _wm_term="${_t}"
@@ -4069,20 +2403,20 @@ window_manager_wayland() {
 		fi
 	done
 
-	local _run_dir="${XDG_RUNTIME_DIR:-/tmp}"
-	local _term_script="${_run_dir}/wwm-term-$$.sh"
-	local _browser_script="${_run_dir}/wwm-browser-$$.sh"
-	local _files_script="${_run_dir}/wwm-files-$$.sh"
-	local _emacs_script="${_run_dir}/wwm-emacs-$$.sh"
-	local _menu_script="${_run_dir}/wwm-menu-$$.sh"
-	local _status_script="${_run_dir}/wwm-status-$$.sh"
-	local _bar_script="${_run_dir}/wwm-bar-$$.py"
-	local _wofi_css="${_run_dir}/wwm-wofi-$$.css"
-	local _rofi_theme="${_run_dir}/wwm-rofi-$$.rasi"
-	local _autotile_script="${_run_dir}/wwm-autotile-$$.sh"
+	_run_dir="${XDG_RUNTIME_DIR:-/tmp}"
+	_term_script="${_run_dir}/wwm-term-$$.sh"
+	_browser_script="${_run_dir}/wwm-browser-$$.sh"
+	_files_script="${_run_dir}/wwm-files-$$.sh"
+	_emacs_script="${_run_dir}/wwm-emacs-$$.sh"
+	_menu_script="${_run_dir}/wwm-menu-$$.sh"
+	_status_script="${_run_dir}/wwm-status-$$.sh"
+	_bar_script="${_run_dir}/wwm-bar-$$.py"
+	_wofi_css="${_run_dir}/wwm-wofi-$$.css"
+	_rofi_theme="${_run_dir}/wwm-rofi-$$.rasi"
+	_autotile_script="${_run_dir}/wwm-autotile-$$.sh"
 
-	local _has_gtk3_bar=0
-	if command -v python3 > "/dev/null" 2>&1 && python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' > "/dev/null" 2>&1; then
+	_has_gtk3_bar=0
+	if command -v python3 > "/dev/null" 2>&1 && env PYTHONDONTWRITEBYTECODE=1 python3 -B -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' > "/dev/null" 2>&1; then
 		_has_gtk3_bar=1
 		_generate_wwm_bar_script "${_bar_script}"
 	fi
@@ -4212,7 +2546,7 @@ done
 EOF
 	chmod 0755 "${_status_script}"
 
-	local _xwayland_line="xwayland disable" _bar_gdk="wayland"
+	_xwayland_line="xwayland disable" _bar_gdk="wayland"
 	if _has_exec_bin "Xwayland"; then
 		_xwayland_line="xwayland enable"
 		_bar_gdk="x11"
@@ -4220,92 +2554,14 @@ EOF
 
 	case "${_target_wm}" in
 		sway)
-			local _sway_cfg="${_run_dir}/sway-wm-$$.conf"
-			cat << 'EOF_AT' >| "${_autotile_script}"
+			_sway_cfg="${_run_dir}/sway-wm-$$.conf"
+			_dsk_at_dir="$(_dsks_desktop_dir 2> "/dev/null" || true)"
+			_dsk_at_qdir="$(_dsks_sh_quote "${_dsk_at_dir}")"
+			_dsk_at_qpkg="$(_dsks_sh_quote "${_dsk_at_dir}/_desktop")"
+			cat << EOF_AT >| "${_autotile_script}"
 #!/usr/bin/env sh
-if command -v python3 > "/dev/null" 2>&1; then
-	exec python3 - << 'EOF_PY_AT'
-import json, subprocess, sys
-
-def find_focused_with_parent(node, parent=None):
-    if node.get("focused"):
-        return node, parent
-    for child in node.get("nodes", []) + node.get("floating_nodes", []):
-        res = find_focused_with_parent(child, node)
-        if res is not None:
-            return res
-    return None
-
-last_cmd = None
-
-def sync_split():
-    global last_cmd
-    try:
-        res = subprocess.run(["swaymsg", "-t", "get_tree"], capture_output=True, text=True, timeout=1.0)
-        if res.returncode != 0 or not res.stdout:
-            return
-        tree = json.loads(res.stdout)
-    except Exception:
-        return
-    found = find_focused_with_parent(tree)
-    if not found:
-        return
-    con, parent = found
-    if con.get("type") != "con" or con.get("fullscreen_mode", 0) != 0:
-        return
-    app_id = (con.get("app_id") or "").lower()
-    name = (con.get("name") or "").lower()
-    if app_id in ("wwm-bar", "rofi", "wofi", "fuzzel", "bemenu") or name in ("wwm-bar", "rofi", "wofi", "fuzzel", "bemenu"):
-        return
-    if parent and parent.get("layout") in ("tabbed", "stacked"):
-        return
-    rect = con.get("rect") or {}
-    w = rect.get("width", 0)
-    h = rect.get("height", 0)
-    if w <= 0 or h <= 0:
-        return
-    split_cmd = "splith" if w >= h else "splitv"
-    key = (con.get("id"), split_cmd)
-    if key != last_cmd:
-        subprocess.run(["swaymsg", split_cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.0)
-        last_cmd = key
-
-try:
-    proc = subprocess.Popen(
-        ["swaymsg", "-t", "subscribe", "-m", '["window"]'],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-        bufsize=1,
-    )
-except Exception:
-    sys.exit(0)
-
-sync_split()
-try:
-    if proc.stdout is not None:
-        while True:
-            line = proc.stdout.readline()
-            if not line:
-                break
-            try:
-                ev = json.loads(line)
-            except Exception:
-                continue
-            if ev.get("change") in ("focus", "new", "move"):
-                sync_split()
-except (KeyboardInterrupt, BrokenPipeError, OSError):
-    pass
-finally:
-    try:
-        proc.terminate()
-    except Exception:
-        pass
-    try:
-        proc.wait(timeout=1.0)
-    except Exception:
-        pass
-EOF_PY_AT
+if [ -n ${_dsk_at_qdir} ] && [ -d ${_dsk_at_qpkg} ] && command -v python3 > "/dev/null" 2>&1; then
+	exec env PYTHONPATH=${_dsk_at_qdir} PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHON_LAZY_IMPORTS=all python3 -B -m _desktop.sway_autotile
 fi
 EOF_AT
 			chmod 0755 "${_autotile_script}"
@@ -4405,7 +2661,7 @@ no_focus [app_id="wwm-bar"]
 for_window [instance="wwm-bar"] floating enable, sticky enable, border none, resize set 100 ppt 32 px, move absolute position 0 0
 for_window [app_id="wwm-bar"] floating enable, sticky enable, border none, resize set 100 ppt 32 px, move absolute position 0 0
 exec "${_autotile_script}"
-exec sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="sway" python3 "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
+exec sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="sway" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
 EOF
 			else
 				cat << EOF >> "${_sway_cfg}"
@@ -4425,13 +2681,13 @@ bar {
 }
 EOF
 			fi
-			_exec_wayland sway -c "${_sway_cfg}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland sway -c "${_sway_cfg}" || _ret=$?
 			rm -f "${_sway_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		labwc)
-			local _labwc_dir="${_run_dir}/labwc-wm-$$"
+			_labwc_dir="${_run_dir}/labwc-wm-$$"
 			mkdir -p "${_labwc_dir}"
 			cat << EOF >| "${_labwc_dir}/themerc"
 window.active.title.bg.color: ${_c_panel}
@@ -4520,18 +2776,18 @@ EOF
 				fi
 				if [ "${_has_gtk3_bar}" -eq 1 ]; then
 					cat << EOF >> "${_labwc_dir}/autostart"
-env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="labwc" python3 "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
+env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="labwc" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
 EOF
 				fi
 				chmod 0755 "${_labwc_dir}/autostart"
 			fi
-			_exec_wayland labwc -C "${_labwc_dir}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland labwc -C "${_labwc_dir}" || _ret=$?
 			rm -rf "${_labwc_dir}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		river)
-			local _river_init="${_run_dir}/river-wm-$$.sh"
+			_river_init="${_run_dir}/river-wm-$$.sh"
 			cat << EOF >| "${_river_init}"
 #!/usr/bin/env sh
 riverctl border-width 2
@@ -4561,17 +2817,17 @@ riverctl map normal Super+Shift Q spawn "riverctl exit"
 EOF
 			if [ "${_has_gtk3_bar}" -eq 1 ]; then
 				cat << EOF >> "${_river_init}"
-env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="river" python3 "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
+env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="river" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
 EOF
 			fi
 			chmod 0755 "${_river_init}"
-			_exec_wayland river -c "${_river_init}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland river -c "${_river_init}" || _ret=$?
 			rm -f "${_river_init}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		Hyprland|hyprland)
-			local _hypr_cfg="${_run_dir}/hyprland-wm-$$.conf"
+			_hypr_cfg="${_run_dir}/hyprland-wm-$$.conf"
 			cat << EOF >| "${_hypr_cfg}"
 monitor=,preferred,auto,1
 env = XCURSOR_THEME,${_cur_theme}
@@ -4643,16 +2899,16 @@ windowrulev2 = pin, title:^(wwm-bar)$
 windowrulev2 = noborder, title:^(wwm-bar)$
 windowrulev2 = nofocus, title:^(wwm-bar)$
 windowrulev2 = move 0 0, title:^(wwm-bar)$
-exec-once = sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="hyprland" python3 "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
+exec-once = sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="hyprland" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
 EOF
 			fi
-			_exec_wayland "${_target_wm}" --config "${_hypr_cfg}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland "${_target_wm}" --config "${_hypr_cfg}" || _ret=$?
 			rm -f "${_hypr_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		niri)
-			local _niri_cfg="${_run_dir}/niri-wm-$$.kdl"
+			_niri_cfg="${_run_dir}/niri-wm-$$.kdl"
 			cat << EOF >| "${_niri_cfg}"
 prefer-no-csd
 layout {
@@ -4698,16 +2954,16 @@ window-rule {
 }
 EOF
 			if [ "${_has_gtk3_bar}" -eq 1 ]; then
-				printf 'spawn-at-startup "sh" "-c" "env GDK_BACKEND=%s WWM_TERM=%s WWM_BROWSER=%s WWM_FILES=%s WWM_EMACS=%s WWM_MENU=%s WWM_FONT=%s WWM_SCHEME=%s WWM_WM=niri python3 %s >| %s/wwm-bar.log 2>&1"\n' \
+				printf 'spawn-at-startup "sh" "-c" "env GDK_BACKEND=%s WWM_TERM=%s WWM_BROWSER=%s WWM_FILES=%s WWM_EMACS=%s WWM_MENU=%s WWM_FONT=%s WWM_SCHEME=%s WWM_WM=niri PYTHONDONTWRITEBYTECODE=1 python3 -B %s >| %s/wwm-bar.log 2>&1"\n' \
 					"${_bar_gdk}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_ui_font}" "${_scheme}" "${_bar_script}" "${_log_dir}" >> "${_niri_cfg}"
 			fi
-			_exec_wayland niri --config "${_niri_cfg}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland niri --config "${_niri_cfg}" || _ret=$?
 			rm -f "${_niri_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		wayfire)
-			local _wf_cfg="${_run_dir}/wayfire-wm-$$.ini"
+			_wf_cfg="${_run_dir}/wayfire-wm-$$.ini"
 			cat << EOF >| "${_wf_cfg}"
 [core]
 plugins = autostart command wm-actions resize move grid
@@ -4727,31 +2983,31 @@ EOF
 			if [ "${_has_gtk3_bar}" -eq 1 ]; then
 				cat << EOF >> "${_wf_cfg}"
 [autostart]
-bar = sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="wayfire" python3 "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
+bar = sh -c 'env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="wayfire" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1'
 EOF
 			fi
-			_exec_wayland wayfire -c "${_wf_cfg}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland wayfire -c "${_wf_cfg}" || _ret=$?
 			rm -f "${_wf_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		dwl)
-			local _dwl_startup="${_run_dir}/dwl-startup-$$.sh"
+			_dwl_startup="${_run_dir}/dwl-startup-$$.sh"
 			cat << EOF >| "${_dwl_startup}"
 #!/usr/bin/env sh
 if [ "${_has_gtk3_bar}" -eq 1 ]; then
-	env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="dwl" python3 "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
+	env GDK_BACKEND=${_bar_gdk} WWM_TERM="${_term_script}" WWM_BROWSER="${_browser_script}" WWM_FILES="${_files_script}" WWM_EMACS="${_emacs_script}" WWM_MENU="${_menu_script}" WWM_FONT="${_ui_font}" WWM_SCHEME="${_scheme}" WWM_WM="dwl" PYTHONDONTWRITEBYTECODE=1 python3 -B "${_bar_script}" >| "${_log_dir}/wwm-bar.log" 2>&1 &
 fi
 exec ${_wm_term}
 EOF
 			chmod 0755 "${_dwl_startup}"
-			_exec_wayland dwl -s "${_dwl_startup}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland dwl -s "${_dwl_startup}" || _ret=$?
 			rm -f "${_dwl_startup}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		hikari)
-			local _hikari_cfg="${_run_dir}/hikari-wm-$$.conf"
+			_hikari_cfg="${_run_dir}/hikari-wm-$$.conf"
 			cat << EOF >| "${_hikari_cfg}"
 ui {
   border = 2
@@ -4777,13 +3033,13 @@ bindings {
   }
 }
 EOF
-			_exec_wayland hikari -c "${_hikari_cfg}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland hikari -c "${_hikari_cfg}" || _ret=$?
 			rm -f "${_hikari_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		weston)
-			local _weston_cfg="${_run_dir}/weston-wm-$$.ini"
+			_weston_cfg="${_run_dir}/weston-wm-$$.ini"
 			cat << EOF >| "${_weston_cfg}"
 [core]
 xwayland=true
@@ -4802,25 +3058,25 @@ path=${_browser_script}
 [launcher]
 path=${_emacs_script}
 EOF
-			_exec_wayland weston --config="${_weston_cfg}"
-			local _ret=$?
+			_ret=0
+			_exec_wayland weston --config="${_weston_cfg}" || _ret=$?
 			rm -f "${_weston_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		cage)
+			_ret=0
 			if [ "${_wm_term}" = "foot -o dpi-aware=no" ]; then
-				_exec_wayland cage -s -- foot -o dpi-aware=no
+				_exec_wayland cage -s -- foot -o dpi-aware=no || _ret=$?
 			else
-				_exec_wayland cage -s -- "${_wm_term}"
+				_exec_wayland cage -s -- "${_wm_term}" || _ret=$?
 			fi
-			local _ret=$?
 			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		*)
 			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_status_script}" "${_bar_script}" "${_wofi_css}" "${_rofi_theme}" "${_autotile_script}" 2> "/dev/null" || true
 			if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-				_ui_err "Compositor Wayland '${_target_wm}' não suportado pelo wwm."
+				_dsks_err "Compositor Wayland '${_target_wm}' não suportado pelo wwm."
 			fi
 			return 127
 			;;
@@ -4832,74 +3088,99 @@ alias window-manager-wayland="window_manager_wayland" wwm="window_manager_waylan
 ### X11 WINDOW MANAGERS
 ### --------------------------------
 window_manager_x11() {
-	unset EMACS_OS_MODE
-	local _flavor="" _selected_wm=""
+	_dsks_xwm_flavor=""
+	_dsks_xwm_sel=""
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 			-l|--list|--pipeline)
 				_show_wm_pipeline "x11"
+				unset _dsks_xwm_flavor _dsks_xwm_sel
 				return 0
 				;;
 			-w|--wm)
-				if [ "$#" -ge 2 ]; then
-					_selected_wm="$2"
-					shift 2
-				else
-					shift
+				if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+					_dsks_err "Opção '$1' requer o nome do gerenciador de janelas."
+					unset _dsks_xwm_flavor _dsks_xwm_sel
+					return 2
 				fi
+				_dsks_xwm_sel="$2"
+				shift 2
 				;;
 			--wm=*)
-				_selected_wm="${1#--wm=}"
+				_dsks_xwm_sel="${1#--wm=}"
+				if [ -z "${_dsks_xwm_sel}" ]; then
+					_dsks_err "Opção '--wm=' requer o nome do gerenciador de janelas."
+					unset _dsks_xwm_flavor _dsks_xwm_sel
+					return 2
+				fi
 				shift
 				;;
 			--openbox|--cwm|--dwm|--fvwm3|--fvwm|--fluxbox|--icewm|--jwm|--pekwm|--twm)
-				_selected_wm="${1#--}"
+				_dsks_xwm_sel="${1#--}"
 				shift
 				;;
 			--matchbox|--matchbox-window-manager)
-				_selected_wm="matchbox-window-manager"
+				_dsks_xwm_sel="matchbox-window-manager"
 				shift
 				;;
-			-g|--gnome)    _flavor="gnome"; shift ;;
-			-k|--kde)      _flavor="kde"; shift ;;
-			-x|--xfce)     _flavor="xfce"; shift ;;
-			-m|--mate)     _flavor="mate"; shift ;;
-			-c|--cinnamon) _flavor="cinnamon"; shift ;;
-			--lxqt)        _flavor="lxqt"; shift ;;
-			--lxde)        _flavor="lxde"; shift ;;
-			--budgie)      _flavor="budgie"; shift ;;
-			--pantheon)    _flavor="pantheon"; shift ;;
-			--deepin)      _flavor="deepin"; shift ;;
-			--cosmic)      _flavor="cosmic"; shift ;;
+			-g|--gnome)    _dsks_xwm_flavor="gnome"; shift ;;
+			-k|--kde)      _dsks_xwm_flavor="kde"; shift ;;
+			-x|--xfce)     _dsks_xwm_flavor="xfce"; shift ;;
+			-m|--mate)     _dsks_xwm_flavor="mate"; shift ;;
+			-c|--cinnamon) _dsks_xwm_flavor="cinnamon"; shift ;;
+			--lxqt)        _dsks_xwm_flavor="lxqt"; shift ;;
+			--lxde)        _dsks_xwm_flavor="lxde"; shift ;;
+			--budgie)      _dsks_xwm_flavor="budgie"; shift ;;
+			--pantheon)    _dsks_xwm_flavor="pantheon"; shift ;;
+			--deepin)      _dsks_xwm_flavor="deepin"; shift ;;
+			--cosmic)      _dsks_xwm_flavor="cosmic"; shift ;;
 			--)            shift; break ;;
 			*)             break ;;
 		esac
 	done
 
 	if [ "$#" -gt 0 ]; then
-		start-session xorg "$@"
+		unset _dsks_xwm_flavor _dsks_xwm_sel
+		( unset EMACS_OS_MODE; start_session xorg "$@" )
 		return $?
 	fi
 
-	if [ "${_selected_wm}" = "ewm" ]; then
-		if [ -n "${_flavor}" ]; then
-			emacs_window_manager_x11 "--${_flavor}"
+	if [ "${_dsks_xwm_sel}" = "ewm" ]; then
+		_dsks_xwm_ef="${_dsks_xwm_flavor}"
+		unset _dsks_xwm_flavor _dsks_xwm_sel
+		_dsks_xwm_rc=0
+		if [ -n "${_dsks_xwm_ef}" ]; then
+			( unset EMACS_OS_MODE; emacs_window_manager_x11 "--${_dsks_xwm_ef}" ) || _dsks_xwm_rc=$?
 		else
-			emacs_window_manager_x11
+			( unset EMACS_OS_MODE; emacs_window_manager_x11 ) || _dsks_xwm_rc=$?
 		fi
-		return $?
+		unset _dsks_xwm_ef
+		return "${_dsks_xwm_rc}"
 	fi
 
+	_dsks_xwm_rc=0
+	(
+		unset IFS
+		unset EMACS_OS_MODE
+		_dsks_xwm_run "${_dsks_xwm_flavor}" "${_dsks_xwm_sel}"
+	) || _dsks_xwm_rc=$?
+	unset _dsks_xwm_flavor _dsks_xwm_sel
+	return "${_dsks_xwm_rc}"
+}
+
+_dsks_xwm_run() {
+	_flavor="${1:-}"
+	_selected_wm="${2:-}"
 	if ! _has_exec_bin "startx" && ! _has_exec_bin "xinit"; then
-		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _ui_err "Nenhum iniciador Xorg (xinit/startx) encontrado no PATH."
+		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _dsks_err "Nenhum iniciador Xorg (xinit/startx) encontrado no PATH."
 		return 127
 	fi
 	if ! _has_exec_bin "Xorg" && ! _has_exec_bin "X"; then
-		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _ui_err "Servidor Xorg (Xorg/X) não encontrado no PATH."
+		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _dsks_err "Servidor Xorg (Xorg/X) não encontrado no PATH."
 		return 127
 	fi
 
-	local _target_wm="${_selected_wm}" _fvwm_bin=""
+	_target_wm="${_selected_wm}" _fvwm_bin=""
 	case "${_target_wm}" in
 		fvwm3|fvwm)
 			if [ "${_target_wm}" = "fvwm3" ] && _has_exec_bin "fvwm3"; then
@@ -4914,7 +3195,7 @@ window_manager_x11() {
 			fi
 			if [ -z "${_fvwm_bin}" ]; then
 				if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-					_ui_err "Gerenciador X11 '${_target_wm}' não está instalado."
+					_dsks_err "Gerenciador X11 '${_target_wm}' não está instalado."
 				fi
 				return 127
 			fi
@@ -4928,12 +3209,13 @@ window_manager_x11() {
 	if [ -n "${_target_wm}" ]; then
 		if [ "${_target_wm}" != "fvwm3" ] && [ "${_target_wm}" != "fvwm" ] && ! _has_exec_bin "${_target_wm}"; then
 			if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-				_ui_err "Gerenciador X11 '${_target_wm}' não está instalado."
+				_dsks_err "Gerenciador X11 '${_target_wm}' não está instalado."
 			fi
 			return 127
 		fi
 	else
-		local _x_cand _x_rest
+		_x_cand=""
+		_x_rest=""
 		_x_rest="$(_get_x11_wm_pipeline | tr '\n\t' '  ')"
 		while [ -n "${_x_rest}" ]; do
 			case "${_x_rest}" in
@@ -4960,16 +3242,16 @@ window_manager_x11() {
 		done
 	fi
 	if [ -z "${_target_wm}" ]; then
-		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _ui_err "Nenhum gerenciador de janelas X11 instalado no pipeline."
+		[ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ] && _dsks_err "Nenhum gerenciador de janelas X11 instalado no pipeline."
 		return 127
 	fi
 
-	local _X11_FLAVOR_OVERRIDE="${_flavor}"
+	_X11_FLAVOR_OVERRIDE="${_flavor}"
 	_x11_session_env "${_flavor}"
-	local _valid_theme="${XCURSOR_THEME:-Adwaita}"
+	_valid_theme="${XCURSOR_THEME:-Adwaita}"
 
-	local _scheme="${_RESOLVED_COLOR_SCHEME:-dark}"
-	local _c_root="#181b20" _c_bg="#1e222a" _c_panel="#2a2e38" _c_menu_bg="#1e222a" _c_fg="#ffffff" _c_muted="#9a9996" _c_dis="#5e5c64" _c_border="#3b404d" _c_accent="#3daee9" _c_urgent="#e05263"
+	_scheme="${_RESOLVED_COLOR_SCHEME:-dark}"
+	_c_root="#181b20" _c_bg="#1e222a" _c_panel="#2a2e38" _c_menu_bg="#1e222a" _c_fg="#ffffff" _c_muted="#9a9996" _c_dis="#5e5c64" _c_border="#3b404d" _c_accent="#3daee9" _c_urgent="#e05263"
 	if [ "${_scheme}" = "light" ]; then
 		_c_root="#f6f5f4"
 		_c_bg="#f6f5f4"
@@ -4981,9 +3263,9 @@ window_manager_x11() {
 		_c_border="#cdc7c2"
 	fi
 
-	local _ui_font="$(_resolve_desktop_font "${_flavor}")"
+	_ui_font="$(_resolve_desktop_font "${_flavor}")"
 
-	local _xwm_theme_dir="${HOME}/.local/share/themes/xwm-kiosk/openbox-3"
+	_xwm_theme_dir="${HOME}/.local/share/themes/xwm-kiosk/openbox-3"
 	mkdir -p "${_xwm_theme_dir}" 2> "/dev/null" || true
 	cat << OTM >| "${_xwm_theme_dir}/themerc"
 border.width: 2
@@ -5070,7 +3352,8 @@ menu.items.active.text.color: #ffffff
 menu.separator.color: ${_c_border}
 OTM
 
-	local _wm_x11_term="xterm" _t
+	_wm_x11_term="xterm"
+	_t=""
 	for _t in alacritty kitty xterm; do
 		if command -v "${_t}" > "/dev/null" 2>&1; then
 			_wm_x11_term="${_t}"
@@ -5078,17 +3361,17 @@ OTM
 		fi
 	done
 
-	local _run_dir="${XDG_RUNTIME_DIR:-/tmp}"
-	local _term_script="${_run_dir}/xwm-term-$$.sh"
-	local _browser_script="${_run_dir}/xwm-browser-$$.sh"
-	local _files_script="${_run_dir}/xwm-files-$$.sh"
-	local _emacs_script="${_run_dir}/xwm-emacs-$$.sh"
-	local _menu_script="${_run_dir}/xwm-menu-$$.sh"
-	local _bar_script="${_run_dir}/xwm-bar-$$.py"
-	local _rofi_theme="${_run_dir}/xwm-rofi-$$.rasi"
+	_run_dir="${XDG_RUNTIME_DIR:-/tmp}"
+	_term_script="${_run_dir}/xwm-term-$$.sh"
+	_browser_script="${_run_dir}/xwm-browser-$$.sh"
+	_files_script="${_run_dir}/xwm-files-$$.sh"
+	_emacs_script="${_run_dir}/xwm-emacs-$$.sh"
+	_menu_script="${_run_dir}/xwm-menu-$$.sh"
+	_bar_script="${_run_dir}/xwm-bar-$$.py"
+	_rofi_theme="${_run_dir}/xwm-rofi-$$.rasi"
 
-	local _has_gtk3_bar=0
-	if command -v python3 > "/dev/null" 2>&1 && python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' > "/dev/null" 2>&1; then
+	_has_gtk3_bar=0
+	if command -v python3 > "/dev/null" 2>&1 && env PYTHONDONTWRITEBYTECODE=1 python3 -B -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' > "/dev/null" 2>&1; then
 		_has_gtk3_bar=1
 		_generate_wwm_bar_script "${_bar_script}"
 	fi
@@ -5144,18 +3427,18 @@ fi
 EOF
 	chmod 0755 "${_menu_script}"
 
-	local _X11_SESSION_BG_CMD=""
+	_X11_SESSION_BG_CMD=""
 	if [ "${_has_gtk3_bar}" -eq 1 ]; then
-		_X11_SESSION_BG_CMD="exec env GDK_BACKEND=x11 WWM_TERM=\"${_term_script}\" WWM_BROWSER=\"${_browser_script}\" WWM_FILES=\"${_files_script}\" WWM_EMACS=\"${_emacs_script}\" WWM_MENU=\"${_menu_script}\" WWM_FONT=\"${_ui_font}\" WWM_SCHEME=\"${_scheme}\" WWM_WM=\"${_target_wm}\" python3 \"${_bar_script}\""
+		_X11_SESSION_BG_CMD="exec env GDK_BACKEND=x11 WWM_TERM=\"${_term_script}\" WWM_BROWSER=\"${_browser_script}\" WWM_FILES=\"${_files_script}\" WWM_EMACS=\"${_emacs_script}\" WWM_MENU=\"${_menu_script}\" WWM_FONT=\"${_ui_font}\" WWM_SCHEME=\"${_scheme}\" WWM_WM=\"${_target_wm}\" PYTHONDONTWRITEBYTECODE=1 python3 -B \"${_bar_script}\""
 	fi
 
-	local _ret=0
+	_ret=0
 	case "${_target_wm}" in
 		openbox)
-			local _ob_menu_cfg="${_run_dir}/openbox-menu-$$.xml"
-			local _ob_wm_cfg="${_run_dir}/openbox-wm-$$.xml"
-			local _ob_cursor_overlay=""
-			local _prev_x11_cursor_overlay="${_X11_CURSOR_OVERLAY_DIR:-}"
+			_ob_menu_cfg="${_run_dir}/openbox-menu-$$.xml"
+			_ob_wm_cfg="${_run_dir}/openbox-wm-$$.xml"
+			_ob_cursor_overlay=""
+			_prev_x11_cursor_overlay="${_X11_CURSOR_OVERLAY_DIR:-}"
 			_ob_cursor_overlay="$(_prepare_openbox_cursor_overlay "${_valid_theme}" "${_run_dir}/xcursor-ob-$$")"
 			if [ -n "${_ob_cursor_overlay}" ]; then
 				export _X11_CURSOR_OVERLAY_DIR="${_ob_cursor_overlay}"
@@ -5343,8 +3626,8 @@ EOF
   </applications>
 </openbox_config>
 EOF
-			_exec_x11 openbox --config-file "${_ob_wm_cfg}"
-			_ret=$?
+			_ret=0
+			_exec_x11 openbox --config-file "${_ob_wm_cfg}" || _ret=$?
 			if [ -n "${_prev_x11_cursor_overlay}" ]; then
 				export _X11_CURSOR_OVERLAY_DIR="${_prev_x11_cursor_overlay}"
 			else
@@ -5355,7 +3638,7 @@ EOF
 			return "${_ret}"
 			;;
 		cwm)
-			local _cwm_cfg="${_run_dir}/cwmrc-wm-$$"
+			_cwm_cfg="${_run_dir}/cwmrc-wm-$$"
 			cat << EOF >| "${_cwm_cfg}"
 borderwidth 2
 color activeborder "${_c_accent}"
@@ -5384,13 +3667,13 @@ bind-key 4-q window-close
 bind-key M-F4 window-close
 bind-key 4S-q quit
 EOF
-			_exec_x11 cwm -c "${_cwm_cfg}"
-			_ret=$?
+			_ret=0
+			_exec_x11 cwm -c "${_cwm_cfg}" || _ret=$?
 			rm -f "${_cwm_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		fvwm3|fvwm)
-			local _fvwm_cfg="${_run_dir}/fvwm-wm-$$.conf"
+			_fvwm_cfg="${_run_dir}/fvwm-wm-$$.conf"
 			cat << EOF >| "${_fvwm_cfg}"
 DesktopSize 1x1
 EwmhBaseStruts 0 0 32 0
@@ -5411,13 +3694,13 @@ Key q A 4 Close
 Key F4 A M Close
 Key q A 4S Quit
 EOF
-			_exec_x11 "${_fvwm_bin}" -f "${_fvwm_cfg}"
-			_ret=$?
+			_ret=0
+			_exec_x11 "${_fvwm_bin}" -f "${_fvwm_cfg}" || _ret=$?
 			rm -f "${_fvwm_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		fluxbox)
-			local _fb_dir="${_run_dir}/fluxbox-wm-$$"
+			_fb_dir="${_run_dir}/fluxbox-wm-$$"
 			mkdir -p "${_fb_dir}"
 			cat << EOF >| "${_fb_dir}/keys"
 Mod4 Return :Exec ${_term_script}
@@ -5466,13 +3749,13 @@ session.keyFile: ${_fb_dir}/keys
 session.styleOverlay: ${_fb_dir}/overlay
 session.appsFile: ${_fb_dir}/apps
 EOF
-			_exec_x11 fluxbox -rc "${_fb_dir}/init"
-			_ret=$?
+			_ret=0
+			_exec_x11 fluxbox -rc "${_fb_dir}/init" || _ret=$?
 			rm -rf "${_fb_dir}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		icewm)
-			local _ice_dir="${_run_dir}/icewm-wm-$$"
+			_ice_dir="${_run_dir}/icewm-wm-$$"
 			mkdir -p "${_ice_dir}"
 			cat << EOF >| "${_ice_dir}/preferences"
 WorkspaceNames=" 1 "
@@ -5500,13 +3783,13 @@ wwm-bar.dTitleBar: 0
 wwm-bar.dBorder: 0
 wwm-bar.allWorkspaces: 1
 EOF
-			ICEWM_PRIVCFG="${_ice_dir}" _exec_x11 icewm -c "${_ice_dir}/preferences"
-			_ret=$?
+			_ret=0
+			ICEWM_PRIVCFG="${_ice_dir}" _exec_x11 icewm -c "${_ice_dir}/preferences" || _ret=$?
 			rm -rf "${_ice_dir}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		jwm)
-			local _jwm_cfg="${_run_dir}/jwm-wm-$$.xml"
+			_jwm_cfg="${_run_dir}/jwm-wm-$$.xml"
 			cat << EOF >| "${_jwm_cfg}"
 <?xml version="1.0"?>
 <JWM>
@@ -5547,13 +3830,13 @@ EOF
   <Key mask="4S" key="q">exit</Key>
 </JWM>
 EOF
-			_exec_x11 jwm -f "${_jwm_cfg}"
-			_ret=$?
+			_ret=0
+			_exec_x11 jwm -f "${_jwm_cfg}" || _ret=$?
 			rm -f "${_jwm_cfg}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		pekwm)
-			local _pekwm_dir="${_run_dir}/pekwm-wm-$$"
+			_pekwm_dir="${_run_dir}/pekwm-wm-$$"
 			mkdir -p "${_pekwm_dir}"
 			cat << EOF >| "${_pekwm_dir}/config"
 Files {
@@ -5589,27 +3872,27 @@ Property = "wwm-bar,wwm-bar" {
     Layer = "AboveDock";
 }
 EOF
-			_exec_x11 pekwm --config "${_pekwm_dir}/config"
-			_ret=$?
+			_ret=0
+			_exec_x11 pekwm --config "${_pekwm_dir}/config" || _ret=$?
 			rm -rf "${_pekwm_dir}" "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		dwm|twm)
-			_exec_x11 "${_target_wm}"
-			_ret=$?
+			_ret=0
+			_exec_x11 "${_target_wm}" || _ret=$?
 			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		matchbox|matchbox-window-manager)
-			_exec_x11 sh -c '(command -v xterm > "/dev/null" 2>&1 && xterm &); exec matchbox-window-manager'
-			_ret=$?
+			_ret=0
+			_exec_x11 sh -c '(command -v xterm > "/dev/null" 2>&1 && xterm &); exec matchbox-window-manager' || _ret=$?
 			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			return "${_ret}"
 			;;
 		*)
 			rm -f "${_term_script}" "${_browser_script}" "${_files_script}" "${_emacs_script}" "${_menu_script}" "${_bar_script}" "${_rofi_theme}" 2> "/dev/null" || true
 			if [ "${_SHELL_DISPATCH_PROBE:-0}" != "1" ]; then
-				_ui_err "Gerenciador X11 '${_target_wm}' não suportado pelo xwm."
+				_dsks_err "Gerenciador X11 '${_target_wm}' não suportado pelo xwm."
 			fi
 			return 127
 			;;
@@ -5621,16 +3904,11 @@ alias window-manager-x11="window_manager_x11" xwm="window_manager_x11"
 ### WINDOW MANAGER ENTRYPOINT
 ### --------------------------------
 window_manager() {
-	local _prev_probe="${_SHELL_DISPATCH_PROBE:-}"
-	export _SHELL_DISPATCH_PROBE=1
-	_dispatch_display_server "window-manager" "$@"
-	local _ret=$?
-	if [ -n "${_prev_probe}" ]; then
-		export _SHELL_DISPATCH_PROBE="${_prev_probe}"
-	else
-		unset _SHELL_DISPATCH_PROBE
-	fi
-	return "${_ret}"
+	(
+		export _SHELL_DISPATCH_PROBE=1
+		_dispatch_display_server "window-manager" "$@"
+	)
 }
 alias window-manager="window_manager" wm="window_manager" win="window_manager" win-man="window_manager" window="window_manager"
+# shellcheck disable=SC2034
 _SHELL_DESKTOP_SESSION_LOADED=1
