@@ -26,27 +26,29 @@ trap 'cd "${_saved_pwd}"; rm -rf "${_tmp}"' EXIT
 	fi
 )
 
-_git_dir="${_tmp}/gitproj"
-mkdir -p "${_git_dir}/sub/deep"
-git -C "${_git_dir}" init -q
-(
-	cd "${_git_dir}/sub/deep"
-	cd-git-root
-	_top="$(cd "${_git_dir}" && pwd -P)"
-	_cur="$(pwd -P)"
-	[ "${_cur}" = "${_top}" ] || {
-		printf 'FAIL: cd-git-root landed at %s instead of %s\n' "${_cur}" "${_top}" >&2
-		exit 1
-	}
-)
+if command -v git > "/dev/null" 2>&1; then
+	_git_dir="${_tmp}/gitproj"
+	mkdir -p "${_git_dir}/sub/deep"
+	git -C "${_git_dir}" init -q
+	(
+		cd "${_git_dir}/sub/deep"
+		cd-git-root
+		_top="$(cd "${_git_dir}" && pwd -P)"
+		_cur="$(pwd -P)"
+		[ "${_cur}" = "${_top}" ] || {
+			printf 'FAIL: cd-git-root landed at %s instead of %s\n' "${_cur}" "${_top}" >&2
+			exit 1
+		}
+	)
 
-(
-	cd "${_tmp}"
-	if cd-git-root > "/dev/null" 2>&1; then
-		printf 'FAIL: cd-git-root outside repo must return non-zero\n' >&2
-		exit 1
-	fi
-)
+	(
+		cd "${_tmp}"
+		if cd-git-root > "/dev/null" 2>&1; then
+			printf 'FAIL: cd-git-root outside repo must return non-zero\n' >&2
+			exit 1
+		fi
+	)
+fi
 
 _probe_cache="${_tmp}/cache_probe"
 mkdir -p "${_probe_cache}"
@@ -198,5 +200,6 @@ finally:
             pass
 PY
 fi
+
 
 printf 'OK: test-pipe-clean.sh\n'

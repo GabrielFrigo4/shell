@@ -189,7 +189,7 @@ jobs:
                   cache-after-prepare: true
                   envs: "CI GITHUB_ACTIONS"
                   prepare: |
-                      pkg_add -I zsh bash python%3
+                      pkg_add -I zsh bash python%3 git
                   run: |
                       ### ================================
                       ### OPENBSD ENVIRONMENT
