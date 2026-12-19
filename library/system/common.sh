@@ -48,12 +48,12 @@ _sys_find_python_runtime_sh() {
 	fi
 	for _sysc_rt_cand in \
 		"${SETUP_DIR:+${SETUP_DIR}/common/cli/python-runtime.sh}" \
+		"/usr/local/share/setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/.local/share/setup/common/cli/python-runtime.sh}" \
 		"${_sysc_wh:+${_sysc_wh}/.local/share/setup/common/cli/python-runtime.sh}" \
 		"${_sysc_ws}/Environment/Setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/Workspace/Environment/Setup/common/cli/python-runtime.sh}" \
 		"${_sysc_wh:+${_sysc_wh}/Workspace/Environment/Setup/common/cli/python-runtime.sh}" \
-		"/usr/local/share/setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/.config/setup/common/cli/python-runtime.sh}" \
 		"${HOME:+${HOME}/.setup/common/cli/python-runtime.sh}"; do
 		if [ -n "${_sysc_rt_cand}" ] && [ -f "${_sysc_rt_cand}" ]; then

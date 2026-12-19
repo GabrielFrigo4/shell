@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # ----------------------------------------------------------------
-# Test: Desktop Wrappers (detect, theme, apps, device) & Zero-Python Boot
+# Test: Desktop Wrappers & Zero-Python Boot
 # ----------------------------------------------------------------
 set -eu
 
@@ -244,7 +244,7 @@ SHIM
 )
 
 ### --------------------------------
-### DEVICE, SSH, GIO & MOUNTS
+### DEVICE / SSH / GIO & MOUNTS
 ### --------------------------------
 (
 	_tmp="$(mktemp -d)"

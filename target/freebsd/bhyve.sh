@@ -6,7 +6,7 @@ _bhyve_err() {
 	if command -v _ui_err > "/dev/null" 2>&1; then
 		_ui_err "$*"
 	else
-		echo "❌ $*" >&2
+		printf '  FAIL %s\n' "$*" >&2
 	fi
 }
 
@@ -69,10 +69,10 @@ _bhyve_ensure_python3() {
 	fi
 	for _bpy_cand in \
 		"${SETUP_DIR:+${SETUP_DIR}/common/cli/python-runtime.sh}" \
+		"/usr/local/share/setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/.local/share/setup/common/cli/python-runtime.sh}" \
 		"${_bpy_ws}/Environment/Setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/Workspace/Environment/Setup/common/cli/python-runtime.sh}" \
-		"/usr/local/share/setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/.config/setup/common/cli/python-runtime.sh}" \
 		"${HOME:+${HOME}/.setup/common/cli/python-runtime.sh}"; do
 		if [ -n "${_bpy_cand}" ] && [ -f "${_bpy_cand}" ]; then

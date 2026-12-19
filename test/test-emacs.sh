@@ -50,7 +50,7 @@ s.close()
 }
 
 ### --------------------------------
-### STANDALONE, ZERO-PYTHON & PURE
+### STANDALONE / ZERO-PYTHON & PURE
 ### --------------------------------
 (
 	_tmp="$(mktemp -d)"
@@ -200,7 +200,7 @@ SHIM
 )
 
 ### --------------------------------
-### ARG PARSING, FALLBACK & ESHELL
+### ARG PARSING / FALLBACK & ESHELL
 ### --------------------------------
 (
 	_tmp="$(mktemp -d)"
@@ -279,7 +279,7 @@ SHIM
 )
 
 ### --------------------------------
-### LIVE SOCKET, SYNC & TIMEOUT
+### LIVE SOCKET / SYNC & TIMEOUT
 ### --------------------------------
 (
 	_stmp="$(mktemp -d /tmp/emXXXXXX)"

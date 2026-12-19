@@ -584,7 +584,7 @@ class TestWrappersAndRuntime(unittest.TestCase):
                 '. "${SHELL_REPO_DIR}/library/functions/archive.sh"; '
                 "make-archive -h"
             )
-            env = {"PATH": str(fake_bin), "HOME": tmp, "WORKSPACE_DIR": tmp}
+            env = {"PATH": str(fake_bin), "HOME": tmp, "WORKSPACE_DIR": tmp, "_MKAR_NO_SYSTEM_ROOTS": "1"}
             res = subprocess.run(["bash", "-u", "-c", cmd], env=env, capture_output=True, text=True)
             self.assertNotEqual(res.returncode, 0)
             self.assertIn("3.9.6", res.stdout + res.stderr)
@@ -636,7 +636,7 @@ class TestWrappersAndRuntime(unittest.TestCase):
                 '. "${SHELL_REPO_DIR}/library/functions/archive.sh"; '
                 "make-archive -h"
             )
-            env = {"PATH": str(fake_bin), "HOME": tmp, "WORKSPACE_DIR": tmp}
+            env = {"PATH": str(fake_bin), "HOME": tmp, "WORKSPACE_DIR": tmp, "_MKAR_NO_SYSTEM_ROOTS": "1"}
             res = subprocess.run(["bash", "-u", "-c", cmd], env=env, capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("Uso: make-archive", res.stdout)

@@ -1656,7 +1656,7 @@ if clink.onfilterinput then
 end
 
 -- ================================
--- COMMAND DISPATCH (LAZY UPDATERS)
+-- COMMAND DISPATCH / LAZY LOAD
 -- ================================
 
 local updater_cmd_names = {

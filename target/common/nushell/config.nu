@@ -1495,7 +1495,7 @@ def upgit [
 			let unpushed = (do { ^$git_bin -C $dir cherry -v } | complete).stdout | str trim
 			if ($st | is-not-empty) or ($unpushed | is-not-empty) {
 				_ui_warn $"($dir) [($branch_lbl)]: divergências detectadas"
-				if ($unpushed | is-not-empty) { print $"  (ansi yellow_bold)↳ Commits pendentes de push(ansi reset)" }
+				if ($unpushed | is-not-empty) { _ui_sub "Commits pendentes de push" }
 				if ($st | is-not-empty) { print $"  (ansi dark_gray)($st)(ansi reset)" }
 			} else {
 				_ui_ok $"($dir) [($branch_lbl)]: sincronizado e limpo"
@@ -3201,7 +3201,7 @@ def --wrapped restore-point [...args: string@ushell-complete-rp] {
 		"backend" => { "ntfs-vss" }
 		"status" | "list" => {
 			if not (_rp_win_is_admin) {
-				print "  ⚠️  Listar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				_ui_warn "Listar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
 				return
 			}
 			^$pw -NoProfile -Command "Get-ComputerRestorePoint | Format-Table SequenceNumber, CreationTime, Description -AutoSize"
@@ -3213,20 +3213,20 @@ def --wrapped restore-point [...args: string@ushell-complete-rp] {
 				return
 			}
 			if not (_rp_win_is_admin) {
-				print "  ❌ Restaurar ponto [ntfs-vss] requer shell elevado (Administrador)."
+				_ui_err "Restaurar ponto [ntfs-vss] requer shell elevado (Administrador)."
 				return
 			}
 			^$pw -NoProfile -Command $"Restore-Computer -RestorePoint ($id)"
 		}
 		"clean" => {
 			if not (_rp_win_is_admin) {
-				print "  ⚠️  Limpar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
+				_ui_warn "Limpar pontos de restauração [ntfs-vss] requer shell elevado (Administrador)."
 				return
 			}
 			if (which vssadmin.exe | is-not-empty) {
 				^vssadmin.exe delete shadows /for=C: /oldest /quiet | ignore
 			}
-			print "  ✅ Limpeza concluída [ntfs-vss]!"
+			_ui_ok "Limpeza concluída [ntfs-vss]!"
 		}
 		_ => {
 			let slot = if ($sub in ["save", "checkpoint"]) {
@@ -3234,14 +3234,14 @@ def --wrapped restore-point [...args: string@ushell-complete-rp] {
 				if ($next | is-empty) { "manual" } else { $next }
 			} else { $sub }
 			if ($slot !~ '^[a-zA-Z0-9._-]+$') or ($slot | str starts-with "-") {
-				print $"  ❌ Slot inválido '($slot)'."
+				_ui_err $"Slot inválido '($slot)'."
 				return
 			}
 			if not (_rp_win_is_admin) {
 				if ($slot in ["system", "agent"]) {
-					print "  ℹ️  Ponto de restauração [ntfs-vss] ignorado (requer shell elevado como Administrador)."
+					_ui_info "Ponto de restauração [ntfs-vss] ignorado (requer shell elevado como Administrador)."
 				} else {
-					print "  ⚠️  Ponto de restauração [ntfs-vss] requer shell elevado (Administrador)."
+					_ui_warn "Ponto de restauração [ntfs-vss] requer shell elevado (Administrador)."
 				}
 				return
 			}

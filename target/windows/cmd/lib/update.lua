@@ -201,7 +201,7 @@ local function cmd_upgit(args)
 			if (status_out and trim(status_out) ~= "") or (unpushed and trim(unpushed) ~= "") then
 				_ui_warn(repo_path .. " [" .. branch_label .. "]: divergências detectadas")
 				if unpushed and trim(unpushed) ~= "" then
-					print("  \x1b[1;33m↳ Commits pendentes de push\x1b[0m")
+					_ui_sub("Commits pendentes de push")
 				end
 				if status_out and trim(status_out) ~= "" then
 					print("  \x1b[90m" .. trim(status_out) .. "\x1b[0m")

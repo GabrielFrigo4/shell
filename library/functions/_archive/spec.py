@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import _compat
+import _ui
 
 from . import filters, formats
 
@@ -244,6 +245,32 @@ def _format_option_lines(label: str, desc_lines: Sequence[str]) -> list[str]:
     return rendered
 
 
+def _style_archive_help(lines: list[str]) -> str:
+    """Apply 3-tier terminal styling to archive help LINES.
+
+    Args:
+        lines: Plain help lines without trailing newlines.
+
+    Returns:
+        Styled help string ending with a single newline.
+    """
+    tier = _ui.ui_tier()
+    if tier == "plain":
+        return "\n".join(lines) + "\n"
+    bold_cyan = _ui.ANSI_COLORS["cyan"]
+    reset = _ui.ANSI_COLORS["reset"]
+    icon = "\uf187 " if tier == "rich" else ""
+    styled: list[str] = []
+    for idx, line in enumerate(lines):
+        if idx == 0 and line.startswith("Uso: "):
+            styled.append(f"{bold_cyan}{icon}{line}{reset}")
+        elif line == "Opções:":
+            styled.append(f"{bold_cyan}{line}{reset}")
+        else:
+            styled.append(line)
+    return "\n".join(styled) + "\n"
+
+
 def render_make_help() -> str:
     """Render the `make-archive` usage block from the canonical option table.
 
@@ -274,7 +301,7 @@ def render_make_help() -> str:
                 "não-interativo: zip)",
             )
         lines.extend(_format_option_lines(label, desc_lines))
-    return "\n".join(lines) + "\n"
+    return _style_archive_help(lines)
 
 
 def render_extract_help() -> str:
@@ -297,7 +324,7 @@ def render_extract_help() -> str:
     ]
     for _, label, desc_lines in _EXTRACT_OPTIONS:
         lines.extend(_format_option_lines(label, desc_lines))
-    return "\n".join(lines) + "\n"
+    return _style_archive_help(lines)
 
 
 def build_cli_spec() -> dict[str, dict[str, Any]]:

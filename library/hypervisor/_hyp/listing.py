@@ -7,6 +7,11 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
+
+import _compat
+import _ui
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -33,18 +38,98 @@ def _strip_root_basename(path: str) -> str:
     return os.path.basename(cleaned) if cleaned else ""
 
 
-def table_header() -> str:
+_CSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_KIND_TO_OS = _compat.frozen_mapping({
+    "lx": "linux",
+    "lxc": "linux",
+    "fb": "freebsd",
+    "fbc": "freebsd",
+    "ob": "openbsd",
+    "nb": "netbsd",
+    "ix": "illumos",
+    "ixc": "illumos",
+    "wn": "windows",
+    "mx": "macos",
+    "ad": "android",
+})
+
+
+def _display_width(text: str) -> int:
+    """Compute terminal cell width of TEXT ignoring ANSI CSI sequences.
+
+    Args:
+        text: Input string possibly containing ANSI SGR or Nerd Font glyphs.
+
+    Returns:
+        Estimated monospace display width in terminal cells.
+    """
+    clean = _CSI_RE.sub("", text)
+    width = 0
+    for ch in clean:
+        cat = unicodedata.category(ch)
+        if cat in ("Mn", "Me", "Cf"):
+            continue
+        if cat == "Co":
+            width += 1
+        elif unicodedata.east_asian_width(ch) in ("W", "F"):
+            width += 2
+        else:
+            width += 1
+    return width
+
+
+def _pad_cell(text: str, width: int) -> str:
+    """Right-pad TEXT with spaces to WIDTH terminal cells.
+
+    Args:
+        text: Cell content string.
+        width: Minimum terminal cell width.
+
+    Returns:
+        Space-padded string preserving alignment with PUA glyphs.
+    """
+    pad = max(0, width - _display_width(text))
+    return f"{text}{' ' * pad}"
+
+
+def _resolve_row_icon(name: str, kind: str, info: str = "") -> str:
+    """Resolve a canonical Nerd Font OS icon prefix for a VM/container row.
+
+    Args:
+        name: Instance name.
+        kind: Guest/container type code (`lx`, `fb`, `lxc`, `fbc`, etc.).
+        info: Optional info column (may contain Linux distro such as `alpine`).
+
+    Returns:
+        Nerd Font glyph plus trailing space.
+    """
+    lower_name = name.lower()
+    lower_info = info.lower()
+    for token in ("debian", "devuan", "rocky", "alpine", "fedora", "ubuntu", "arch", "void"):
+        if token in lower_name or token in lower_info:
+            return _ui.os_icon(token, fallback_os="linux", raw=True)
+    os_key = _KIND_TO_OS.get(kind.lower(), "")
+    if os_key:
+        return _ui.os_icon(os_key, fallback_os=os_key, raw=True)
+    return _ui.os_icon("unix", raw=True)
+
+
+def table_header(use_icons: bool = False) -> str:
     """Return the two-line canonical VM and container listing table header.
+
+    Args:
+        use_icons: Widen the NAME column by 2 cells when OS icons are active.
 
     Returns:
         Header and separator lines joined by a single newline.
     """
+    name_w = 18 if use_icons else 16
     header = (
-        f"{'NAME':<16} {'TYPE':<5} {'ENGINE':<8} "
+        f"{'NAME':<{name_w}} {'TYPE':<5} {'ENGINE':<8} "
         f"{'STATE':<10} {'IP':<16} INFO"
     )
     sep = (
-        f"{'-' * 16} {'-' * 5} {'-' * 8} "
+        f"{'-' * name_w} {'-' * 5} {'-' * 8} "
         f"{'-' * 10} {'-' * 16} {'-' * 20}"
     )
     return f"{header}\n{sep}"
@@ -57,6 +142,7 @@ def format_row(
     state: str,
     ip: str,
     info: str,
+    use_icons: bool = False,
 ) -> str:
     """Format a single VM or container entry aligned to `table_header`.
 
@@ -67,13 +153,16 @@ def format_row(
         state: Instance state string.
         ip: IPv4/IPv6 address, replaced with `"-"` when empty.
         info: Trailing descriptive metadata column.
+        use_icons: Prepend a canonical BMP OS glyph before NAME when True.
 
     Returns:
         Single formatted table row without a trailing newline.
     """
     display_ip = ip or "-"
+    name_w = 18 if use_icons else 16
+    display_name = f"{_resolve_row_icon(name, kind, info)}{name}" if use_icons else name
     return (
-        f"{name:<16} {kind:<5} {engine:<8} "
+        f"{_pad_cell(display_name, name_w)} {kind:<5} {engine:<8} "
         f"{state:<10} {display_ip:<16} {info}"
     )
 
@@ -769,12 +858,19 @@ def filter_vm_candidates(
     ]
 
 
-def pick_prepare(raw_list: str, default_name: str) -> dict[str, str | int]:
+def pick_prepare(
+    raw_list: str,
+    default_name: str,
+    use_icons: bool = False,
+    kind_hint: str = "",
+) -> dict[str, str | int]:
     """Deduplicate RAW_LIST and compute metadata for `_hyp_pick_from_list`.
 
     Args:
         raw_list: Multiline string of candidate names.
         default_name: Fallback item when zero or multiple candidates exist.
+        use_icons: Prepend canonical BMP OS icons in `_opts` labels when True.
+        kind_hint: Optional command/kind hint (`lx`, `fb`, `lxc`, `fbc`, etc.).
 
     Returns:
         Dictionary containing `_clean`, `_n`, `_csv`, `_opts`, and `_item`.
@@ -782,11 +878,18 @@ def pick_prepare(raw_list: str, default_name: str) -> dict[str, str | int]:
     items = dedup_lines(raw_list)
     count = len(items)
     chosen = items[0] if count == 1 else default_name
+    if use_icons:
+        opts = " ".join(
+            f"{idx}:{_resolve_row_icon(val, kind_hint)}{val}"
+            for idx, val in enumerate(items, 1)
+        )
+    else:
+        opts = " ".join(f"{idx}:{val}" for idx, val in enumerate(items, 1))
     return {
         "_clean": "\n".join(items),
         "_n": count,
         "_csv": ", ".join(items),
-        "_opts": " ".join(f"{idx}:{val}" for idx, val in enumerate(items, 1)),
+        "_opts": opts,
         "_item": chosen,
     }
 
@@ -838,6 +941,7 @@ def filter_and_format_vms(
     host_os: str = "",
     resolve_ip: bool = False,
     env: Mapping[str, str] | None = None,
+    use_icons: bool = False,
 ) -> list[str]:
     """Filter VM records by inferred guest type and render aligned rows.
 
@@ -847,6 +951,7 @@ def filter_and_format_vms(
         host_os: Canonical host OS used when RESOLVE_IP is True.
         resolve_ip: When True and record `ip` is empty, call `resolve_vm_ip`.
         env: Optional environment mapping overriding `os.environ`.
+        use_icons: Prepend canonical BMP OS icons in NAME cells when True.
 
     Returns:
         List of formatted table row strings.
@@ -859,19 +964,21 @@ def filter_and_format_vms(
         row_ip = ip
         if resolve_ip and not row_ip:
             row_ip = defaults.resolve_vm_ip(kind, name, host_os, env) or "-"
-        lines.append(format_row(name, kind, engine, state, row_ip, info))
+        lines.append(format_row(name, kind, engine, state, row_ip, info, use_icons=use_icons))
     return lines
 
 
 def filter_and_format_containers(
     records: Iterable[tuple[str, str, str, str, str, str]],
     kind_filter: str = "all",
+    use_icons: bool = False,
 ) -> list[str]:
     """Filter container records by kind and render aligned table rows.
 
     Args:
         records: Iterable of `(name, kind, engine, state, ip, info)` tuples.
         kind_filter: Container filter (`all`, `fbc`, `lxc`, `ixc`).
+        use_icons: Prepend canonical BMP OS icons in NAME cells when True.
 
     Returns:
         List of formatted table row strings.
@@ -880,5 +987,5 @@ def filter_and_format_containers(
     for name, kind, engine, state, ip, info in records:
         if kind_filter != "all" and kind != kind_filter:
             continue
-        lines.append(format_row(name, kind, engine, state, ip, info))
+        lines.append(format_row(name, kind, engine, state, ip, info, use_icons=use_icons))
     return lines

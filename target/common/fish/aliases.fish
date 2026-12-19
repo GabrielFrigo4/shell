@@ -230,7 +230,7 @@ alias upsetup="update-setup"
 
 function setup -d "Executa o orquestrador Universal Setup (setup.sh)"
     set -l target ""
-    for cand in "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
+    for cand in "$SETUP_DIR" "/usr/local/share/setup" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup"
         if test -n "$cand" -a -f "$cand/setup.sh"
             set target "$cand"
             break
@@ -1393,7 +1393,7 @@ function update-environment -d "Sincroniza repositórios residentes do Universal
         end
     end
     _ui_step "Sincronizando componentes do Universal Environment..."
-    for cand in "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
+    for cand in "$SETUP_DIR" "/usr/local/share/setup" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup"
         if test -n "$cand" -a -e "$cand/.git"
             update-setup $argv
             break

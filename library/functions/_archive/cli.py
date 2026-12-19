@@ -110,7 +110,7 @@ def run_make(args: Sequence[str]) -> int:
             idx += 1
             continue
         if tok in ("-h", "--help"):
-            sys.stdout.write(MAKE_HELP)
+            sys.stdout.write(spec.render_make_help())
             return 0
         if tok in ("-f", "--format"):
             if idx + 1 >= total:
@@ -292,7 +292,7 @@ def run_make(args: Sequence[str]) -> int:
             quiet,
         )
     except filters.InvalidSizeError as exc:
-        sys.stderr.write(f"{exc}\n")
+        ui.err(str(exc))
         return 2
     except filters.BudgetExceededError:
         return 3
@@ -356,7 +356,7 @@ def run_extract(args: Sequence[str]) -> int:
             idx += 1
             continue
         if tok in ("-h", "--help"):
-            sys.stdout.write(EXTRACT_HELP)
+            sys.stdout.write(spec.render_extract_help())
             return 0
         if tok in ("-C", "--directory"):
             if idx + 1 >= total:

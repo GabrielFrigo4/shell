@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING
 
 import _compat
 
+from . import ui
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
@@ -231,16 +233,16 @@ def _emit_pareto_report(
         total_kept: Combined byte size of KEPT.
         max_total: Configured total budget in bytes.
     """
-    sys.stderr.write(
-        f"[x] Orçamento excedido: {fmt_size(total_kept)} selecionado(s) > "
-        f"limite {fmt_size(max_total)} ({len(kept)} arquivos).\n"
+    ui.err(
+        f"Orçamento excedido: {fmt_size(total_kept)} selecionado(s) > "
+        f"limite {fmt_size(max_total)} ({len(kept)} arquivos)."
     )
     by_dir: dict[str, int] = defaultdict(int)
     for size, rel, _, _ in kept:
         segs = rel.split("/")
         key = "/".join(segs[:2]) if len(segs) > 2 else (segs[0] if len(segs) > 1 else ".")
         by_dir[key] += size
-    sys.stderr.write("    Diretórios culpados (Pareto >= 80% do volume):\n")
+    ui.sub("Diretórios culpados (Pareto >= 80% do volume):", stream=sys.stderr)
     acc_dir = 0
     for idx, (dname, dsz) in enumerate(sorted(by_dir.items(), key=lambda item: -item[1])):
         acc_dir += dsz
@@ -252,7 +254,7 @@ def _emit_pareto_report(
     by_file = sorted(kept, key=lambda item: -item[0])
     min_show = max(5, int(len(by_file) * 0.10))
     max_show = min(25, len(by_file))
-    sys.stderr.write("    Arquivos culpados (Pareto >= 80% ou top 10% dinâmico):\n")
+    ui.sub("Arquivos culpados (Pareto >= 80% ou top 10% dinâmico):", stream=sys.stderr)
     acc_file = 0
     for idx, (size, rel, _, _) in enumerate(by_file[:max_show]):
         acc_file += size
@@ -260,8 +262,9 @@ def _emit_pareto_report(
         sys.stderr.write(f"      {fmt_size(size):>8} ({pct:4.1f}%)  {rel}\n")
         if idx + 1 >= min_show and (acc_file / total_kept >= 0.80):
             break
-    sys.stderr.write(
-        "    Dica: use -p lean, -p code, -S <tam> ou adicione --fit para cortar automaticamente.\n"
+    ui.info(
+        "Dica: use -p lean, -p code, -S <tam> ou adicione --fit para cortar automaticamente.",
+        stream=sys.stderr,
     )
 
 
@@ -386,9 +389,10 @@ def filter_and_budget(
                 f"({fmt_size(sum(item[0] for item in skipped_budget))})"
             )
         if notes:
-            sys.stderr.write(
-                f"[i] Filtro ativo -> {len(kept)} arq ({fmt_size(total_kept)}) | "
-                f"ignorados: {'; '.join(notes)}\n"
+            ui.info(
+                f"Filtro ativo -> {len(kept)} arq ({fmt_size(total_kept)}) | "
+                f"ignorados: {'; '.join(notes)}",
+                stream=sys.stderr,
             )
 
     return [item[2] for item in kept]

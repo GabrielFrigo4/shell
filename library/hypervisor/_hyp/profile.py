@@ -27,37 +27,48 @@ VALID_SETUP_PROFILES = (
     "contest",
 )
 
-_PRESET_TABLE: Mapping[str, tuple[str, int, int, int, str]] = _compat.frozen_mapping({
-    "virgin": ("virgin", 0, 0, 0, ""),
-    "bare": ("virgin", 0, 0, 0, ""),
-    "none": ("virgin", 0, 0, 0, ""),
-    "shell": ("shell", 1, 0, 0, ""),
-    "env": ("env", 1, 1, 1, ""),
-    "server": ("server", 1, 1, 1, "server"),
-    "dev": ("dev", 1, 1, 1, "dev"),
-    "icpc": ("icpc", 1, 0, 1, "icpc"),
-    "sbc": ("icpc", 1, 0, 1, "icpc"),
-    "contest": ("contest", 1, 0, 1, "contest"),
+VALID_EDITORS = ("emacs", "helix", "neovim", "vim")
+
+_EDITOR_ALIASES: Mapping[str, str] = _compat.frozen_mapping({
+    "nvim": "neovim",
+    "hx": "helix",
 })
+
+
+def normalize_editors(spec: str) -> str:
+    """Validate and normalize an editors specification ('all' or CSV)."""
+    raw = spec.strip().lower()
+    if not raw or raw in ("none", "nenhum", "no", "nao", "não"):
+        return ""
+    if raw == "all":
+        return "all"
+    picked: list[str] = []
+    for tok in raw.split(","):
+        item = _EDITOR_ALIASES.get(tok.strip(), tok.strip())
+        if not item:
+            continue
+        if item == "all":
+            return "all"
+        if item not in VALID_EDITORS:
+            raise ValueError(
+                f"Editor inválido: '{tok}' "
+                "(use all, emacs, helix, neovim ou vim)."
+            )
+        if item not in picked:
+            picked.append(item)
+    return ",".join(picked)
 
 
 @dataclass
 class ProvisionProfile:
-    """Mutable container representing parsed `_hyp_prov_*` flags and layers.
+    """Mutable container representing parsed `_hyp_prov_*` flags and layers."""
 
-    Attributes mirror the shell contract (`_hyp_prov_preset`,
-    `_hyp_prov_explicit`, `_hyp_prov_shell`, `_hyp_prov_profile`,
-    `_hyp_prov_setup_clone`, `_hyp_prov_setup_run`, `_hyp_prov_vault`,
-    `_hyp_prov_distro`, `_hyp_prov_share`, `_hyp_prov_share_mode`,
-    `_hyp_prov_share_dir`, `_hyp_prov_user`).
-    """
-
-    preset: str = "env"
     explicit: int = 0
     shell: int = 1
     profile: int = 1
     setup_clone: int = 1
     setup_run: str = ""
+    editors: str = ""
     vault: int = 0
     distro: str = ""
     share: int = 0
@@ -98,90 +109,37 @@ def _require_setup_profile(name: str) -> str:
     return name
 
 
-def apply_preset(target: ProvisionProfile, preset: str) -> ProvisionProfile:
-    """Apply a named preset to TARGET, updating layer booleans and `setup_run`.
-
-    Preserves `vault`, `distro`, and `share*` fields already present on TARGET.
-
-    Args:
-        target: Profile instance to mutate in place.
-        preset: Preset name or alias (`virgin`, `bare`, `none`, `shell`, `env`,
-            `server`, `dev`, `icpc`, `sbc`, `contest`).
-
-    Returns:
-        The mutated TARGET instance.
-
-    Raises:
-        ValueError: When PRESET is unknown.
-    """
-    spec = _PRESET_TABLE.get(preset)
-    if spec is None:
-        raise ValueError(
-            f"Perfil de provisionamento inválido: '{preset}' "
-            "(use virgin, shell, env, server, dev, icpc ou contest)."
-        )
-    (
-        target.preset,
-        target.shell,
-        target.profile,
-        target.setup_clone,
-        target.setup_run,
-    ) = spec
+def clear_layers(target: ProvisionProfile) -> ProvisionProfile:
+    """Disable all provisioning layers on TARGET."""
+    target.shell = 0
+    target.profile = 0
+    target.setup_clone = 0
+    target.setup_run = ""
+    target.editors = ""
+    target.vault = 0
     return target
 
 
 def apply_setup(target: ProvisionProfile, setup_name: str) -> ProvisionProfile:
-    """Configure TARGET to install standard layers and run SETUP_NAME.
-
-    Args:
-        target: Profile instance to mutate in place.
-        setup_name: Validated Setup profile name.
-
-    Returns:
-        The mutated TARGET instance.
-
-    Raises:
-        ValueError: When SETUP_NAME is not in `VALID_SETUP_PROFILES`.
-    """
+    """Enable Setup clone and optional recipe execution on TARGET."""
+    if not setup_name or setup_name in ("none", "nenhuma"):
+        target.setup_clone = 1
+        target.setup_run = ""
+        return target
     validated = _require_setup_profile(setup_name)
-    target.preset = f"setup:{validated}"
-    target.shell = 1
-    target.profile = 1
     target.setup_clone = 1
     target.setup_run = validated
     return target
 
 
 def apply_with(target: ProvisionProfile, spec: str) -> ProvisionProfile:
-    """Replace TARGET layers with the comma-separated list in SPEC.
-
-    Args:
-        target: Profile instance to mutate in place.
-        spec: Comma-delimited layer tokens (`none`, `virgin`, `shell`,
-            `profile`, `setup`, `setup:<profile>`, `vault`, `nfs`, `share`,
-            `all`).
-
-    Returns:
-        The mutated TARGET instance.
-
-    Raises:
-        ValueError: When any token or `setup:<profile>` value is invalid.
-    """
-    target.preset = "custom"
-    target.shell = 0
-    target.profile = 0
-    target.setup_clone = 0
-    target.setup_run = ""
-    target.vault = 0
+    """Replace TARGET layers with the comma-separated list in SPEC."""
+    clear_layers(target)
     for token in spec.split(","):
         if not token:
             continue
-        if token in ("none", "virgin"):
-            target.shell = 0
-            target.profile = 0
-            target.setup_clone = 0
-            target.setup_run = ""
-            target.vault = 0
+        if token in ("none", "vanilla"):
+            clear_layers(target)
         elif token == "shell":
             target.shell = 1
         elif token == "profile":
@@ -192,6 +150,10 @@ def apply_with(target: ProvisionProfile, spec: str) -> ProvisionProfile:
             setup_name = _require_setup_profile(token[6:])
             target.setup_clone = 1
             target.setup_run = setup_name
+        elif token == "editors":
+            target.editors = "all"
+        elif token.startswith("editors:"):
+            target.editors = normalize_editors(token[8:])
         elif token == "vault":
             target.vault = 1
         elif token in ("nfs", "share"):
@@ -201,6 +163,7 @@ def apply_with(target: ProvisionProfile, spec: str) -> ProvisionProfile:
             target.profile = 1
             target.setup_clone = 1
             target.setup_run = "dev"
+            target.editors = "all"
             target.vault = 1
         else:
             raise ValueError(f"Camada inválida em --with: '{token}'")
@@ -240,33 +203,26 @@ def parse_args(
         """
         return position + 1 < total and not args[position + 1].startswith("-")
 
-    preset_flags = {
-        "--virgin": "virgin",
-        "--bare": "virgin",
-        "--no-bootstrap": "virgin",
-        "--shell": "shell",
-        "--env": "env",
-        "--server": "server",
-        "--dev": "dev",
-        "--icpc": "icpc",
-        "--sbc": "icpc",
-        "--contest": "contest",
-    }
-
     while idx < total:
         arg = args[idx]
-        if arg in preset_flags:
-            apply_preset(prof, preset_flags[arg])
+        if arg in ("--none", "--vanilla"):
+            clear_layers(prof)
             prof.explicit = 1
             idx += 1
-        elif arg in ("--preset", "--mode"):
-            if idx + 1 >= total:
-                raise ValueError(f"Faltou valor para {arg}")
-            apply_preset(prof, args[idx + 1])
+        elif arg == "--shell":
+            prof.shell = 1
             prof.explicit = 1
-            idx += 2
-        elif arg.startswith(("--preset=", "--mode=")):
-            apply_preset(prof, arg.split("=", 1)[1])
+            idx += 1
+        elif arg == "--no-shell":
+            prof.shell = 0
+            prof.explicit = 1
+            idx += 1
+        elif arg == "--profile":
+            prof.profile = 1
+            prof.explicit = 1
+            idx += 1
+        elif arg == "--no-profile":
+            prof.profile = 0
             prof.explicit = 1
             idx += 1
         elif arg == "--distro":
@@ -282,11 +238,32 @@ def parse_args(
                 apply_setup(prof, args[idx + 1])
                 idx += 2
             else:
-                apply_setup(prof, "server")
+                apply_setup(prof, "")
                 idx += 1
             prof.explicit = 1
         elif arg.startswith("--setup="):
             apply_setup(prof, arg.split("=", 1)[1])
+            prof.explicit = 1
+            idx += 1
+        elif arg == "--no-setup":
+            prof.setup_clone = 0
+            prof.setup_run = ""
+            prof.explicit = 1
+            idx += 1
+        elif arg == "--editors":
+            if _next_is_value(idx):
+                prof.editors = normalize_editors(args[idx + 1])
+                idx += 2
+            else:
+                prof.editors = "all"
+                idx += 1
+            prof.explicit = 1
+        elif arg.startswith("--editors="):
+            prof.editors = normalize_editors(arg.split("=", 1)[1])
+            prof.explicit = 1
+            idx += 1
+        elif arg == "--no-editors":
+            prof.editors = ""
             prof.explicit = 1
             idx += 1
         elif arg == "--with":
@@ -301,6 +278,9 @@ def parse_args(
             idx += 1
         elif arg == "--vault":
             prof.vault = 1
+            idx += 1
+        elif arg == "--no-vault":
+            prof.vault = 0
             idx += 1
         elif arg in ("--nfs", "--share", "--share-ro"):
             mode = "ro" if arg == "--share-ro" else "rw"
@@ -544,11 +524,11 @@ def profile_assignments(
         Newline-delimited shell assignment text.
     """
     data: dict[str, str | int] = {
-        "_hyp_prov_preset": prof.preset,
         "_hyp_prov_shell": prof.shell,
         "_hyp_prov_profile": prof.profile,
         "_hyp_prov_setup_clone": prof.setup_clone,
         "_hyp_prov_setup_run": prof.setup_run,
+        "_hyp_prov_editors": prof.editors,
     }
     if include_vault or include_all:
         data["_hyp_prov_vault"] = prof.vault

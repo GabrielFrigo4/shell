@@ -101,13 +101,17 @@ _shell_bootstrap() {
 		[ -n "${_SHELL_CORE_RUNTIME_LOADED:-}" ] && return 0
 		[ -f "${SHELL_REPO_DIR}/core/runtime.sh" ] && . "${SHELL_REPO_DIR}/core/runtime.sh" && _SHELL_CORE_RUNTIME_LOADED=1
 	}
-	runtime-exec()  { _shell_load_core_runtime && runtime-exec "$@"; }
+	if [ -n "${BASH_VERSION:-}${ZSH_VERSION:-}${KSH_VERSION:-}" ]; then
+		eval '
+			runtime-exec()  { _shell_load_core_runtime && runtime-exec "$@"; }
+			agy-native()    { _shell_load_core_runtime && agy-native "$@"; }
+			agy-container() { _shell_load_core_runtime && agy-container "$@"; }
+			agy-kvm()       { _shell_load_core_runtime && agy-kvm "$@"; }
+			agy-vz()        { _shell_load_core_runtime && agy-vz "$@"; }
+			agy-wsl()       { _shell_load_core_runtime && agy-wsl "$@"; }
+		'
+	fi
 	runtime()       { _shell_load_core_runtime && runtime "$@"; }
-	agy-native()    { _shell_load_core_runtime && agy-native "$@"; }
-	agy-container() { _shell_load_core_runtime && agy-container "$@"; }
-	agy-kvm()       { _shell_load_core_runtime && agy-kvm "$@"; }
-	agy-vz()        { _shell_load_core_runtime && agy-vz "$@"; }
-	agy-wsl()       { _shell_load_core_runtime && agy-wsl "$@"; }
 	agy()           { _shell_load_core_runtime && agy "$@"; }
 	alias rt="runtime-exec" agy-ct="agy-container"
 	alias a="agy" aa="agy --dangerously-skip-permissions"

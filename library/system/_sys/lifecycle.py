@@ -65,10 +65,10 @@ _HELP_UPDATE_ALL = """\
 Uso: update-all [opções] (alias: upall, u)
 
 Árvore de atualização coordenada do sistema operacional e ecossistema:
-  1. update-system      (upsys) — Pacotes nativos do SO (+ Ports no FreeBSD)
-  2. update-packages    (uppm)  — Extras (AUR, Linuxbrew, Flatpak, Snap, MAS, AppImage)
-  3. update-tools       (uptls) — Ferramentas globais (npm, uv, rustup, cargo, go, agy...)
-  4. update-environment (upenv) — Repositórios residentes (Setup, Shell, Vault, Editores, Profile)
+  1. update-system      (upsys) - Pacotes nativos do SO (+ Ports no FreeBSD)
+  2. update-packages    (uppm)  - Extras (AUR, Linuxbrew, Flatpak, Snap, MAS, AppImage)
+  3. update-tools       (uptls) - Ferramentas globais (npm, uv, rustup, cargo, go, agy...)
+  4. update-environment (upenv) - Repositórios residentes (Setup, Shell, Vault, Editores, Profile)
 
 Opções:
   -s, --status        Executa auditoria e diagnóstico geral sem atualizar
@@ -210,8 +210,8 @@ def env_component_git_paths(
         os.path.join(home, ".shell", ".git"),
     ]
     if include_system:
-        setup_paths.append("/usr/local/share/setup/.git")
-        shell_paths.insert(2, "/usr/local/share/shell/.git")
+        setup_paths.insert(0, "/usr/local/share/setup/.git")
+        shell_paths.insert(0, "/usr/local/share/shell/.git")
     vault_paths = (
         os.path.join(home, ".local", "share", "vault", ".git"),
         os.path.join(home, ".config", "vault", ".git"),

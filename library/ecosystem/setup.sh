@@ -9,12 +9,12 @@ _setup_find_repo() {
 	local _cand
 	for _cand in \
 		"${SETUP_DIR:-}" \
+		"/usr/local/share/setup" \
 		"${XDG_DATA_HOME:-${HOME}/.local/share}/setup" \
 		"${HOME}/.local/share/setup" \
 		"${XDG_CONFIG_HOME:-${HOME}/.config}/setup" \
 		"${HOME}/.config/setup" \
-		"${HOME}/.setup" \
-		"/usr/local/share/setup"; do
+		"${HOME}/.setup"; do
 		[ -n "${_cand}" ] || continue
 		if [ -e "${_cand}/.git" ] || [ -f "${_cand}/setup.sh" ]; then
 			printf '%s\n' "${_cand}"
@@ -52,7 +52,7 @@ update-setup() {
 				  -s, --status    Audita o status do repositório Git do Setup
 				  -d, --doctor    Executa diagnóstico do Setup (setup.sh doctor)
 				  -n, --dry-run   Simula a atualização sem alterar arquivos
-				  --install       Clona o Setup em ~/.local/share/setup caso ausente
+				  --install       Clona o Setup em /usr/local/share/setup (ou ~/.local/share/setup) caso ausente
 				  -h, --help      Exibe esta ajuda
 				EOF
 				return 0
@@ -79,7 +79,7 @@ update-setup() {
 			_ui_ok "Universal Setup clonado em ${_target}!"
 			return 0
 		fi
-		_ui_info "Nenhum repositório do Setup encontrado em ~/.local/share/setup, ~/.config/setup, ~/.setup ou /usr/local/share/setup."
+		_ui_info "Nenhum repositório do Setup encontrado em /usr/local/share/setup, ~/.local/share/setup, ~/.config/setup ou ~/.setup."
 		return 1
 	fi
 

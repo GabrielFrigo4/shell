@@ -827,6 +827,7 @@ def _setup_roots(
     ws_root = env.get("WORKSPACE_DIR", "") or os.path.join(home, "Workspace")
     raw = [
         env.get("SETUP_DIR", ""),
+        "/usr/local/share/setup",
         os.path.join(home, ".local", "share", "setup") if home else "",
         os.path.join(win_home, ".local", "share", "setup") if win_home else "",
         os.path.join(ws_root, "Environment", "Setup"),
@@ -836,7 +837,6 @@ def _setup_roots(
             if win_home
             else ""
         ),
-        "/usr/local/share/setup",
         os.path.join(home, ".config", "setup") if home else "",
         os.path.join(home, ".setup") if home else "",
     ]

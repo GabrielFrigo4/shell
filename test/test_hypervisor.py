@@ -415,31 +415,29 @@ class TestProfile(unittest.TestCase):
     """Tests for `_hyp.profile` presets, flag parsing, and shell emission."""
 
     def test_presets_setup_and_with(self) -> None:
-        """Verify `apply_preset`, `apply_setup`, `apply_with`, and errors."""
+        """Verify composable `apply_setup`, `apply_with`, `normalize_editors`, and errors."""
         self.assertTrue(profile.valid_setup_profile("dev-host"))
         self.assertFalse(profile.valid_setup_profile("invalid"))
+        self.assertEqual(profile.normalize_editors("nvim,vim"), "neovim,vim")
 
-        prof = profile.apply_preset(profile.ProvisionProfile(), "sbc")
-        self.assertEqual((prof.preset, prof.shell, prof.profile, prof.setup_run), ("icpc", 1, 0, "icpc"))
-
-        prof = profile.apply_preset(prof, "bare")
-        self.assertEqual((prof.preset, prof.shell, prof.setup_clone), ("virgin", 0, 0))
+        prof = profile.clear_layers(profile.ProvisionProfile())
+        self.assertEqual((prof.shell, prof.setup_clone, prof.editors), (0, 0, ""))
 
         prof = profile.apply_setup(prof, "server")
-        self.assertEqual((prof.preset, prof.setup_run), ("setup:server", "server"))
+        self.assertEqual((prof.setup_clone, prof.setup_run), (1, "server"))
 
-        prof = profile.apply_with(prof, "shell,setup:icpc,vault,share,")
+        prof = profile.apply_with(prof, "shell,setup:icpc,editors:emacs,vault,share,")
         self.assertEqual(
-            (prof.preset, prof.shell, prof.profile, prof.setup_run, prof.vault),
-            ("custom", 1, 0, "icpc", 1),
+            (prof.shell, prof.profile, prof.setup_run, prof.editors, prof.vault),
+            (1, 0, "icpc", "emacs", 1),
         )
         prof = profile.apply_with(prof, "all")
-        self.assertEqual((prof.setup_run, prof.vault), ("dev", 1))
+        self.assertEqual((prof.setup_run, prof.editors, prof.vault), ("dev", "all", 1))
         prof = profile.apply_with(prof, "none")
-        self.assertEqual((prof.shell, prof.vault), (0, 0))
+        self.assertEqual((prof.shell, prof.editors, prof.vault), (0, "", 0))
 
         with self.assertRaises(ValueError):
-            profile.apply_preset(prof, "nope")
+            profile.normalize_editors("bogus")
         with self.assertRaises(ValueError):
             profile.apply_with(prof, "unknown")
 
@@ -448,7 +446,8 @@ class TestProfile(unittest.TestCase):
         prof, pos = profile.parse_args(
             [
                 "box1",
-                "--dev",
+                "--setup=dev",
+                "--editors=neovim,vim",
                 "--distro=alpine",
                 "--vault",
                 "--share-ro",
@@ -460,13 +459,13 @@ class TestProfile(unittest.TestCase):
             {"HOME": "/u/demo"},
         )
         self.assertEqual(pos, ("box1", "p2", "p3"))
-        self.assertEqual((prof.preset, prof.explicit, prof.distro, prof.vault), ("dev", 1, "alpine", 1))
+        self.assertEqual((prof.setup_run, prof.editors, prof.explicit, prof.distro, prof.vault), ("dev", "neovim,vim", 1, "alpine", 1))
         self.assertEqual((prof.share, prof.share_mode, prof.share_dir), (1, "ro", "/"))
 
         prof2, _ = profile.parse_args(["--setup", "--no-share"], {"HOME": "/u/demo"})
-        self.assertEqual((prof2.setup_run, prof2.share), ("server", 0))
+        self.assertEqual((prof2.setup_clone, prof2.setup_run, prof2.share), (1, "", 0))
 
-        for bad in (["--preset"], ["--distro"], ["--with"], ["--bogus"], ["--share", "/"]):
+        for bad in (["--editors=bad"], ["--distro"], ["--with"], ["--bogus"], ["--share", "/"]):
             with self.assertRaises(ValueError):
                 profile.parse_args(bad, {"HOME": "/u/demo"})
 
@@ -486,7 +485,8 @@ class TestProfile(unittest.TestCase):
         self.assertEqual(profile.parse_destroy_args(["--force", "c1"], "def"), ("c1", 1, 1))
         self.assertEqual(profile.parse_destroy_args(["-f"], "def"), ("def", 1, 0))
         emitted = profile.profile_assignments(prof, include_all=True, positionals=pos)
-        self.assertIn("_hyp_prov_preset=dev", emitted)
+        self.assertIn("_hyp_prov_setup_run=dev", emitted)
+        self.assertIn("_hyp_prov_editors=neovim,vim", emitted)
         self.assertIn("_hyp_pos_1=box1", emitted)
 
 
@@ -968,7 +968,7 @@ class TestOnda2E(unittest.TestCase):
             with self.assertRaises(ValueError):
                 profile.parse_args(bad, {"HOME": "/u/demo"})
 
-        prof, _ = profile.parse_args(["--root", "--virgin"], {"HOME": "/u/demo"})
+        prof, _ = profile.parse_args(["--root", "--none"], {"HOME": "/u/demo"})
         self.assertEqual(prof.user, "root")
         self.assertIn("_hyp_prov_user=root", profile.profile_assignments(prof, include_all=True))
 

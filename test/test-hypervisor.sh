@@ -240,24 +240,24 @@ _sd="$1"
 . "${_sd}/common/vm/profile.sh"
 
 _prov_reset
-[ "${_prov_preset}" = "env" ] && [ "${_prov_shell}" -eq 1 ] && [ "${_prov_profile}" -eq 1 ] && [ "${_prov_setup_clone}" -eq 1 ] && [ -z "${_prov_setup_run}" ] && [ "${_prov_vault}" -eq 0 ]
+[ "${_prov_shell}" -eq 1 ] && [ "${_prov_profile}" -eq 1 ] && [ "${_prov_setup_clone}" -eq 1 ] && [ -z "${_prov_setup_run}" ] && [ -z "${_prov_editors}" ] && [ "${_prov_vault}" -eq 0 ]
 
-_prov_apply_preset "virgin"
-_prov_is_virgin
+_prov_apply_with "none"
+_prov_is_empty
 [ "$(_prov_to_boot_flags)" = "--with none --no-share" ]
 
 _prov_reset
-_prov_apply_preset "shell"
+_prov_apply_with "shell"
 [ "${_prov_shell}" -eq 1 ] && [ "${_prov_profile}" -eq 0 ] && [ "${_prov_setup_clone}" -eq 0 ] && [ "${_prov_vault}" -eq 0 ]
 [ "$(_prov_to_boot_flags)" = "--with shell --no-share" ]
 
 _prov_reset
-_prov_apply_preset "server"
-[ "${_prov_setup_run}" = "server" ] && [ "$(_prov_to_boot_flags)" = "--with shell,profile,setup:server" ]
+_prov_apply_setup "server"
+[ "${_prov_setup_run}" = "server" ] && [ "$(_prov_to_boot_flags)" = "--with shell,setup:server,profile" ]
 
 _prov_reset
-_prov_apply_preset "dev"
-[ "${_prov_setup_run}" = "dev" ] && [ "$(_prov_to_boot_flags)" = "--with shell,profile,setup:dev" ]
+_prov_apply_setup "dev"
+[ "${_prov_setup_run}" = "dev" ] && [ "$(_prov_to_boot_flags)" = "--with shell,setup:dev,profile" ]
 
 _prov_reset
 _prov_apply_with "shell,vault"
@@ -265,12 +265,8 @@ _prov_apply_with "shell,vault"
 [ "$(_prov_to_boot_flags)" = "--with shell,vault --no-share" ]
 
 _prov_reset
-_prov_apply_with "shell,profile,setup:server"
-[ "${_prov_setup_clone}" -eq 1 ] && [ "${_prov_setup_run}" = "server" ] && [ "${_prov_vault}" -eq 0 ]
-
-_prov_reset
-_prov_apply_with "none"
-_prov_is_virgin
+_prov_apply_with "shell,profile,setup:server,editors:neovim"
+[ "${_prov_setup_clone}" -eq 1 ] && [ "${_prov_setup_run}" = "server" ] && [ "${_prov_editors}" = "neovim" ] && [ "${_prov_vault}" -eq 0 ]
 
 if _prov_apply_with "invalid_layer" > "/dev/null" 2>&1; then
 	printf 'FAIL: invalid --with layer should fail\n' >&2
@@ -279,22 +275,18 @@ fi
 
 _prov_reset
 _prov_prompt_interactive "lx-test" < "/dev/null"
-[ "${_prov_preset}" = "env" ] && [ "${_prov_vault}" -eq 0 ]
+[ "${_prov_shell}" -eq 1 ] && [ "${_prov_setup_clone}" -eq 1 ] && [ "${_prov_profile}" -eq 1 ] && [ -z "${_prov_editors}" ] && [ "${_prov_vault}" -eq 0 ]
 
 export HYP_FORCE_INTERACTIVE=1
-printf '\n\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "env" ] && [ "${_prov_vault}" -eq 0 ]; }
+printf '\n\n\n\n\n\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_shell}" -eq 1 ] && [ "${_prov_setup_clone}" -eq 1 ] && [ "${_prov_profile}" -eq 1 ] && [ -z "${_prov_editors}" ] && [ "${_prov_vault}" -eq 0 ]; }
 
-printf '1\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "virgin" ] && _prov_is_virgin; }
+printf 'n\nn\nn\nn\nn\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; _prov_is_empty; }
 
-printf '2\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "shell" ] && [ "${_prov_vault}" -eq 1 ]; }
-
-printf '4\nn\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "server" ] && [ "${_prov_setup_run}" = "server" ] && [ "${_prov_vault}" -eq 0 ]; }
-
-printf '5\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_preset}" = "dev" ] && [ "${_prov_setup_run}" = "dev" ] && [ "${_prov_vault}" -eq 1 ]; }
+printf 's\ns\ndev\ns\ns\nneovim,vim\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_setup_run}" = "dev" ] && [ "${_prov_editors}" = "neovim,vim" ] && [ "${_prov_vault}" -eq 1 ]; }
 EOF
 
 	if [ "$(_detect_virt_env)" = "bare-metal" ]; then
-		for _flag in "--virgin" "--shell" "--env" "--server" "--dev" "--icpc" "--contest" "--with=shell,vault" "--setup=base"; do
+		for _flag in "--none" "--shell" "--no-profile" "--setup=server" "--setup=dev" "--editors=neovim" "--no-editors" "--with=shell,vault" "--setup=base"; do
 			_dry="$(sh "${_SETUP_DIR}/common/vm/vm-create.sh" lx --dry-run "${_flag}")"
 			case "${_dry}" in
 				*"Dry-run vm-create"*) ;;
@@ -311,15 +303,15 @@ fi
 
 (
 	_hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-	_hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
-	_hyp_prov_parse_args --virgin
-	[ -z "${_hyp_pos_1}" ] && [ "${_hyp_prov_preset}" = "virgin" ] && [ "${_hyp_prov_shell}" -eq 0 ]
+	_hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0
+	_hyp_prov_parse_args --none
+	[ -z "${_hyp_pos_1}" ] && [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ]
 
-	_hyp_prov_parse_args lab --shell
-	[ "${_hyp_pos_1}" = "lab" ] && [ -z "${_hyp_pos_2}" ] && [ "${_hyp_prov_preset}" = "shell" ] && [ "${_hyp_prov_shell}" -eq 1 ] && [ "${_hyp_prov_profile}" -eq 0 ]
+	_hyp_prov_parse_args lab --shell --no-profile --no-setup
+	[ "${_hyp_pos_1}" = "lab" ] && [ -z "${_hyp_pos_2}" ] && [ "${_hyp_prov_shell}" -eq 1 ] && [ "${_hyp_prov_profile}" -eq 0 ]
 
-	_hyp_prov_parse_args lab 15.1-RELEASE 192.168.10.20 --dev --vault
-	[ "${_hyp_pos_1}" = "lab" ] && [ "${_hyp_pos_2}" = "15.1-RELEASE" ] && [ "${_hyp_pos_3}" = "192.168.10.20" ] && [ "${_hyp_prov_preset}" = "dev" ] && [ "${_hyp_prov_setup_run}" = "dev" ] && [ "${_hyp_prov_vault}" -eq 1 ]
+	_hyp_prov_parse_args lab 15.1-RELEASE 192.168.10.20 --setup=dev --editors=emacs --vault
+	[ "${_hyp_pos_1}" = "lab" ] && [ "${_hyp_pos_2}" = "15.1-RELEASE" ] && [ "${_hyp_pos_3}" = "192.168.10.20" ] && [ "${_hyp_prov_setup_run}" = "dev" ] && [ "${_hyp_prov_editors}" = "emacs" ] && [ "${_hyp_prov_vault}" -eq 1 ]
 )
 
 [ "$(_hyp_guess_vm_type "debian")" = "lx" ] || exit 1
@@ -655,13 +647,13 @@ _onda2e_tests() (
 
 	_ct_log="${_tmp}/ct.log"
 	_hyp_ct_sh_exec() { printf 'EXEC:%s|%s|%s|%s|%s\nSCRIPT:%s\n' "$1" "$2" "${4:-}" "${5:-}" "${7:-}" "$3" >> "${_ct_log}"; }
-	_hyp_prov_preset="virgin"; _hyp_prov_shell=0; _hyp_prov_profile=0; _hyp_prov_setup_clone=0; _hyp_prov_setup_run=""; _hyp_prov_vault=0; _hyp_prov_user=""; _hyp_custom_user=""; _hyp_custom_distro=""
+	_hyp_prov_editors=""; _hyp_prov_shell=0; _hyp_prov_profile=0; _hyp_prov_setup_clone=0; _hyp_prov_setup_run=""; _hyp_prov_vault=0; _hyp_prov_user=""; _hyp_custom_user=""; _hyp_custom_distro=""
 	_hyp_container_finish_create "incus" "deb1" "v" "ok" "debian" "debian" > "/dev/null" 2>&1
 	[ "$(_hyp_container_state_read incus deb1 CT_USER)" = "debian" ] || { printf 'FAIL: virgin container did not save CT_USER\n' >&2; exit 1; }
 	[ "$(_hyp_container_state_read incus deb1 CT_SERVER)" = "0" ] || { printf 'FAIL: virgin container CT_SERVER != 0\n' >&2; exit 1; }
 	grep -q 'NOPASSWD: ALL' "${_ct_log}" || { printf 'FAIL: setup_user missing NOPASSWD branch\n' >&2; exit 1; }
 
-	_hyp_prov_preset="server"; _hyp_prov_setup_run="server"
+	_hyp_prov_setup_run="server"
 	_hyp_container_setup_user "bastille" "srvj" "freebsd" "freebsd" "1" > "/dev/null" 2>&1
 	[ "$(_hyp_container_state_read bastille srvj CT_SERVER)" = "1" ] || { printf 'FAIL: server CT_SERVER != 1\n' >&2; exit 1; }
 	grep -q 'EXEC:bastille|srvj|bastille|freebsd|1' "${_ct_log}" || { printf 'FAIL: server flag not passed to bastille setup_user\n' >&2; exit 1; }

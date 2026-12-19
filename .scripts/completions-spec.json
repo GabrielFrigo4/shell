@@ -322,44 +322,56 @@
 					"Ignora verificação de checksum"
 				],
 				[
-					"--virgin",
-					"Sistema puro sem camadas extras"
-				],
-				[
 					"--shell",
-					"Instala apenas Zsh + Universal Shell"
+					"Habilita Universal Shell (padrão: sim)"
 				],
 				[
-					"--env",
-					"Instala Shell + Profile + Setup clonado (padrão)"
-				],
-				[
-					"--server",
-					"Perfil env + setup.sh server"
-				],
-				[
-					"--dev",
-					"Perfil env + setup.sh base e dev-host"
-				],
-				[
-					"--icpc",
-					"Preset oficial SBC/ICPC: Shell + C/C++/Java/Python/PyPy/Kotlin + Vim cru"
-				],
-				[
-					"--contest",
-					"Preset Contest poliglota: SBC/ICPC (sem Vim) + Rust/Go/Haskell/Node/TS/Lua"
+					"--no-shell",
+					"Desabilita Universal Shell"
 				],
 				[
 					"--setup",
-					"Executa perfil específico do Setup"
+					"Habilita Setup e receita opcional (dev|server|icpc|contest)"
+				],
+				[
+					"--no-setup",
+					"Desabilita Universal Setup"
+				],
+				[
+					"--profile",
+					"Habilita Universal Profile (padrão: sim)"
+				],
+				[
+					"--no-profile",
+					"Desabilita Universal Profile"
+				],
+				[
+					"--editors",
+					"Instala editores (all|emacs,helix,neovim,vim; padrão: não)"
+				],
+				[
+					"--no-editors",
+					"Desabilita instalação de editores"
+				],
+				[
+					"--vault",
+					"Inclui Vault privado (padrão: não)"
+				],
+				[
+					"--no-vault",
+					"Desabilita Vault privado"
+				],
+				[
+					"--none",
+					"Desabilita todas as camadas extras"
+				],
+				[
+					"--vanilla",
+					"Alias de --none"
 				],
 				[
 					"--with",
 					"Composição livre de camadas"
-				],
-				[
-					"--vault",
-					"Inclui Vault privado (opt-in)"
 				],
 				[
 					"--share",
@@ -376,10 +388,6 @@
 				[
 					"--keep-image",
 					"Mantém imagem base em cache"
-				],
-				[
-					"--no-bootstrap",
-					"Alias de --virgin"
 				],
 				[
 					"--force",
@@ -625,48 +633,56 @@
 					"Abre console"
 				],
 				[
-					"--virgin",
-					"Container puro sem camadas extras"
-				],
-				[
 					"--shell",
-					"Instala apenas Zsh + Universal Shell"
+					"Habilita Universal Shell (padrão: sim)"
 				],
 				[
-					"--env",
-					"Instala Shell + Profile + Setup clonado (padrão)"
-				],
-				[
-					"--server",
-					"Perfil env + setup.sh server"
-				],
-				[
-					"--dev",
-					"Perfil env + setup.sh base e dev-host"
-				],
-				[
-					"--icpc",
-					"Preset oficial SBC/ICPC: Shell + C/C++/Java/Python/PyPy/Kotlin + Vim cru"
-				],
-				[
-					"--contest",
-					"Preset Contest poliglota: SBC/ICPC (sem Vim) + Rust/Go/Haskell/Node/TS/Lua"
+					"--no-shell",
+					"Desabilita Universal Shell"
 				],
 				[
 					"--setup",
-					"Executa perfil específico do Setup"
+					"Habilita Setup e receita opcional (dev|server|icpc|contest)"
+				],
+				[
+					"--no-setup",
+					"Desabilita Universal Setup"
+				],
+				[
+					"--profile",
+					"Habilita Universal Profile (padrão: sim)"
+				],
+				[
+					"--no-profile",
+					"Desabilita Universal Profile"
+				],
+				[
+					"--editors",
+					"Instala editores (all|emacs,helix,neovim,vim; padrão: não)"
+				],
+				[
+					"--no-editors",
+					"Desabilita instalação de editores"
+				],
+				[
+					"--vault",
+					"Inclui Vault privado (padrão: não)"
+				],
+				[
+					"--no-vault",
+					"Desabilita Vault privado"
+				],
+				[
+					"--none",
+					"Desabilita todas as camadas extras"
+				],
+				[
+					"--vanilla",
+					"Alias de --none"
 				],
 				[
 					"--with",
 					"Composição livre de camadas"
-				],
-				[
-					"--vault",
-					"Inclui Vault privado (opt-in)"
-				],
-				[
-					"--no-bootstrap",
-					"Alias de --virgin"
 				],
 				[
 					"--share",

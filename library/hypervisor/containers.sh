@@ -52,7 +52,7 @@ _hyp_container_clear_meta() {
 }
 
 _hyp_container_is_server() {
-	if [ "${_hyp_prov_preset:-}" = "server" ] || [ "${_hyp_prov_setup_run:-}" = "server" ]; then
+	if [ "${_hyp_prov_setup_run:-}" = "server" ]; then
 		printf '1\n'
 	else
 		printf '0\n'
@@ -476,14 +476,14 @@ _hyp_container_require_or_prompt() {
 		if [ "${_cmd}" = "lxc" ] && [ -z "${_chosen_distro}" ] && [ "${_explicit}" -eq 0 ] && [ -z "${_hyp_pos_1:-}" ]; then
 			local _d_ans=""
 			if [ "${_engine}" = "incus" ]; then
-				_ui_prompt _d_ans "Distro [1:debian(padrão) 2:rocky 3:alpine]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 debian)debian(padrão) 2:$(_ui_os_icon --fd 2 rocky)rocky 3:$(_ui_os_icon --fd 2 alpine)alpine]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|rocky)  _chosen_distro="rocky"; _target="${ROCKY_CONTAINER_NAME:-rocky}" ;;
 					3|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
 					*)        _chosen_distro="debian"; _target="${LINUX_CONTAINER_NAME:-debian}" ;;
 				esac
 			else
-				_ui_prompt _d_ans "Distro [1:devuan(padrão) 2:alpine]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 devuan)devuan(padrão) 2:$(_ui_os_icon --fd 2 alpine)alpine]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
 					*)        _chosen_distro="devuan"; _target="${LINUX_CONTAINER_NAME:-devuan}" ;;
@@ -621,7 +621,7 @@ _hyp_container_apply() {
 	_ui_step "Aplicando perfil '${_preset}' em '${_target}' (${_engine}, usuário=${_ct_user})..."
 	local _payload='
 		set -eu
-		_eng="$1"; _sh="$2"; _pr="$3"; _sc="$4"; _sr="$5"; _va="$6"; _cu="${7:-root}"
+		_eng="$1"; _sh="$2"; _pr="$3"; _sc="$4"; _sr="$5"; _va="$6"; _cu="${7:-root}"; _ed="${8:-none}"
 		_ct_home="/root"
 		if [ "${_cu}" != "root" ]; then
 			_ct_home="$(while IFS=: read -r _u _ _ _ _ _hd _; do [ "${_u}" = "${_cu}" ] && { printf "%s" "${_hd}"; break; }; done < /etc/passwd 2> "/dev/null" || true)"
@@ -678,12 +678,13 @@ _hyp_container_apply() {
 			mkdir -p "${_ct_home}/.local/share"
 			chown -R "${_cu}" "${_ct_home}/.local" 2> "/dev/null" || true
 		fi
+		_stp_dir=""; [ -f "/usr/local/share/setup/setup.sh" ] && _stp_dir="/usr/local/share/setup" || { [ -f "${_ct_home}/.local/share/setup/setup.sh" ] && _stp_dir="${_ct_home}/.local/share/setup"; }
 		if [ "${_sh}" -eq 1 ]; then
-			if [ -f "${_ct_home}/.local/share/setup/setup.sh" ]; then
+			if [ -n "${_stp_dir}" ]; then
 				if [ "${_cu}" != "root" ]; then
-					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" shells || true
+					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" shells || true
 				else
-					HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" shells || true
+					HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" shells || true
 				fi
 			else
 				_tmp_setup="$(mktemp -d)"
@@ -709,20 +710,28 @@ _hyp_container_apply() {
 				HOME="${_ct_home}" sh "${_ct_home}/.local/share/profile/profile.sh" sync
 			fi
 		fi
-		if [ -n "${_sr}" ] && [ "${_sr}" != "none" ] && [ -f "${_ct_home}/.local/share/setup/setup.sh" ]; then
+		if [ -n "${_sr}" ] && [ "${_sr}" != "none" ] && [ -n "${_stp_dir}" ]; then
 			if [ "${_cu}" != "root" ]; then
 				if [ "${_sr}" = "dev" ]; then
-					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" base
-					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" dev-host
+					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" base
+					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" dev-host
 				else
-					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" "${_sr}"
+					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" "${_sr}"
 				fi
 			elif [ "${_sr}" = "dev" ]; then
-				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" base
-				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" dev-host
+				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" base
+				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" dev-host
 			else
-				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_ct_home}/.local/share/setup/setup.sh" "${_sr}"
+				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" "${_sr}"
 			fi
+		fi
+		if [ -n "${_ed}" ] && [ "${_ed}" != "none" ]; then
+			[ -n "${_stp_dir}" ] && [ -f "${_stp_dir}/common/editors/install.sh" ] && HOME="${_ct_home}" sh "${_stp_dir}/common/editors/install.sh" "${_ed}" || true
+			for _ei in "emacs:${_ct_home}/.emacs.d:emacs" "helix:${_ct_home}/.config/helix:helix" "neovim:${_ct_home}/.config/nvim:neovim" "vim:${_ct_home}/.vim:vim"; do
+				_ek="${_ei%%:*}"; _er="${_ei#*:}"; _edst="${_er%%:*}"; _erep="${_er##*:}"
+				case ",${_ed}," in *,all,*|*,"${_ek}",*) [ -d "${_edst}/.git" ] || { mkdir -p "$(dirname "${_edst}")"; git clone --depth 1 "https://github.com/GabrielFrigo4/${_erep}.git" "${_edst}" || true; } ;; esac
+			done
+			[ -f "${_ct_home}/.vim/vimrc" ] && [ ! -e "${_ct_home}/.vimrc" ] && ln -sf "${_ct_home}/.vim/vimrc" "${_ct_home}/.vimrc" || true
 		fi
 		if [ "${_cu}" != "root" ]; then
 			chown -R "${_cu}" "${_ct_home}/.local" "${_ct_home}/.config" "${_ct_home}/.cache" 2> "/dev/null" || true
@@ -752,7 +761,7 @@ _hyp_container_apply() {
 			fi
 		fi
 	'
-	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_payload}" "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" "${_ct_user}" || return 1
+	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_payload}" "${_engine}" "${_p_sh}" "${_p_pr}" "${_p_sc}" "${_p_sr}" "${_p_va}" "${_ct_user}" "${_p_ed:-none}" || return 1
 	if [ "${_p_va}" -eq 1 ]; then
 		local _vhome="/root"
 		if [ "${_ct_user}" != "root" ]; then
@@ -778,10 +787,10 @@ _hyp_container_finish_create() {
 	local _ct_user="${6:-${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_distro}")}}}"
 	local _is_server="$(_hyp_container_is_server)"
 	_hyp_container_setup_user "${_engine}" "${_target}" "${_distro}" "${_ct_user}" "${_is_server}" || return 1
-	if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
+	if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ -z "${_hyp_prov_editors:-}" ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
 		_ui_info "${_virgin_msg}"
 	else
-		_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" "${_ct_user}" || return 1
+		_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_editors:-none}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" "${_ct_user}" || return 1
 	fi
 	_ui_ok "${_ok_msg}"
 }
@@ -790,7 +799,7 @@ _hyp_container_run_bootstrap() {
 	local _engine="$1" _cmd="$2" _label="$3" _default_target="$4" _ensure_fn="$5"
 	shift 5
 	local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-	local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+	local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 	_hyp_prov_parse_args "$@" || return 1
 	local _target="${_hyp_pos_1:-${_default_target}}" _hyp_ct_explicit=0
 	if [ -n "${_hyp_pos_1}" ] || [ -n "${_hyp_custom_name:-}" ]; then
@@ -807,7 +816,7 @@ _hyp_container_run_bootstrap() {
 	local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_resolve_container_user "${_engine}" "${_target}" "${_distro}")}}"
 	local _is_server="$(_hyp_container_is_server)"
 	_hyp_container_setup_user "${_engine}" "${_target}" "${_distro}" "${_ct_user}" "${_is_server}" || return 1
-	_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_preset}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" "${_ct_user}"
+	_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_editors:-none}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" "${_ct_user}"
 }
 
 ### ================================
@@ -856,7 +865,7 @@ freebsd-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
 			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || uname -r 2> "/dev/null" | cut -d- -f1,2 || true)}"
@@ -1040,7 +1049,7 @@ _hyp_lxc_freebsd_linuxulator() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _lxc_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
 			case "${_lxc_distro}" in
@@ -1296,7 +1305,7 @@ _hyp_lxc_illumos_lxzone() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _lx_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
 			case "${_lx_distro}" in
@@ -1469,7 +1478,7 @@ linux-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _incus_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-debian}}"
 			case "${_incus_distro}" in
@@ -1649,7 +1658,7 @@ illumos-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_preset="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target="${_hyp_pos_1:-${_zone_name}}"
 			local _brand="${_hyp_pos_2:-sparse}"
@@ -1773,6 +1782,7 @@ container() {
 	if [ "$#" -gt 0 ]; then
 		case "$1" in
 			-h|--help|help) _hyp_py help -- container; return 0 ;;
+			-i|--info)      _shell_cmd_info "container"; return 0 ;;
 		esac
 	fi
 

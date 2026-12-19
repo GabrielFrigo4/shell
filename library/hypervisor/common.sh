@@ -33,12 +33,12 @@ _hyp_find_python_runtime_sh() {
 	fi
 	for _hpy_cand in \
 		"${SETUP_DIR:+${SETUP_DIR}/common/cli/python-runtime.sh}" \
+		"/usr/local/share/setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/.local/share/setup/common/cli/python-runtime.sh}" \
 		"${_hpy_wh:+${_hpy_wh}/.local/share/setup/common/cli/python-runtime.sh}" \
 		"${_hpy_ws}/Environment/Setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/Workspace/Environment/Setup/common/cli/python-runtime.sh}" \
 		"${_hpy_wh:+${_hpy_wh}/Workspace/Environment/Setup/common/cli/python-runtime.sh}" \
-		"/usr/local/share/setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/.config/setup/common/cli/python-runtime.sh}" \
 		"${HOME:+${HOME}/.setup/common/cli/python-runtime.sh}"; do
 		if [ -n "${_hpy_cand}" ] && [ -f "${_hpy_cand}" ]; then
@@ -117,13 +117,13 @@ _hyp_py_raw() {
 		${DEBIAN_CONTAINER_IMAGE+"DEBIAN_CONTAINER_IMAGE=${DEBIAN_CONTAINER_IMAGE}"} ${DEBIAN_CONTAINER_USER+"DEBIAN_CONTAINER_USER=${DEBIAN_CONTAINER_USER}"} ${DEVUAN_CONTAINER_USER+"DEVUAN_CONTAINER_USER=${DEVUAN_CONTAINER_USER}"} ${DEVUAN_SUITE+"DEVUAN_SUITE=${DEVUAN_SUITE}"} \
 		${FREEBSD_CONTAINER_USER+"FREEBSD_CONTAINER_USER=${FREEBSD_CONTAINER_USER}"} ${FREEBSD_HOST_IP+"FREEBSD_HOST_IP=${FREEBSD_HOST_IP}"} ${FREEBSD_HOST_USER+"FREEBSD_HOST_USER=${FREEBSD_HOST_USER}"} ${FREEBSD_IP+"FREEBSD_IP=${FREEBSD_IP}"} \
 		${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} ${FREEBSD_JAIL_USER+"FREEBSD_JAIL_USER=${FREEBSD_JAIL_USER}"} ${FREEBSD_USER+"FREEBSD_USER=${FREEBSD_USER}"} ${FREEBSD_VM_NAME+"FREEBSD_VM_NAME=${FREEBSD_VM_NAME}"} \
-		${HOME+"HOME=${HOME}"} ${HYP_CPU_ARCH_OVERRIDE+"HYP_CPU_ARCH_OVERRIDE=${HYP_CPU_ARCH_OVERRIDE}"} ${HYP_CPU_FLAGS_OVERRIDE+"HYP_CPU_FLAGS_OVERRIDE=${HYP_CPU_FLAGS_OVERRIDE}"} ${ILLUMOS_CONTAINER_USER+"ILLUMOS_CONTAINER_USER=${ILLUMOS_CONTAINER_USER}"} \
+		${CLICOLOR+"CLICOLOR=${CLICOLOR}"} ${FORCE_RAW_TTY+"FORCE_RAW_TTY=${FORCE_RAW_TTY}"} ${HOME+"HOME=${HOME}"} ${HYP_CPU_ARCH_OVERRIDE+"HYP_CPU_ARCH_OVERRIDE=${HYP_CPU_ARCH_OVERRIDE}"} ${HYP_CPU_FLAGS_OVERRIDE+"HYP_CPU_FLAGS_OVERRIDE=${HYP_CPU_FLAGS_OVERRIDE}"} ${ILLUMOS_CONTAINER_USER+"ILLUMOS_CONTAINER_USER=${ILLUMOS_CONTAINER_USER}"} \
 		${ILLUMOS_HOST_IP+"ILLUMOS_HOST_IP=${ILLUMOS_HOST_IP}"} ${ILLUMOS_HOST_USER+"ILLUMOS_HOST_USER=${ILLUMOS_HOST_USER}"} ${ILLUMOS_VM_NAME+"ILLUMOS_VM_NAME=${ILLUMOS_VM_NAME}"} ${ILLUMOS_ZONE_USER+"ILLUMOS_ZONE_USER=${ILLUMOS_ZONE_USER}"} \
 		${INSIDE_EMACS+"INSIDE_EMACS=${INSIDE_EMACS}"} ${LC_RAW_TTY+"LC_RAW_TTY=${LC_RAW_TTY}"} ${LINUX_CONTAINER_NAME+"LINUX_CONTAINER_NAME=${LINUX_CONTAINER_NAME}"} ${LINUX_CONTAINER_USER+"LINUX_CONTAINER_USER=${LINUX_CONTAINER_USER}"} \
 		${LINUX_HOST_IP+"LINUX_HOST_IP=${LINUX_HOST_IP}"} ${LINUX_HOST_USER+"LINUX_HOST_USER=${LINUX_HOST_USER}"} ${LINUX_VM_NAME+"LINUX_VM_NAME=${LINUX_VM_NAME}"} ${LOCALAPPDATA+"LOCALAPPDATA=${LOCALAPPDATA}"} \
 		${MACOS_HOST_IP+"MACOS_HOST_IP=${MACOS_HOST_IP}"} ${MACOS_HOST_USER+"MACOS_HOST_USER=${MACOS_HOST_USER}"} ${MACOS_IP+"MACOS_IP=${MACOS_IP}"} ${MACOS_USER+"MACOS_USER=${MACOS_USER}"} \
 		${MACOS_VM_NAME+"MACOS_VM_NAME=${MACOS_VM_NAME}"} ${NETBSD_HOST_IP+"NETBSD_HOST_IP=${NETBSD_HOST_IP}"} ${NETBSD_HOST_USER+"NETBSD_HOST_USER=${NETBSD_HOST_USER}"} ${NETBSD_IP+"NETBSD_IP=${NETBSD_IP}"} \
-		${NETBSD_USER+"NETBSD_USER=${NETBSD_USER}"} ${NETBSD_VM_NAME+"NETBSD_VM_NAME=${NETBSD_VM_NAME}"} ${OMNIOS_CONTAINER_USER+"OMNIOS_CONTAINER_USER=${OMNIOS_CONTAINER_USER}"} ${OMNIOS_IP+"OMNIOS_IP=${OMNIOS_IP}"} \
+		${NETBSD_USER+"NETBSD_USER=${NETBSD_USER}"} ${NETBSD_VM_NAME+"NETBSD_VM_NAME=${NETBSD_VM_NAME}"} ${NO_COLOR+"NO_COLOR=${NO_COLOR}"} ${NO_ICONS+"NO_ICONS=${NO_ICONS}"} ${OMNIOS_CONTAINER_USER+"OMNIOS_CONTAINER_USER=${OMNIOS_CONTAINER_USER}"} ${OMNIOS_IP+"OMNIOS_IP=${OMNIOS_IP}"} \
 		${OMNIOS_USER+"OMNIOS_USER=${OMNIOS_USER}"} ${OPENBSD_HOST_IP+"OPENBSD_HOST_IP=${OPENBSD_HOST_IP}"} ${OPENBSD_HOST_USER+"OPENBSD_HOST_USER=${OPENBSD_HOST_USER}"} ${OPENBSD_IP+"OPENBSD_IP=${OPENBSD_IP}"} \
 		${OPENBSD_USER+"OPENBSD_USER=${OPENBSD_USER}"} ${OPENBSD_VM_NAME+"OPENBSD_VM_NAME=${OPENBSD_VM_NAME}"} ${PATH+"PATH=${PATH}"} ${RAW_TTY+"RAW_TTY=${RAW_TTY}"} \
 		${ROCKY_CONTAINER_IMAGE+"ROCKY_CONTAINER_IMAGE=${ROCKY_CONTAINER_IMAGE}"} ${ROCKY_CONTAINER_NAME+"ROCKY_CONTAINER_NAME=${ROCKY_CONTAINER_NAME}"} ${ROCKY_CONTAINER_USER+"ROCKY_CONTAINER_USER=${ROCKY_CONTAINER_USER}"} ${ROCKY_HOST_USER+"ROCKY_HOST_USER=${ROCKY_HOST_USER}"} \
@@ -612,8 +612,13 @@ _hyp_pick_from_list() {
 	_hyp_picked_count=0
 	_hyp_was_picked=0
 	_hyp_ensure_python3 || return 1
-	local _hpy_prep=""
-	_hpy_prep="$(printf '%s\n' "${_list}" | _hyp_py_raw listing pick-prepare -- "${_default_name}")" || return 1
+	local _hpy_prep="" _icon_flag=""
+	command -v _ui_has_icons > "/dev/null" 2>&1 && _ui_has_icons 2 && _icon_flag="--icons"
+	if [ -n "${_icon_flag}" ]; then
+		_hpy_prep="$(printf '%s\n' "${_list}" | _hyp_py_raw listing pick-prepare -- --icons "${_default_name}" "${_cmd}")" || return 1
+	else
+		_hpy_prep="$(printf '%s\n' "${_list}" | _hyp_py_raw listing pick-prepare -- "${_default_name}" "${_cmd}")" || return 1
+	fi
 	eval "${_hpy_prep}"
 	[ "${_n}" -gt 0 ] || return 0
 	_hyp_picked_count="${_n}"
@@ -674,7 +679,7 @@ _hyp_vm_require_or_prompt() {
 		if _ui_confirm "${_confirm_msg}"; then
 			if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ "${_explicit}" -eq 0 ]; then
 				local _d_ans=""
-				_ui_prompt _d_ans "Distro [1:debian(padrão) 2:rocky 3:alpine]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 debian)debian(padrão) 2:$(_ui_os_icon --fd 2 rocky)rocky 3:$(_ui_os_icon --fd 2 alpine)alpine]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|rocky)
 						_hyp_custom_distro="rocky"
@@ -830,7 +835,6 @@ _hyp_vm_pick_destroy_target() {
 _hyp_validate_share_dir() { _hyp_py_val defaults validate-share-dir -- "${1:-}" "${2:-rw}"; }
 _hyp_prov_reset()         { _hyp_py_eval profile reset; }
 _hyp_prov_valid_setup()   { _hyp_py_eval profile valid-setup -- "${1:-}"; }
-_hyp_prov_apply_preset()  { _hyp_py_eval profile apply-preset -- "${1:-}"; }
 _hyp_prov_apply_setup()   { _hyp_py_eval profile apply-setup -- "${1:-}"; }
 _hyp_prov_apply_with()    { _hyp_py_eval profile apply-with -- "${1:-}"; }
 _hyp_prov_parse_args()    { _hyp_py_eval profile parse -- "$@"; }
@@ -840,24 +844,35 @@ _hyp_prov_prompt() {
 		return 0
 	fi
 	_hyp_is_interactive || return 0
-	local _pchoice=""
-	_ui_prompt _pchoice "Perfil (${1:-container}) [1:virgin 2:shell 3:env(padrão) 4:server 5:dev 6:icpc 7:contest]: " "3" || _pchoice="3"
-	case "${_pchoice}" in
-		""|3|env)           _hyp_prov_apply_preset "env" ;;
-		1|virgin|bare|none) _hyp_prov_apply_preset "virgin" ;;
-		2|shell)            _hyp_prov_apply_preset "shell" ;;
-		4|server)           _hyp_prov_apply_preset "server" ;;
-		5|dev)              _hyp_prov_apply_preset "dev" ;;
-		6|icpc|sbc)         _hyp_prov_apply_preset "icpc" ;;
-		7|contest)          _hyp_prov_apply_preset "contest" ;;
+	local _ans=""
+	_ui_info "Componentes (${1:-container}):"
+	_ui_prompt _ans "Shell? [S/n]: " "s" || _ans="s"
+	case "${_ans}" in [nN]*) _hyp_prov_shell=0 ;; *) _hyp_prov_shell=1 ;; esac
+	_ui_prompt _ans "Setup? [S/n]: " "s" || _ans="s"
+	case "${_ans}" in
+		[nN]*) _hyp_prov_setup_clone=0; _hyp_prov_setup_run="" ;;
 		*)
-			_ui_warn "Opção '${_pchoice}' inválida; usando padrão 'env'."
-			_hyp_prov_apply_preset "env"
+			_hyp_prov_setup_clone=1; _hyp_prov_setup_run=""
+			_ui_prompt _ans "  ↳ Receita [nenhuma/dev/server/icpc/contest]: " "nenhuma" || _ans="nenhuma"
+			case "${_ans}" in
+				""|nenhuma|none) _hyp_prov_setup_run="" ;;
+				dev|server|icpc|contest|base|shells|dev-host|desktop) _hyp_prov_setup_run="${_ans}" ;;
+				*) _ui_warn "Receita '${_ans}' inválida; mantendo nenhuma." ;;
+			esac
 			;;
 	esac
-	if [ "${_hyp_prov_preset}" != "virgin" ]; then
-		_ui_confirm "Incluir Vault privado?" && _hyp_prov_vault=1
-	fi
+	_ui_prompt _ans "Profile? [S/n]: " "s" || _ans="s"
+	case "${_ans}" in [nN]*) _hyp_prov_profile=0 ;; *) _hyp_prov_profile=1 ;; esac
+	_ui_prompt _ans "Editors? [s/N]: " "n" || _ans="n"
+	case "${_ans}" in
+		[sSyY]*)
+			_ui_prompt _ans "  ↳ Quais [all/emacs/helix/neovim/vim]: " "all" || _ans="all"
+			_hyp_prov_editors="${_ans:-all}"
+			;;
+		*) _hyp_prov_editors="" ;;
+	esac
+	_ui_prompt _ans "Vault? [s/N]: " "n" || _ans="n"
+	case "${_ans}" in [sSyY]*) _hyp_prov_vault=1 ;; *) _hyp_prov_vault=0 ;; esac
 	return 0
 }
 
@@ -912,20 +927,36 @@ _hyp_prov_container_vault_push() {
 ### ================================
 ### LISTAGEM EM TABELA
 ### ================================
-_hyp_print_table_header() { _hyp_py listing table-header; }
+_hyp_print_table_header() {
+	if [ "${1:-0}" = "1" ]; then
+		_hyp_py listing table-header -- --icons
+	else
+		_hyp_py listing table-header
+	fi
+}
 _hyp_guess_vm_type()      { _hyp_py defaults guess-vm-type -- "${1:-}"; }
 
 _hyp_list_vms_rows() {
-	local _host_os="$1" _filter="${2:-all}"
+	local _host_os="$1" _filter="${2:-all}" _icons="${3:-0}"
 	local _name="" _state="" _type="" _ip="" _d="" _vms_root=""
+	local _iflag=""
+	[ "${_icons}" = "1" ] && _iflag="--icons"
 	case "${_host_os}" in
 		illumos)
 			command -v zoneadm > "/dev/null" 2>&1 || return 0
-			zoneadm list -cp 2> "/dev/null" | _hyp_py listing format-vms -- illumos "${_filter}" illumos
+			if [ -n "${_iflag}" ]; then
+				zoneadm list -cp 2> "/dev/null" | _hyp_py listing format-vms -- --icons illumos "${_filter}" illumos
+			else
+				zoneadm list -cp 2> "/dev/null" | _hyp_py listing format-vms -- illumos "${_filter}" illumos
+			fi
 			;;
 		freebsd)
 			command -v vm > "/dev/null" 2>&1 || return 0
-			{ _as_root vm list 2> "/dev/null" || vm list 2> "/dev/null" || true; } | _hyp_py listing format-vms -- freebsd "${_filter}" freebsd
+			if [ -n "${_iflag}" ]; then
+				{ _as_root vm list 2> "/dev/null" || vm list 2> "/dev/null" || true; } | _hyp_py listing format-vms -- --icons freebsd "${_filter}" freebsd
+			else
+				{ _as_root vm list 2> "/dev/null" || vm list 2> "/dev/null" || true; } | _hyp_py listing format-vms -- freebsd "${_filter}" freebsd
+			fi
 			;;
 		linux)
 			command -v virsh > "/dev/null" 2>&1 || return 0
@@ -933,12 +964,20 @@ _hyp_list_vms_rows() {
 				_type="$(_hyp_guess_vm_type "${_name}")"
 				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
 				_ip="$(_hyp_resolve_kvm_ip "${_name}" "-" 2> "/dev/null" || echo "-")"
-				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "kvm" "${_state}" "${_ip:-"-"}" "libvirt"
+				if [ -n "${_iflag}" ]; then
+					_hyp_py listing format-row -- --icons "${_name}" "${_type}" "kvm" "${_state}" "${_ip:-"-"}" "libvirt"
+				else
+					_hyp_py listing format-row -- "${_name}" "${_type}" "kvm" "${_state}" "${_ip:-"-"}" "libvirt"
+				fi
 			done
 			;;
 		openbsd)
 			command -v vmctl > "/dev/null" 2>&1 || return 0
-			_as_root vmctl status 2> "/dev/null" | _hyp_py listing format-vms -- openbsd "${_filter}" openbsd
+			if [ -n "${_iflag}" ]; then
+				_as_root vmctl status 2> "/dev/null" | _hyp_py listing format-vms -- --icons openbsd "${_filter}" openbsd
+			else
+				_as_root vmctl status 2> "/dev/null" | _hyp_py listing format-vms -- openbsd "${_filter}" openbsd
+			fi
 			;;
 		macos|netbsd)
 			_vms_root="${XDG_DATA_HOME:-${HOME}/.local/share}/vms"
@@ -951,7 +990,11 @@ _hyp_list_vms_rows() {
 				if [ -f "${_d}/qemu.pid" ] && kill -0 "$(cat "${_d}/qemu.pid" 2> "/dev/null" || echo 0)" 2> "/dev/null"; then
 					_state="running"
 				fi
-				printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "${_type}" "qemu" "${_state}" "127.0.0.1" "userland"
+				if [ -n "${_iflag}" ]; then
+					_hyp_py listing format-row -- --icons "${_name}" "${_type}" "qemu" "${_state}" "127.0.0.1" "userland"
+				else
+					_hyp_py listing format-row -- "${_name}" "${_type}" "qemu" "${_state}" "127.0.0.1" "userland"
+				fi
 			done
 			;;
 		windows)
@@ -959,20 +1002,32 @@ _hyp_list_vms_rows() {
 			_ps_exe="$(_hyp_find_pwsh || true)"
 			_ps_script="$(_hyp_find_setup_vm_tool "backend-hyperv.ps1" || true)"
 			[ -n "${_ps_exe}" ] && [ -n "${_ps_script}" ] || return 0
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -Command "Get-VM | ForEach-Object { \$_.Name + '|' + \$_.State }" 2> "/dev/null" \
-				| _hyp_py listing format-vms -- windows "${_filter}" windows
+			if [ -n "${_iflag}" ]; then
+				"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -Command "Get-VM | ForEach-Object { \$_.Name + '|' + \$_.State }" 2> "/dev/null" \
+					| _hyp_py listing format-vms -- --icons windows "${_filter}" windows
+			else
+				"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -Command "Get-VM | ForEach-Object { \$_.Name + '|' + \$_.State }" 2> "/dev/null" \
+					| _hyp_py listing format-vms -- windows "${_filter}" windows
+			fi
 			;;
 	esac
 }
 
 _hyp_list_containers_rows() {
-	local _host_os="$1" _filter="${2:-all}"
+	local _host_os="$1" _filter="${2:-all}" _icons="${3:-0}"
 	local _name="" _state="" _ip="" _ldistro="" _d=""
+	local _iflag=""
+	[ "${_icons}" = "1" ] && _iflag="--icons"
 	case "${_host_os}" in
 		freebsd)
 			if { [ "${_filter}" = "all" ] || [ "${_filter}" = "fbc" ]; } && command -v bastille > "/dev/null" 2>&1; then
-				{ _as_root bastille list all 2> "/dev/null" || bastille list all 2> "/dev/null" || true; } \
-					| _hyp_py listing format-containers -- bastille "${_filter}"
+				if [ -n "${_iflag}" ]; then
+					{ _as_root bastille list all 2> "/dev/null" || bastille list all 2> "/dev/null" || true; } \
+						| _hyp_py listing format-containers -- --icons bastille "${_filter}"
+				else
+					{ _as_root bastille list all 2> "/dev/null" || bastille list all 2> "/dev/null" || true; } \
+						| _hyp_py listing format-containers -- bastille "${_filter}"
+				fi
 			fi
 			if [ "${_filter}" = "all" ] || [ "${_filter}" = "lxc" ]; then
 				_hyp_list_linux_jails "/compat/linux-jails" | while IFS= read -r _name; do
@@ -983,49 +1038,64 @@ _hyp_list_containers_rows() {
 					_ip="-"
 					[ -f "${_d}/.lxc-ip" ] && _ip="$(cat "${_d}/.lxc-ip" 2> "/dev/null" || echo "-")"
 					_ldistro="$(_hyp_linux_jail_distro "${_d}")"
-					printf '%-16s %-5s %-8s %-10s %-16s %s\n' "${_name}" "lxc" "linuxul" "${_state}" "${_ip}" "${_ldistro}"
+					if [ -n "${_iflag}" ]; then
+						_hyp_py listing format-row -- --icons "${_name}" "lxc" "linuxul" "${_state}" "${_ip}" "${_ldistro}"
+					else
+						_hyp_py listing format-row -- "${_name}" "lxc" "linuxul" "${_state}" "${_ip}" "${_ldistro}"
+					fi
 				done
 			fi
 			;;
 		illumos)
 			command -v zoneadm > "/dev/null" 2>&1 || return 0
-			zoneadm list -cp 2> "/dev/null" | _hyp_py listing format-containers -- zoneadm "${_filter}"
+			if [ -n "${_iflag}" ]; then
+				zoneadm list -cp 2> "/dev/null" | _hyp_py listing format-containers -- --icons zoneadm "${_filter}"
+			else
+				zoneadm list -cp 2> "/dev/null" | _hyp_py listing format-containers -- zoneadm "${_filter}"
+			fi
 			;;
 		linux)
 			[ "${_filter}" != "all" ] && [ "${_filter}" != "lxc" ] && return 0
 			command -v incus > "/dev/null" 2>&1 || return 0
-			LC_ALL=C incus list -c ns4 --format csv 2> "/dev/null" | _hyp_py listing format-containers -- incus "${_filter}"
+			if [ -n "${_iflag}" ]; then
+				LC_ALL=C incus list -c ns4 --format csv 2> "/dev/null" | _hyp_py listing format-containers -- --icons incus "${_filter}"
+			else
+				LC_ALL=C incus list -c ns4 --format csv 2> "/dev/null" | _hyp_py listing format-containers -- incus "${_filter}"
+			fi
 			;;
 	esac
 }
 
 _hyp_list_vms_table() {
-	local _host_os="$1" _filter="${2:-all}" _rows=""
-	_rows="$(_hyp_list_vms_rows "${_host_os}" "${_filter}")"
+	local _host_os="$1" _filter="${2:-all}" _rows="" _icons=0
+	command -v _ui_has_icons > "/dev/null" 2>&1 && _ui_has_icons 1 && _icons=1
+	_rows="$(_hyp_list_vms_rows "${_host_os}" "${_filter}" "${_icons}")"
 	if [ -z "${_rows}" ]; then
 		_ui_info "Nenhuma VM encontrada (filtro: ${_filter})."
 		return 0
 	fi
-	_hyp_print_table_header
+	_hyp_print_table_header "${_icons}"
 	printf '%s\n' "${_rows}"
 }
 
 _hyp_list_containers_table() {
-	local _host_os="$1" _filter="${2:-all}" _rows=""
-	_rows="$(_hyp_list_containers_rows "${_host_os}" "${_filter}")"
+	local _host_os="$1" _filter="${2:-all}" _rows="" _icons=0
+	command -v _ui_has_icons > "/dev/null" 2>&1 && _ui_has_icons 1 && _icons=1
+	_rows="$(_hyp_list_containers_rows "${_host_os}" "${_filter}" "${_icons}")"
 	if [ -z "${_rows}" ]; then
 		_ui_info "Nenhum container encontrado (filtro: ${_filter})."
 		return 0
 	fi
-	_hyp_print_table_header
+	_hyp_print_table_header "${_icons}"
 	printf '%s\n' "${_rows}"
 }
 
 _hyp_list_all_table() {
 	local _host_os="$(_hyp_get_os)" _virt_env="$(_hyp_get_virt_env)"
-	local _rows="" _vm_rows="" _ct_rows=""
-	[ "${_virt_env}" = "bare-metal" ] && _vm_rows="$(_hyp_list_vms_rows "${_host_os}" "all")"
-	[ "${_virt_env}" != "container" ] && _ct_rows="$(_hyp_list_containers_rows "${_host_os}" "all")"
+	local _rows="" _vm_rows="" _ct_rows="" _icons=0
+	command -v _ui_has_icons > "/dev/null" 2>&1 && _ui_has_icons 1 && _icons=1
+	[ "${_virt_env}" = "bare-metal" ] && _vm_rows="$(_hyp_list_vms_rows "${_host_os}" "all" "${_icons}")"
+	[ "${_virt_env}" != "container" ] && _ct_rows="$(_hyp_list_containers_rows "${_host_os}" "all" "${_icons}")"
 	if [ -n "${_vm_rows}" ] && [ -n "${_ct_rows}" ]; then
 		_rows="$(printf '%s\n%s' "${_vm_rows}" "${_ct_rows}")"
 	else
@@ -1035,6 +1105,6 @@ _hyp_list_all_table() {
 		_ui_info "Nenhuma VM ou container encontrado neste host (${_host_os})."
 		return 0
 	fi
-	_hyp_print_table_header
+	_hyp_print_table_header "${_icons}"
 	printf '%s\n' "${_rows}"
 }

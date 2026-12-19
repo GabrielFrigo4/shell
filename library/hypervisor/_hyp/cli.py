@@ -246,9 +246,6 @@ def _handle_profile(cmd: str, args: list[str]) -> int:
                 "(use base, shells, server, dev-host, desktop, dev, icpc ou contest)."
             )
         return 0
-    if cmd == "apply-preset":
-        prof = profile.apply_preset(profile.ProvisionProfile(), _arg(args, 0))
-        return _emit_line(profile.profile_assignments(prof))
     if cmd == "apply-setup":
         prof = profile.apply_setup(profile.ProvisionProfile(), _arg(args, 0))
         return _emit_line(profile.profile_assignments(prof))
@@ -316,8 +313,12 @@ def _handle_listing(cmd: str, args: list[str]) -> int:
     Returns:
         Exit status `0` on success (or predicate match), `1` on predicate miss.
     """
+    use_icons = False
+    if args and args[0] == "--icons":
+        use_icons = True
+        args = args[1:]
     if cmd == "table-header":
-        return _emit_line(listing.table_header())
+        return _emit_line(listing.table_header(use_icons=use_icons))
     if cmd == "format-row":
         return _emit_line(
             listing.format_row(
@@ -327,6 +328,7 @@ def _handle_listing(cmd: str, args: list[str]) -> int:
                 _arg(args, 3),
                 _arg(args, 4),
                 _arg(args, 5),
+                use_icons=use_icons,
             )
         )
     if cmd == "zroot-dataset":
@@ -423,21 +425,29 @@ def _handle_listing(cmd: str, args: list[str]) -> int:
         return _emit_line(listing.parse_incus_ip(raw))
     if cmd == "pick-prepare":
         return _emit_line(
-            profile.to_shell_assignments(listing.pick_prepare(raw, _arg(args, 0)))
+            profile.to_shell_assignments(
+                listing.pick_prepare(
+                    raw, _arg(args, 0), use_icons=use_icons, kind_hint=_arg(args, 1)
+                )
+            )
         )
     if cmd == "pick-resolve":
         return _emit_line(listing.pick_resolve(raw, _arg(args, 0)))
     if cmd == "openrc-mounts":
         return _emit_lines(listing.openrc_mount_targets(raw, _arg(args, 0)))
     if cmd == "format-vms":
-        return _format_vms_stdin(_arg(args, 0), _arg(args, 1, "all"), _arg(args, 2), raw)
+        return _format_vms_stdin(
+            _arg(args, 0), _arg(args, 1, "all"), _arg(args, 2), raw, use_icons=use_icons
+        )
     if cmd == "format-containers":
-        return _format_containers_stdin(_arg(args, 0), _arg(args, 1, "all"), raw)
+        return _format_containers_stdin(
+            _arg(args, 0), _arg(args, 1, "all"), raw, use_icons=use_icons
+        )
     raise ValueError(f"Subcomando listing desconhecido: '{cmd}'.")
 
 
 def _format_vms_stdin(
-    backend: str, guest_filter: str, host_os: str, raw: str
+    backend: str, guest_filter: str, host_os: str, raw: str, use_icons: bool = False
 ) -> int:
     """Parse backend output on stdin and print formatted VM table rows.
 
@@ -476,12 +486,14 @@ def _format_vms_stdin(
     else:
         raise ValueError(f"Backend format-vms desconhecido: '{backend}'.")
     return _emit_lines(
-        listing.filter_and_format_vms(records, guest_filter, host_os, resolve_ip)
+        listing.filter_and_format_vms(
+            records, guest_filter, host_os, resolve_ip, use_icons=use_icons
+        )
     )
 
 
 def _format_containers_stdin(
-    backend: str, kind_filter: str, raw: str
+    backend: str, kind_filter: str, raw: str, use_icons: bool = False
 ) -> int:
     """Parse backend output on stdin and print formatted container rows.
 
@@ -512,7 +524,7 @@ def _format_containers_stdin(
         ]
     else:
         raise ValueError(f"Backend format-containers desconhecido: '{backend}'.")
-    return _emit_lines(listing.filter_and_format_containers(records, kind_filter))
+    return _emit_lines(listing.filter_and_format_containers(records, kind_filter, use_icons=use_icons))
 
 
 def _handle_ops(cmd: str, args: list[str]) -> int:

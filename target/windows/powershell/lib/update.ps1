@@ -224,7 +224,7 @@ Parâmetros:
 			$unpushed = git -C $repoDir cherry -v 2>$null
 			if ($st -or $unpushed) {
 				_ui_warn "$repoDir [$branch]: divergências detectadas"
-				if ($unpushed) { Write-Host "  ↳ Commits pendentes de push" -ForegroundColor DarkYellow }
+				if ($unpushed) { _ui_sub "Commits pendentes de push" }
 				if ($st) { $st | Select-Object -First 5 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray } }
 			} else {
 				_ui_ok "$repoDir [$branch]: sincronizado e limpo"
@@ -287,7 +287,7 @@ Parâmetros:
 		if ($unpushed) {
 			if ($Status) {
 				_ui_warn "$repoDir [$branch]: commits pendentes de envio"
-				$unpushed | ForEach-Object { Write-Host "  ↳ $_" -ForegroundColor DarkYellow }
+				$unpushed | ForEach-Object { _ui_sub "$_" }
 			} elseif ($DryRun) {
 				_ui_sub "[DRY-RUN PUSH] $repoDir [$branch]"
 			} else {

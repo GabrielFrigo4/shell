@@ -54,15 +54,16 @@ _mkar_py_dir() {
 }
 
 _mkar_find_python_runtime_sh() {
-	local _fn_dir="${1:-}" _ws="${WORKSPACE_DIR:-${HOME:-}/Workspace}" _cand=""
+	local _fn_dir="${1:-}" _ws="${WORKSPACE_DIR:-${HOME:-}/Workspace}" _sys_setup="" _cand=""
+	[ "${_MKAR_NO_SYSTEM_ROOTS:-0}" = "1" ] || _sys_setup="/usr/local/share/setup/common/cli/python-runtime.sh"
 	for _cand in \
 		"${SETUP_DIR:+${SETUP_DIR}/common/cli/python-runtime.sh}" \
 		"${_fn_dir:+${_fn_dir}/../../../Setup/common/cli/python-runtime.sh}" \
 		"${XDG_DATA_HOME:+${XDG_DATA_HOME}/setup/common/cli/python-runtime.sh}" \
+		"${_sys_setup}" \
 		"${HOME:+${HOME}/.local/share/setup/common/cli/python-runtime.sh}" \
 		"${_ws:+${_ws}/Environment/Setup/common/cli/python-runtime.sh}" \
 		"${HOME:+${HOME}/Workspace/Environment/Setup/common/cli/python-runtime.sh}" \
-		"/usr/local/share/setup/common/cli/python-runtime.sh" \
 		"${HOME:+${HOME}/.config/setup/common/cli/python-runtime.sh}" \
 		"${HOME:+${HOME}/.setup/common/cli/python-runtime.sh}"; do
 		if [ -n "${_cand}" ] && [ -f "${_cand}" ]; then
@@ -204,6 +205,11 @@ _mkar_dispatch() {
 		${MKAR_PROFILE+"MKAR_PROFILE=${MKAR_PROFILE}"} \
 		${NO_COLOR+"NO_COLOR=${NO_COLOR}"} \
 		${CLICOLOR+"CLICOLOR=${CLICOLOR}"} \
+		${NO_ICONS+"NO_ICONS=${NO_ICONS}"} \
+		${FORCE_RAW_TTY+"FORCE_RAW_TTY=${FORCE_RAW_TTY}"} \
+		${RAW_TTY+"RAW_TTY=${RAW_TTY}"} \
+		${LC_RAW_TTY+"LC_RAW_TTY=${LC_RAW_TTY}"} \
+		${UNIVERSAL_RAW_TTY+"UNIVERSAL_RAW_TTY=${UNIVERSAL_RAW_TTY}"} \
 		${TERM+"TERM=${TERM}"} \
 		"${_MKAR_PY:-python3}" -B -m _archive.cli "${_sub}" -- "$@"
 }

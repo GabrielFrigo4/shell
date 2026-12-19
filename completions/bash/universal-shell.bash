@@ -54,17 +54,17 @@ _ushell_bash_vm_manager() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|-C|--name|--ram|--cpus|--disk|-u|--user|--ip|--engine|--version|--fs|--setup|--with|--share|--share-ro|--distro) (( _i += 2 )); continue ;;
+      -n|-C|--name|--ram|--cpus|--disk|-u|--user|--ip|--engine|--version|--fs|--setup|--profile|--with|--share|--share-ro|--distro) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot push pull cp forward ports clone resize gui vnc prune clean ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot push pull cp forward ports clone resize gui vnc prune clean ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --share --share-ro --no-share --keep-image --no-bootstrap --force --dry-run --all --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos ix windows-vm wn macos-vm mx android ad virt
@@ -117,17 +117,17 @@ _ushell_bash_container_manager() {
   while (( _i < COMP_CWORD )); do
     _w="${COMP_WORDS[_i]}"
     case "${_w}" in
-      -n|--name|-C|-u|--user|--setup|--with|--share|--share-ro|--distro) (( _i += 2 )); continue ;;
+      -n|--name|-C|-u|--user|--setup|--profile|--with|--share|--share-ro|--distro) (( _i += 2 )); continue ;;
       -*) (( _i += 1 )); continue ;;
       *) _has_sub=1; break ;;
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console shell exec ip ssh -n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console shell exec ip ssh -n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --virgin --shell --env --server --dev --icpc --contest --setup --with --vault --no-bootstrap --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_container_manager freebsd-container fbc linux-container lxc illumos-container ixc container cntr
