@@ -753,6 +753,8 @@ EOF
 	chmod +x "${_gtmp}/bin/ruby" "${_gtmp}/bin/gem"
 	PATH="${_gtmp}/bin:${_BASE_PATH}"
 	export PATH
+	export SHELL_REPO_DIR="${_ROOT}"
+	unset _SYS_DIR _SYS_PY _SHELL_SYSTEM_COMMON_LOADED
 	. "${_ROOT}/core/ui.sh"
 	. "${_ROOT}/library/system/common.sh"
 	. "${_ROOT}/library/system/tools.sh"
@@ -761,7 +763,22 @@ EOF
 		printf 'FAIL: update-gem must fail loudly on rescued BuildError\n' >&2
 		exit 1
 	fi
-	grep -q "psych" "${_gout}" || { printf 'FAIL: update-gem error must name failed gem\n' >&2; exit 1; }
+	grep -q "Falha ao atualizar Ruby gems (psych)" "${_gout}" || { printf 'FAIL: update-gem error must name failed gem via gem-check\n' >&2; cat "${_gout}" >&2; exit 1; }
+	cat << EOF >| "${_gtmp}/bin/gem"
+#!/bin/sh
+case "\$1" in
+	env) printf '%s\n' "${_gtmp}/gemdir" ;;
+	update) printf 'Updating installed gems\nNothing to update\n'; exit 0 ;;
+	cleanup) exit 0 ;;
+esac
+EOF
+	chmod +x "${_gtmp}/bin/gem"
+	if ! ( set -C; update-gem ) >| "${_gout}" 2>&1; then
+		printf 'FAIL: update-gem must succeed on clean gem update under set -C\n' >&2
+		cat "${_gout}" >&2
+		exit 1
+	fi
+	grep -q "Ruby gems atualizadas!" "${_gout}" || { printf 'FAIL: update-gem clean success message missing\n' >&2; exit 1; }
 )
 
 printf 'OK: test-system.sh\n'

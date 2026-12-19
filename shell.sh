@@ -90,11 +90,47 @@ _shell_bootstrap() {
 	[ -f "${_SHELL_ROOT}/target/${_ctx_os}/environment.sh" ] && . "${_SHELL_ROOT}/target/${_ctx_os}/environment.sh"
 	for _module in "${_SHELL_ROOT}/core/"*.sh; do
 		case "${_module##*/}" in
-			deploy.sh|perms.sh|detect.sh|ui.sh|elevate.sh|path.sh|cmd-info.sh) continue ;;
+			deploy.sh|perms.sh|detect.sh|ui.sh|elevate.sh|path.sh|cmd-info.sh|runtime.sh|userland.sh) continue ;;
 		esac
 		[ -f "${_module}" ] && . "${_module}"
 	done
 	_shell_cmd_info() { [ -f "${SHELL_REPO_DIR}/core/cmd-info.sh" ] && . "${SHELL_REPO_DIR}/core/cmd-info.sh" && _shell_cmd_info "$@"; }
+	export SHELL_RUNTIME="${SHELL_RUNTIME:-auto}"
+	unset _SHELL_CORE_RUNTIME_LOADED _SHELL_CORE_USERLAND_LOADED 2> "/dev/null" || true
+	_shell_load_core_runtime() {
+		[ -n "${_SHELL_CORE_RUNTIME_LOADED:-}" ] && return 0
+		[ -f "${SHELL_REPO_DIR}/core/runtime.sh" ] && . "${SHELL_REPO_DIR}/core/runtime.sh" && _SHELL_CORE_RUNTIME_LOADED=1
+	}
+	runtime-exec()  { _shell_load_core_runtime && runtime-exec "$@"; }
+	runtime()       { _shell_load_core_runtime && runtime "$@"; }
+	agy-native()    { _shell_load_core_runtime && agy-native "$@"; }
+	agy-container() { _shell_load_core_runtime && agy-container "$@"; }
+	agy-kvm()       { _shell_load_core_runtime && agy-kvm "$@"; }
+	agy-vz()        { _shell_load_core_runtime && agy-vz "$@"; }
+	agy-wsl()       { _shell_load_core_runtime && agy-wsl "$@"; }
+	agy()           { _shell_load_core_runtime && agy "$@"; }
+	alias rt="runtime-exec" agy-ct="agy-container"
+	alias a="agy" aa="agy --dangerously-skip-permissions"
+	alias agy-continue="agy -c" agyc="agy -c" agy-return="agy -c" agyr="agy -c"
+	alias agy-auto="agy --dangerously-skip-permissions" agy-danger="agy --dangerously-skip-permissions"
+	alias agya="agy --dangerously-skip-permissions" agyd="agy --dangerously-skip-permissions"
+	alias agy-continue-auto="agy -c --dangerously-skip-permissions" agy-continue-danger="agy -c --dangerously-skip-permissions"
+	alias agy-return-auto="agy -c --dangerously-skip-permissions" agy-return-danger="agy -c --dangerously-skip-permissions"
+	alias agyca="agy -c --dangerously-skip-permissions" agycd="agy -c --dangerously-skip-permissions"
+	alias agyra="agy -c --dangerously-skip-permissions" agyrd="agy -c --dangerously-skip-permissions"
+	_shell_load_core_userland() {
+		[ -n "${_SHELL_CORE_USERLAND_LOADED:-}" ] && return 0
+		[ -f "${SHELL_REPO_DIR}/core/userland.sh" ] && . "${SHELL_REPO_DIR}/core/userland.sh" && _SHELL_CORE_USERLAND_LOADED=1
+	}
+	case "${SHELL_USERLAND:-default}" in
+		gnu|GNU|1|bsd|BSD) _shell_load_core_userland ;;
+		*)
+			userland() { _shell_load_core_userland && userland "$@"; }
+			gnu()      { _shell_load_core_userland && gnu "$@"; }
+			bsd()      { _shell_load_core_userland && bsd "$@"; }
+			default()  { _shell_load_core_userland && default "$@"; }
+			;;
+	esac
 	[ -f "${_SHELL_ROOT}/context/${_ctx}/common.sh" ] && . "${_SHELL_ROOT}/context/${_ctx}/common.sh"
 	[ -f "${_SHELL_ROOT}/context/${_ctx}/${_ctx_os}.sh" ] && . "${_SHELL_ROOT}/context/${_ctx}/${_ctx_os}.sh"
 	_SHELL_TARGET_ENV_LOADED=1

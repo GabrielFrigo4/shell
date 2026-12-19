@@ -892,3 +892,53 @@ class TestCliDispatcher(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGemUpdateCheck(unittest.TestCase):
+    """Verify RubyGems output inspection catches rescued build errors."""
+
+    def test_clean_output_passes(self) -> None:
+        """Clean gem update output reports no errors."""
+        has_err, failed = tools.analyze_gem_update_output(
+            "Updating installed gems\nNothing to update\n"
+        )
+        self.assertFalse(has_err)
+        self.assertEqual(failed, ())
+
+    def test_rescued_native_extension_failure_detected(self) -> None:
+        """Native extension BuildError lines fail loudly with gem name."""
+        sample = (
+            "Updating installed gems\n"
+            "Updating psych\n"
+            "Building native extensions. This could take a while...\n"
+            "ERROR:  Error installing psych:\n"
+            "\tERROR: Failed to build gem native extension.\n"
+            "ERROR:  While executing gem ... (Gem::Ext::BuildError)\n"
+            "Gems updated: foo\n"
+        )
+        has_err, failed = tools.analyze_gem_update_output(sample)
+        self.assertTrue(has_err)
+        self.assertEqual(failed, ("psych",))
+
+    def test_cli_tools_gem_check(self) -> None:
+        """CLI `tools gem-check` routes clean and failed stdin streams."""
+        buf_ok = io.StringIO()
+        with mock.patch(
+            "sys.stdin", io.StringIO("Updating installed gems\nNothing to update\n")
+        ), contextlib.redirect_stdout(buf_ok):
+            rc = cli.main(["tools", "gem-check"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(buf_ok.getvalue().strip(), "")
+
+        buf_err = io.StringIO()
+        sample = (
+            "Updating psych\n"
+            "ERROR:  Error installing psych:\n"
+            "\tERROR: Failed to build gem native extension.\n"
+        )
+        with mock.patch("sys.stdin", io.StringIO(sample)), contextlib.redirect_stdout(
+            buf_err
+        ):
+            rc = cli.main(["tools", "gem-check"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(buf_err.getvalue().strip(), "psych")

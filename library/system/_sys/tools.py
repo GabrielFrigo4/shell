@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -282,3 +283,41 @@ def has_ruby_headers(hdrdir: str) -> bool:
     if not hdrdir:
         return True
     return os.path.isfile(os.path.join(hdrdir, "ruby.h"))
+
+
+_GEM_INSTALL_ERR_RE = re.compile(r"^ERROR:\s+Error installing ([^:\s]+):")
+_GEM_FATAL_MARKERS: tuple[str, ...] = (
+    "ERROR:  Failed to build gem native extension",
+    "ERROR:  While executing gem",
+)
+
+
+def analyze_gem_update_output(text: str) -> tuple[bool, tuple[str, ...]]:
+    """Inspect combined ``gem update`` output for rescued build failures.
+
+    RubyGems may rescue ``Gem::Ext::BuildError`` and exit ``0`` even when one
+    or more native extensions fail to compile.
+
+    Args:
+        text: Combined stdout/stderr captured from ``gem update``.
+
+    Returns:
+        Tuple ``(has_error, failed_gems)`` with deduplicated gem names in
+        first-seen order.
+    """
+    has_error = False
+    failed: list[str] = []
+    seen: set[str] = set()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        match = _GEM_INSTALL_ERR_RE.match(line)
+        if match:
+            has_error = True
+            gem_name = match.group(1)
+            if gem_name not in seen:
+                seen.add(gem_name)
+                failed.append(gem_name)
+            continue
+        if any(marker in line for marker in _GEM_FATAL_MARKERS):
+            has_error = True
+    return has_error, tuple(failed)

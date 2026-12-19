@@ -142,8 +142,6 @@ setopt EXTENDED_GLOB GLOB_DOTS NULL_GLOB KSH_GLOB
 ### --------------------------------
 ### COMPLETION ENGINE
 ### --------------------------------
-zmodload -i zsh/complist 2> "/dev/null" || true
-
 _zsh_strip_ansi() {
 	setopt LOCAL_OPTIONS EXTENDED_GLOB MULTIBYTE
 	local _stripped="${1:-}"
@@ -156,78 +154,6 @@ _zsh_strip_ansi() {
 	REPLY="${_stripped}"
 }
 
-_zsh_comp_format() {
-	setopt LOCAL_OPTIONS EXTENDED_GLOB MULTIBYTE
-	local _kind="${1:-description}"
-	local _raw_text="${2:-}"
-	local _err_spec="${3:-}"
-	local _cols=$(( COLUMNS > 0 ? COLUMNS : 80 ))
-	local _pad_fill=""
-	local _pad_width=0
-	local _text_width=0
-	local _clean_text=""
-
-	if [[ -n "${_raw_text}" ]]; then
-		_zsh_strip_ansi "${_raw_text}"
-		_clean_text="${REPLY}"
-		_clean_text="${_clean_text//\%[FK]\{[^\}]#\}/}"
-		_clean_text="${_clean_text//\%[fkBbSsUu]/}"
-		_clean_text="${_clean_text//\%\%/%}"
-		if [[ "${_clean_text}" == *[[:cntrl:]]* ]]; then
-			_text_width=-1
-		else
-			_text_width=${(m)#_clean_text}
-		fi
-	fi
-
-	case "${_kind}" in
-		description)
-			if (( _text_width > 0 && _text_width < _cols - 8 )); then
-				_pad_width=$(( _cols - _text_width - 6 ))
-				reply=("%F{blue}── %F{cyan}%d %F{blue}${(r:${_pad_width}::─:)_pad_fill}%f")
-			elif (( _text_width > 0 && _cols >= 12 )); then
-				reply=("%F{blue}── %F{cyan}%$(( _cols - 6 ))>..>%d%<<%f")
-			else
-				reply=("%F{blue}── %F{cyan}%d%f")
-			fi
-			;;
-		message)
-			if (( _text_width > 0 && _text_width < _cols - 8 )); then
-				_pad_width=$(( _cols - _text_width - 6 ))
-				reply=("%F{magenta}── %d %F{magenta}${(r:${_pad_width}::─:)_pad_fill}%f")
-			elif (( _text_width > 0 && _cols >= 12 )); then
-				reply=("%F{magenta}── %$(( _cols - 6 ))>..>%d%<<%f")
-			else
-				reply=("%F{magenta}── %d%f")
-			fi
-			;;
-		warning)
-			if (( _cols > 28 )); then
-				_pad_width=$(( _cols - 26 ))
-				reply=("%F{red}── sem correspondências ${(r:${_pad_width}::─:)_pad_fill}%f")
-			elif (( _cols >= 25 )); then
-				reply=("%F{red}── sem correspondências%f")
-			else
-				reply=("%F{red}── nenhum%f")
-			fi
-			;;
-		correction)
-			local _err_width=${(m)#_err_spec}
-			(( _err_width < 1 )) && _err_width=1
-			if (( _text_width > 0 && _text_width + _err_width < _cols - 18 )); then
-				_pad_width=$(( _cols - _text_width - _err_width - 16 ))
-				reply=("%F{yellow}── %d (erros: %e) ${(r:${_pad_width}::─:)_pad_fill}%f")
-			elif (( _text_width >= 0 && 14 + _text_width + _err_width <= _cols - 2 )); then
-				reply=("%F{yellow}── %d (erros: %e)%f")
-			elif (( _text_width >= 0 && 3 + _text_width <= _cols - 2 )); then
-				reply=("%F{yellow}── %d%f")
-			else
-				reply=("%F{yellow}──%f")
-			fi
-			;;
-	esac
-}
-
 _zsh_expand_or_complete() {
 	POSTDISPLAY=""
 	(( ${#region_highlight} )) && region_highlight=(${region_highlight:#*memo=zsh-suggest})
@@ -237,6 +163,110 @@ zle -N _zsh_expand_or_complete
 
 _lazy_compinit() {
 	bindkey '^I' _zsh_expand_or_complete
+	zmodload -i zsh/complist 2> "/dev/null" || true
+	_zsh_comp_format() {
+		setopt LOCAL_OPTIONS EXTENDED_GLOB MULTIBYTE
+		local _kind="${1:-description}"
+		local _raw_text="${2:-}"
+		local _err_spec="${3:-}"
+		local _cols=$(( COLUMNS > 0 ? COLUMNS : 80 ))
+		local _pad_fill=""
+		local _pad_width=0
+		local _text_width=0
+		local _clean_text=""
+
+		if [[ -n "${_raw_text}" ]]; then
+			_zsh_strip_ansi "${_raw_text}"
+			_clean_text="${REPLY}"
+			_clean_text="${_clean_text//\%[FK]\{[^\}]#\}/}"
+			_clean_text="${_clean_text//\%[fkBbSsUu]/}"
+			_clean_text="${_clean_text//\%\%/%}"
+			if [[ "${_clean_text}" == *[[:cntrl:]]* ]]; then
+				_text_width=-1
+			else
+				_text_width=${(m)#_clean_text}
+			fi
+		fi
+
+		case "${_kind}" in
+			description)
+				if (( _text_width > 0 && _text_width < _cols - 8 )); then
+					_pad_width=$(( _cols - _text_width - 6 ))
+					reply=("%F{blue}── %F{cyan}%d %F{blue}${(r:${_pad_width}::─:)_pad_fill}%f")
+				elif (( _text_width > 0 && _cols >= 12 )); then
+					reply=("%F{blue}── %F{cyan}%$(( _cols - 6 ))>..>%d%<<%f")
+				else
+					reply=("%F{blue}── %F{cyan}%d%f")
+				fi
+				;;
+			message)
+				if (( _text_width > 0 && _text_width < _cols - 8 )); then
+					_pad_width=$(( _cols - _text_width - 6 ))
+					reply=("%F{magenta}── %d %F{magenta}${(r:${_pad_width}::─:)_pad_fill}%f")
+				elif (( _text_width > 0 && _cols >= 12 )); then
+					reply=("%F{magenta}── %$(( _cols - 6 ))>..>%d%<<%f")
+				else
+					reply=("%F{magenta}── %d%f")
+				fi
+				;;
+			warning)
+				if (( _cols > 28 )); then
+					_pad_width=$(( _cols - 26 ))
+					reply=("%F{red}── sem correspondências ${(r:${_pad_width}::─:)_pad_fill}%f")
+				elif (( _cols >= 25 )); then
+					reply=("%F{red}── sem correspondências%f")
+				else
+					reply=("%F{red}── nenhum%f")
+				fi
+				;;
+			correction)
+				local _err_width=${(m)#_err_spec}
+				(( _err_width < 1 )) && _err_width=1
+				if (( _text_width > 0 && _text_width + _err_width < _cols - 18 )); then
+					_pad_width=$(( _cols - _text_width - _err_width - 16 ))
+					reply=("%F{yellow}── %d (erros: %e) ${(r:${_pad_width}::─:)_pad_fill}%f")
+				elif (( _text_width >= 0 && 14 + _text_width + _err_width <= _cols - 2 )); then
+					reply=("%F{yellow}── %d (erros: %e)%f")
+				elif (( _text_width >= 0 && 3 + _text_width <= _cols - 2 )); then
+					reply=("%F{yellow}── %d%f")
+				else
+					reply=("%F{yellow}──%f")
+				fi
+				;;
+		esac
+	}
+	zstyle ':completion:*' completer _extensions _complete _approximate
+	zstyle -e ':completion:*:approximate:*' max-errors 'reply=($((($#PREFIX+$#SUFFIX)/3)) numeric)'
+	zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
+
+	zstyle ':completion:*' menu select=1
+	zstyle -e ':completion:*' select-prompt \
+		'local _cols=$(( COLUMNS > 0 ? COLUMNS : 80 )); if (( _cols >= 28 )); then reply=("%S[ %p | %l ]%s"); elif (( _cols >= 12 )); then reply=("%S[ %p ]%s"); else reply=(""); fi'
+	zstyle ':completion:*' group-name ''
+	zstyle ':completion:*' verbose yes
+	zstyle ':completion:*' list-dirs-first true
+	zstyle ':completion:*' list-packed true
+	zstyle ':completion:*' list-separator ' ── '
+
+	zstyle ':completion:*:*:-command-:*' group-order aliases functions builtins commands
+
+	zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+	zstyle -e ':completion:*:descriptions' format '_zsh_comp_format description "${3:-}"'
+	zstyle -e ':completion:*:messages' format '_zsh_comp_format message "${1:-}"'
+	zstyle -e ':completion:*:warnings' format '_zsh_comp_format warning'
+	zstyle -e ':completion:*:corrections' format '_zsh_comp_format correction "${3:-}" "${_comp_correct:-${4#e:}}"'
+
+	zstyle ':completion:*' squeeze-slashes true
+	zstyle ':completion:*' ignore-parents parent pwd
+	zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
+	zstyle ':completion:*:*:kill:*:processes' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
+
+	zstyle ':completion:*' use-cache on
+	zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-${HOME}/.cache}/zsh"
+
+	bindkey -M menuselect '^I' menu-complete 2> "/dev/null" || true
+	bindkey -M menuselect '^[[Z' reverse-menu-complete 2> "/dev/null" || true
+	bindkey -M menuselect '^?' undo 2> "/dev/null" || true
 	local _zf_dir _zf_stale=0
 	for _zf_dir in 		"${MINGW_PREFIX:-}/share/zsh/site-functions" 		"/ucrt64/share/zsh/site-functions" 		"/mingw64/share/zsh/site-functions" 		"/clang64/share/zsh/site-functions" 		"/usr/local/share/zsh/site-functions" 		"/opt/homebrew/share/zsh/site-functions"; do
 		if [ -n "${_zf_dir}" ] && [ -d "${_zf_dir}" ]; then
@@ -265,38 +295,6 @@ _lazy_compinit() {
 zle -N _lazy_compinit
 bindkey '^I' _lazy_compinit
 
-zstyle ':completion:*' completer _extensions _complete _approximate
-zstyle -e ':completion:*:approximate:*' max-errors 'reply=($((($#PREFIX+$#SUFFIX)/3)) numeric)'
-zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
-
-zstyle ':completion:*' menu select=1
-zstyle -e ':completion:*' select-prompt \
-	'local _cols=$(( COLUMNS > 0 ? COLUMNS : 80 )); if (( _cols >= 28 )); then reply=("%S[ %p | %l ]%s"); elif (( _cols >= 12 )); then reply=("%S[ %p ]%s"); else reply=(""); fi'
-zstyle ':completion:*' group-name ''
-zstyle ':completion:*' verbose yes
-zstyle ':completion:*' list-dirs-first true
-zstyle ':completion:*' list-packed true
-zstyle ':completion:*' list-separator ' ── '
-
-zstyle ':completion:*:*:-command-:*' group-order aliases functions builtins commands
-
-zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
-zstyle -e ':completion:*:descriptions' format '_zsh_comp_format description "${3:-}"'
-zstyle -e ':completion:*:messages' format '_zsh_comp_format message "${1:-}"'
-zstyle -e ':completion:*:warnings' format '_zsh_comp_format warning'
-zstyle -e ':completion:*:corrections' format '_zsh_comp_format correction "${3:-}" "${_comp_correct:-${4#e:}}"'
-
-zstyle ':completion:*' squeeze-slashes true
-zstyle ':completion:*' ignore-parents parent pwd
-zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
-zstyle ':completion:*:*:kill:*:processes' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
-
-zstyle ':completion:*' use-cache on
-zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-${HOME}/.cache}/zsh"
-
-bindkey -M menuselect '^I' menu-complete 2> "/dev/null" || true
-bindkey -M menuselect '^[[Z' reverse-menu-complete 2> "/dev/null" || true
-bindkey -M menuselect '^?' undo 2> "/dev/null" || true
 
 ### --------------------------------
 ### NATIVE HISTORY AUTOSUGGESTIONS

@@ -415,6 +415,13 @@ def _dispatch_tools(subcmd: str, args: list[str]) -> int:
         return _emit_line(tools.format_dry_run(need_root, escalator, args[2:]))
     if subcmd == "ruby-headers":
         return 0 if tools.has_ruby_headers(_arg(args, 0)) else 1
+    if subcmd == "gem-check":
+        has_err, failed = tools.analyze_gem_update_output(_read_stdin())
+        if has_err:
+            if failed:
+                _emit_line(", ".join(failed))
+            return 1
+        return 0
     return _fail(f"Subcomando tools desconhecido: {subcmd}")
 
 
