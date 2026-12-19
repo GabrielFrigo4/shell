@@ -756,7 +756,7 @@ eval 'agy() {
 			;;
 		vm)
 			if command -v _is_bare_metal > "/dev/null" 2>&1 && ! _is_bare_metal; then
-				_runtime_msg_err "Despacho VM bloqueado: ambiente '$(_detect_virt_env)' detectado (requer host bare-metal)."
+				_runtime_msg_err "Despacho VM bloqueado: ambiente '\''$(_detect_virt_env)'\'' detectado (requer host bare-metal)."
 				return 1
 			fi
 			case "${_RT_OS}" in

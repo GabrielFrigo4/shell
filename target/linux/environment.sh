@@ -5,10 +5,8 @@
 ### --------------------------------
 ### PATH
 ### --------------------------------
-path-front "${HOME}/.cargo/bin"
-path-front "${HOME}/.local/bin"
+path-front "${HOME}/.local/bin" "${HOME}/.cargo/bin"
 path-back  "${HOME}/.platformio/penv/bin"
-path-dedup
 
 
 ### --------------------------------

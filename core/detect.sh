@@ -9,7 +9,7 @@
 ### --------------------------------
 ### CACHE DIRECTORY & ENVIRONMENT
 ### --------------------------------
-: "${_SHELL_CACHE_DIR:=${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-${USERNAME:-${LOGNAME:-$(id -un 2> "/dev/null" || echo "user")}}}}"
+: "${_SHELL_CACHE_DIR:=${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-${USERNAME:-${LOGNAME:-${EUID:-${UID:-$(id -un 2> "/dev/null" || echo "user")}}}}}}"
 _SHELL_CACHE_FILE="${_SHELL_CACHE_DIR}/cache.env"
 _SHELL_CACHE_SCHEMA="4"
 

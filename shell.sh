@@ -90,10 +90,11 @@ _shell_bootstrap() {
 	[ -f "${_SHELL_ROOT}/target/${_ctx_os}/environment.sh" ] && . "${_SHELL_ROOT}/target/${_ctx_os}/environment.sh"
 	for _module in "${_SHELL_ROOT}/core/"*.sh; do
 		case "${_module##*/}" in
-			deploy.sh|perms.sh|detect.sh|ui.sh|elevate.sh|path.sh) continue ;;
+			deploy.sh|perms.sh|detect.sh|ui.sh|elevate.sh|path.sh|cmd-info.sh) continue ;;
 		esac
 		[ -f "${_module}" ] && . "${_module}"
 	done
+	_shell_cmd_info() { [ -f "${SHELL_REPO_DIR}/core/cmd-info.sh" ] && . "${SHELL_REPO_DIR}/core/cmd-info.sh" && _shell_cmd_info "$@"; }
 	[ -f "${_SHELL_ROOT}/context/${_ctx}/common.sh" ] && . "${_SHELL_ROOT}/context/${_ctx}/common.sh"
 	[ -f "${_SHELL_ROOT}/context/${_ctx}/${_ctx_os}.sh" ] && . "${_SHELL_ROOT}/context/${_ctx}/${_ctx_os}.sh"
 	_SHELL_TARGET_ENV_LOADED=1

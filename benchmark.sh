@@ -171,7 +171,7 @@ try:
             fh.write('#!/bin/sh\nprintf "%s\n" "$0" >> "${BSH_GATE_LOG}"\nexit 99\n')
         os.chmod(shim, 0o755)
     env = os.environ.copy()
-    env['BSH_GATE_LOG'] = log_file.replace('\\', '/')
+    env['BSH_GATE_LOG'] = log_file.replace(chr(92), '/')
     env['PATH'] = tmp + os.pathsep + env.get('PATH', '')
     res = subprocess.run(cmd_str if use_shell else cmd_args, shell=use_shell, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=16)
     py_hits = 0
