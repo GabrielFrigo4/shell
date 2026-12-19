@@ -29,7 +29,10 @@ else
 		*)    _script_dir="" ;;
 	esac
 	if [ -n "${_script_dir}" ] && [ -d "${_script_dir}" ]; then
-		_SHELL_ROOT="$(cd "${_script_dir}" && pwd)"
+		case "${_script_dir}" in
+			/*) _SHELL_ROOT="${_script_dir}" ;;
+			*)  _SHELL_ROOT="$(cd "${_script_dir}" && pwd)" ;;
+		esac
 	elif [ -f "${PWD}/shell.sh" ] && [ -d "${PWD}/core" ]; then
 		_SHELL_ROOT="${PWD}"
 	elif [ -d "/usr/local/share/shell" ]; then
@@ -76,7 +79,12 @@ _shell_is_sourced() {
 ### BOOTSTRAP DE RUNTIME
 ### ================================
 _shell_bootstrap() {
-	for _module in detect.sh ui.sh elevate.sh perms.sh path.sh; do
+	if [ -f "${_SHELL_ROOT}/core/detect-lite.sh" ]; then
+		. "${_SHELL_ROOT}/core/detect-lite.sh"
+	elif [ -f "${_SHELL_ROOT}/core/detect.sh" ]; then
+		. "${_SHELL_ROOT}/core/detect.sh"
+	fi
+	for _module in ui.sh elevate.sh perms.sh path.sh; do
 		[ -f "${_SHELL_ROOT}/core/${_module}" ] && . "${_SHELL_ROOT}/core/${_module}"
 	done
 	_ctx="${SHELL_CONTEXT:-desktop}"
@@ -90,11 +98,12 @@ _shell_bootstrap() {
 	[ -f "${_SHELL_ROOT}/target/${_ctx_os}/environment.sh" ] && . "${_SHELL_ROOT}/target/${_ctx_os}/environment.sh"
 	for _module in "${_SHELL_ROOT}/core/"*.sh; do
 		case "${_module##*/}" in
-			deploy.sh|perms.sh|detect.sh|ui.sh|elevate.sh|path.sh|cmd-info.sh|runtime.sh|userland.sh) continue ;;
+			deploy.sh|perms.sh|detect.sh|detect-lite.sh|ui.sh|elevate.sh|path.sh|cmd-info.sh|runtime.sh|userland.sh) continue ;;
 		esac
 		[ -f "${_module}" ] && . "${_module}"
 	done
-	_shell_cmd_info() { [ -f "${SHELL_REPO_DIR}/core/cmd-info.sh" ] && . "${SHELL_REPO_DIR}/core/cmd-info.sh" && _shell_cmd_info "$@"; }
+	unset _SHELL_CMD_INFO_LOADED 2> "/dev/null" || true
+	_shell_cmd_info() { [ -n "${_SHELL_CMD_INFO_LOADED:-}" ] && return 1; [ -f "${SHELL_REPO_DIR}/core/cmd-info.sh" ] && . "${SHELL_REPO_DIR}/core/cmd-info.sh" && _SHELL_CMD_INFO_LOADED=1 && _shell_cmd_info "$@"; }
 	export SHELL_RUNTIME="${SHELL_RUNTIME:-auto}"
 	unset _SHELL_CORE_RUNTIME_LOADED _SHELL_CORE_USERLAND_LOADED 2> "/dev/null" || true
 	_shell_load_core_runtime() {
@@ -110,10 +119,10 @@ _shell_bootstrap() {
 			agy-vz()        { _shell_load_core_runtime && agy-vz "$@"; }
 			agy-wsl()       { _shell_load_core_runtime && agy-wsl "$@"; }
 		'
+		alias rt="runtime-exec" agy-ct="agy-container"
 	fi
 	runtime()       { _shell_load_core_runtime && runtime "$@"; }
 	agy()           { _shell_load_core_runtime && agy "$@"; }
-	alias rt="runtime-exec" agy-ct="agy-container"
 	alias a="agy" aa="agy --dangerously-skip-permissions"
 	alias agy-continue="agy -c" agyc="agy -c" agy-return="agy -c" agyr="agy -c"
 	alias agy-auto="agy --dangerously-skip-permissions" agy-danger="agy --dangerously-skip-permissions"

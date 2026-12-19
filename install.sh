@@ -46,11 +46,6 @@ _show_help() {
 		  -s, --shell <SHELL>      Target shell: all, zsh, bash, sh, ksh, fish, pwsh, nu, cmd (default: all)
 		  -u, --userland <MODE>    Userland mode: default, gnu, bsd (default: default)
 		  -r, --runtime <MODE>     Runtime mode: auto, native, compat, container, vm (default: auto)
-		      --pure               Native standalone templates, zero overhead (default)
-		      --no-framework       Alias for --pure
-		      --framework          Enable external frameworks (Oh-My-Zsh, Oh-My-Bash)
-		      --with-framework     Alias for --framework
-		      --oh-my-shell        Alias for --framework
 		  -h, --help               Show this help message and exit
 
 		Defaults:
@@ -65,7 +60,6 @@ _show_help() {
 		  install.sh -r container            # Prefer container isolation (Jail / Incus / Podman / Docker)
 		  install.sh -s zsh                  # Configure only Zsh
 		  install.sh -s fish                 # Configure only Fish
-		  install.sh --framework             # Install with Oh-My-Zsh and Oh-My-Bash enabled
 		  install.sh -c container -s bash    # Minimal container setup for Bash
 	EOF
 }
@@ -75,7 +69,6 @@ _show_help() {
 ### --------------------------------
 SHELL_CONTEXT="${SHELL_CONTEXT:-desktop}"
 SHELL_TARGET="${SHELL_TARGET:-all}"
-SHELL_FRAMEWORK="${SHELL_FRAMEWORK:-0}"
 SHELL_USERLAND="${SHELL_USERLAND:-default}"
 SHELL_RUNTIME="${SHELL_RUNTIME:-auto}"
 
@@ -93,8 +86,7 @@ for arg in "$@"; do
 		-u=*)         SHELL_USERLAND="${arg#*=}" ;;
 		--runtime=*)  SHELL_RUNTIME="${arg#*=}" ;;
 		-r=*)         SHELL_RUNTIME="${arg#*=}" ;;
-		--framework|--with-framework|--oh-my-shell|--ohmysh|--omz|--omb) SHELL_FRAMEWORK=1 ;;
-		--pure|--no-framework) SHELL_FRAMEWORK=0 ;;
+		--pure) ;;
 	esac
 done
 
@@ -229,11 +221,7 @@ _ui_info "Target shell(s): ${TARGET_SHELLS}"
 _ui_info "Context:         ${SHELL_CONTEXT}"
 _ui_info "Userland:        ${SHELL_USERLAND}"
 _ui_info "Runtime:         ${SHELL_RUNTIME}"
-if [ "${SHELL_FRAMEWORK}" -eq 1 ]; then
-	_ui_info "Mode:            framework (Oh-My-Bash / Oh-My-Zsh enabled)"
-else
-	_ui_info "Mode:            pure (standalone native templates, zero overhead)"
-fi
+_ui_info "Mode:            pure (standalone native templates, zero overhead)"
 
 ### --------------------------------
 ### REPOSITORY PERMISSIONS
@@ -427,100 +415,30 @@ _install_shell_target() {
 		fi
 	fi
 
-	if [ "${SHELL_FRAMEWORK}" -eq 0 ] || [ "${_target_shell}" = "sh" ] || [ "${_target_shell}" = "ksh" ]; then
-		case "${_target_shell}" in
-			zsh)
-				if [ -d "${HOME}/.oh-my-zsh" ]; then
-					_ui_info "Removing existing Oh-My-Zsh (--pure mode)..."
-					rm -rf "${HOME}/.oh-my-zsh"
-				fi
-				if [ "${OS_NAME}" != "windows" ]; then
-					_as_root rm -rf "/root/.oh-my-zsh" 2> "/dev/null" || true
-				fi
-				;;
-			bash)
-				if [ -d "${HOME}/.oh-my-bash" ]; then
-					_ui_info "Removing existing Oh-My-Bash (--pure mode)..."
-					rm -rf "${HOME}/.oh-my-bash" "${HOME}/.osh-update"
-				fi
-				if [ "${OS_NAME}" != "windows" ]; then
-					_as_root rm -rf "/root/.oh-my-bash" "/root/.osh-update" 2> "/dev/null" || true
-				fi
-				;;
-		esac
+	case "${_target_shell}" in
+		zsh)
+			if [ -d "${HOME}/.oh-my-zsh" ]; then
+				_ui_info "Removing legacy Oh-My-Zsh..."
+				rm -rf "${HOME}/.oh-my-zsh"
+			fi
+			if [ "${OS_NAME}" != "windows" ]; then
+				_as_root rm -rf "/root/.oh-my-zsh" 2> "/dev/null" || true
+			fi
+			;;
+		bash)
+			if [ -d "${HOME}/.oh-my-bash" ]; then
+				_ui_info "Removing legacy Oh-My-Bash..."
+				rm -rf "${HOME}/.oh-my-bash" "${HOME}/.osh-update"
+			fi
+			if [ "${OS_NAME}" != "windows" ]; then
+				_as_root rm -rf "/root/.oh-my-bash" "/root/.osh-update" 2> "/dev/null" || true
+			fi
+			;;
+	esac
 
-		_generate_rc_pure "${_target_shell}" >| "${_rc_file}"
-		if [ "${OS_NAME}" != "windows" ]; then
-			_generate_rc_pure "${_target_shell}" | _as_root tee "${_root_rc_file}" > "/dev/null" 2>&1 || true
-		fi
-	else
-		case "${_target_shell}" in
-			zsh)
-				if command -v zsh > "/dev/null" 2>&1; then
-					if [ ! -d "${HOME}/.oh-my-zsh" ]; then
-						KEEP_ZSHRC=no OVERWRITE_CONFIRMATION=no curl -fsSL "https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh" | zsh -s -- --unattended
-					else
-						cp "${HOME}/.oh-my-zsh/templates/zshrc.zsh-template" "${_rc_file}"
-					fi
-					if [ -f "${_rc_file}" ]; then
-						sed "s/^# zstyle ':omz:update' mode disabled/zstyle ':omz:update' mode disabled/" "${_rc_file}" >| "${_rc_file}.tmp" && mv -f "${_rc_file}.tmp" "${_rc_file}"
-						if ! grep -qF 'ZSH_DISABLE_COMPFIX' "${_rc_file}" 2> "/dev/null"; then
-							awk '/^export ZSH=/ { print "ZSH_DISABLE_COMPFIX=\"true\"" } { print }' "${_rc_file}" >| "${_rc_file}.tmp" && mv -f "${_rc_file}.tmp" "${_rc_file}"
-						fi
-					fi
-					[ -f "${HOME}/.zcompdump" ] && zsh -c 'zcompile "${HOME}/.zcompdump"' 2> "/dev/null" || true
-					if [ "${OS_NAME}" != "windows" ]; then
-						if ! _as_root test -d "/root/.oh-my-zsh"; then
-							_as_root env KEEP_ZSHRC=no OVERWRITE_CONFIRMATION=no sh -c 'curl -fsSL "https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh" | zsh -s -- --unattended'
-						else
-							_as_root cp "/root/.oh-my-zsh/templates/zshrc.zsh-template" "${_root_rc_file}"
-						fi
-						if _as_root test -f "${_root_rc_file}"; then
-							_as_root sh -c 'sed "s/^# zstyle '\'':omz:update'\'' mode disabled/zstyle '\'':omz:update'\'' mode disabled/" "$1" >| "$1.tmp" && mv -f "$1.tmp" "$1"' _ "${_root_rc_file}"
-							if ! _as_root grep -qF 'ZSH_DISABLE_COMPFIX' "${_root_rc_file}" 2> "/dev/null"; then
-								_as_root sh -c 'awk '\''/^export ZSH=/ { print "ZSH_DISABLE_COMPFIX=\"true\"" } { print }'\'' "$1" >| "$1.tmp" && mv -f "$1.tmp" "$1"' _ "${_root_rc_file}"
-							fi
-						fi
-					fi
-				fi
-				;;
-			bash)
-				if command -v bash > "/dev/null" 2>&1; then
-					if [ ! -d "${HOME}/.oh-my-bash" ]; then
-						KEEP_BASHRC=no curl -fsSL "https://raw.githubusercontent.com/ohmybash/oh-my-bash/master/tools/install.sh" | bash -s -- --unattended
-					else
-						cp "${HOME}/.oh-my-bash/templates/bashrc.osh-template" "${_rc_file}"
-					fi
-					if [ -f "${_rc_file}" ]; then
-						sed -e 's/OSH_THEME="[^"]*"/OSH_THEME=""/' -e 's/^# DISABLE_AUTO_UPDATE="true"/DISABLE_AUTO_UPDATE="true"/' "${_rc_file}" >| "${_rc_file}.tmp" && mv -f "${_rc_file}.tmp" "${_rc_file}"
-						awk '
-							/^completions=\(/ { print "completions=(git ssh)"; skip=1; next }
-							/^aliases=\(/     { print "aliases=(general)"; skip=1; next }
-							/^plugins=\(/     { print "plugins=(bashmarks)"; skip=1; next }
-							skip && /^\)/     { skip=0; next }
-							!skip             { print }
-						' "${_rc_file}" >| "${_rc_file}.tmp" && mv -f "${_rc_file}.tmp" "${_rc_file}"
-					fi
-					if [ "${OS_NAME}" != "windows" ]; then
-						if ! _as_root test -d "/root/.oh-my-bash"; then
-							_as_root env KEEP_BASHRC=no sh -c 'curl -fsSL "https://raw.githubusercontent.com/ohmybash/oh-my-bash/master/tools/install.sh" | bash -s -- --unattended'
-						else
-							_as_root cp "/root/.oh-my-bash/templates/bashrc.osh-template" "${_root_rc_file}"
-						fi
-						if _as_root test -f "${_root_rc_file}"; then
-							_as_root sh -c 'sed -e '\''s/OSH_THEME="[^"]*"/OSH_THEME=""/'\'' -e '\''s/^# DISABLE_AUTO_UPDATE="true"/DISABLE_AUTO_UPDATE="true"/'\'' "$1" >| "$1.tmp" && mv -f "$1.tmp" "$1"' _ "${_root_rc_file}"
-							_as_root sh -c 'awk '\''
-								/^completions=\(/ { print "completions=(git ssh)"; skip=1; next }
-								/^aliases=\(/     { print "aliases=(general)"; skip=1; next }
-								/^plugins=\(/     { print "plugins=(bashmarks)"; skip=1; next }
-								skip && /^\)/     { skip=0; next }
-								!skip             { print }
-							'\'' "$1" >| "$1.tmp" && mv -f "$1.tmp" "$1"' _ "${_root_rc_file}"
-						fi
-					fi
-				fi
-				;;
-		esac
+	_generate_rc_pure "${_target_shell}" >| "${_rc_file}"
+	if [ "${OS_NAME}" != "windows" ]; then
+		_generate_rc_pure "${_target_shell}" | _as_root tee "${_root_rc_file}" > "/dev/null" 2>&1 || true
 	fi
 
 	local _source_cmd="."
@@ -547,26 +465,9 @@ _install_shell_target() {
 		${_userland_line}
 		${_runtime_line}
 		${_env_line}
-		export SHELL_FRAMEWORK=${SHELL_FRAMEWORK}
 		unset _SHELL_TARGET_ENV_LOADED _SHELL_CONTEXT_LOADED
 
-		for _file in detect.sh ui.sh elevate.sh perms.sh path.sh; do
-			[ -f "\${SHELL_REPO_DIR}/core/\${_file}" ] && ${_source_cmd} "\${SHELL_REPO_DIR}/core/\${_file}"
-		done
-		for _file in "\${SHELL_REPO_DIR}/library/"*.sh; do
-			case "\${_file##*/}" in
-				desktop.sh) [ "\${SHELL_CONTEXT:-desktop}" = "desktop" ] || continue ;;
-			esac
-			[ -f "\${_file}" ] && ${_source_cmd} "\${_file}"
-		done
-		[ -f "\${SHELL_REPO_DIR}/target/${OS_NAME}/environment.sh" ] && ${_source_cmd} "\${SHELL_REPO_DIR}/target/${OS_NAME}/environment.sh"
-		for _file in "\${SHELL_REPO_DIR}/core/"*.sh; do
-			case "\${_file##*/}" in
-				deploy.sh|perms.sh|detect.sh|ui.sh|elevate.sh|path.sh) continue ;;
-			esac
-			[ -f "\${_file}" ] && ${_source_cmd} "\${_file}"
-		done
-		unset _file
+		[ -f "\${SHELL_REPO_DIR}/shell.sh" ] && ${_source_cmd} "\${SHELL_REPO_DIR}/shell.sh"
 
 		${_source_line}
 	EOF

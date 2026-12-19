@@ -14,7 +14,7 @@ if not set -q SHELL_REPO_DIR
         set -l f_dir (path dirname -- "$resolved_file" 2>/dev/null)
         set script_dir (path dirname (path dirname (path dirname "$f_dir" 2>/dev/null) 2>/dev/null) 2>/dev/null)
     end
-    set -l repo_candidates "$HOME/.local/share/shell" "/usr/local/share/shell" "$HOME/.config/shell" "$HOME/.shell" "$script_dir"
+    set -l repo_candidates "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell" "$script_dir"
     for cand in $repo_candidates
         if test -n "$cand" -a -f "$cand/shell.sh"
             set -gx SHELL_REPO_DIR "$cand"

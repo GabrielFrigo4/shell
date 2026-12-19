@@ -146,13 +146,6 @@ _update_prompt() {
 	fi
 }
 
-autoload -Uz add-zsh-hook 2> "/dev/null" || true
-if typeset -f add-zsh-hook > "/dev/null" 2>&1; then
-	add-zsh-hook precmd _update_prompt
-else
+if (( ${precmd_functions[(Ie)_update_prompt]} == 0 )); then
 	precmd_functions+=(_update_prompt)
-fi
-
-if [ -t 1 ]; then
-	_update_prompt
 fi

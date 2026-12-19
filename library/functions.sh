@@ -10,14 +10,14 @@ _shell_load_functions_module() {
 	[ -n "${_fmod}" ] || return 1
 	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/library/functions/${_fmod}" ]; then
 		. "${SHELL_REPO_DIR}/library/functions/${_fmod}"
+	elif [ -f "/usr/local/share/shell/library/functions/${_fmod}" ]; then
+		. "/usr/local/share/shell/library/functions/${_fmod}"
 	elif [ -f "${HOME}/.local/share/shell/library/functions/${_fmod}" ]; then
 		. "${HOME}/.local/share/shell/library/functions/${_fmod}"
 	elif [ -f "${HOME}/.config/shell/library/functions/${_fmod}" ]; then
 		. "${HOME}/.config/shell/library/functions/${_fmod}"
 	elif [ -f "${HOME}/.shell/library/functions/${_fmod}" ]; then
 		. "${HOME}/.shell/library/functions/${_fmod}"
-	elif [ -f "/usr/local/share/shell/library/functions/${_fmod}" ]; then
-		. "/usr/local/share/shell/library/functions/${_fmod}"
 	elif [ -f "./library/functions/${_fmod}" ]; then
 		. "./library/functions/${_fmod}"
 	else

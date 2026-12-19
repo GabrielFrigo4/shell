@@ -383,7 +383,7 @@ _runtime_exec_bhyve() {
 		linux-host "$@"
 	elif [ "${_RT_OS:-$(_runtime_get_os)}" = "freebsd" ] && command -v linux > "/dev/null" 2>&1; then
 		linux "$@"
-	elif _bip="$(_runtime_bhyve_ip)" && [ -n "${_bip}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
+	elif _bip="$(_runtime_bhyve_ip)" && [ -n "${_bip}" ] && { command -v _hyp_ssh_connect > "/dev/null" 2>&1 || { command -v _shell_load_hypervisor > "/dev/null" 2>&1 && _shell_load_hypervisor && command -v _hyp_ssh_connect > "/dev/null" 2>&1; }; }; then
 		_hyp_ssh_connect "${BHYVE_LINUX_USER:-${LINUX_HOST_USER:-${USER:-debian}}}" "${_bip}" "$@"
 	else
 		_runtime_msg_err "Backend Bhyve indisponível (crie a VM via 'lx' ou defina BHYVE_LINUX_IP)."
@@ -392,6 +392,7 @@ _runtime_exec_bhyve() {
 }
 
 _runtime_exec_kvm() {
+	command -v _hyp_kvm_dispatch > "/dev/null" 2>&1 || { command -v _shell_load_hypervisor > "/dev/null" 2>&1 && _shell_load_hypervisor; } || true
 	if command -v _hyp_kvm_dispatch > "/dev/null" 2>&1 && command -v virsh > "/dev/null" 2>&1; then
 		_hyp_kvm_dispatch "lx" "Linux" "${RUNTIME_VM_NAME:-${LINUX_VM_NAME:-debian}}" "${LINUX_HOST_USER:-${USER:-debian}}" "${LINUX_HOST_IP:-}" "$@"
 	elif [ -n "${LINUX_HOST_IP:-}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
@@ -428,7 +429,7 @@ _runtime_exec_vm() {
 		windows)
 			if command -v wsl.exe > "/dev/null" 2>&1; then
 				_runtime_exec_wsl "$@"
-			elif [ -n "${HYPERV_HOST_IP:-${LINUX_HOST_IP:-}}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
+			elif [ -n "${HYPERV_HOST_IP:-${LINUX_HOST_IP:-}}" ] && { command -v _hyp_ssh_connect > "/dev/null" 2>&1 || { command -v _shell_load_hypervisor > "/dev/null" 2>&1 && _shell_load_hypervisor && command -v _hyp_ssh_connect > "/dev/null" 2>&1; }; }; then
 				_hyp_ssh_connect "${HYPERV_HOST_USER:-${LINUX_HOST_USER:-${USER:-debian}}}" "${HYPERV_HOST_IP:-${LINUX_HOST_IP}}" "$@"
 			else
 				_runtime_msg_err "Nenhum backend VM (wsl.exe ou HYPERV_HOST_IP) disponível no Windows."
@@ -436,6 +437,7 @@ _runtime_exec_vm() {
 			fi
 			;;
 		openbsd|netbsd)
+			command -v _hyp_ssh_connect > "/dev/null" 2>&1 || { command -v _shell_load_hypervisor > "/dev/null" 2>&1 && _shell_load_hypervisor; } || true
 			if [ -n "${VM_HOST_IP:-${LINUX_HOST_IP:-}}" ] && command -v _hyp_ssh_connect > "/dev/null" 2>&1; then
 				_hyp_ssh_connect "${LINUX_HOST_USER:-${USER:-debian}}" "${VM_HOST_IP:-${LINUX_HOST_IP}}" "$@"
 			else

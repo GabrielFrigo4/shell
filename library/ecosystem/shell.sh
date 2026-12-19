@@ -117,14 +117,6 @@ reinstall-shell() {
 	_cache_clean
 
 	local _args="--context ${SHELL_CONTEXT:-desktop} --userland ${SHELL_USERLAND:-default} --runtime ${SHELL_RUNTIME:-auto}"
-	case "${SHELL_FRAMEWORK:-0}" in
-		*[!0-9]*|"") ;;
-		*)
-			if [ "${SHELL_FRAMEWORK:-0}" -eq 1 ]; then
-				_args="${_args} --framework"
-			fi
-			;;
-	esac
 
 	local _cur_shell=""
 	if [ -n "${ZSH_VERSION:-}" ]; then

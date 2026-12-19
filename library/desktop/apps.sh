@@ -70,10 +70,10 @@ _dska_ensure_bridge() {
 	for _dska_bc in \
 		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/desktop/common.sh}" \
 		"${_repo:+${_repo}/library/desktop/common.sh}" \
+		"/usr/local/share/shell/library/desktop/common.sh" \
 		"${HOME:+${HOME}/.local/share/shell/library/desktop/common.sh}" \
 		"${HOME:+${HOME}/.config/shell/library/desktop/common.sh}" \
 		"${HOME:+${HOME}/.shell/library/desktop/common.sh}" \
-		"/usr/local/share/shell/library/desktop/common.sh" \
 		"./library/desktop/common.sh"; do
 		if [ -n "${_dska_bc}" ] && [ -f "${_dska_bc}" ]; then
 			# shellcheck disable=SC2034

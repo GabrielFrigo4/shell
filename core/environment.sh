@@ -20,8 +20,20 @@ if [ -z "${_DETECTED_OS:-}" ]; then
 		_DETECTED_OS="$(uname -s 2> "/dev/null" | tr '[:upper:]' '[:lower:]')"
 	fi
 fi
-if [ -z "${_DETECTED_SHELL:-}" ] && command -v _detect_shell > "/dev/null" 2>&1; then
-	_DETECTED_SHELL="$(_detect_shell)"
+if [ -z "${_DETECTED_SHELL:-}" ]; then
+	if [ -n "${ZSH_VERSION:-}" ]; then _DETECTED_SHELL="zsh"
+	elif [ -n "${BASH_VERSION:-}" ]; then _DETECTED_SHELL="bash"
+	elif [ -n "${KSH_VERSION:-}" ]; then _DETECTED_SHELL="ksh"
+	elif command -v _detect_shell > "/dev/null" 2>&1; then _DETECTED_SHELL="$(_detect_shell)"
+	fi
+fi
+
+_env_cache_dirty=0
+if [ "${_DETECTED_ENV_PATH_SIG:-}" != "${_env_scan_path}" ]; then
+	unset _DETECTED_HAS_DOAS _DETECTED_HAS_SUDO _DETECTED_HAS_PARU _DETECTED_HAS_YAY \
+		_DETECTED_HAS_XTERM _DETECTED_HAS_XRDB _DETECTED_HAS_TOG \
+		_DETECTED_TOP_FALLBACK _DETECTED_DEFAULT_EDITOR _DETECTED_JAVA_HOME 2> "/dev/null" || true
+	_env_cache_dirty=1
 fi
 
 if command -v _is_raw_tty > "/dev/null" 2>&1 && _is_raw_tty; then
@@ -94,26 +106,33 @@ export PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"
 ### JAVA RUNTIME ENVIRONMENT
 ### --------------------------------
 if [ -z "${JAVA_HOME:-}" ]; then
-	_shell_detect_java_home() {
-		[ -n "${ZSH_VERSION:-}" ] && setopt localoptions nullglob nonomatch 2> "/dev/null" || true
-		_java_best=""
-		for _java_cand in \
-			/usr/local/openjdk* \
-			/usr/lib/jvm/java-*-openjdk-* \
-			/usr/lib/jvm/java-*-openjdk \
-			/usr/lib/jvm/openjdk* \
-			/usr/local/jdk-* \
-			/usr/pkg/java/openjdk* \
-			/opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home \
-			/usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home; do
-			[ -x "${_java_cand}/bin/javac" ] && _java_best="${_java_cand}"
-		done
-		[ -n "${_java_best}" ] && export JAVA_HOME="${_java_best}"
-		unset _java_cand _java_best
-	}
-	_shell_detect_java_home
-	unset -f _shell_detect_java_home 2> "/dev/null" || true
+	if [ -n "${_DETECTED_JAVA_HOME+x}" ]; then
+		[ "${_DETECTED_JAVA_HOME}" != "none" ] && [ -d "${_DETECTED_JAVA_HOME}" ] && export JAVA_HOME="${_DETECTED_JAVA_HOME}"
+	else
+		_shell_detect_java_home() {
+			[ -n "${ZSH_VERSION:-}" ] && setopt localoptions nullglob nonomatch 2> "/dev/null" || true
+			_java_best=""
+			for _java_cand in \
+				/usr/local/openjdk* \
+				/usr/lib/jvm/java-*-openjdk-* \
+				/usr/lib/jvm/java-*-openjdk \
+				/usr/lib/jvm/openjdk* \
+				/usr/local/jdk-* \
+				/usr/pkg/java/openjdk* \
+				/opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home \
+				/usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home; do
+				[ -x "${_java_cand}/bin/javac" ] && _java_best="${_java_cand}"
+			done
+			[ -n "${_java_best}" ] && export JAVA_HOME="${_java_best}"
+			_DETECTED_JAVA_HOME="${_java_best:-none}"
+			[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write java_home "${_DETECTED_JAVA_HOME}"
+			unset _java_cand _java_best
+		}
+		_shell_detect_java_home
+		unset -f _shell_detect_java_home 2> "/dev/null" || true
+	fi
 fi
+_SHELL_JAVA_SCANNED=1
 if [ -n "${JAVA_HOME:-}" ] && [ -d "${JAVA_HOME}/bin" ]; then
 	case ":${PATH}:" in
 		*":${JAVA_HOME}/bin:"*) ;;
@@ -147,27 +166,35 @@ unset _current_sh
 ### --------------------------------
 ### PRIVILEGE ESCALATION ALIASES
 ### --------------------------------
-if PATH="${_env_scan_path}" command -v doas > "/dev/null" 2>&1; then
-	if ! PATH="${_env_scan_path}" command -v sudo > "/dev/null" 2>&1; then
-		alias sudo="doas"
-	fi
-elif PATH="${_env_scan_path}" command -v sudo > "/dev/null" 2>&1; then
-	if ! PATH="${_env_scan_path}" command -v doas > "/dev/null" 2>&1; then
-		alias doas="sudo"
-	fi
+if [ -z "${_DETECTED_HAS_DOAS+x}" ]; then
+	PATH="${_env_scan_path}" command -v doas > "/dev/null" 2>&1 && _DETECTED_HAS_DOAS=1 || _DETECTED_HAS_DOAS=0
+	[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write has_doas "${_DETECTED_HAS_DOAS}"
+fi
+if [ -z "${_DETECTED_HAS_SUDO+x}" ]; then
+	PATH="${_env_scan_path}" command -v sudo > "/dev/null" 2>&1 && _DETECTED_HAS_SUDO=1 || _DETECTED_HAS_SUDO=0
+	[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write has_sudo "${_DETECTED_HAS_SUDO}"
+fi
+if [ "${_DETECTED_HAS_DOAS}" = "1" ] && [ "${_DETECTED_HAS_SUDO}" != "1" ]; then
+	alias sudo="doas"
+elif [ "${_DETECTED_HAS_SUDO}" = "1" ] && [ "${_DETECTED_HAS_DOAS}" != "1" ]; then
+	alias doas="sudo"
 fi
 
 ### --------------------------------
 ### AUR COMPATIBILITY ALIASES
 ### --------------------------------
-if PATH="${_env_scan_path}" command -v paru > "/dev/null" 2>&1; then
-	if ! PATH="${_env_scan_path}" command -v yay > "/dev/null" 2>&1; then
-		alias yay="paru"
-	fi
-elif PATH="${_env_scan_path}" command -v yay > "/dev/null" 2>&1; then
-	if ! PATH="${_env_scan_path}" command -v paru > "/dev/null" 2>&1; then
-		alias paru="yay"
-	fi
+if [ -z "${_DETECTED_HAS_PARU+x}" ]; then
+	PATH="${_env_scan_path}" command -v paru > "/dev/null" 2>&1 && _DETECTED_HAS_PARU=1 || _DETECTED_HAS_PARU=0
+	[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write has_paru "${_DETECTED_HAS_PARU}"
+fi
+if [ -z "${_DETECTED_HAS_YAY+x}" ]; then
+	PATH="${_env_scan_path}" command -v yay > "/dev/null" 2>&1 && _DETECTED_HAS_YAY=1 || _DETECTED_HAS_YAY=0
+	[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write has_yay "${_DETECTED_HAS_YAY}"
+fi
+if [ "${_DETECTED_HAS_PARU}" = "1" ] && [ "${_DETECTED_HAS_YAY}" != "1" ]; then
+	alias yay="paru"
+elif [ "${_DETECTED_HAS_YAY}" = "1" ] && [ "${_DETECTED_HAS_PARU}" != "1" ]; then
+	alias paru="yay"
 fi
 
 ### --------------------------------
@@ -181,14 +208,24 @@ _is_generic_editor() {
 }
 
 if _is_generic_editor "${EDITOR:-}"; then
-	for _editor in nvim hx micro kak vim nano ee mg mcedit vi; do
-		if PATH="${_env_scan_path}" command -v "${_editor}" > "/dev/null" 2>&1; then
-			export EDITOR="${_editor}"
-			export VISUAL="${_editor}"
-			break
+	if [ -n "${_DETECTED_DEFAULT_EDITOR+x}" ]; then
+		if [ -n "${_DETECTED_DEFAULT_EDITOR}" ]; then
+			export EDITOR="${_DETECTED_DEFAULT_EDITOR}"
+			export VISUAL="${_DETECTED_DEFAULT_EDITOR}"
 		fi
-	done
-	unset _editor
+	else
+		_DETECTED_DEFAULT_EDITOR=""
+		for _editor in nvim hx micro kak vim nano ee mg mcedit vi; do
+			if PATH="${_env_scan_path}" command -v "${_editor}" > "/dev/null" 2>&1; then
+				_DETECTED_DEFAULT_EDITOR="${_editor}"
+				export EDITOR="${_editor}"
+				export VISUAL="${_editor}"
+				break
+			fi
+		done
+		[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write default_editor "${_DETECTED_DEFAULT_EDITOR}"
+		unset _editor
+	fi
 fi
 
 ### --------------------------------
@@ -202,9 +239,19 @@ editor() {
 	fi
 }
 alias e="editor"
-PATH="${_env_scan_path}" command -v xterm > "/dev/null" 2>&1 && alias xterm="xterm -bc -bcf 600 -bcn 600"
+if [ -z "${_DETECTED_HAS_XTERM+x}" ]; then
+	PATH="${_env_scan_path}" command -v xterm > "/dev/null" 2>&1 && _DETECTED_HAS_XTERM=1 || _DETECTED_HAS_XTERM=0
+	[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write has_xterm "${_DETECTED_HAS_XTERM}"
+fi
+[ "${_DETECTED_HAS_XTERM}" = "1" ] && alias xterm="xterm -bc -bcf 600 -bcn 600"
 [ -f "${HOME}/.Xresources" ] && export XENVIRONMENT="${HOME}/.Xresources"
-if [ -n "${DISPLAY:-}" ] && [ -f "${HOME}/.Xresources" ] && PATH="${_env_scan_path}" command -v xrdb > "/dev/null" 2>&1; then
+if [ -n "${DISPLAY:-}" ] && [ -f "${HOME}/.Xresources" ]; then
+	if [ -z "${_DETECTED_HAS_XRDB+x}" ]; then
+		PATH="${_env_scan_path}" command -v xrdb > "/dev/null" 2>&1 && _DETECTED_HAS_XRDB=1 || _DETECTED_HAS_XRDB=0
+		[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write has_xrdb "${_DETECTED_HAS_XRDB}"
+	fi
+fi
+if [ -n "${DISPLAY:-}" ] && [ -f "${HOME}/.Xresources" ] && [ "${_DETECTED_HAS_XRDB:-0}" = "1" ]; then
 	_xrdb_disp="${DISPLAY}"
 	while :; do
 		case "${_xrdb_disp}" in
@@ -525,12 +572,18 @@ _detect_cmd_cached bottom _btm_bin _DETECTED_BOTTOM btm bottom "${HOME}/.cargo/b
 if [ -n "${_btm_bin}" ]; then
 	alias btm="${_btm_bin}"
 	alias t="${_btm_bin}"
-elif PATH="${_env_scan_path}" command -v btop > "/dev/null" 2>&1; then
-	alias t="btop"
-elif PATH="${_env_scan_path}" command -v htop > "/dev/null" 2>&1; then
-	alias t="htop"
 else
-	alias t="top"
+	if [ -z "${_DETECTED_TOP_FALLBACK+x}" ]; then
+		if PATH="${_env_scan_path}" command -v btop > "/dev/null" 2>&1; then
+			_DETECTED_TOP_FALLBACK="btop"
+		elif PATH="${_env_scan_path}" command -v htop > "/dev/null" 2>&1; then
+			_DETECTED_TOP_FALLBACK="htop"
+		else
+			_DETECTED_TOP_FALLBACK="top"
+		fi
+		[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write top_fallback "${_DETECTED_TOP_FALLBACK}"
+	fi
+	alias t="${_DETECTED_TOP_FALLBACK:-top}"
 fi
 unset _btm_bin
 
@@ -665,7 +718,11 @@ alias gcm="vcs-commit -m" gaa="git add --all"
 alias gl="vcs-pull" gp="vcs-push"
 alias glog="vcs-log"
 
-if PATH="${_env_scan_path}" command -v tog > "/dev/null" 2>&1; then
+if [ -z "${_DETECTED_HAS_TOG+x}" ]; then
+	PATH="${_env_scan_path}" command -v tog > "/dev/null" 2>&1 && _DETECTED_HAS_TOG=1 || _DETECTED_HAS_TOG=0
+	[ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1 && _cache_write has_tog "${_DETECTED_HAS_TOG}"
+fi
+if [ "${_DETECTED_HAS_TOG}" = "1" ]; then
 	alias tg="tog" tgl="tog log" tgd="tog diff" tgb="tog blame" tgt="tog tree"
 fi
 
@@ -684,4 +741,7 @@ if [ -t 1 ]; then
 fi
 unset _shell_esc
 
-unset _env_scan_path
+if [ "${_env_cache_dirty:-0}" -eq 1 ] && [ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1; then
+	_cache_write env_path_sig "${_env_scan_path}"
+fi
+unset _env_scan_path _env_cache_dirty

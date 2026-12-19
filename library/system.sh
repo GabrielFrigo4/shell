@@ -12,14 +12,14 @@ _shell_load_system_module() {
 	[ -n "${_smod}" ] || return 1
 	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/library/system/${_smod}" ]; then
 		. "${SHELL_REPO_DIR}/library/system/${_smod}"
+	elif [ -f "/usr/local/share/shell/library/system/${_smod}" ]; then
+		. "/usr/local/share/shell/library/system/${_smod}"
 	elif [ -f "${HOME}/.local/share/shell/library/system/${_smod}" ]; then
 		. "${HOME}/.local/share/shell/library/system/${_smod}"
 	elif [ -f "${HOME}/.config/shell/library/system/${_smod}" ]; then
 		. "${HOME}/.config/shell/library/system/${_smod}"
 	elif [ -f "${HOME}/.shell/library/system/${_smod}" ]; then
 		. "${HOME}/.shell/library/system/${_smod}"
-	elif [ -f "/usr/local/share/shell/library/system/${_smod}" ]; then
-		. "/usr/local/share/shell/library/system/${_smod}"
 	elif [ -f "./library/system/${_smod}" ]; then
 		. "./library/system/${_smod}"
 	else

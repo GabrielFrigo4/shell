@@ -24,10 +24,10 @@ _kiosk_ensure_session() {
 	for _dskk_sc in \
 		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/desktop/session.sh}" \
 		"${_repo:+${_repo}/library/desktop/session.sh}" \
+		"/usr/local/share/shell/library/desktop/session.sh" \
 		"${HOME:+${HOME}/.local/share/shell/library/desktop/session.sh}" \
 		"${HOME:+${HOME}/.config/shell/library/desktop/session.sh}" \
 		"${HOME:+${HOME}/.shell/library/desktop/session.sh}" \
-		"/usr/local/share/shell/library/desktop/session.sh" \
 		"./library/desktop/session.sh"; do
 		if [ -n "${_dskk_sc}" ] && [ -f "${_dskk_sc}" ]; then
 			# shellcheck disable=SC1090
@@ -52,10 +52,10 @@ _kiosk_load_common() {
 	for _dskk_cc in \
 		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/desktop/common.sh}" \
 		"${_repo:+${_repo}/library/desktop/common.sh}" \
+		"/usr/local/share/shell/library/desktop/common.sh" \
 		"${HOME:+${HOME}/.local/share/shell/library/desktop/common.sh}" \
 		"${HOME:+${HOME}/.config/shell/library/desktop/common.sh}" \
 		"${HOME:+${HOME}/.shell/library/desktop/common.sh}" \
-		"/usr/local/share/shell/library/desktop/common.sh" \
 		"./library/desktop/common.sh"; do
 		if [ -n "${_dskk_cc}" ] && [ -f "${_dskk_cc}" ]; then
 			# shellcheck disable=SC2034

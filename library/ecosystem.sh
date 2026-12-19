@@ -12,14 +12,14 @@ _shell_load_ecosystem_module() {
 	[ -n "${_emod}" ] || return 1
 	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/library/ecosystem/${_emod}" ]; then
 		. "${SHELL_REPO_DIR}/library/ecosystem/${_emod}"
+	elif [ -f "/usr/local/share/shell/library/ecosystem/${_emod}" ]; then
+		. "/usr/local/share/shell/library/ecosystem/${_emod}"
 	elif [ -f "${HOME}/.local/share/shell/library/ecosystem/${_emod}" ]; then
 		. "${HOME}/.local/share/shell/library/ecosystem/${_emod}"
 	elif [ -f "${HOME}/.config/shell/library/ecosystem/${_emod}" ]; then
 		. "${HOME}/.config/shell/library/ecosystem/${_emod}"
 	elif [ -f "${HOME}/.shell/library/ecosystem/${_emod}" ]; then
 		. "${HOME}/.shell/library/ecosystem/${_emod}"
-	elif [ -f "/usr/local/share/shell/library/ecosystem/${_emod}" ]; then
-		. "/usr/local/share/shell/library/ecosystem/${_emod}"
 	elif [ -f "./library/ecosystem/${_emod}" ]; then
 		. "./library/ecosystem/${_emod}"
 	else

@@ -23,6 +23,15 @@ path-front() {
 	done
 	[ -z "${_prefix}" ] && return 0
 	_rem="${PATH:-}"
+	case "${_rem}:" in
+		"${_prefix}:"*)
+			_after="${_rem#"${_prefix}"}"
+			case "${_after}:" in
+				*":${_prefix%%:*}:"*|*":${_prefix##*:}:"*) ;;
+				*) return 0 ;;
+			esac
+			;;
+	esac
 	while [ -n "${_rem}" ]; do
 		case "${_rem}" in
 			*:*) _entry="${_rem%%:*}"; _rem="${_rem#*:}" ;;

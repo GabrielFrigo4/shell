@@ -129,7 +129,13 @@ _bhyve_py_raw() {
 		"${_BHYVE_PY:-python3}" -B -m _hyp.cli "$@"
 }
 
+_bhyve_ensure_hyp() {
+	command -v _hyp_py > "/dev/null" 2>&1 && return 0
+	command -v _shell_load_hypervisor > "/dev/null" 2>&1 && _shell_load_hypervisor 2> "/dev/null" || true
+}
+
 _bhyve_py() {
+	_bhyve_ensure_hyp
 	if command -v _hyp_py > "/dev/null" 2>&1; then
 		_hyp_py "$@"
 		return $?
@@ -139,6 +145,7 @@ _bhyve_py() {
 }
 
 _bhyve_py_eval() {
+	_bhyve_ensure_hyp
 	if command -v _hyp_py_eval > "/dev/null" 2>&1; then
 		_hyp_py_eval "$@"
 		return $?
@@ -169,6 +176,7 @@ _bhyve_resolve_target() {
 	if [ -n "${_pre}" ] || [ -n "${BHYVE_LINUX_VM:-}" ] || [ -n "${LINUX_VM_NAME:-}" ]; then
 		_bhyve_explicit=1
 	fi
+	_bhyve_ensure_hyp
 	_bhyve_vm="${_pre:-${BHYVE_LINUX_VM:-${LINUX_VM_NAME:-debian}}}"
 	if [ -z "${_pre}" ] && [ -z "${BHYVE_LINUX_VM:-}" ] && [ -z "${LINUX_VM_NAME:-}" ] && command -v _hyp_vm_pick_target > "/dev/null" 2>&1; then
 		local _hyp_picked_vm="" _hyp_vm_was_picked=0
@@ -195,6 +203,7 @@ _bhyve_resolve_target() {
 
 _bhyve_is_running() {
 	local _vm="$1"
+	_bhyve_ensure_hyp
 	if command -v _hyp_bhyve_is_active > "/dev/null" 2>&1; then
 		_hyp_bhyve_is_active "${_vm}"
 		return $?

@@ -8,14 +8,14 @@
 _agy_export_resolve_script() {
 	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -f "${SHELL_REPO_DIR}/.scripts/agy-export.py" ]; then
 		printf '%s\n' "${SHELL_REPO_DIR}/.scripts/agy-export.py"
+	elif [ -f "/usr/local/share/shell/.scripts/agy-export.py" ]; then
+		printf '%s\n' "/usr/local/share/shell/.scripts/agy-export.py"
 	elif [ -f "${HOME}/.local/share/shell/.scripts/agy-export.py" ]; then
 		printf '%s\n' "${HOME}/.local/share/shell/.scripts/agy-export.py"
 	elif [ -f "${HOME}/.config/shell/.scripts/agy-export.py" ]; then
 		printf '%s\n' "${HOME}/.config/shell/.scripts/agy-export.py"
 	elif [ -f "${HOME}/.shell/.scripts/agy-export.py" ]; then
 		printf '%s\n' "${HOME}/.shell/.scripts/agy-export.py"
-	elif [ -f "/usr/local/share/shell/.scripts/agy-export.py" ]; then
-		printf '%s\n' "/usr/local/share/shell/.scripts/agy-export.py"
 	elif [ -f "./.scripts/agy-export.py" ]; then
 		printf '%s\n' "./.scripts/agy-export.py"
 	else

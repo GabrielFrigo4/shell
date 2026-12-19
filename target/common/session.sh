@@ -93,19 +93,19 @@ else
 		fi
 	fi
 fi
-export SAL_USE_VCLPLUGIN="gtk3"
+[ -z "${SAL_USE_VCLPLUGIN:-}" ] && export SAL_USE_VCLPLUGIN="gtk3"
 unset _ses_raw_de _ses_is_kde _ses_is_full_de
 
 ### ================================
 ### PYTHON PERFORMANCE CACHE
 ### ================================
-export PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"
+[ -z "${PYTHONPYCACHEPREFIX:-}" ] && export PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"
 [ -d "${PYTHONPYCACHEPREFIX}" ] || { mkdir -p "${PYTHONPYCACHEPREFIX}" && chmod 0700 "${PYTHONPYCACHEPREFIX}"; } 2> "/dev/null" || true
 
 ### ================================
 ### JAVA RUNTIME ENVIRONMENT
 ### ================================
-if [ -z "${JAVA_HOME:-}" ]; then
+if [ -z "${JAVA_HOME:-}" ] && [ -z "${_SHELL_JAVA_SCANNED:-}" ]; then
 	_ses_detect_java_home() {
 		[ -n "${ZSH_VERSION:-}" ] && setopt localoptions nullglob nonomatch 2> "/dev/null" || true
 		_java_best=""

@@ -44,10 +44,10 @@ _dsks_desktop_dir() {
 	for _dsks_dd_c in \
 		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/desktop}" \
 		"${_repo:+${_repo}/library/desktop}" \
+		"/usr/local/share/shell/library/desktop" \
 		"${HOME:+${HOME}/.local/share/shell/library/desktop}" \
 		"${HOME:+${HOME}/.config/shell/library/desktop}" \
 		"${HOME:+${HOME}/.shell/library/desktop}" \
-		"/usr/local/share/shell/library/desktop" \
 		"./library/desktop"; do
 		if [ -n "${_dsks_dd_c}" ] && [ -d "${_dsks_dd_c}/_desktop" ]; then
 			(cd "${_dsks_dd_c}" 2> "/dev/null" && pwd) || printf '%s\n' "${_dsks_dd_c}"
@@ -66,10 +66,10 @@ _dsks_load_common() {
 	for _dsks_cc in \
 		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/desktop/common.sh}" \
 		"${_repo:+${_repo}/library/desktop/common.sh}" \
+		"/usr/local/share/shell/library/desktop/common.sh" \
 		"${HOME:+${HOME}/.local/share/shell/library/desktop/common.sh}" \
 		"${HOME:+${HOME}/.config/shell/library/desktop/common.sh}" \
 		"${HOME:+${HOME}/.shell/library/desktop/common.sh}" \
-		"/usr/local/share/shell/library/desktop/common.sh" \
 		"./library/desktop/common.sh"; do
 		if [ -n "${_dsks_cc}" ] && [ -f "${_dsks_cc}" ]; then
 			# shellcheck disable=SC2034

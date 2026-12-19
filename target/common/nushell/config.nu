@@ -2576,7 +2576,7 @@ def upstp [
 	--status (-s)      # Audita o status do repositório do Setup
 	--doctor (-d)      # Executa diagnóstico setup.sh doctor
 	--dry-run (-n)     # Simula o pull sem aplicar alterações
-	--install          # Clona o Setup em ~/.local/share/setup caso ausente
+	--install          # Clona o Setup em /usr/local/share/setup (ou ~/.local/share/setup) caso ausente
 	...args: string
 ] {
 	let msys_home = ($env._MSYS_HOME? | default "")

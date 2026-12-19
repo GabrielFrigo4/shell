@@ -9,10 +9,10 @@ if ! command -v _sys_py > "/dev/null" 2>&1; then
 	for _sys_common_cand in \
 		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/system/common.sh}" \
 		"${_repo:+${_repo}/library/system/common.sh}" \
+		"/usr/local/share/shell/library/system/common.sh" \
 		"${HOME:+${HOME}/.local/share/shell/library/system/common.sh}" \
 		"${HOME:+${HOME}/.config/shell/library/system/common.sh}" \
 		"${HOME:+${HOME}/.shell/library/system/common.sh}" \
-		"/usr/local/share/shell/library/system/common.sh" \
 		"./library/system/common.sh"; do
 		if [ -n "${_sys_common_cand}" ] && [ -f "${_sys_common_cand}" ]; then
 			_SYS_DIR="$(cd "${_sys_common_cand%/common.sh}" 2> "/dev/null" && pwd || printf '%s' "${_sys_common_cand%/common.sh}")"

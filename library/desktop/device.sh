@@ -9,10 +9,10 @@ if [ -z "${_SHELL_DESKTOP_COMMON_LOADED:-}" ] || ! command -v _dsk_py > "/dev/nu
 	for _dsk_common_cand in \
 		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/desktop/common.sh}" \
 		"${_repo:+${_repo}/library/desktop/common.sh}" \
+		"/usr/local/share/shell/library/desktop/common.sh" \
 		"${HOME:+${HOME}/.local/share/shell/library/desktop/common.sh}" \
 		"${HOME:+${HOME}/.config/shell/library/desktop/common.sh}" \
 		"${HOME:+${HOME}/.shell/library/desktop/common.sh}" \
-		"/usr/local/share/shell/library/desktop/common.sh" \
 		"./library/desktop/common.sh"; do
 		if [ -n "${_dsk_common_cand}" ] && [ -f "${_dsk_common_cand}" ]; then
 			# shellcheck disable=SC2034

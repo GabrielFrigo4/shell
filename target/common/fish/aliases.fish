@@ -177,7 +177,7 @@ function update-setup -d "Atualiza o clone local do Universal Setup via git pull
     end
 
     set -l target ""
-    set -l candidates "$SETUP_DIR" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup" "/usr/local/share/setup"
+    set -l candidates "$SETUP_DIR" "/usr/local/share/setup" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup"
     for cand in $candidates
         if test -n "$cand"
             if test -e "$cand/.git"; or test -f "$cand/setup.sh"
@@ -301,7 +301,7 @@ alias upsh="update-shell"
 
 function reinstall-shell -d "Atualiza e reinstala o Universal Shell preservando o contexto ativo"
     set -l target ""
-    for cand in "$SHELL_REPO_DIR" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell" "/usr/local/share/shell"
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
         if test -n "$cand" -a -f "$cand/install.sh"
             set target "$cand"
             break
@@ -317,9 +317,6 @@ function reinstall-shell -d "Atualiza e reinstala o Universal Shell preservando 
     set -l ul (test -n "$SHELL_USERLAND"; and echo "$SHELL_USERLAND"; or echo "default")
     set -l rt (test -n "$SHELL_RUNTIME"; and echo "$SHELL_RUNTIME"; or echo "auto")
     set -l inst_args --context "$ctx" --userland "$ul" --runtime "$rt"
-    if test "$SHELL_FRAMEWORK" = "1"
-        set -a inst_args --framework
-    end
     _ui_sub "Reinstalando via install.sh com contexto '$ctx' (fish)..."
     sh "$target/install.sh" $inst_args $argv; or return 1
     _ui_info "Recarregando ambiente do Fish..."
@@ -332,7 +329,7 @@ alias resh="reinstall-shell"
 
 function bench-shell -d "Executa benchmark de latência do Universal Shell"
     set -l target ""
-    for cand in "$SHELL_REPO_DIR" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell" "/usr/local/share/shell"
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
         if test -n "$cand" -a -f "$cand/benchmark.sh"
             set target "$cand"
             break

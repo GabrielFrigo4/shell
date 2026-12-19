@@ -93,13 +93,13 @@ if [ ! -f "${_tmp}/c1/cache.env" ] || [ ! -f "${_tmp}/c2/cache.env" ]; then
 	exit 1
 fi
 mkdir -p "${_tmp}/c3" "${_tmp}/c4"
-printf '_DETECTED_CACHE_SCHEMA="4"\n_DETECTED_DISTRO="fedora"\n_DETECTED_DISTRO_ICON=" "\n' > "${_tmp}/c3/cache.env"
+printf '_DETECTED_CACHE_SCHEMA="5"\n_DETECTED_DISTRO="fedora"\n_DETECTED_DISTRO_ICON=" "\n' > "${_tmp}/c3/cache.env"
 sh -c 'set -eu; _SHELL_CACHE_DIR="$1"; . "$2"; . "$3"; [ "$(_detect_distro_icon)" = " " ]' _ "${_tmp}/c3" "${_ROOT}/core/ui.sh" "${_ROOT}/core/detect.sh"
 if ! grep -q '_DETECTED_DISTRO_ICON=" "' "${_tmp}/c3/cache.env"; then
 	printf 'FAIL: _detect_distro_icon did not self-heal poisoned Android icon in cache.env\n' >&2
 	exit 1
 fi
-printf '_DETECTED_CACHE_SCHEMA="4"\n_DETECTED_DISTRO="fedora"\n_DETECTED_DISTRO_ICON=" "\n' > "${_tmp}/c4/cache.env"
+printf '_DETECTED_CACHE_SCHEMA="5"\n_DETECTED_DISTRO="fedora"\n_DETECTED_DISTRO_ICON=" "\n' > "${_tmp}/c4/cache.env"
 sh -c 'set -eu; _SHELL_CACHE_DIR="$1"; . "$2"; unset _DETECTED_DISTRO_ICON; _DETECTED_DISTRO="android"; _DETECTED_OS="linux"; [ "$(_detect_distro_icon)" = " " ]' _ "${_tmp}/c4" "${_ROOT}/core/detect.sh"
 if ! grep -q '_DETECTED_DISTRO_ICON=" "' "${_tmp}/c4/cache.env"; then
 	printf 'FAIL: in-memory distro spoof poisoned Fedora cache.env with Android icon\n' >&2

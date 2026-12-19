@@ -18,14 +18,14 @@ _shell_load_desktop_module() {
 		. "${SHELL_REPO_DIR}/library/desktop/${_dsk_submod}" || _dsk_rc=$?
 	elif [ -n "${_repo:-}" ] && [ -f "${_repo}/library/desktop/${_dsk_submod}" ]; then
 		. "${_repo}/library/desktop/${_dsk_submod}" || _dsk_rc=$?
+	elif [ -f "/usr/local/share/shell/library/desktop/${_dsk_submod}" ]; then
+		. "/usr/local/share/shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
 	elif [ -f "${HOME}/.local/share/shell/library/desktop/${_dsk_submod}" ]; then
 		. "${HOME}/.local/share/shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
 	elif [ -f "${HOME}/.config/shell/library/desktop/${_dsk_submod}" ]; then
 		. "${HOME}/.config/shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
 	elif [ -f "${HOME}/.shell/library/desktop/${_dsk_submod}" ]; then
 		. "${HOME}/.shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
-	elif [ -f "/usr/local/share/shell/library/desktop/${_dsk_submod}" ]; then
-		. "/usr/local/share/shell/library/desktop/${_dsk_submod}" || _dsk_rc=$?
 	elif [ -f "./library/desktop/${_dsk_submod}" ]; then
 		. "./library/desktop/${_dsk_submod}" || _dsk_rc=$?
 	else
