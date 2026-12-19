@@ -282,7 +282,33 @@ _shell_cmd_info() {
 		'Push-Git') _title='Universal VCS Helpers (Git / Got)'; _cat='VCS / Git & Got'; _sum='Atalhos portáteis entre Git e Game of Trees (Got)'; _als='vcs-status, gs, vcs-diff, gd, vcs-commit, gcm, vcs-pull, gl, vcs-push, gp, vcs-switch, gsw, vcs-branch, gbr, vcs-add, vcs-revert, grev, vcs-log, glog, update-git, upgit, plgit, pull-git, Update-Git, push-git, psgit, Push-Git' ;;
 		*) _title="${_cmd}"; _cat='Universal Shell'; _sum='Comando do ecossistema Universal Shell'; _als="${_cmd}" ;;
 	esac
-	printf "%s (%s)\n" "${_title}" "${_cmd}"
+	local _icon="" _c_title="" _c_rst=""
+	if command -v _ui_has_color > "/dev/null" 2>&1 && _ui_has_color 1; then
+		_c_title="${_UI_BOLD_CYAN:-}"
+		_c_rst="${_UI_RESET:-}"
+	fi
+	if command -v _ui_has_icons > "/dev/null" 2>&1 && _ui_has_icons 1; then
+		case "${_cmd}" in
+			lx|lxc|linux|linux-container) _icon="$(_ui_os_icon --raw linux)" ;;
+			fb|fbc|freebsd|freebsd-container) _icon="$(_ui_os_icon --raw freebsd)" ;;
+			ob|openbsd) _icon="$(_ui_os_icon --raw openbsd)" ;;
+			nb|netbsd) _icon="$(_ui_os_icon --raw netbsd)" ;;
+			ix|ixc|illumos|illumos-container) _icon="$(_ui_os_icon --raw illumos)" ;;
+			wn|windows) _icon="$(_ui_os_icon --raw windows)" ;;
+			mx|macos-vm) _icon="$(_ui_os_icon --raw macos)" ;;
+			ad|android) _icon="$(_ui_os_icon --raw android)" ;;
+			*)
+				case "${_cat}" in
+					*Arquivo*|*Archive*) _icon=" " ;;
+					*Rede*|*Network*|*Firewall*) _icon=" " ;;
+					*Hypervisor*|*Container*|*Virtual*) _icon=" " ;;
+					*Sistema*|*System*|*Update*) _icon=" " ;;
+					*) _icon=" " ;;
+				esac
+				;;
+		esac
+	fi
+	printf "%s%s%s (%s)%s\n" "${_c_title}" "${_icon}" "${_title}" "${_cmd}" "${_c_rst}"
 	printf "  Categoria : %s\n" "${_cat}"
 	printf "  Aliases   : %s\n" "${_als}"
 	[ -n "${_sum}" ] && printf "  Resumo    : %s\n" "${_sum}"

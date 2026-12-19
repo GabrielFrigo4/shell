@@ -47,7 +47,8 @@ if [ -f "${_repo_dir}/core/detect.sh" ]; then
 	_os="${_os:-$(_detect_os)}"
 fi
 
-_iterations=5
+_iterations=8
+_gate_mode=0
 _expect_arg=""
 for _arg in "$@"; do
 	case "${_expect_arg}" in
@@ -55,16 +56,17 @@ for _arg in "$@"; do
 		os)         _os="${_arg}"; _expect_arg=""; continue ;;
 	esac
 	case "${_arg}" in
-		--iterations=*|-i=*) _iterations="${_arg#*=}" ;;
-		--iterations|-i)     _expect_arg="iterations" ;;
-		--os=*)              _os="${_arg#*=}" ;;
-		--os)                _expect_arg="os" ;;
-		[0-9]*)              _iterations="${_arg}" ;;
+		--iterations=*|--iters=*|-i=*) _iterations="${_arg#*=}" ;;
+		--iterations|--iters|-i)       _expect_arg="iterations" ;;
+		--os=*)                        _os="${_arg#*=}" ;;
+		--os)                          _expect_arg="os" ;;
+		--gate)                        _gate_mode=1 ;;
+		[0-9]*)                        _iterations="${_arg}" ;;
 	esac
 done
 unset _expect_arg _arg
 case "${_iterations}" in
-	""|*[!0-9]*|0) _iterations=5 ;;
+	""|*[!0-9]*|0) _iterations=8 ;;
 esac
 
 if [ -t 1 ]; then
@@ -114,9 +116,9 @@ def _run_once():
     p = subprocess.Popen(cmd_args, shell=use_shell, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if hasattr(signal, 'SIGALRM'):
         def _on_alarm(signum, frame):
-            raise subprocess.TimeoutExpired(cmd_args, 10)
+            raise subprocess.TimeoutExpired(cmd_args, 16)
         old_handler = signal.signal(signal.SIGALRM, _on_alarm)
-        signal.alarm(10)
+        signal.alarm(16)
         try:
             p.wait()
         except subprocess.TimeoutExpired:
@@ -127,7 +129,7 @@ def _run_once():
             signal.signal(signal.SIGALRM, old_handler)
     else:
         try:
-            p.wait(timeout=10)
+            p.wait(timeout=16)
         except subprocess.TimeoutExpired:
             p.kill()
             p.wait()
@@ -150,6 +152,70 @@ med = times[mid] if len(times) % 2 == 1 else (times[mid - 1] + times[mid]) / 2.0
 print(f'{med:.1f}')
 " "${_cmd}" "${_iterations}" 2> "/dev/null" || echo "0.0")"
 	printf "%s\n" "${_raw_ms}" | tr -d '\r'
+}
+
+_run_structural_gate() {
+	_gate_sh="${1}"
+	_gate_cmd="${2}"
+	"${_python_bin}" -c "
+import os, shlex, shutil, subprocess, sys, tempfile
+cmd_str = sys.argv[1]
+cmd_args = shlex.split(cmd_str)
+use_shell = any(tok in ('|', '||', '&&', ';', '&', '>', '>>', '<') for tok in cmd_args) or (bool(cmd_args) and '=' in cmd_args[0] and not cmd_args[0].startswith('-'))
+tmp = tempfile.mkdtemp(prefix='bsh-gate-')
+log_file = os.path.join(tmp, 'py.log')
+try:
+    for py_name in ('python3', 'python'):
+        shim = os.path.join(tmp, py_name)
+        with open(shim, 'w', encoding='utf-8') as fh:
+            fh.write('#!/bin/sh\nprintf "%s\n" "$0" >> "${BSH_GATE_LOG}"\nexit 99\n')
+        os.chmod(shim, 0o755)
+    env = os.environ.copy()
+    env['BSH_GATE_LOG'] = log_file.replace('\\', '/')
+    env['PATH'] = tmp + os.pathsep + env.get('PATH', '')
+    res = subprocess.run(cmd_str if use_shell else cmd_args, shell=use_shell, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=16)
+    py_hits = 0
+    if os.path.exists(log_file):
+        with open(log_file, encoding='utf-8') as fh:
+            py_hits = len([ln for ln in fh if ln.strip()])
+    if py_hits > 0:
+        sys.stderr.write(f'GATE FAIL ({sys.argv[2]}): python invoked {py_hits} time(s) during boot\n')
+        sys.exit(2)
+    if res.returncode != 0:
+        sys.stderr.write(f'GATE FAIL ({sys.argv[2]}): non-zero exit {res.returncode}\n')
+        sys.exit(1)
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+" "${_gate_cmd}" "${_gate_sh}"
+}
+
+_measure_paired_delta() {
+	_bare_cmd="${1}"
+	_cfg_cmd="${2}"
+	"${_python_bin}" -c "
+import shlex, subprocess, sys, time
+def _prep(cmd_str):
+    args = shlex.split(cmd_str)
+    use_sh = any(tok in ('|', '||', '&&', ';', '&', '>', '>>', '<') for tok in args) or (bool(args) and '=' in args[0] and not args[0].startswith('-'))
+    return (cmd_str if use_sh else args), use_sh
+bare, bare_sh = _prep(sys.argv[1])
+cfg, cfg_sh = _prep(sys.argv[2])
+iters = max(2, int(sys.argv[3]))
+def _run(c, sh):
+    t0 = time.perf_counter()
+    subprocess.run(c, shell=sh, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=16)
+    return (time.perf_counter() - t0) * 1000.0
+_run(bare, bare_sh); _run(cfg, cfg_sh)
+deltas = []
+for _ in range(iters):
+    tb = _run(bare, bare_sh)
+    tc = _run(cfg, cfg_sh)
+    deltas.append(max(0.0, tc - tb))
+deltas.sort()
+mid = len(deltas) // 2
+med = deltas[mid] if len(deltas) % 2 == 1 else (deltas[mid - 1] + deltas[mid]) / 2.0
+print(f'{med:.1f}')
+" "${_bare_cmd}" "${_cfg_cmd}" "${_iterations}" 2> "/dev/null" || echo "0.0"
 }
 
 _format_ms() {
@@ -189,19 +255,19 @@ for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/det
 [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\"
 t0=\${{EPOCHREALTIME:-}}
 if [ -n \"\$t0\" ]; then
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do cd /tmp && cd \"\$OLDPWD\"; done
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do cd /tmp && cd \"\$OLDPWD\"; done
     t1=\${{EPOCHREALTIME:-}}
     echo \"TIMING:\$t0:\$t1\"
 fi
 ''']
 try:
-    res = subprocess.run(cmd_direct, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=10)
+    res = subprocess.run(cmd_direct, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=16)
     for line in res.stdout.splitlines():
         if 'TIMING:' in line:
             parts = line.split('TIMING:')[1].split(':')
             t0 = float(parts[0].replace(',', '.'))
             t1 = float(parts[1].replace(',', '.'))
-            diff = max(0.0, ((t1 - t0) / 50)) * 1000
+            diff = max(0.0, ((t1 - t0) / 32)) * 1000
             print(f'{diff:.2f}')
             sys.exit(0)
 except Exception:
@@ -209,20 +275,20 @@ except Exception:
 
 base = f'export SHELL_REPO_DIR=\"{repo}\"; for _f in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done; for _f in \"{repo}/library/\"*.sh; do case \"\$_f\" in */desktop.sh) [ \"\${{SHELL_CONTEXT:-desktop}}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/target/{os_name}/environment.sh\" ] && . \"{repo}/target/{os_name}/environment.sh\"; for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\";'
 cmd_base = [shell_bin, '-c', base]
-cmd_loop = [shell_bin, '-c', base + ' for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do cd /tmp && cd \"\$OLDPWD\"; done;']
+cmd_loop = [shell_bin, '-c', base + ' for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do cd /tmp && cd \"\$OLDPWD\"; done;']
 try:
-    subprocess.run(cmd_base, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+    subprocess.run(cmd_base, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=16)
     tb = []
-    for _ in range(3):
+    for _ in range(4):
         t0 = time.perf_counter()
-        subprocess.run(cmd_base, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        subprocess.run(cmd_base, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=16)
         tb.append(time.perf_counter() - t0)
     tl = []
-    for _ in range(3):
+    for _ in range(4):
         t0 = time.perf_counter()
-        subprocess.run(cmd_loop, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        subprocess.run(cmd_loop, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=16)
         tl.append(time.perf_counter() - t0)
-    diff = max(0.0, ((sum(tl)/len(tl)) - (sum(tb)/len(tb))) / 50) * 1000
+    diff = max(0.0, ((sum(tl)/len(tl)) - (sum(tb)/len(tb))) / 32) * 1000
     print(f'{diff:.2f}')
 except Exception:
     print('0.00')
@@ -252,19 +318,19 @@ for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/det
 _update_prompt > \"/dev/null\" 2>&1
 t0=\${{EPOCHREALTIME:-}}
 if [ -n \"\$t0\" ]; then
-    for i in 1 2 3 4 5 6 7 8 9 10; do _update_prompt > \"/dev/null\" 2>&1; done
+    for i in 1 2 3 4 5 6 7 8; do _update_prompt > \"/dev/null\" 2>&1; done
     t1=\${{EPOCHREALTIME:-}}
     echo \"TIMING:\$t0:\$t1\"
 fi
 ''']
 try:
-    res = subprocess.run(cmd_direct, cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=10)
+    res = subprocess.run(cmd_direct, cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=16)
     for line in res.stdout.splitlines():
         if 'TIMING:' in line:
             parts = line.split('TIMING:')[1].split(':')
             t0 = float(parts[0].replace(',', '.'))
             t1 = float(parts[1].replace(',', '.'))
-            diff = max(0.0, ((t1 - t0) / 10)) * 1000
+            diff = max(0.0, ((t1 - t0) / 8)) * 1000
             print(f'{diff:.2f}')
             sys.exit(0)
 except Exception:
@@ -272,20 +338,20 @@ except Exception:
 
 base = f'export LC_ALL=C; export SHELL_REPO_DIR=\"{repo}\"; for _f in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done; for _f in \"{repo}/library/\"*.sh; do case \"\$_f\" in */desktop.sh) [ \"\${{SHELL_CONTEXT:-desktop}}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/target/{os_name}/environment.sh\" ] && . \"{repo}/target/{os_name}/environment.sh\"; for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\";'
 cmd_base = [shell_bin, '-c', base]
-cmd_prompt = [shell_bin, '-c', base + ' for i in 1 2 3 4 5; do _update_prompt; done;']
+cmd_prompt = [shell_bin, '-c', base + ' for i in 1 2 3 4; do _update_prompt; done;']
 try:
-    subprocess.run(cmd_base, cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    subprocess.run(cmd_base, cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=16)
     tb = []
     for _ in range(2):
         t0 = time.perf_counter()
-        subprocess.run(cmd_base, cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        subprocess.run(cmd_base, cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=16)
         tb.append(time.perf_counter() - t0)
     tp = []
     for _ in range(2):
         t0 = time.perf_counter()
-        subprocess.run(cmd_prompt, cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        subprocess.run(cmd_prompt, cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=16)
         tp.append(time.perf_counter() - t0)
-    diff = max(0.0, ((sum(tp)/len(tp)) - (sum(tb)/len(tb))) / 5) * 1000
+    diff = max(0.0, ((sum(tp)/len(tp)) - (sum(tb)/len(tb))) / 4) * 1000
     print(f'{diff:.2f}')
 except Exception:
     print('0.00')
@@ -354,7 +420,7 @@ elif [ -n "${CI:-}" ]; then
 	case "${_os}" in
 		macos)
 			_target_limit=128; _ultra_limit=64; _max_tolerance=256 ;;
-		openbsd|netbsd)
+		openbsd|netbsd|illumos)
 			_target_limit=256; _ultra_limit=128; _max_tolerance=512 ;;
 		*)
 			_target_limit=64; _ultra_limit=32; _max_tolerance=128 ;;
@@ -404,11 +470,26 @@ for _shell in "$@"; do
 			_latency_color="${_ui_color_bold}${_ui_color_red}"
 			_has_failure=1
 		fi
-		printf "%-12s %b%-12s%b %b%-10s%b %s\n" \
+		_gate_note=""
+		if [ "${_gate_mode}" -eq 1 ]; then
+			if ! _run_structural_gate "${_shell}" "${_cmd_bench}"; then
+				_status_text="GATE_FAIL"
+				_status_color="${_ui_color_bold}${_ui_color_red}"
+				_has_failure=1
+			fi
+			case "${_shell}" in
+				zsh)  _bare_bench="${_shell_bin} --no-rcs -f -c exit" ;;
+				bash) _bare_bench="${_shell_bin} --norc --noprofile -c exit" ;;
+				*)    _bare_bench="env ENV=/dev/null ${_shell_bin} -c exit" ;;
+			esac
+			_delta_ms="$(_measure_paired_delta "${_bare_bench}" "${_cmd_bench}" | tr -d '\r')"
+			_gate_note=" [gate: 0-py, delta=+${_delta_ms}ms]"
+		fi
+		printf "%-12s %b%-12s%b %b%-10s%b %s%s\n" \
 			"${_shell}" \
 			"${_latency_color}" "${_latency_ms}ms" "${_ui_color_reset}" \
 			"${_status_color}" "${_status_text}" "${_ui_color_reset}" \
-			"${_target}"
+			"${_target}" "${_gate_note}"
 	fi
 done
 

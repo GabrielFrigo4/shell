@@ -1,3 +1,4 @@
+# template:sync
 # ================================================================
 # DEFAULT BEHAVIOR & LINE ENDING NORMALIZATION
 # ================================================================
@@ -46,6 +47,7 @@ Vagrantfile       text eol=lf
 # SOURCE CODE & SEMANTIC DIFF DRIVERS
 # ================================================================
 *.py              text eol=lf diff=python
+*.pyw             text eol=lf diff=python
 *.c               text eol=lf diff=cpp
 *.cpp             text eol=lf diff=cpp
 *.cc              text eol=lf diff=cpp
@@ -236,9 +238,13 @@ composer.lock     linguist-generated=true -diff
 .gitignore        export-ignore
 .editorconfig     export-ignore
 .github/          export-ignore
+# template:sync:local:start scripts-export
 .scripts/*        export-ignore
 .scripts/emacs-client -export-ignore
 .scripts/completions-spec.json -export-ignore
 .scripts/agy-export.py -export-ignore
+# template:sync:local:end scripts-export
+# template:sync:local:start repo-extra
+# template:sync:local:end repo-extra
 .agents/          export-ignore
 .githooks/        export-ignore

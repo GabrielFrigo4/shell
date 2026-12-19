@@ -9,7 +9,7 @@
 ### --------------------------------
 ### CACHE DIRECTORY & ENVIRONMENT
 ### --------------------------------
-_SHELL_CACHE_DIR="${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-${USERNAME:-${LOGNAME:-$(id -un 2> "/dev/null" || echo "user")}}}"
+: "${_SHELL_CACHE_DIR:=${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-${USERNAME:-${LOGNAME:-$(id -un 2> "/dev/null" || echo "user")}}}}"
 _SHELL_CACHE_FILE="${_SHELL_CACHE_DIR}/cache.env"
 _SHELL_CACHE_SCHEMA="4"
 
@@ -528,11 +528,21 @@ _detect_distro_family() {
 ### DETECT DISTRO ICON
 ### --------------------------------
 _detect_distro_icon() {
-	[ -n "${_DETECTED_DISTRO_ICON+x}" ] && printf '%s\n' "${_DETECTED_DISTRO_ICON}" && return 0
+	if [ -n "${_DETECTED_DISTRO_ICON+x}" ]; then
+		if [ "${_DETECTED_DISTRO_ICON}" = " " ] && [ -n "${_DETECTED_DISTRO:-}" ] && [ "${_DETECTED_DISTRO}" != "android" ] && [ "${_DETECTED_DISTRO}" != "unknown" ]; then
+			unset _DETECTED_DISTRO_ICON
+		else
+			printf '%s\n' "${_DETECTED_DISTRO_ICON}" && return 0
+		fi
+	fi
 	if [ -f "${_SHELL_CACHE_DIR}/distro_icon" ]; then
 		_DETECTED_DISTRO_ICON="$(_cache_read "distro_icon")"
-		printf '%s\n' "${_DETECTED_DISTRO_ICON}"
-		return 0
+		if [ "${_DETECTED_DISTRO_ICON}" = " " ] && [ -n "${_DETECTED_DISTRO:-}" ] && [ "${_DETECTED_DISTRO}" != "android" ] && [ "${_DETECTED_DISTRO}" != "unknown" ]; then
+			unset _DETECTED_DISTRO_ICON
+		else
+			printf '%s\n' "${_DETECTED_DISTRO_ICON}"
+			return 0
+		fi
 	fi
 
 	_ddi_distro="$(_detect_distro)"
@@ -578,8 +588,18 @@ _detect_distro_icon() {
 		esac
 		unset _ddi_os
 	fi
-	unset _ddi_distro
-	_cache_write "distro_icon" "${_DETECTED_DISTRO_ICON}"
+	_ddi_can_cache=1
+	if [ "${_SHELL_CACHE_DISABLE:-0}" = "1" ]; then
+		_ddi_can_cache=0
+	elif [ -f "${_SHELL_CACHE_FILE}" ]; then
+		_ddi_cached_distro="$(sed -n 's/^_DETECTED_DISTRO="\([^"]*\)"$/\1/p' "${_SHELL_CACHE_FILE}" 2> "/dev/null" | head -n 1 || true)"
+		if [ -n "${_ddi_cached_distro}" ] && [ "${_ddi_cached_distro}" != "${_ddi_distro}" ]; then
+			_ddi_can_cache=0
+		fi
+		unset _ddi_cached_distro
+	fi
+	[ "${_ddi_can_cache}" -eq 1 ] && _cache_write "distro_icon" "${_DETECTED_DISTRO_ICON}"
+	unset _ddi_distro _ddi_can_cache
 	printf '%s\n' "${_DETECTED_DISTRO_ICON}"
 }
 

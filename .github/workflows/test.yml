@@ -76,7 +76,7 @@ jobs:
                   ### --------------------------------
                   ### STARTUP LATENCY BENCHMARK
                   ### --------------------------------
-                  ./benchmark.sh
+                  ./benchmark.sh --gate
 
     freebsd:
         name: 😈 FreeBSD
@@ -173,7 +173,7 @@ jobs:
                       ### --------------------------------
                       ### STARTUP LATENCY BENCHMARK
                       ### --------------------------------
-                      ./benchmark.sh
+                      ./benchmark.sh --gate
 
     openbsd:
         name: 🐡 OpenBSD
@@ -201,8 +201,14 @@ jobs:
                       [ "${OS}" = "openbsd" ] || { echo "Expected openbsd, got ${OS}"; exit 1; }
 
                       ### --------------------------------
-                      ### RUN UNIVERSAL SHELL INSTALLER
+                      ### RUN SHELL TESTS & INSTALLER
                       ### --------------------------------
+                      for _t_sh in bash zsh; do
+                        command -v "${_t_sh}" > "/dev/null" 2>&1 || continue
+                        for _tf in test/test-*.sh; do
+                          "${_t_sh}" "${_tf}" || exit 1
+                        done
+                      done
                       ./install.sh --pure
 
                       ### --------------------------------
@@ -244,7 +250,7 @@ jobs:
                       pkill -f 'relink/kernel' 2> "/dev/null" || true
                       pkill -f 'reorder_libs' 2> "/dev/null" || true
                       zsh -i -c exit > "/dev/null" 2>&1 || true
-                      ./benchmark.sh -i 5
+                      ./benchmark.sh -i 4 --gate
 
     netbsd:
         name: 🚩 NetBSD
@@ -338,6 +344,9 @@ jobs:
                           "${_t_sh}" "${_tf}" || exit 1
                         done
                       done
+                      if command -v python3 > "/dev/null" 2>&1 && python3 -B -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2> "/dev/null"; then
+                        PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s test -p "test_*.py" -v
+                      fi
                       ./install.sh --pure
 
                       ### --------------------------------
@@ -364,7 +373,7 @@ jobs:
                       ### --------------------------------
                       ### STARTUP LATENCY BENCHMARK
                       ### --------------------------------
-                      ./benchmark.sh -i 2
+                      ./benchmark.sh -i 2 --gate
 
     illumos:
         name: ☀️ illumos (OmniOS)
@@ -399,13 +408,21 @@ jobs:
                       export PATH="/usr/gnu/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH}"
                       export SHELL_REPO_DIR="$PWD"
                       export TERM="xterm-256color"
-                      sh install.sh
+                      . ./core/detect.sh
+                      OS=$(_detect_os)
+                      echo "Detected OS: ${OS}"
+                      [ "${OS}" = "illumos" ] || { echo "Expected illumos, got ${OS}"; exit 1; }
+                      bash test/test-hypervisor-omnios.sh
+                      bash test/test-shell-only.sh
+                      sh install.sh --pure
                       zsh -n target/illumos/zsh/prompt.sh
                       bash -n target/illumos/bash/prompt.sh
                       sh -n target/illumos/environment.sh
                       bash -n library/hypervisor.sh library/hypervisor/*.sh
+                      zsh -i -c 'echo "illumos Zsh prompt: ${PROMPT}"'
+                      bash -i -c 'echo "illumos Bash prompt: ${PS1}"'
                       if [ -x "./benchmark.sh" ]; then
-                          bash ./benchmark.sh --iters 2 || true
+                          ./benchmark.sh --iterations 2 --gate
                       fi
 
     macos:
@@ -463,7 +480,7 @@ jobs:
                   ### --------------------------------
                   ### STARTUP LATENCY BENCHMARK
                   ### --------------------------------
-                  ./benchmark.sh
+                  ./benchmark.sh --gate
 
     windows:
         name: 🪟 Windows (MSYS2)
@@ -526,7 +543,7 @@ jobs:
                   ### --------------------------------
                   ### STARTUP LATENCY BENCHMARK
                   ### --------------------------------
-                  ./benchmark.sh
+                  ./benchmark.sh --gate
 
             - name: Test in PowerShell (pwsh Syntax & E2E Suite)
               shell: pwsh
