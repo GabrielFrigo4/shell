@@ -137,11 +137,20 @@ if ! shopt -oq posix; then
 				fi
 			done
 			unset _bc_path
+			if [ -n "${SHELL_REPO_DIR:-}" ] && [ -r "${SHELL_REPO_DIR}/completions/bash/universal-shell.bash" ]; then
+				. "${SHELL_REPO_DIR}/completions/bash/universal-shell.bash"
+			fi
 			return 124
 		}
 		complete -D -F _load_bash_completion 2> "/dev/null" || true
-	fi
-	if [ -n "${SHELL_REPO_DIR:-}" ] && [ -r "${SHELL_REPO_DIR}/completions/bash/universal-shell.bash" ]; then
-		. "${SHELL_REPO_DIR}/completions/bash/universal-shell.bash"
+	else
+		_load_ushell_bash_completion() {
+			complete -r -D 2> "/dev/null" || true
+			if [ -n "${SHELL_REPO_DIR:-}" ] && [ -r "${SHELL_REPO_DIR}/completions/bash/universal-shell.bash" ]; then
+				. "${SHELL_REPO_DIR}/completions/bash/universal-shell.bash"
+			fi
+			return 124
+		}
+		complete -D -F _load_ushell_bash_completion 2> "/dev/null" || true
 	fi
 fi

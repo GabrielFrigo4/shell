@@ -1169,6 +1169,25 @@ _detect_cmd_into() {
 	unset _dci_var _dci_val _dci_path _dci_cand
 }
 
+_detect_cmd_cached() {
+	_dcc_key="$1"
+	_dcc_out="$2"
+	_dcc_cvar="$3"
+	shift 3
+	if eval '[ -n "${'"${_dcc_cvar}"'+x}" ]'; then
+		eval "${_dcc_out}=\"\${${_dcc_cvar}}\""
+	else
+		_detect_cmd_into "${_dcc_cvar}" "$@"
+		eval "_dcc_val=\"\${${_dcc_cvar}}\""
+		eval "${_dcc_out}=\"\${_dcc_val}\""
+		if [ -n "${_SHELL_CACHE_DIR:-}" ] && command -v _cache_write > "/dev/null" 2>&1; then
+			_cache_write "${_dcc_key}" "${_dcc_val}"
+		fi
+		unset _dcc_val
+	fi
+	unset _dcc_key _dcc_out _dcc_cvar
+}
+
 ### --------------------------------
 ### DETECT MODERN CLI BINARIES
 ### --------------------------------

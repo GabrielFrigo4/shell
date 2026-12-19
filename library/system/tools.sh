@@ -549,7 +549,7 @@ update-gem() {
 	_utd_log="$(mktemp "${TMPDIR:-/tmp}/ushell-gem.XXXXXX" 2> "/dev/null" || true)"
 	_utd_failed=""
 	if [ -n "${_utd_log}" ]; then
-		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update > "${_utd_log}" 2>&1 || _utd_rc=$?
+		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update >| "${_utd_log}" 2>&1 || _utd_rc=$?
 		cat "${_utd_log}"
 		if [ "${_utd_rc}" -eq 0 ]; then
 			if ! _utd_failed="$(_sys_py tools gem-check < "${_utd_log}")"; then

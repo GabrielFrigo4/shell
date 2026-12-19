@@ -228,10 +228,10 @@ fi
 ### PACKAGE COMPATIBILITY ALIASES
 ### --------------------------------
 _SHELL_ENV_OS="${_DETECTED_OS}"
-_detect_cmd_into _SHELL_BAT_BIN bat batcat "${HOME}/.cargo/bin/bat"
-_detect_cmd_into _SHELL_FD_BIN fd fdfind fd-find "${HOME}/.cargo/bin/fd"
-_detect_cmd_into _SHELL_EZA_BIN eza exa "${HOME}/.cargo/bin/eza" "${HOME}/.cargo/bin/exa"
-_detect_cmd_into _SHELL_RG_BIN rg ripgrep "${HOME}/.cargo/bin/rg"
+_detect_cmd_cached bat _SHELL_BAT_BIN _DETECTED_BAT bat batcat "${HOME}/.cargo/bin/bat"
+_detect_cmd_cached fd _SHELL_FD_BIN _DETECTED_FD fd fdfind fd-find "${HOME}/.cargo/bin/fd"
+_detect_cmd_cached eza _SHELL_EZA_BIN _DETECTED_EZA eza exa "${HOME}/.cargo/bin/eza" "${HOME}/.cargo/bin/exa"
+_detect_cmd_cached rg _SHELL_RG_BIN _DETECTED_RG rg ripgrep "${HOME}/.cargo/bin/rg"
 _SHELL_GNU_LS_BIN=""
 
 [ "${_SHELL_BAT_BIN}" = "batcat" ] && alias bat="batcat"
@@ -463,7 +463,7 @@ eval 'ssh() {
 ### --------------------------------
 ### DUST DISK USAGE
 ### --------------------------------
-_detect_cmd_into _SHELL_DUST_BIN dust "${HOME}/.cargo/bin/dust"
+_detect_cmd_cached dust _SHELL_DUST_BIN _DETECTED_DUST dust "${HOME}/.cargo/bin/dust"
 if [ -n "${_SHELL_DUST_BIN}" ]; then
 	alias dust="${_SHELL_DUST_BIN}"
 fi
@@ -483,7 +483,7 @@ d() {
 ### --------------------------------
 ### PROCS PROCESS INSPECTION
 ### --------------------------------
-_detect_cmd_into _SHELL_PROCS_BIN procs "${HOME}/.cargo/bin/procs"
+_detect_cmd_cached procs _SHELL_PROCS_BIN _DETECTED_PROCS procs "${HOME}/.cargo/bin/procs"
 if [ -n "${_SHELL_PROCS_BIN}" ]; then
 	alias procs="${_SHELL_PROCS_BIN}"
 fi
@@ -521,7 +521,7 @@ pst() {
 ### --------------------------------
 ### BOTTOM SYSTEM MONITOR
 ### --------------------------------
-_detect_cmd_into _btm_bin btm bottom "${HOME}/.cargo/bin/btm"
+_detect_cmd_cached bottom _btm_bin _DETECTED_BOTTOM btm bottom "${HOME}/.cargo/bin/btm"
 if [ -n "${_btm_bin}" ]; then
 	alias btm="${_btm_bin}"
 	alias t="${_btm_bin}"
@@ -538,7 +538,7 @@ unset _btm_bin
 ### ZOXIDE SMART NAVIGATION
 ### --------------------------------
 unalias z zi 2> "/dev/null" || true
-_detect_cmd_into _zoxide_bin zoxide "${HOME}/.cargo/bin/zoxide" "/usr/local/bin/zoxide"
+_detect_cmd_cached zoxide _zoxide_bin _DETECTED_ZOXIDE zoxide "${HOME}/.cargo/bin/zoxide" "/usr/local/bin/zoxide"
 if [ -n "${_zoxide_bin}" ]; then
 	_ZO_DOCTOR=0
 	export _ZO_DOCTOR

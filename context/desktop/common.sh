@@ -12,7 +12,7 @@ export _JAVA_AWT_WM_NONREPARENTING=1
 export SAL_USE_VCLPLUGIN="gtk3"
 export PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-${HOME}/.cache}/pycache"
 
-if command -v _desktop_apply_theme_context > "/dev/null" 2>&1; then
+if { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && command -v _desktop_apply_theme_context > "/dev/null" 2>&1; then
 	_desktop_apply_theme_context
 fi
 

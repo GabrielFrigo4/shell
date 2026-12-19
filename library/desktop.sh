@@ -5,7 +5,7 @@
 ### ================================
 ### DESKTOP SUBMODULE LOADER
 ### ================================
-unset _SHELL_DESKTOP_COMMON_LOADED _SHELL_DESKTOP_DEVICE_LOADED _SHELL_DESKTOP_KIOSK_LOADED _SHELL_DESKTOP_SESSION_LOADED _DSK_DIR _DSK_PY 2> "/dev/null" || true
+unset _SHELL_DESKTOP_COMMON_LOADED _SHELL_DESKTOP_DETECT_LOADED _SHELL_DESKTOP_THEME_LOADED _SHELL_DESKTOP_EMACS_LOADED _SHELL_DESKTOP_APPS_LOADED _SHELL_DESKTOP_DEVICE_LOADED _SHELL_DESKTOP_KIOSK_LOADED _SHELL_DESKTOP_SESSION_LOADED _DSK_DIR _DSK_PY 2> "/dev/null" || true
 
 _shell_load_desktop_module() {
 	_dsk_submod="${1:-}"
@@ -36,25 +36,119 @@ _shell_load_desktop_module() {
 	return "${_dsk_rc}"
 }
 
-_desktop_lib_base="${SHELL_REPO_DIR:-}"
-if [ -z "${_desktop_lib_base}" ] || [ ! -d "${_desktop_lib_base}/library/desktop" ]; then
-	if [ -d "./library/desktop" ]; then
-		_desktop_lib_base="."
-	elif [ -d "/usr/local/share/shell/library/desktop" ]; then
-		_desktop_lib_base="/usr/local/share/shell"
-	elif [ -d "${HOME}/.local/share/shell/library/desktop" ]; then
-		_desktop_lib_base="${HOME}/.local/share/shell"
-	elif [ -d "${HOME}/.config/shell/library/desktop" ]; then
-		_desktop_lib_base="${HOME}/.config/shell"
-	elif [ -d "${HOME}/.shell/library/desktop" ]; then
-		_desktop_lib_base="${HOME}/.shell"
-	fi
-fi
+### ================================
+### LAZY DETECT & THEME MODULES
+### ================================
+_shell_load_desktop_detect() {
+	[ -n "${_SHELL_DESKTOP_DETECT_LOADED:-}" ] && return 0
+	_shell_load_desktop_module "detect.sh" && _SHELL_DESKTOP_DETECT_LOADED=1
+}
 
-for _desktop_part in detect.sh theme.sh emacs.sh apps.sh; do
-	[ -f "${_desktop_lib_base}/library/desktop/${_desktop_part}" ] && . "${_desktop_lib_base}/library/desktop/${_desktop_part}"
-done
-unset _desktop_lib_base _desktop_part
+_detect_desktop_environment() { _shell_load_desktop_detect && _detect_desktop_environment "$@"; }
+_detect_color_scheme()        { _shell_load_desktop_detect && _detect_color_scheme "$@"; }
+_detect_desktop_theme()       { _shell_load_desktop_detect && _detect_desktop_theme "$@"; }
+_detect_gtk_theme()           { _shell_load_desktop_detect && _detect_gtk_theme "$@"; }
+_detect_qt_theme()            { _shell_load_desktop_detect && _detect_qt_theme "$@"; }
+_detect_qt_platform_theme()   { _shell_load_desktop_detect && _detect_qt_platform_theme "$@"; }
+_dskd_probe_full_de_proc()    { _shell_load_desktop_detect && _dskd_probe_full_de_proc "$@"; }
+_get_x11_wm_pipeline()        { _shell_load_desktop_detect && _get_x11_wm_pipeline "$@"; }
+_get_wayland_wm_pipeline()    { _shell_load_desktop_detect && _get_wayland_wm_pipeline "$@"; }
+_show_wm_pipeline()           { _shell_load_desktop_detect && _show_wm_pipeline "$@"; }
+
+_shell_load_desktop_theme() {
+	[ -n "${_SHELL_DESKTOP_THEME_LOADED:-}" ] && return 0
+	_shell_load_desktop_module "theme.sh" && _SHELL_DESKTOP_THEME_LOADED=1
+}
+
+_propagate_session_theme_env() { _shell_load_desktop_theme && _propagate_session_theme_env "$@"; }
+
+_desktop_apply_theme_context() {
+	if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+		return 0
+	fi
+	if [ "${KDE_FULL_SESSION:-}" = "true" ] && [ -n "${_DETECTED_QT_PLATFORM_THEME+x}" ] && [ -n "${_DETECTED_CURSOR_THEME:-}" ] && [ -n "${_DETECTED_CURSOR_SIZE:-}" ]; then
+		[ -z "${QT_QPA_PLATFORMTHEME:-}" ] && [ -n "${_DETECTED_QT_PLATFORM_THEME}" ] && export QT_QPA_PLATFORMTHEME="${_DETECTED_QT_PLATFORM_THEME}"
+		[ -z "${XCURSOR_THEME:-}" ] && export XCURSOR_THEME="${_DETECTED_CURSOR_THEME}"
+		[ -z "${XCURSOR_SIZE:-}" ] && export XCURSOR_SIZE="${_DETECTED_CURSOR_SIZE}"
+		case ":${XCURSOR_PATH:-}:" in
+			*":/usr/local/share/icons:"*) ;;
+			*) export XCURSOR_PATH="${XCURSOR_PATH:+${XCURSOR_PATH}:}${HOME}/.local/share/icons:${HOME}/.icons:/usr/local/share/icons:/usr/share/icons" ;;
+		esac
+		return 0
+	fi
+	_shell_load_desktop_theme && _desktop_apply_theme_context "$@"
+}
+
+### ================================
+### LAZY EMACS MODULE
+### ================================
+if [ -n "${XDG_RUNTIME_DIR+x}" ] && [ -z "${XDG_RUNTIME_DIR}" ]; then
+	unset XDG_RUNTIME_DIR
+fi
+export EMACS_SOCKET_NAME="${EMACS_SOCKET_NAME:-${HOME}/.emacs.d/var/server/auth/server}"
+
+_shell_load_desktop_emacs() {
+	[ -n "${_SHELL_DESKTOP_EMACS_LOADED:-}" ] && return 0
+	_shell_load_desktop_module "emacs.sh" && _SHELL_DESKTOP_EMACS_LOADED=1
+}
+
+_emacs_ensure_healthy_daemon() { _shell_load_desktop_emacs && _emacs_ensure_healthy_daemon "$@"; }
+_emacs_live_socket()           { _shell_load_desktop_emacs && _emacs_live_socket "$@"; }
+emacs-kill()                   { _shell_load_desktop_emacs && emacs-kill "$@"; }
+emacs-start()                  { _shell_load_desktop_emacs && emacs-start "$@"; }
+emacs-restart()                { _shell_load_desktop_emacs && emacs-restart "$@"; }
+emacs-client()                 { _shell_load_desktop_emacs && emacs-client "$@"; }
+emacs-nw()                     { _shell_load_desktop_emacs && emacs-nw "$@"; }
+emacsclient()                  { _shell_load_desktop_emacs && emacsclient "$@"; }
+emacs()                        { _shell_load_desktop_emacs && emacs "$@"; }
+emacs-open()                   { _shell_load_desktop_emacs && emacs-open "$@"; }
+emacs-open-nw()                { _shell_load_desktop_emacs && emacs-open-nw "$@"; }
+emacs-eshell()                 { _shell_load_desktop_emacs && emacs-eshell "$@"; }
+
+alias ek="emacs-kill" es="emacs-start" er="emacs-restart" ec="emacs-client"
+alias en="emacs-nw" enw="emacs-nw" oe="emacs-open" open-emacs="emacs-open"
+alias oen="emacs-open-nw" oenw="emacs-open-nw" open-emacs-nw="emacs-open-nw"
+alias open-eshell="emacs-eshell" oes="emacs-eshell" esh="emacs-eshell"
+
+### ================================
+### LAZY APPS MODULE
+### ================================
+_shell_load_desktop_apps() {
+	[ -n "${_SHELL_DESKTOP_APPS_LOADED:-}" ] && return 0
+	_shell_load_desktop_module "apps.sh" && _SHELL_DESKTOP_APPS_LOADED=1
+}
+
+_restore_tty_cursor() { _shell_load_desktop_apps && _restore_tty_cursor "$@"; }
+nvim()                { _shell_load_desktop_apps && nvim "$@"; }
+hx()                  { _shell_load_desktop_apps && hx "$@"; }
+open-helix()          { _shell_load_desktop_apps && open-helix "$@"; }
+micro()               { _shell_load_desktop_apps && micro "$@"; }
+open-kate()           { _shell_load_desktop_apps && open-kate "$@"; }
+open-geany()          { _shell_load_desktop_apps && open-geany "$@"; }
+open-code()           { _shell_load_desktop_apps && open-code "$@"; }
+open-codium()         { _shell_load_desktop_apps && open-codium "$@"; }
+open-antigravity()    { _shell_load_desktop_apps && open-antigravity "$@"; }
+open-zed()            { _shell_load_desktop_apps && open-zed "$@"; }
+open-vlc()            { _shell_load_desktop_apps && open-vlc "$@"; }
+open-mpv()            { _shell_load_desktop_apps && open-mpv "$@"; }
+open-wireshark()      { _shell_load_desktop_apps && open-wireshark "$@"; }
+open-firefox()        { _shell_load_desktop_apps && open-firefox "$@"; }
+open-browser()        { _shell_load_desktop_apps && open-browser "$@"; }
+open-onlyoffice()     { _shell_load_desktop_apps && open-onlyoffice "$@"; }
+open-libreoffice()    { _shell_load_desktop_apps && open-libreoffice "$@"; }
+open-terminal()       { _shell_load_desktop_apps && open-terminal "$@"; }
+open-thunderbird()    { _shell_load_desktop_apps && open-thunderbird "$@"; }
+open-smart()          { _shell_load_desktop_apps && open-smart "$@"; }
+open()                { _shell_load_desktop_apps && open "$@"; }
+o()                   { _shell_load_desktop_apps && o "$@"; }
+
+alias open-hx="open-helix" oh="open-helix" h="open-helix"
+alias ok="open-kate" og="open-geany" oc="open-code" ocm="open-codium"
+alias open-ant="open-antigravity" oa="open-antigravity" ant="antigravity-ide"
+alias oz="open-zed" ov="open-vlc" om="open-mpv" open-shark="open-wireshark"
+alias os="open-wireshark" of="open-firefox" open-web="open-browser" ow="open-browser"
+alias oo="open-onlyoffice" ol="open-libreoffice" ot="open-terminal"
+alias open-mail="open-thunderbird" omail="open-thunderbird" oth="open-thunderbird"
 
 ### ================================
 ### LAZY DEVICE MODULE

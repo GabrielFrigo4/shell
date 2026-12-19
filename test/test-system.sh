@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # ----------------------------------------------------------------
-# Test: System Wrappers (network, restore, firewall, tools, packages, lifecycle)
+# Test: System Wrappers (network / restore / firewall / tools)
 # ----------------------------------------------------------------
 set -eu
 
@@ -728,6 +728,40 @@ EOF
 	grep -q '^SDWIN:/s /t 0$' "${_tmp}/pwr.log" || _fail "windows poweroff mismatch"
 	grep -q '^SDWIN:/r /t 0$' "${_tmp}/pwr.log" || _fail "windows reboot mismatch"
 	grep -q '^SD:-r now$' "${_tmp}/pwr.log" || _fail "linux reboot mismatch"
+)
+
+(
+	_gtmp="$(mktemp -d)"
+	trap 'PATH="${_BASE_PATH}" rm -rf -- "${_gtmp}"' EXIT
+	mkdir -p "${_gtmp}/bin" "${_gtmp}/hdr" "${_gtmp}/gemdir"
+	: > "${_gtmp}/hdr/ruby.h"
+	cat > "${_gtmp}/bin/ruby" <<EOF
+#!/bin/sh
+printf '%s' "${_gtmp}/hdr"
+EOF
+	cat > "${_gtmp}/bin/gem" <<EOF
+#!/bin/sh
+case "\$1" in
+	env) printf '%s\n' "${_gtmp}/gemdir" ;;
+	update)
+		printf 'Updating psych\nERROR:  Error installing psych:\n\tERROR: Failed to build gem native extension.\n'
+		exit 0
+		;;
+	cleanup) exit 0 ;;
+esac
+EOF
+	chmod +x "${_gtmp}/bin/ruby" "${_gtmp}/bin/gem"
+	PATH="${_gtmp}/bin:${_BASE_PATH}"
+	export PATH
+	. "${_ROOT}/core/ui.sh"
+	. "${_ROOT}/library/system/common.sh"
+	. "${_ROOT}/library/system/tools.sh"
+	_gout="${_gtmp}/out.txt"
+	if ( set -C; update-gem ) >| "${_gout}" 2>&1; then
+		printf 'FAIL: update-gem must fail loudly on rescued BuildError\n' >&2
+		exit 1
+	fi
+	grep -q "psych" "${_gout}" || { printf 'FAIL: update-gem error must name failed gem\n' >&2; exit 1; }
 )
 
 printf 'OK: test-system.sh\n'
