@@ -426,6 +426,10 @@ _kiosk_run_wayland() {
 
 	[ "${_dskk_ret}" -eq 127 ] && _dskk_ret=1
 	_kiosk_restore_tty
+	if [ -n "${_dskk_work:-}" ]; then
+		rm -rf -- "${_dskk_work}" 2> "/dev/null" || true
+		_dskk_work=""
+	fi
 	if [ "${_dskk_ret}" -ne 0 ]; then
 		_kiosk_err "Lançador Wayland encerrou com erro (código ${_dskk_ret}). Log: ${_dskk_log}"
 	fi
@@ -705,6 +709,14 @@ _kiosk_run_x11() {
 	[ "${_dskk_ret}" -eq 127 ] && _dskk_ret=1
 
 	_kiosk_restore_tty
+	if [ "${_dskk_xauth_added:-0}" -eq 1 ] && [ -n "${_dskk_display:-}" ] && command -v xauth > "/dev/null" 2>&1; then
+		_dskk_xauth_added=0
+		command xauth -q remove "${_dskk_display}" > "/dev/null" 2>&1 || true
+	fi
+	if [ -n "${_dskk_work:-}" ]; then
+		rm -rf -- "${_dskk_work}" 2> "/dev/null" || true
+		_dskk_work=""
+	fi
 	if [ "${_dskk_ret}" -ne 0 ] && [ "${_dskk_ret}" -ne 127 ]; then
 		_kiosk_err "Lançador Xorg encerrou com erro (código ${_dskk_ret}). Log: ${_dskk_plog}"
 	fi
