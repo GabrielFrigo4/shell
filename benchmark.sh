@@ -173,7 +173,7 @@ try:
     env = os.environ.copy()
     env['BSH_GATE_LOG'] = log_file.replace(chr(92), '/')
     env['PATH'] = tmp + os.pathsep + env.get('PATH', '')
-    res = subprocess.run(cmd_str if use_shell else cmd_args, shell=use_shell, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=16)
+    res = subprocess.run(cmd_str if use_shell else cmd_args, shell=use_shell, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=(os.name != 'nt'), timeout=16)
     py_hits = 0
     if os.path.exists(log_file):
         with open(log_file, encoding='utf-8') as fh:

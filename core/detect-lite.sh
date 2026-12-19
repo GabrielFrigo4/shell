@@ -7,6 +7,7 @@ _SHELL_CACHE_FILE="${_SHELL_CACHE_DIR}/cache.env"
 _SHELL_CACHE_SCHEMA="5"
 
 [ -f "${_SHELL_CACHE_FILE}" ] && . "${_SHELL_CACHE_FILE}" 2> "/dev/null"
+_SHELL_CACHE_LOADED=1
 
 if [ -z "${_DETECTED_SHELL:-}" ]; then
 	if [ -n "${ZSH_VERSION:-}" ]; then _DETECTED_SHELL="zsh"

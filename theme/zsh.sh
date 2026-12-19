@@ -146,6 +146,7 @@ _update_prompt() {
 	fi
 }
 
-if (( ${precmd_functions[(Ie)_update_prompt]} == 0 )); then
-	precmd_functions+=(_update_prompt)
-fi
+case " ${precmd_functions[*]:-} " in
+	*" _update_prompt "*) ;;
+	*) precmd_functions+=(_update_prompt) ;;
+esac

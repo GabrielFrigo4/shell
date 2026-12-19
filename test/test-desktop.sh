@@ -68,7 +68,7 @@ _stub_ui() {
 	_xdg="${_tmp}/xdg"
 	_marker="${_tmp}/python_called"
 	mkdir -p "${_bin}" "${_home}" "${_xdg}"
-	_make_shim_bin "${_bin}" awk cat grep head id mkdir rm sed tr uname
+	_make_shim_bin "${_bin}" awk cat grep head id mkdir printf rm sed tr uname
 	printf '#!/bin/sh\nprintf "called %%s\\n" "$*" >> "%s"\nexit 99\n' "${_marker}" >| "${_bin}/python3"
 	chmod 0755 "${_bin}/python3"
 	printf '[Mouse]\ncursorTheme=TestCursor\ncursorSize=32\n' >| "${_xdg}/kcminputrc"
@@ -103,7 +103,7 @@ _stub_ui() {
 	_bin="${_tmp}/bin"
 	_xdg="${_tmp}/xdg"
 	mkdir -p "${_bin}" "${_xdg}"
-	_make_shim_bin "${_bin}" cat grep head mkdir rm sed tr uname
+	_make_shim_bin "${_bin}" cat grep head mkdir printf rm sed tr uname
 	cat <<'SHIM' >| "${_bin}/gsettings"
 #!/bin/sh
 if [ "$2" = "org.gnome.desktop.interface" ] && [ "$3" = "color-scheme" ]; then
