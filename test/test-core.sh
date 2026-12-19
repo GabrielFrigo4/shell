@@ -106,6 +106,38 @@ if ! grep -q '_DETECTED_DISTRO_ICON=" "' "${_tmp}/c4/cache.env"; then
 	exit 1
 fi
 
+if [ "${_os}" != "windows" ]; then
+	_perm_repo="${_tmp}/perm_repo"
+	mkdir -p "${_perm_repo}/.githooks" "${_perm_repo}/.scripts" "${_perm_repo}/test" "${_perm_repo}/library"
+	printf '#!/usr/bin/env sh\nexit 0\n' > "${_perm_repo}/shell.sh"
+	printf '#!/usr/bin/env sh\nexit 0\n' > "${_perm_repo}/init.sh"
+	printf '#!/usr/bin/env sh\nexit 0\n' > "${_perm_repo}/install.sh"
+	printf '#!/usr/bin/env sh\nexit 0\n' > "${_perm_repo}/benchmark.sh"
+	printf '#!/usr/bin/env sh\nexit 0\n' > "${_perm_repo}/.githooks/pre-commit"
+	printf '#!/usr/bin/env sh\nexit 0\n' > "${_perm_repo}/.scripts/helper.sh"
+	printf '{}\n' > "${_perm_repo}/.scripts/data.json"
+	printf '#!/usr/bin/env sh\nexit 0\n' > "${_perm_repo}/test/test-sample.sh"
+	printf 'fixture\n' > "${_perm_repo}/test/test-data.txt"
+	printf '# library\n' > "${_perm_repo}/library/lib.sh"
+	chmod 0755 "${_perm_repo}/library/lib.sh" "${_perm_repo}/.scripts/data.json" "${_perm_repo}/test/test-data.txt"
+	(
+		. "${_ROOT}/core/perms.sh"
+		_install_repo_perms "${_perm_repo}" "${_os}"
+	)
+	for _exec_f in shell.sh init.sh install.sh benchmark.sh .githooks/pre-commit .scripts/helper.sh test/test-sample.sh; do
+		if [ ! -x "${_perm_repo}/${_exec_f}" ]; then
+			printf 'FAIL: _install_repo_perms stripped +x from %s\n' "${_exec_f}" >&2
+			exit 1
+		fi
+	done
+	for _noexec_f in library/lib.sh .scripts/data.json test/test-data.txt; do
+		if [ -x "${_perm_repo}/${_noexec_f}" ]; then
+			printf 'FAIL: _install_repo_perms left +x on %s\n' "${_noexec_f}" >&2
+			exit 1
+		fi
+	done
+fi
+
 PATH="${_saved_path}"
 export PATH
 printf 'OK: test-core.sh (%s)\n' "${_os}"

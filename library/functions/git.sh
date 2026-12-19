@@ -72,6 +72,28 @@ _git_pull_heal_perms() {
 	_git_add_safe_directory "${_dir}"
 }
 
+_git_revert_mode_only() {
+	local _dir="$1" _ran_as_root="$2" _escalator="$3"
+	local _meta="" _file="" _old_mode="" _new_mode="" _idx_oid="" _status="" _wt_oid=""
+	_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" -c core.quotepath=false diff --raw --no-abbrev --no-ext-diff --no-textconv --no-renames 2> "/dev/null" | \
+		while IFS="$(printf '\t')" read -r _meta _file; do
+			[ -n "${_file}" ] || continue
+			_meta="${_meta#:}"
+			_old_mode="${_meta%% *}"
+			_meta="${_meta#* }"
+			_new_mode="${_meta%% *}"
+			_meta="${_meta#* }"
+			_idx_oid="${_meta%% *}"
+			_status="${_meta##* }"
+			[ "${_status}" = "M" ] || continue
+			[ -n "${_old_mode}" ] && [ "${_old_mode}" != "${_new_mode}" ] || continue
+			_wt_oid="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" hash-object -- "${_file}" < "/dev/null" 2> "/dev/null" || true)"
+			if [ -n "${_wt_oid}" ] && [ "${_wt_oid}" = "${_idx_oid}" ]; then
+				_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" checkout -- "${_file}" < "/dev/null" > "/dev/null" 2>&1 || true
+			fi
+		done
+}
+
 _git_pull_resilient() {
 	local _dir="$1"
 	local _clean_prod=0
@@ -152,11 +174,7 @@ _git_pull_resilient() {
 		esac
 	fi
 
-	_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" diff --numstat 2> "/dev/null" | while IFS="$(printf '\t')" read -r _additions _deletions _file; do
-		if [ "${_additions}" = "0" ] && [ "${_deletions}" = "0" ] && [ -n "${_file}" ]; then
-			_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" checkout -- "${_file}" < "/dev/null" > "/dev/null" 2>&1 || true
-		fi
-	done
+	_git_revert_mode_only "${_dir}" "${_ran_as_root}" "${_escalator}"
 
 	local _has_stash=0
 	local _status
@@ -222,11 +240,7 @@ _git_pull_resilient() {
 					_ui_warn "Conflito detectado ao restaurar alterações locais em ${_dir}."
 					_ui_info "Sua versão local foi preservada com segurança em 'git stash list'."
 				fi
-				_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" diff --numstat 2> "/dev/null" | while IFS="$(printf '\t')" read -r _additions _deletions _file; do
-					if [ "${_additions}" = "0" ] && [ "${_deletions}" = "0" ] && [ -n "${_file}" ]; then
-						_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" checkout -- "${_file}" < "/dev/null" > "/dev/null" 2>&1 || true
-					fi
-				done
+				_git_revert_mode_only "${_dir}" "${_ran_as_root}" "${_escalator}"
 			fi
 		fi
 

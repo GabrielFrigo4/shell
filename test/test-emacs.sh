@@ -18,13 +18,27 @@ _make_shim_bin() {
 	shift
 	mkdir -p "${_msb_dir}"
 	for _msb_tool in "$@"; do
-		_msb_real="$(PATH="${_BASE_PATH}" command -v "${_msb_tool}" 2> "/dev/null" || true)"
+		_msb_real=""
+		_msb_rest="${_BASE_PATH}:"
+		while [ -n "${_msb_rest}" ]; do
+			_msb_p="${_msb_rest%%:*}"
+			_msb_rest="${_msb_rest#*:}"
+			[ -n "${_msb_p}" ] || _msb_p="."
+			if [ -f "${_msb_p}/${_msb_tool}" ] && [ -x "${_msb_p}/${_msb_tool}" ]; then
+				_msb_real="${_msb_p}/${_msb_tool}"
+				break
+			fi
+			if [ -f "${_msb_p}/${_msb_tool}.exe" ] && [ -x "${_msb_p}/${_msb_tool}.exe" ]; then
+				_msb_real="${_msb_p}/${_msb_tool}.exe"
+				break
+			fi
+		done
 		if [ -n "${_msb_real}" ]; then
 			printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_msb_real}" >| "${_msb_dir}/${_msb_tool}"
 			chmod 0755 "${_msb_dir}/${_msb_tool}"
 		fi
 	done
-	unset _msb_dir _msb_tool _msb_real
+	unset _msb_dir _msb_tool _msb_real _msb_rest _msb_p
 }
 
 _find_py() {

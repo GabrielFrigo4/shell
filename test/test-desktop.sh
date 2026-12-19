@@ -38,13 +38,27 @@ _make_shim_bin() {
 	shift
 	mkdir -p "${_msb_dir}"
 	for _msb_tool in "$@"; do
-		_msb_real="$(PATH="${_BASE_PATH}" command -v "${_msb_tool}" 2> "/dev/null" || true)"
+		_msb_real=""
+		_msb_rest="${_BASE_PATH}:"
+		while [ -n "${_msb_rest}" ]; do
+			_msb_p="${_msb_rest%%:*}"
+			_msb_rest="${_msb_rest#*:}"
+			[ -n "${_msb_p}" ] || _msb_p="."
+			if [ -f "${_msb_p}/${_msb_tool}" ] && [ -x "${_msb_p}/${_msb_tool}" ]; then
+				_msb_real="${_msb_p}/${_msb_tool}"
+				break
+			fi
+			if [ -f "${_msb_p}/${_msb_tool}.exe" ] && [ -x "${_msb_p}/${_msb_tool}.exe" ]; then
+				_msb_real="${_msb_p}/${_msb_tool}.exe"
+				break
+			fi
+		done
 		if [ -n "${_msb_real}" ]; then
 			printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_msb_real}" >| "${_msb_dir}/${_msb_tool}"
 			chmod 0755 "${_msb_dir}/${_msb_tool}"
 		fi
 	done
-	unset _msb_dir _msb_tool _msb_real
+	unset _msb_dir _msb_tool _msb_real _msb_rest _msb_p
 }
 
 _stub_ui() {
@@ -189,7 +203,7 @@ SHIM
 	_ec_log="${_tmp}/ec.log"
 	_xo_log="${_tmp}/xo.log"
 	mkdir -p "${_bin}" "${_tmp}/home"
-	_make_shim_bin "${_bin}" cat env grep nohup rm tr uname
+	_make_shim_bin "${_bin}" cat env grep nohup printf rm tr uname
 
 	printf '#!/bin/sh\nprintf "EC:%%s\\n" "$*" >> "%s"\n' "${_ec_log}" >| "${_bin}/emacsclient"
 	printf '#!/bin/sh\nprintf "XO:%%s\\n" "$*" >> "%s"\n' "${_xo_log}" >| "${_bin}/xdg-open"
@@ -256,7 +270,7 @@ SHIM
 	_gio_log="${_tmp}/gio.log"
 	_mounted_flag="${_tmp}/is_mounted"
 	mkdir -p "${_bin}" "${_home}" "${_rt}"
-	_make_shim_bin "${_bin}" cat chmod env grep head id ln mkdir nohup readlink rm rmdir tr uname
+	_make_shim_bin "${_bin}" cat chmod env grep head id ln mkdir nohup printf readlink rm rmdir tr uname
 
 	_real_py="$(PATH="${_BASE_PATH}" sh -eu -c '. "$1/library/desktop/common.sh" && _dsk_find_python3' _ "${_ROOT}")"
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_real_py}" >| "${_bin}/python3"

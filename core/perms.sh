@@ -55,6 +55,16 @@ _perms_apply_entrypoints() {
 			fi
 		done
 	fi
+	if [ -d "${_repo_dir}/test" ]; then
+		for _script_item in "${_repo_dir}/test/"test-*.sh; do
+			if [ -f "${_script_item}" ]; then
+				IFS= read -r _first_line < "${_script_item}" 2> "/dev/null" || _first_line=""
+				case "${_first_line}" in
+					"#!"*) chmod 0755 "${_script_item}" 2> "/dev/null" || true ;;
+				esac
+			fi
+		done
+	fi
 	[ -f "${_repo_dir}/shell.sh" ] && chmod 0755 "${_repo_dir}/shell.sh" 2> "/dev/null" || true
 	[ -f "${_repo_dir}/init.sh" ] && chmod 0755 "${_repo_dir}/init.sh" 2> "/dev/null" || true
 	[ -f "${_repo_dir}/install.sh" ] && chmod 0755 "${_repo_dir}/install.sh" 2> "/dev/null" || true
