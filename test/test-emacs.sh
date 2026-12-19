@@ -74,7 +74,7 @@ s.close()
 	_marker="${_tmp}/python_called"
 	_cursor_log="${_tmp}/cursor.log"
 	mkdir -p "${_bin}" "${_home}"
-	_make_shim_bin "${_bin}" awk cat chmod env grep id ln mkdir mv readlink realpath rm rmdir sed sleep stty tr uname
+	_make_shim_bin "${_bin}" awk cat chmod env grep id ln mkdir mv readlink realpath rm rmdir sed sleep stty tr uname printf
 	printf '#!/bin/sh\nprintf "called %%s\\n" "$*" >> "%s"\nexit 99\n' "${_marker}" >| "${_bin}/python3"
 	chmod 0755 "${_bin}/python3"
 
@@ -226,7 +226,7 @@ SHIM
 	_cur_log="${_tmp}/cur.log"
 	_marker="${_tmp}/python_called"
 	mkdir -p "${_bin}" "${_home}"
-	_make_shim_bin "${_bin}" awk cat chmod env grep id mkdir nohup rm sed sleep stty tr uname
+	_make_shim_bin "${_bin}" awk cat chmod env grep id mkdir nohup rm sed sleep stty tr uname printf
 	printf '#!/bin/sh\nprintf "called %%s\\n" "$*" >> "%s"\nexit 99\n' "${_marker}" >| "${_bin}/python3"
 	printf '#!/bin/sh\nfor a in "$@"; do case "$a" in --daemon=*) [ "${EM_DAEMON_FAIL:-0}" = "1" ] && exit 1 ;; esac; printf "[%%s]\\n" "$a"; done > "%s"\nprintf "CT=%%s\\nRT=%%s\\n" "${COLORTERM:-}" "${RAW_TTY:-}" >> "%s"\n' "${_em_log}" "${_em_log}" >| "${_bin}/emacs"
 	printf '#!/bin/sh\nfor a in "$@"; do printf "[%%s]\\n" "$a"; done > "%s"\nprintf "CT=%%s\\nRT=%%s\\n" "${COLORTERM:-}" "${RAW_TTY:-}" >> "%s"\nexit "${EC_EXIT:-0}"\n' "${_ec_log}" "${_ec_log}" >| "${_bin}/emacsclient"
@@ -312,7 +312,7 @@ SHIM
 	_marker="${_stmp}/py"
 	_fail_once="${_stmp}/fail_once"
 	mkdir -p "${_bin}" "${_home}"
-	_make_shim_bin "${_bin}" awk cat chmod env grep id ln mkdir nohup readlink realpath rm rmdir sed sleep stty tr uname
+	_make_shim_bin "${_bin}" awk cat chmod env grep id ln mkdir nohup readlink realpath rm rmdir sed sleep stty tr uname printf
 	printf '#!/bin/sh\nprintf "called\\n" >> "%s"\nexit 99\n' "${_marker}" >| "${_bin}/python3"
 
 	cat <<SHIM >| "${_bin}/emacsclient"

@@ -209,7 +209,7 @@ EOF
 	export WIFI_TYPE_1="WPA3"
 
 	_bin="${_tmp}/bin_nmcli"
-	_make_shim_bin "${_bin}" env grep rm chmod mkdir mktemp cat tr sed awk id sh sleep dirname head
+	_make_shim_bin "${_bin}" env grep rm chmod mkdir mktemp cat tr sed awk id sh sleep dirname head printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin}/python3"
 	chmod 0755 "${_bin}/python3"
 	cat << EOF >| "${_bin}/nmcli"
@@ -226,7 +226,7 @@ EOF
 	grep -q "wifi-sec.key-mgmt sae" "${_tmp}/nmcli.log" || _fail "update-wifi nmcli missing sae"
 
 	_bin_wpa="${_tmp}/bin_wpa"
-	_make_shim_bin "${_bin_wpa}" env grep rm chmod mkdir mktemp cat tr sed awk id sh sleep dirname head cp cmp
+	_make_shim_bin "${_bin_wpa}" env grep rm chmod mkdir mktemp cat tr sed awk id sh sleep dirname head cp cmp printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_wpa}/python3"
 	printf '#!/bin/sh\nprintf "FreeBSD\\n"\n' >| "${_bin_wpa}/uname"
 	chmod 0755 "${_bin_wpa}/python3" "${_bin_wpa}/uname"
@@ -250,7 +250,7 @@ EOF
 	grep -q 'key_mgmt=SAE' "${_tmp}/wpa.conf" || _fail "update-wifi wpa missing SAE"
 
 	_bin_netsh="${_tmp}/bin_netsh"
-	_make_shim_bin "${_bin_netsh}" env grep rm chmod mkdir mktemp cat tr sed awk id sh sleep dirname head
+	_make_shim_bin "${_bin_netsh}" env grep rm chmod mkdir mktemp cat tr sed awk id sh sleep dirname head printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_netsh}/python3"
 	printf '#!/bin/sh\nprintf "MINGW64_NT-10.0\\n"\n' >| "${_bin_netsh}/uname"
 	cat << EOF >| "${_bin_netsh}/netsh"
@@ -449,7 +449,7 @@ EOF
 	_sys_ensure_python3
 
 	_bin="${_tmp}/bin"
-	_make_shim_bin "${_bin}" env head id tr sed grep uname sh
+	_make_shim_bin "${_bin}" env head id tr sed grep uname sh printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin}/python3"
 	chmod 0755 "${_bin}/python3"
 
@@ -479,7 +479,7 @@ EOF
 	grep -q '^DIRECT update -g --ignore-scripts$' "${_tmp}/npm.log" || _fail "update-npm elevated on windows"
 
 	_bin_p="${_tmp}/bin_pnpm"
-	_make_shim_bin "${_bin_p}" env head id tr sed grep uname sh
+	_make_shim_bin "${_bin_p}" env head id tr sed grep uname sh printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_p}/python3"
 	cat << EOF >| "${_bin_p}/pnpm"
 #!/bin/sh
@@ -493,7 +493,7 @@ EOF
 	printf '#!/bin/sh\nprintf "SHOULD_NOT_RUN\\n" >| "%s/cp.log"\n' "${_tmp}" >| "${_tmp}/corepack/pnpm"
 	chmod 0755 "${_tmp}/corepack/pnpm"
 	_bin_cp="${_tmp}/bin_cp"
-	_make_shim_bin "${_bin_cp}" env head id tr sed grep uname sh
+	_make_shim_bin "${_bin_cp}" env head id tr sed grep uname sh printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_cp}/python3"
 	chmod 0755 "${_bin_cp}/python3"
 	if ln -s "${_tmp}/corepack/pnpm" "${_bin_cp}/pnpm" 2> "/dev/null" && [ -L "${_bin_cp}/pnpm" ]; then
@@ -510,7 +510,7 @@ EOF
 	fi
 
 	_bin_g="${_tmp}/bin_gem"
-	_make_shim_bin "${_bin_g}" env head id tr sed grep uname sh
+	_make_shim_bin "${_bin_g}" env head id tr sed grep uname sh printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_g}/python3"
 	mkdir -p "${_tmp}/gemdir" "${_tmp}/nohdr"
 	cat << EOF >| "${_bin_g}/gem"
@@ -545,7 +545,7 @@ EOF
 	_sys_ensure_python3
 
 	_bin="${_tmp}/bin"
-	_make_shim_bin "${_bin}" env head id tr sed grep uname sh
+	_make_shim_bin "${_bin}" env head id tr sed grep uname sh printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin}/python3"
 	cat << EOF >| "${_bin}/pacman"
 #!/bin/sh
@@ -598,7 +598,7 @@ EOF
 	grep -q "^\[DRY-RUN\] ${_tmp}/agy update$" "${_tmp}/sub.log" || _fail "update-agy dry-run mismatch"
 
 	_bin_fb="${_tmp}/bin_fb"
-	_make_shim_bin "${_bin_fb}" env head id tr sed grep uname sh
+	_make_shim_bin "${_bin_fb}" env head id tr sed grep uname sh printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin_fb}/python3"
 	cat << EOF >| "${_bin_fb}/pkg"
 #!/bin/sh
@@ -640,7 +640,7 @@ EOF
 	_sys_ensure_python3
 
 	_bin="${_tmp}/bin"
-	_make_shim_bin "${_bin}" env head id tr sed grep uname sh
+	_make_shim_bin "${_bin}" env head id tr sed grep uname sh printf
 	printf '#!/bin/sh\nexec '\''%s'\'' "$@"\n' "${_SYS_PY}" >| "${_bin}/python3"
 	cat << EOF >| "${_bin}/pacman"
 #!/bin/sh
