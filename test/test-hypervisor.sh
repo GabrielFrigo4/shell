@@ -282,7 +282,7 @@ printf '\n\n\n\n\n\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/de
 
 printf 'n\nn\nn\nn\nn\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; _prov_is_empty; }
 
-printf 's\ns\ndev\ns\ns\nneovim,vim\ns\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_setup_run}" = "dev" ] && [ "${_prov_editors}" = "neovim,vim" ] && [ "${_prov_vault}" -eq 1 ]; }
+printf 's\ns\ndev\ns\ns\ns\nneovim,vim\n' | { _prov_reset; _prov_prompt_interactive "lx-test" > "/dev/null" 2>&1; [ "${_prov_setup_run}" = "dev" ] && [ "${_prov_editors}" = "neovim,vim" ] && [ "${_prov_vault}" -eq 1 ]; }
 EOF
 
 	if [ "$(_detect_virt_env)" = "bare-metal" ]; then
@@ -657,7 +657,8 @@ _onda2e_tests() (
 	_hyp_container_setup_user "bastille" "srvj" "freebsd" "freebsd" "1" > "/dev/null" 2>&1
 	[ "$(_hyp_container_state_read bastille srvj CT_SERVER)" = "1" ] || { printf 'FAIL: server CT_SERVER != 1\n' >&2; exit 1; }
 	grep -q 'EXEC:bastille|srvj|bastille|freebsd|1' "${_ct_log}" || { printf 'FAIL: server flag not passed to bastille setup_user\n' >&2; exit 1; }
-	grep -q 'security/sudo' "${_ct_log}" || { printf 'FAIL: bastille setup_user missing sudo parity\n' >&2; exit 1; }
+	grep -q 'pkg install -y sudo' "${_ct_log}" || { printf 'FAIL: bastille setup_user missing sudo parity\n' >&2; exit 1; }
+	if grep -q 'security/sudo' "${_ct_log}"; then printf 'FAIL: bastille setup_user must not use port origin security/sudo\n' >&2; exit 1; fi
 	grep -q 'apk add --no-cache doas sudo' "${_ct_log}" || { printf 'FAIL: alpine setup_user missing doas+sudo parity\n' >&2; exit 1; }
 	grep -q 'opendoas' "${_ct_log}" || { printf 'FAIL: linux setup_user missing doas parity\n' >&2; exit 1; }
 	(
