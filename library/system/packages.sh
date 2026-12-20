@@ -125,9 +125,10 @@ _flatpak_has_refs() {
 
 _flatpak_system_exec() {
 	_fpks_xdg="$(_sys_append_colon_path "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" "/var/lib/flatpak/exports/share")"
+	_fpks_lang="${LC_ALL:-${LC_CTYPE:-${LANG:-C.UTF-8}}}"
 	_fpks_rc=0
-	_as_root env "XDG_DATA_DIRS=${_fpks_xdg}" flatpak "$@" || _fpks_rc=$?
-	unset _fpks_xdg
+	_as_root env "XDG_DATA_DIRS=${_fpks_xdg}" "LANG=${_fpks_lang}" "LC_CTYPE=${_fpks_lang}" sh -c 'exec flatpak "$@" < "/dev/null"' _ "$@" || _fpks_rc=$?
+	unset _fpks_xdg _fpks_lang
 	return "${_fpks_rc}"
 }
 
@@ -176,7 +177,7 @@ update-flatpak() {
 	if [ "${_fpku_scope}" = "user" ]; then
 		unset _fpku_scope _fpku_rc
 		_ui_step "Executando atualização de pacotes via Flatpak (--user)..."
-		command flatpak update --assumeyes "$@" || return $?
+		command flatpak update --assumeyes "$@" < "/dev/null" || return $?
 		_flatpak_prune_scope --user
 		return 0
 	fi
@@ -194,7 +195,7 @@ update-flatpak() {
 		_flatpak_prune_scope --system
 	fi
 	if _flatpak_has_refs --user; then
-		command flatpak --user update --assumeyes "$@" || _fpku_rc=$?
+		command flatpak --user update --assumeyes "$@" < "/dev/null" || _fpku_rc=$?
 		_flatpak_prune_scope --user
 	fi
 	return "${_fpku_rc}"
