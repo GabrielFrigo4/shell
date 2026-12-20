@@ -20,6 +20,7 @@ update-profile() {
 				  -n, --dry-run       Simula a sincronização sem alterar arquivos
 				  -b, --backup        Cria backup (.bak) antes de substituir arquivos
 				  -e, --extensions    Sincroniza extensões declarativas de IDE
+				  --headless          Sincroniza apenas CLI, linters, multiplexadores e agentes
 				  --pull              Reconcilia alterações do sistema de volta ao Git
 				  -h, --help          Exibe esta ajuda
 				EOF

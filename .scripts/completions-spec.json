@@ -1416,6 +1416,10 @@
 					"Simula sincronização"
 				],
 				[
+					"--headless",
+					"Sincroniza apenas CLI, linters e agentes (sem GUI)"
+				],
+				[
 					"--help",
 					"Exibe ajuda"
 				],

@@ -853,11 +853,12 @@ _hyp_prov_prompt() {
 		[nN]*) _hyp_prov_setup_clone=0; _hyp_prov_setup_run="" ;;
 		*)
 			_hyp_prov_setup_clone=1; _hyp_prov_setup_run=""
-			printf '  Receita (Enter = nenhuma | número, nome ou CSV ex: dev,icpc):\n' >&2
+			printf '  Receita (número, nome ou CSV ex: dev,icpc):\n' >&2
+			printf '    Padrão:      0) %-15s\n' "nenhuma (padrão)" >&2
 			printf '    Base:        1) %-15s  2) %-15s\n' "base" "server" >&2
 			printf '    Derivadas:   3) %-15s  4) %-15s  5) %-15s\n' "dev" "icpc" "contest" >&2
 			printf '                 6) %-15s  7) %-15s  8) %-15s\n' "ai" "security" "workspace" >&2
-			_ui_prompt _ans "  ↳ Receita [nenhuma]: " "nenhuma" || _ans="nenhuma"
+			_ui_prompt _ans "  ↳ Receita [0]: " "0" || _ans="0"
 			if _norm="$(_hyp_py profile normalize-setup -- "${_ans}" 2> "/dev/null")"; then
 				_hyp_prov_setup_run="${_norm}"
 			else

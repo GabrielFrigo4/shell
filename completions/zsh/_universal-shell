@@ -384,7 +384,7 @@ _ushell_comp_vault_ecosystem() {
 _ushell_comp_profile_ecosystem() {
   local -a _subs _flags
   _subs=('sync:Sincroniza dotfiles, regras e extensões' 'export:Exporta lista atual de extensões' 'import:Instala extensões declaradas')
-  _flags=('--dry-run:Simula sincronização' '--help:Exibe ajuda' '-h:Exibe ajuda' '--info:Exibe cartão de identidade do comando (nome por extenso e papel)' '-i:Atalho para --info')
+  _flags=('--dry-run:Simula sincronização' '--headless:Sincroniza apenas CLI, linters e agentes (sem GUI)' '--help:Exibe ajuda' '-h:Exibe ajuda' '--info:Exibe cartão de identidade do comando (nome por extenso e papel)' '-i:Atalho para --info')
   local _has_sub=0 _i=2 _w
   while (( _i < CURRENT )); do
     _w="${words[_i]:-}"

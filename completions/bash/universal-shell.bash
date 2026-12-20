@@ -312,11 +312,11 @@ _ushell_bash_profile_ecosystem() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--dry-run --help -h --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --headless --help -h --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "sync export import --dry-run --help -h --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "sync export import --dry-run --headless --help -h --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "--dry-run --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "--dry-run --headless --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_profile_ecosystem update-profile uprc upprofile sync-profile Update-Profile sync-extensions upext update-extensions Sync-Extensions

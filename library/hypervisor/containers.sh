@@ -718,9 +718,9 @@ _hyp_container_apply() {
 		fi
 		if [ "${_pr}" -eq 1 ] && [ -f "${_ct_home}/.local/share/profile/profile.sh" ]; then
 			if [ "${_cu}" != "root" ]; then
-				HOME="${_ct_home}" USER="${_cu}" LOGNAME="${_cu}" su "${_cu}" -c "export HOME=\"${_ct_home}\" USER=\"${_cu}\" LOGNAME=\"${_cu}\"; sh \"${_ct_home}/.local/share/profile/profile.sh\" sync"
+				HOME="${_ct_home}" USER="${_cu}" LOGNAME="${_cu}" su "${_cu}" -c "export HOME=\"${_ct_home}\" USER=\"${_cu}\" LOGNAME=\"${_cu}\"; sh \"${_ct_home}/.local/share/profile/profile.sh\" sync --headless"
 			else
-				HOME="${_ct_home}" sh "${_ct_home}/.local/share/profile/profile.sh" sync
+				HOME="${_ct_home}" sh "${_ct_home}/.local/share/profile/profile.sh" sync --headless
 			fi
 		fi
 		if [ "${_cu}" != "root" ]; then
