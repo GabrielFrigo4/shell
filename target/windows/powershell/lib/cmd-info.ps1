@@ -53,7 +53,7 @@ function Show-ShellCmdInfo {
 		'extract-archive' { $title = 'Universal Archive Extractor'; $cat = 'Files / Archive'; $sum = 'Extrator universal multi-formato com proteção contra zip-slip'; $als = 'extract-archive, extract, x' }
 		'extract' { $title = 'Universal Archive Extractor'; $cat = 'Files / Archive'; $sum = 'Extrator universal multi-formato com proteção contra zip-slip'; $als = 'extract-archive, extract, x' }
 		'x' { $title = 'Universal Archive Extractor'; $cat = 'Files / Archive'; $sum = 'Extrator universal multi-formato com proteção contra zip-slip'; $als = 'extract-archive, extract, x' }
-		'userland' { $title = 'Universal Shell Userland Selector'; $cat = 'Shell / Runtime'; $sum = 'Alterna perfil de ferramentas (default/minimal/full)'; $als = 'userland' }
+		'userland' { $title = 'Universal Shell Userland Selector'; $cat = 'Shell / Runtime'; $sum = 'Alterna perfil de ferramentas (default/gnu/bsd)'; $als = 'userland' }
 		'runtime' { $title = 'Universal Shell Runtime Selector'; $cat = 'Shell / Runtime'; $sum = 'Alterna engine de runtime do Universal Shell'; $als = 'runtime' }
 		'runtime-exec' { $title = 'Universal Shell Runtime Executor'; $cat = 'Shell / Runtime'; $sum = 'Executa comandos isolados sob um runtime específico'; $als = 'runtime-exec, rt' }
 		'rt' { $title = 'Universal Shell Runtime Executor'; $cat = 'Shell / Runtime'; $sum = 'Executa comandos isolados sob um runtime específico'; $als = 'runtime-exec, rt' }

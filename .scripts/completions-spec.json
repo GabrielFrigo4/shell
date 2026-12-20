@@ -451,10 +451,6 @@
 						"Perfil servidor"
 					],
 					[
-						"dev-host",
-						"Stack dev-host"
-					],
-					[
 						"desktop",
 						"Perfil desktop"
 					],
@@ -463,12 +459,36 @@
 						"base + dev-host"
 					],
 					[
+						"dev-host",
+						"Stack dev-host"
+					],
+					[
 						"icpc",
 						"Oficial SBC/ICPC"
 					],
 					[
 						"contest",
 						"Contest poliglota"
+					],
+					[
+						"ai",
+						"ai"
+					],
+					[
+						"security",
+						"security"
+					],
+					[
+						"workspace",
+						"workspace"
+					],
+					[
+						"virtualization",
+						"virtualization"
+					],
+					[
+						"host",
+						"host"
 					]
 				]
 			}
@@ -754,10 +774,6 @@
 						"Perfil servidor"
 					],
 					[
-						"dev-host",
-						"Stack dev-host"
-					],
-					[
 						"desktop",
 						"Perfil desktop"
 					],
@@ -766,12 +782,36 @@
 						"base + dev-host"
 					],
 					[
+						"dev-host",
+						"Stack dev-host"
+					],
+					[
 						"icpc",
 						"Oficial SBC/ICPC"
 					],
 					[
 						"contest",
 						"Contest poliglota"
+					],
+					[
+						"ai",
+						"ai"
+					],
+					[
+						"security",
+						"security"
+					],
+					[
+						"workspace",
+						"workspace"
+					],
+					[
+						"virtualization",
+						"virtualization"
+					],
+					[
+						"host",
+						"host"
 					]
 				]
 			}
@@ -1884,7 +1924,7 @@
 			"userland": {
 				"title": "Universal Shell Userland Selector",
 				"category": "Shell / Runtime",
-				"summary": "Alterna perfil de ferramentas (default/minimal/full)"
+				"summary": "Alterna perfil de ferramentas (default/gnu/bsd)"
 			},
 			"runtime": {
 				"title": "Universal Shell Runtime Selector",

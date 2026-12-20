@@ -95,7 +95,7 @@ _ushell_comp_vm_manager() {
       return 0
       ;;
     --setup)
-      local -a _vals=('base:Perfil base' 'shells:Apenas shells' 'server:Perfil servidor' 'dev-host:Stack dev-host' 'desktop:Perfil desktop' 'dev:base + dev-host' 'icpc:Oficial SBC/ICPC' 'contest:Contest poliglota')
+      local -a _vals=('base:Perfil base' 'shells:Apenas shells' 'server:Perfil servidor' 'desktop:Perfil desktop' 'dev:base + dev-host' 'dev-host:Stack dev-host' 'icpc:Oficial SBC/ICPC' 'contest:Contest poliglota' 'ai:ai' 'security:security' 'workspace:workspace' 'virtualization:virtualization' 'host:host')
       _describe -t values 'valor' _vals
       return 0
       ;;
@@ -162,7 +162,7 @@ _ushell_comp_container_manager() {
       return 0
       ;;
     --setup)
-      local -a _vals=('base:Perfil base' 'shells:Apenas shells' 'server:Perfil servidor' 'dev-host:Stack dev-host' 'desktop:Perfil desktop' 'dev:base + dev-host' 'icpc:Oficial SBC/ICPC' 'contest:Contest poliglota')
+      local -a _vals=('base:Perfil base' 'shells:Apenas shells' 'server:Perfil servidor' 'desktop:Perfil desktop' 'dev:base + dev-host' 'dev-host:Stack dev-host' 'icpc:Oficial SBC/ICPC' 'contest:Contest poliglota' 'ai:ai' 'security:security' 'workspace:workspace' 'virtualization:virtualization' 'host:host')
       _describe -t values 'valor' _vals
       return 0
       ;;

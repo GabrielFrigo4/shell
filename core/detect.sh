@@ -191,7 +191,6 @@ _is_wsl() {
 ### VIRTUALIZATION & CONTAINERS
 ### --------------------------------
 _is_container() {
-	[ "${SHELL_CONTEXT:-}" = "container" ] && return 0
 	if [ -f "/.dockerenv" ] || [ -f "/run/.containerenv" ] || [ -f "/run/host/container-manager" ] || [ -n "${container:-}" ]; then
 		return 0
 	fi

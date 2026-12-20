@@ -246,6 +246,12 @@ def _handle_profile(cmd: str, args: list[str]) -> int:
                 "(use base, shells, server, dev-host, desktop, dev, icpc ou contest)."
             )
         return 0
+    if cmd == "normalize-setup":
+        print(profile.normalize_setup_profiles(_arg(args, 0)))
+        return 0
+    if cmd == "normalize-editors":
+        print(profile.normalize_editors(_arg(args, 0)))
+        return 0
     if cmd == "apply-setup":
         prof = profile.apply_setup(profile.ProvisionProfile(), _arg(args, 0))
         return _emit_line(profile.profile_assignments(prof))

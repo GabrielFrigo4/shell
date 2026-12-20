@@ -16,31 +16,78 @@ from . import defaults
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+CONTAINER_RECIPES_ORDERED = (
+    "base",
+    "server",
+    "dev",
+    "icpc",
+    "contest",
+    "ai",
+    "security",
+    "workspace",
+)
+
 VALID_SETUP_PROFILES = (
     "base",
     "shells",
     "server",
-    "dev-host",
     "desktop",
     "dev",
+    "dev-host",
     "icpc",
     "contest",
+    "ai",
+    "security",
+    "workspace",
+    "virtualization",
+    "host",
 )
+
+_RECIPE_ALIASES: Mapping[str, str] = _compat.frozen_mapping({
+    "dev-host": "dev",
+})
 
 VALID_EDITORS = ("emacs", "helix", "neovim", "vim")
 
 _EDITOR_ALIASES: Mapping[str, str] = _compat.frozen_mapping({
+    "0": "all",
+    "1": "emacs",
+    "2": "helix",
+    "3": "neovim",
+    "4": "vim",
     "nvim": "neovim",
     "hx": "helix",
 })
 
 
+def normalize_setup_profiles(spec: str) -> str:
+    """Validate and normalize a container Setup recipe spec (number, name, or CSV)."""
+    raw = spec.strip().lower()
+    if not raw or raw in ("0", "none", "nenhuma", "no", "nao", "não"):
+        return ""
+    num_map = {str(i + 1): name for i, name in enumerate(CONTAINER_RECIPES_ORDERED)}
+    picked: list[str] = []
+    for tok in raw.split(","):
+        t = tok.strip()
+        if not t or t in ("0", "none", "nenhuma"):
+            continue
+        item = num_map.get(t, _RECIPE_ALIASES.get(t, t))
+        if item not in VALID_SETUP_PROFILES:
+            raise ValueError(
+                f"Perfil de setup inválido: '{tok}' "
+                "(use base, server, dev, icpc, contest, ai, security, workspace ou shells)."
+            )
+        if item not in picked:
+            picked.append(item)
+    return ",".join(picked)
+
+
 def normalize_editors(spec: str) -> str:
-    """Validate and normalize an editors specification ('all' or CSV)."""
+    """Validate and normalize an editors specification ('all', number, name, or CSV)."""
     raw = spec.strip().lower()
     if not raw or raw in ("none", "nenhum", "no", "nao", "não"):
         return ""
-    if raw == "all":
+    if raw in ("0", "all"):
         return "all"
     picked: list[str] = []
     for tok in raw.split(","):
@@ -52,7 +99,7 @@ def normalize_editors(spec: str) -> str:
         if item not in VALID_EDITORS:
             raise ValueError(
                 f"Editor inválido: '{tok}' "
-                "(use all, emacs, helix, neovim ou vim)."
+                "(use 0/all, 1/emacs, 2/helix, 3/neovim ou 4/vim)."
             )
         if item not in picked:
             picked.append(item)
@@ -78,35 +125,17 @@ class ProvisionProfile:
 
 
 def valid_setup_profile(name: str) -> bool:
-    """Return True when NAME is a supported `Setup` profile for containers.
-
-    Args:
-        name: Profile identifier passed to `--setup` or `setup:<profile>`.
-
-    Returns:
-        True if NAME is in `VALID_SETUP_PROFILES`, False otherwise.
-    """
-    return name in VALID_SETUP_PROFILES
+    """Return True when NAME is a supported `Setup` profile or CSV."""
+    try:
+        normalize_setup_profiles(name)
+        return True
+    except ValueError:
+        return False
 
 
 def _require_setup_profile(name: str) -> str:
-    """Validate NAME against `VALID_SETUP_PROFILES` or raise `ValueError`.
-
-    Args:
-        name: Profile identifier to validate.
-
-    Returns:
-        The validated profile name unchanged.
-
-    Raises:
-        ValueError: When NAME is not a recognized Setup profile.
-    """
-    if not valid_setup_profile(name):
-        raise ValueError(
-            f"Perfil de setup inválido: '{name}' "
-            "(use base, shells, server, dev-host, desktop, dev, icpc ou contest)."
-        )
-    return name
+    """Validate and normalize NAME against `VALID_SETUP_PROFILES` or raise `ValueError`."""
+    return normalize_setup_profiles(name)
 
 
 def clear_layers(target: ProvisionProfile) -> ProvisionProfile:

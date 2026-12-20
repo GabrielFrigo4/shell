@@ -336,6 +336,16 @@ local function cmd_alloc_jail_ip(target_name, bastille_root, linux_jails_root)
 			used[ip] = true
 		end
 	end
+	local ifp = io.popen("ifconfig bastille0 2>/dev/null")
+	if ifp then
+		for line in ifp:lines() do
+			local ip = line:match("inet%s+(192%.168%.10%.%d+)")
+			if ip then
+				used[ip] = true
+			end
+		end
+		ifp:close()
+	end
 
 	local default_jail = os.getenv("FREEBSD_JAIL_NAME")
 	if not default_jail or default_jail == "" then

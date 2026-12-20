@@ -70,7 +70,7 @@ CLI_GROUPS: dict[str, Any] = {'userland': {'commands': ['userland'],
 
 INFO_META: dict[str, Any] = {'groups': {'userland': {'title': 'Universal Shell Userland Selector',
                          'category': 'Shell / Runtime',
-                         'summary': 'Alterna perfil de ferramentas (default/minimal/full)'},
+                         'summary': 'Alterna perfil de ferramentas (default/gnu/bsd)'},
             'runtime': {'title': 'Universal Shell Runtime Selector',
                         'category': 'Shell / Runtime',
                         'summary': 'Alterna engine de runtime do Universal Shell'},

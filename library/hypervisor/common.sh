@@ -392,7 +392,7 @@ _hyp_ssh_connect() {
 	local _host_os_name="$(_hyp_get_os)"
 	[ "${_host_os_name}" = "unknown" ] && _host_os_name="$(uname -s 2> "/dev/null" || echo "unix")"
 	local _tty_env="export HOST_OS=\"${_host_os_name}\"; "
-	local _ssh_opts="-x -p ${_ssh_port} -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
+	local _ssh_opts="-x -p ${_ssh_port} -o ForwardX11=no -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
 	local _is_raw=0
 	case "${RAW_TTY:-}${LC_RAW_TTY:-}${UNIVERSAL_RAW_TTY:-}" in
 		*1*|*true*|*yes*) _is_raw=1 ;;
@@ -844,7 +844,7 @@ _hyp_prov_prompt() {
 		return 0
 	fi
 	_hyp_is_interactive || return 0
-	local _ans=""
+	local _ans="" _norm=""
 	_ui_info "Componentes (${1:-container}):"
 	_ui_prompt _ans "Shell? [S/n]: " "s" || _ans="s"
 	case "${_ans}" in [nN]*) _hyp_prov_shell=0 ;; *) _hyp_prov_shell=1 ;; esac
@@ -853,26 +853,38 @@ _hyp_prov_prompt() {
 		[nN]*) _hyp_prov_setup_clone=0; _hyp_prov_setup_run="" ;;
 		*)
 			_hyp_prov_setup_clone=1; _hyp_prov_setup_run=""
-			_ui_prompt _ans "  ↳ Receita [nenhuma/dev/server/icpc/contest]: " "nenhuma" || _ans="nenhuma"
-			case "${_ans}" in
-				""|nenhuma|none) _hyp_prov_setup_run="" ;;
-				dev|server|icpc|contest|base|shells|dev-host|desktop) _hyp_prov_setup_run="${_ans}" ;;
-				*) _ui_warn "Receita '${_ans}' inválida; mantendo nenhuma." ;;
-			esac
+			printf '  Receita (Enter = nenhuma | número, nome ou CSV ex: dev,icpc):\n' >&2
+			printf '    Base:        1) %-15s  2) %-15s\n' "base" "server" >&2
+			printf '    Derivadas:   3) %-15s  4) %-15s  5) %-15s\n' "dev" "icpc" "contest" >&2
+			printf '                 6) %-15s  7) %-15s  8) %-15s\n' "ai" "security" "workspace" >&2
+			_ui_prompt _ans "  ↳ Receita [nenhuma]: " "nenhuma" || _ans="nenhuma"
+			if _norm="$(_hyp_py profile normalize-setup -- "${_ans}" 2> "/dev/null")"; then
+				_hyp_prov_setup_run="${_norm}"
+			else
+				_ui_warn "Receita '${_ans}' inválida; mantendo nenhuma."
+				_hyp_prov_setup_run=""
+			fi
 			;;
 	esac
 	_ui_prompt _ans "Profile? [S/n]: " "s" || _ans="s"
 	case "${_ans}" in [nN]*) _hyp_prov_profile=0 ;; *) _hyp_prov_profile=1 ;; esac
+	_ui_prompt _ans "Vault? [s/N]: " "n" || _ans="n"
+	case "${_ans}" in [sSyY]*) _hyp_prov_vault=1 ;; *) _hyp_prov_vault=0 ;; esac
 	_ui_prompt _ans "Editors? [s/N]: " "n" || _ans="n"
 	case "${_ans}" in
 		[sSyY]*)
-			_ui_prompt _ans "  ↳ Quais [all/emacs/helix/neovim/vim]: " "all" || _ans="all"
-			_hyp_prov_editors="${_ans:-all}"
+			printf '  Editores (Enter = all | número, nome ou CSV ex: vim,neovim):\n' >&2
+			printf '    0) %-10s 1) %-10s 2) %-10s 3) %-10s 4) %-10s\n' "all" "emacs" "helix" "neovim" "vim" >&2
+			_ui_prompt _ans "  ↳ Editores [all]: " "all" || _ans="all"
+			if _norm="$(_hyp_py profile normalize-editors -- "${_ans:-all}" 2> "/dev/null")"; then
+				_hyp_prov_editors="${_norm}"
+			else
+				_ui_warn "Editor '${_ans}' inválido; mantendo all."
+				_hyp_prov_editors="all"
+			fi
 			;;
 		*) _hyp_prov_editors="" ;;
 	esac
-	_ui_prompt _ans "Vault? [s/N]: " "n" || _ans="n"
-	case "${_ans}" in [sSyY]*) _hyp_prov_vault=1 ;; *) _hyp_prov_vault=0 ;; esac
 	return 0
 }
 

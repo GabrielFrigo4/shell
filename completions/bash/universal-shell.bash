@@ -36,7 +36,7 @@ _ushell_bash_vm_manager() {
       return 0
       ;;
     --setup)
-      COMPREPLY=( $(compgen -W "base shells server dev-host desktop dev icpc contest" -- "${cur}") )
+      COMPREPLY=( $(compgen -W "base shells server desktop dev dev-host icpc contest ai security workspace virtualization host" -- "${cur}") )
       return 0
       ;;
   esac
@@ -99,7 +99,7 @@ _ushell_bash_container_manager() {
       return 0
       ;;
     --setup)
-      COMPREPLY=( $(compgen -W "base shells server dev-host desktop dev icpc contest" -- "${cur}") )
+      COMPREPLY=( $(compgen -W "base shells server desktop dev dev-host icpc contest ai security workspace virtualization host" -- "${cur}") )
       return 0
       ;;
   esac

@@ -399,10 +399,12 @@ _install_shell_target() {
 		local _root_profile="/root/.profile"
 		local _rc_name=".${_target_shell}rc"
 		_set_profile_var "${_profile}" "ENV" "\${HOME}/${_rc_name}" 0
+		_set_profile_var "${_profile}" "SHELL_CONTEXT" "${SHELL_CONTEXT}" 0
 		_set_profile_var "${_profile}" "SHELL_USERLAND" "${SHELL_USERLAND}" 0
 		_set_profile_var "${_profile}" "SHELL_RUNTIME" "${SHELL_RUNTIME}" 0
 		if [ "${OS_NAME}" != "windows" ]; then
 			_set_profile_var "${_root_profile}" "ENV" "/root/${_rc_name}" 1
+			_set_profile_var "${_root_profile}" "SHELL_CONTEXT" "${SHELL_CONTEXT}" 1
 			_set_profile_var "${_root_profile}" "SHELL_USERLAND" "${SHELL_USERLAND}" 1
 			_set_profile_var "${_root_profile}" "SHELL_RUNTIME" "${SHELL_RUNTIME}" 1
 		fi
@@ -504,6 +506,7 @@ for _target in ${TARGET_SHELLS}; do
 			if [ "${_target}" = "fish" ]; then
 				_fish_conf_d="${XDG_CONFIG_HOME:-${HOME}/.config}/fish/conf.d"
 				mkdir -p "${_fish_conf_d}"
+				printf 'set -gx SHELL_CONTEXT "%s"\n' "${SHELL_CONTEXT}" >| "${_fish_conf_d}/00-shell-context.fish"
 				printf 'set -gx SHELL_USERLAND "%s"\n' "${SHELL_USERLAND}" >| "${_fish_conf_d}/00-shell-userland.fish"
 				printf 'set -gx SHELL_RUNTIME "%s"\n' "${SHELL_RUNTIME}" >| "${_fish_conf_d}/00-shell-runtime.fish"
 				if [ "${OS_NAME}" = "openbsd" ]; then

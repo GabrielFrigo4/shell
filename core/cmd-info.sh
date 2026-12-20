@@ -57,7 +57,7 @@ _shell_cmd_info() {
 		'extract-archive') _title='Universal Archive Extractor'; _cat='Files / Archive'; _sum='Extrator universal multi-formato com proteção contra zip-slip'; _als='extract-archive, extract, x' ;;
 		'extract') _title='Universal Archive Extractor'; _cat='Files / Archive'; _sum='Extrator universal multi-formato com proteção contra zip-slip'; _als='extract-archive, extract, x' ;;
 		'x') _title='Universal Archive Extractor'; _cat='Files / Archive'; _sum='Extrator universal multi-formato com proteção contra zip-slip'; _als='extract-archive, extract, x' ;;
-		'userland') _title='Universal Shell Userland Selector'; _cat='Shell / Runtime'; _sum='Alterna perfil de ferramentas (default/minimal/full)'; _als='userland' ;;
+		'userland') _title='Universal Shell Userland Selector'; _cat='Shell / Runtime'; _sum='Alterna perfil de ferramentas (default/gnu/bsd)'; _als='userland' ;;
 		'runtime') _title='Universal Shell Runtime Selector'; _cat='Shell / Runtime'; _sum='Alterna engine de runtime do Universal Shell'; _als='runtime' ;;
 		'runtime-exec') _title='Universal Shell Runtime Executor'; _cat='Shell / Runtime'; _sum='Executa comandos isolados sob um runtime específico'; _als='runtime-exec, rt' ;;
 		'rt') _title='Universal Shell Runtime Executor'; _cat='Shell / Runtime'; _sum='Executa comandos isolados sob um runtime específico'; _als='runtime-exec, rt' ;;

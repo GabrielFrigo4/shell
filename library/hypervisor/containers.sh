@@ -117,9 +117,9 @@ _hyp_container_setup_user() {
 					pw groupmod wheel -m "${_u}" > "/dev/null" 2>&1 || true
 				fi
 				if ! command -v doas > "/dev/null" 2>&1 || ! command -v sudo > "/dev/null" 2>&1; then
-					env ASSUME_ALWAYS_YES=yes pkg bootstrap -f > "/dev/null" 2>&1 || true
-					command -v doas > "/dev/null" 2>&1 || env ASSUME_ALWAYS_YES=yes pkg install -y security/doas || true
-					command -v sudo > "/dev/null" 2>&1 || env ASSUME_ALWAYS_YES=yes pkg install -y security/sudo || true
+					pkg -N > "/dev/null" 2>&1 || env ASSUME_ALWAYS_YES=yes pkg bootstrap -f > "/dev/null" 2>&1 || true
+					command -v doas > "/dev/null" 2>&1 || env ASSUME_ALWAYS_YES=yes pkg install -y doas || true
+					command -v sudo > "/dev/null" 2>&1 || env ASSUME_ALWAYS_YES=yes pkg install -y sudo || true
 				fi
 				command -v doas > "/dev/null" 2>&1 && _write_doas /usr/local/etc/doas.conf || true
 				command -v sudo > "/dev/null" 2>&1 && _write_sudo /usr/local/etc/sudoers.d || true
@@ -142,10 +142,14 @@ _hyp_container_setup_user() {
 					fi
 					addgroup "${_u}" wheel > "/dev/null" 2>&1 || true
 					if ! command -v doas > "/dev/null" 2>&1 || ! command -v sudo > "/dev/null" 2>&1; then
-						apk add --no-cache doas sudo || {
-							command -v doas > "/dev/null" 2>&1 || apk add --no-cache doas || true
-							command -v sudo > "/dev/null" 2>&1 || apk add --no-cache sudo || true
-						}
+						if [ "${_eng}" = "linuxulator" ]; then
+							apk add --no-cache doas 2> "/dev/null" || true
+						else
+							apk add --no-cache doas sudo || {
+								command -v doas > "/dev/null" 2>&1 || apk add --no-cache doas || true
+								command -v sudo > "/dev/null" 2>&1 || apk add --no-cache sudo || true
+							}
+						fi
 					fi
 					if command -v doas > "/dev/null" 2>&1; then
 						_write_doas /etc/doas.conf
@@ -154,10 +158,10 @@ _hyp_container_setup_user() {
 					command -v sudo > "/dev/null" 2>&1 && _write_sudo /etc/sudoers.d || true
 				else
 					if ! command -v sudo > "/dev/null" 2>&1 || ! command -v doas > "/dev/null" 2>&1; then
-						if command -v apt > "/dev/null" 2>&1; then
-							apt update > "/dev/null" 2>&1 || true
-							command -v sudo > "/dev/null" 2>&1 || DEBIAN_FRONTEND=noninteractive apt install -y sudo || true
-							command -v doas > "/dev/null" 2>&1 || DEBIAN_FRONTEND=noninteractive apt install -y opendoas || DEBIAN_FRONTEND=noninteractive apt install -y doas || true
+						if command -v apt-get > "/dev/null" 2>&1; then
+							apt-get update -qq > "/dev/null" 2>&1 || true
+							command -v sudo > "/dev/null" 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y sudo || true
+							command -v doas > "/dev/null" 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y opendoas || DEBIAN_FRONTEND=noninteractive apt-get install -y doas || true
 						elif command -v dnf > "/dev/null" 2>&1; then
 							command -v sudo > "/dev/null" 2>&1 || dnf install -y sudo || true
 							command -v doas > "/dev/null" 2>&1 || dnf install -y opendoas || true
@@ -274,9 +278,9 @@ _hyp_container_exec_as() {
 				;;
 			linuxulator)
 				if [ "$#" -gt 0 ]; then
-					_as_root jexec "${_target}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; ${_cd_prefix}$*"
+					_as_root jexec "${_target}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_CTYPE=C.UTF-8 LC_ALL=C.UTF-8; ${_cd_prefix}$*"
 				else
-					_as_root jexec "${_target}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; cd /root 2> '/dev/null' || true; ${_cd_prefix}${_login_cmd}"
+					_as_root jexec "${_target}" /bin/sh -c "export HOME=/root LANG=C.UTF-8 LC_CTYPE=C.UTF-8 LC_ALL=C.UTF-8; cd /root 2> '/dev/null' || true; ${_cd_prefix}${_login_cmd}"
 				fi
 				;;
 			incus)
@@ -308,23 +312,23 @@ _hyp_container_exec_as() {
 		bastille)
 			if [ "$#" -gt 0 ]; then
 				if [ -n "${_cd_prefix}" ]; then
-					_as_root jexec -l -u "${_user}" "${_target}" /bin/sh -c "${_cd_prefix}$*"
+					_as_root jexec -l -U "${_user}" "${_target}" /bin/sh -c "${_cd_prefix}$*"
 				else
-					_as_root jexec -l -u "${_user}" "${_target}" "$@"
+					_as_root jexec -l -U "${_user}" "${_target}" "$@"
 				fi
 			elif [ -n "${_cd_prefix}" ]; then
-				_as_root jexec -l -u "${_user}" "${_target}" /bin/sh -c "${_cd_prefix}${_login_cmd}"
+				_as_root jexec -l -U "${_user}" "${_target}" /bin/sh -c "${_cd_prefix}${_login_cmd}"
 			else
-				_as_root jexec -l -u "${_user}" "${_target}"
+				_as_root jexec -l -U "${_user}" "${_target}"
 			fi
 			;;
 		linuxulator)
 			if [ "$#" -gt 0 ]; then
 				local _qcmd=""
 				_qcmd="$(_hyp_py defaults shell-quote -- "$@")"
-				_as_root jexec "${_target}" /bin/sh -c 'export LANG=C.UTF-8 LC_ALL=C.UTF-8; exec su - "$1" -c "$2"' _ "${_user}" "${_cd_prefix}${_qcmd}"
+				_as_root jexec "${_target}" /bin/sh -c 'export LANG=C.UTF-8 LC_CTYPE=C.UTF-8 LC_ALL=C.UTF-8; exec su - "$1" -c "$2"' _ "${_user}" "${_cd_prefix}${_qcmd}"
 			else
-				_as_root jexec "${_target}" /bin/sh -c 'export LANG=C.UTF-8 LC_ALL=C.UTF-8; exec su - "$1" -c "$2"' _ "${_user}" "${_cd_prefix}${_login_cmd}"
+				_as_root jexec "${_target}" /bin/sh -c 'export LANG=C.UTF-8 LC_CTYPE=C.UTF-8 LC_ALL=C.UTF-8; exec su - "$1" -c "$2"' _ "${_user}" "${_cd_prefix}${_login_cmd}"
 			fi
 			;;
 		incus)
@@ -636,17 +640,15 @@ _hyp_container_apply() {
 		if [ "${_va}" -eq 1 ]; then _pkgs="${_pkgs:+${_pkgs} }git-crypt"; fi
 		if [ -n "${_pkgs}" ]; then
 			if [ "${_eng}" = "bastille" ]; then
-				env ASSUME_ALWAYS_YES=yes pkg bootstrap -f || true
+				pkg -N > "/dev/null" 2>&1 || env ASSUME_ALWAYS_YES=yes pkg bootstrap -f || true
 				env ASSUME_ALWAYS_YES=yes pkg update || true
-				env ASSUME_ALWAYS_YES=yes pkg upgrade -y || true
 				env ASSUME_ALWAYS_YES=yes pkg install -y ${_pkgs}
 			elif [ "${_eng}" = "zone" ]; then
 				pkg update || true
 				pkg install ${_pkgs} || true
-			elif command -v apt > "/dev/null" 2>&1; then
-				apt update
-				DEBIAN_FRONTEND=noninteractive apt upgrade -y
-				DEBIAN_FRONTEND=noninteractive apt install -y ${_pkgs}
+			elif command -v apt-get > "/dev/null" 2>&1; then
+				apt-get update -qq
+				DEBIAN_FRONTEND=noninteractive apt-get install -y ${_pkgs}
 			elif command -v dnf > "/dev/null" 2>&1; then
 				dnf upgrade -y || true
 				dnf install -y ${_pkgs}
@@ -703,35 +705,19 @@ _hyp_container_apply() {
 				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_sh_dir}/install.sh"
 			fi
 		fi
+		if [ -n "${_sr}" ] && [ "${_sr}" != "none" ] && [ -n "${_stp_dir}" ]; then
+			if [ "${_cu}" != "root" ]; then
+				HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" "${_sr}"
+			else
+				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" "${_sr}"
+			fi
+		fi
 		if [ "${_pr}" -eq 1 ] && [ -f "${_ct_home}/.local/share/profile/profile.sh" ]; then
 			if [ "${_cu}" != "root" ]; then
 				HOME="${_ct_home}" USER="${_cu}" LOGNAME="${_cu}" su "${_cu}" -c "export HOME=\"${_ct_home}\" USER=\"${_cu}\" LOGNAME=\"${_cu}\"; sh \"${_ct_home}/.local/share/profile/profile.sh\" sync"
 			else
 				HOME="${_ct_home}" sh "${_ct_home}/.local/share/profile/profile.sh" sync
 			fi
-		fi
-		if [ -n "${_sr}" ] && [ "${_sr}" != "none" ] && [ -n "${_stp_dir}" ]; then
-			if [ "${_cu}" != "root" ]; then
-				if [ "${_sr}" = "dev" ]; then
-					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" base
-					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" dev-host
-				else
-					HOME="${_ct_home}" SUDO_USER="${_cu}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" "${_sr}"
-				fi
-			elif [ "${_sr}" = "dev" ]; then
-				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" base
-				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" dev-host
-			else
-				HOME="${_ct_home}" SHELL_CONTEXT=container sh "${_stp_dir}/setup.sh" "${_sr}"
-			fi
-		fi
-		if [ -n "${_ed}" ] && [ "${_ed}" != "none" ]; then
-			[ -n "${_stp_dir}" ] && [ -f "${_stp_dir}/common/editors/install.sh" ] && HOME="${_ct_home}" sh "${_stp_dir}/common/editors/install.sh" "${_ed}" || true
-			for _ei in "emacs:${_ct_home}/.emacs.d:emacs" "helix:${_ct_home}/.config/helix:helix" "neovim:${_ct_home}/.config/nvim:neovim" "vim:${_ct_home}/.vim:vim"; do
-				_ek="${_ei%%:*}"; _er="${_ei#*:}"; _edst="${_er%%:*}"; _erep="${_er##*:}"
-				case ",${_ed}," in *,all,*|*,"${_ek}",*) [ -d "${_edst}/.git" ] || { mkdir -p "$(dirname "${_edst}")"; git clone --depth 1 "https://github.com/GabrielFrigo4/${_erep}.git" "${_edst}" || true; } ;; esac
-			done
-			[ -f "${_ct_home}/.vim/vimrc" ] && [ ! -e "${_ct_home}/.vimrc" ] && ln -sf "${_ct_home}/.vim/vimrc" "${_ct_home}/.vimrc" || true
 		fi
 		if [ "${_cu}" != "root" ]; then
 			chown -R "${_cu}" "${_ct_home}/.local" "${_ct_home}/.config" "${_ct_home}/.cache" 2> "/dev/null" || true
@@ -749,8 +735,8 @@ _hyp_container_apply() {
 		if [ -n "${_pkgs}" ]; then
 			if [ "${_eng}" = "bastille" ]; then
 				pkg clean -ay > "/dev/null" 2>&1 || true
-			elif command -v apt > "/dev/null" 2>&1; then
-				apt clean > "/dev/null" 2>&1 || true
+			elif command -v apt-get > "/dev/null" 2>&1; then
+				apt-get clean > "/dev/null" 2>&1 || true
 				rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* > "/dev/null" 2>&1 || true
 			elif command -v dnf > "/dev/null" 2>&1; then
 				dnf clean packages > "/dev/null" 2>&1 || true
@@ -777,6 +763,26 @@ _hyp_container_apply() {
 			fi
 		fi
 		_hyp_prov_container_vault_push "${_engine}" "${_target}" "${_vhome}/.local/share/vault" "${_ct_user}" "${_vhome}" || return 1
+	fi
+	if [ -n "${_p_ed:-}" ] && [ "${_p_ed}" != "none" ]; then
+		local _ed_payload='
+		set -eu
+		_cu="$1"; _ed="$2"
+		_ct_home="/root"
+		if [ "${_cu}" != "root" ]; then
+			_ct_home="$(while IFS=: read -r _u _ _ _ _ _hd _; do [ "${_u}" = "${_cu}" ] && { printf "%s" "${_hd}"; break; }; done < /etc/passwd 2> "/dev/null" || true)"
+			[ -n "${_ct_home}" ] || _ct_home="/home/${_cu}"
+		fi
+		_stp_dir=""; [ -f "/usr/local/share/setup/setup.sh" ] && _stp_dir="/usr/local/share/setup" || { [ -f "${_ct_home}/.local/share/setup/setup.sh" ] && _stp_dir="${_ct_home}/.local/share/setup"; }
+		[ -n "${_stp_dir}" ] && [ -f "${_stp_dir}/common/editors/install.sh" ] && HOME="${_ct_home}" sh "${_stp_dir}/common/editors/install.sh" "${_ed}" || true
+		for _ei in "emacs:${_ct_home}/.emacs.d:emacs" "helix:${_ct_home}/.config/helix:helix" "neovim:${_ct_home}/.config/nvim:neovim" "vim:${_ct_home}/.vim:vim"; do
+			_ek="${_ei%%:*}"; _er="${_ei#*:}"; _edst="${_er%%:*}"; _erep="${_er##*:}"
+			case ",${_ed}," in *,all,*|*,"${_ek}",*) [ -d "${_edst}/.git" ] || { mkdir -p "$(dirname "${_edst}")"; git clone --depth 1 "https://github.com/GabrielFrigo4/${_erep}.git" "${_edst}" || true; } ;; esac
+		done
+		[ -f "${_ct_home}/.vim/vimrc" ] && [ ! -e "${_ct_home}/.vimrc" ] && ln -sf "${_ct_home}/.vim/vimrc" "${_ct_home}/.vimrc" || true
+		if [ "${_cu}" != "root" ]; then chown -R "${_cu}" "${_ct_home}/.emacs.d" "${_ct_home}/.vim" "${_ct_home}/.vimrc" "${_ct_home}/.config" 2> "/dev/null" || true; fi
+		'
+		_hyp_ct_sh_exec "${_engine}" "${_target}" "${_ed_payload}" "${_ct_user}" "${_p_ed}" || return 1
 	fi
 	return 0
 }
@@ -1141,7 +1147,8 @@ _hyp_lxc_freebsd_linuxulator() {
 			grep -q '^rc_sys=' "${_jroot}/etc/rc.conf" 2> "/dev/null" || printf 'rc_sys="lxc"\nrc_provide="loopback net localmount"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
 			_hyp_lxc_openrc_harden_runlevels "${_jroot}"
 			_as_root mkdir -p "${_jroot}/etc/default"
-			printf 'LANG=C.UTF-8\nLC_ALL=C.UTF-8\n' | _as_root tee "${_jroot}/etc/default/locale" > "/dev/null"
+			printf 'LANG=C.UTF-8\nLC_CTYPE=C.UTF-8\nLC_ALL=C.UTF-8\n' | _as_root tee "${_jroot}/etc/default/locale" > "/dev/null"
+			grep -q "${_target}" "${_jroot}/etc/hosts" 2> "/dev/null" || printf '127.0.0.1\tlocalhost %s\n' "${_target}" | _as_root tee -a "${_jroot}/etc/hosts" > "/dev/null"
 			_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
 			_hyp_lxc_jail_start "${_target}" "${_jroot}" || return 1
 			_hyp_lxc_openrc_boot "linuxulator" "${_target}"
@@ -1327,7 +1334,7 @@ _hyp_lxc_illumos_lxzone() {
 			_as_root zadm create -b lx -i "${_img}" "${_target}" || return 1
 			_hyp_container_maybe_share "lxzone" "${_target}" || return 1
 			_as_root zadm start "${_target}" || return 1
-			_as_root zlogin "${_target}" /bin/sh -c 'if command -v apt > "/dev/null" 2>&1; then mkdir -p /etc/apt/preferences.d; printf "Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n" > /etc/apt/preferences.d/no-systemd; fi; grep -q "rc_sys=" /etc/rc.conf 2> "/dev/null" || printf "rc_sys=\"lxc\"\nrc_provide=\"loopback net\"\n" >> /etc/rc.conf; if ! command -v rc-service > "/dev/null" 2>&1; then if command -v apk > "/dev/null" 2>&1; then apk add --no-cache openrc ca-certificates; elif command -v apt > "/dev/null" 2>&1; then apt update && apt install -y openrc; fi; fi' > "/dev/null" 2>&1 || true
+			_as_root zlogin "${_target}" /bin/sh -c 'if command -v apt-get > "/dev/null" 2>&1; then mkdir -p /etc/apt/preferences.d; printf "Package: systemd systemd-sysv\nPin: release *\nPin-Priority: -1\n" > /etc/apt/preferences.d/no-systemd; fi; grep -q "rc_sys=" /etc/rc.conf 2> "/dev/null" || printf "rc_sys=\"lxc\"\nrc_provide=\"loopback net\"\n" >> /etc/rc.conf; if ! command -v rc-service > "/dev/null" 2>&1; then if command -v apk > "/dev/null" 2>&1; then apk add --no-cache openrc ca-certificates; elif command -v apt-get > "/dev/null" 2>&1; then apt update && apt install -y openrc; fi; fi' > "/dev/null" 2>&1 || true
 			_hyp_lxc_openrc_boot "lxzone" "${_target}"
 			_hyp_container_finish_create "lxzone" "${_target}" \
 				"Modo virgin: LX Zone '${_target}' criada sem alterações adicionais." \
@@ -1432,7 +1439,7 @@ linux-container() {
 
 	if ! command -v incus > "/dev/null" 2>&1; then
 		_ui_step "Incus ausente: tentando instalar automaticamente (out-of-the-box)..."
-		if command -v apt > "/dev/null" 2>&1; then
+		if command -v apt-get > "/dev/null" 2>&1; then
 			_as_root apt update && _as_root apt install -y incus || true
 		elif command -v dnf > "/dev/null" 2>&1; then
 			_as_root dnf install -y incus || true
@@ -1508,6 +1515,11 @@ linux-container() {
 			_ui_step "Provisionando container Incus '${_target_ct}' (${_image})..."
 			_hyp_incus_net_compat
 			incus launch "${_image}" "${_target_ct}" || return 1
+			local _iw=0
+			while [ "${_iw}" -lt 20 ]; do
+				[ -n "$(_hyp_incus_get_ip "${_target_ct}" 2> "/dev/null" || true)" ] && break
+				sleep 1; _iw=$((_iw + 1))
+			done
 			_hyp_container_maybe_share "incus" "${_target_ct}" || return 1
 			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_incus_distro}")}}"
 			_hyp_container_finish_create "incus" "${_target_ct}" \
