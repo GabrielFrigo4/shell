@@ -23,6 +23,8 @@ import urllib.error
 import urllib.request
 from typing import TYPE_CHECKING, Protocol
 
+from . import cpu
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -308,6 +310,13 @@ def resolve_rocky_stable_image(
         raise RuntimeError(
             "Falha ao resolver dinamicamente a versão stable do Rocky Linux "
             "(defina ROCKY_CONTAINER_IMAGE para sobrescrever)."
+        )
+    if not cpu.cpu_supports_x86_64_v3(mapping):
+        raise RuntimeError(
+            "CPU x86_64 deste host não suporta x86-64-v3 "
+            "(AVX2/BMI1/BMI2/FMA/MOVBE/F16C), exigido pela release atual "
+            "do Rocky Linux (use outra distro ou defina ROCKY_CONTAINER_IMAGE "
+            "explicitamente)."
         )
     latest = max(majors, key=int)
     return f"images:rockylinux/{latest}"

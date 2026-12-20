@@ -626,12 +626,22 @@ class TestImages(unittest.TestCase):
             ),
             "images:debian/sid",
         )
+        v3_env = {
+            "HYP_CPU_ARCH_OVERRIDE": "x86_64",
+            "HYP_CPU_FLAGS_OVERRIDE": "avx2 bmi1 bmi2 fma movbe f16c",
+        }
+        v2_env = {
+            "HYP_CPU_ARCH_OVERRIDE": "x86_64",
+            "HYP_CPU_FLAGS_OVERRIDE": "sse4_2",
+        }
         self.assertEqual(
-            images.resolve_rocky_stable_image(client, {}), "images:rockylinux/10"
+            images.resolve_rocky_stable_image(client, v3_env), "images:rockylinux/10"
         )
+        with self.assertRaisesRegex(RuntimeError, "x86-64-v3"):
+            images.resolve_rocky_stable_image(client, v2_env)
         self.assertEqual(
             images.resolve_rocky_stable_image(
-                client, {"ROCKY_CONTAINER_IMAGE": "images:rockylinux/9"}
+                client, {**v2_env, "ROCKY_CONTAINER_IMAGE": "images:rockylinux/9"}
             ),
             "images:rockylinux/9",
         )

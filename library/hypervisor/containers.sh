@@ -657,7 +657,11 @@ _hyp_container_apply() {
 			elif command -v apk > "/dev/null" 2>&1; then
 				apk update
 				apk upgrade --available || true
-				apk add --no-cache ${_pkgs}
+				if [ "${_eng}" = "linuxulator" ]; then
+					apk add --no-cache ${_pkgs} || command -v git > "/dev/null" 2>&1
+				else
+					apk add --no-cache ${_pkgs}
+				fi
 			fi
 		fi
 		_sh_dir="${_ct_home}/.local/share/shell"

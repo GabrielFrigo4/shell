@@ -11,7 +11,7 @@
 ### --------------------------------
 : "${_SHELL_CACHE_DIR:=${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-${USERNAME:-${LOGNAME:-${EUID:-${UID:-$(id -un 2> "/dev/null" || echo "user")}}}}}}"
 _SHELL_CACHE_FILE="${_SHELL_CACHE_DIR}/cache.env"
-_SHELL_CACHE_SCHEMA="5"
+_SHELL_CACHE_SCHEMA="7"
 
 if [ -z "${_SHELL_CACHE_LOADED:-}" ] && [ -f "${_SHELL_CACHE_FILE}" ]; then
 	. "${_SHELL_CACHE_FILE}" 2> "/dev/null"
@@ -199,6 +199,14 @@ _is_container() {
 			[ "$(command sysctl -n security.jail.jailed 2> "/dev/null" || echo 0)" = "1" ] && return 0
 			;;
 		linux)
+			if [ -r "/proc/version" ]; then
+				case "$(command cat "/proc/version" 2> "/dev/null")" in
+					*FreeBSD*) return 0 ;;
+				esac
+			fi
+			case "$(uname -v 2> "/dev/null" || true)" in
+				*FreeBSD*) return 0 ;;
+			esac
 			if [ -r "/proc/1/cgroup" ] && command grep -Eq '(docker|kubepods|lxc|podman|containerd|libpod)' "/proc/1/cgroup" 2> "/dev/null"; then
 				return 0
 			fi
@@ -254,9 +262,26 @@ _is_vm() {
 			esac
 			;;
 		netbsd)
-			_dmi="$(command sysctl -n machdep.hypervisor machdep.dmi.system-vendor machdep.dmi.system-product 2> "/dev/null" || true)"
+			for _f in machdep.hypervisor machdep.dmi.system-vendor machdep.dmi.system-product machdep.dmi.board-vendor; do
+				_v="$(command sysctl -n "${_f}" 2> "/dev/null" || true)"
+				_dmi="${_dmi} ${_v}"
+			done
+			if [ -z "$(printf '%s' "${_dmi}" | command tr -d '[:space:]')" ] && command -v dmesg > "/dev/null" 2>&1; then
+				_dmi="$(command dmesg 2> "/dev/null" | command head -n 40 || true)"
+			fi
 			case "${_dmi}" in
 				*QEMU*|*BHYVE*|*bhyve*|*KVM*|*NVMM*|*VMware*|*VirtualBox*|*Hyper-V*|*Xen*|*Bochs*) return 0 ;;
+			esac
+			;;
+		illumos)
+			if command -v smbios > "/dev/null" 2>&1; then
+				_dmi="$(command smbios -t SMB_TYPE_SYSTEM 2> "/dev/null" || true)"
+			fi
+			if [ -z "${_dmi}" ] && command -v prtconf > "/dev/null" 2>&1; then
+				_dmi="$(command prtconf -v 2> "/dev/null" | command head -n 40 || true)"
+			fi
+			case "${_dmi}" in
+				*BHYVE*|*bhyve*|*QEMU*|*KVM*|*VMware*|*VirtualBox*|*Hyper-V*|*Xen*|*Bochs*) return 0 ;;
 			esac
 			;;
 		windows)
@@ -456,8 +481,9 @@ _detect_distro() {
 		return 0
 	fi
 
+	local _os_id=""
 	if [ -f "/etc/os-release" ]; then
-		local _os_id="$(. /etc/os-release && echo "${ID:-}")"
+		_os_id="$(. /etc/os-release && echo "${ID:-}")"
 		if [ "${_os_id}" = "ubuntu" ]; then
 			case "$(. /etc/os-release && echo "${NAME:-} ${PRETTY_NAME:-}")" in
 				*[Kk]ubuntu*) _os_id="kubuntu" ;;
@@ -465,29 +491,36 @@ _detect_distro() {
 				*[Ll]ubuntu*) _os_id="lubuntu" ;;
 			esac
 		fi
-		_DETECTED_DISTRO="${_os_id:-unknown}"
+	fi
+	if [ -n "${_os_id}" ]; then _DETECTED_DISTRO="${_os_id}"
 	elif [ -f "/etc/arch-release" ]; then _DETECTED_DISTRO="arch"
 	elif [ -f "/etc/devuan_version" ]; then _DETECTED_DISTRO="devuan"
 	elif [ -f "/etc/oracle-release" ]; then _DETECTED_DISTRO="ol"
 	elif [ -f "/etc/debian_version" ]; then _DETECTED_DISTRO="debian"
 	elif [ -f "/etc/ghostbsd-version" ] || [ -f "/usr/local/etc/ghostbsd-version" ]; then _DETECTED_DISTRO="ghostbsd"
 	elif [ -f "/etc/nomadbsd-version" ]; then _DETECTED_DISTRO="nomadbsd"
-	elif [ -f "/etc/release" ]; then
-		case "$(command cat /etc/release 2> "/dev/null")" in
-			*OmniOS*)      _DETECTED_DISTRO="omnios" ;;
-			*SmartOS*)     _DETECTED_DISTRO="smartos" ;;
-			*OpenIndiana*) _DETECTED_DISTRO="openindiana" ;;
-			*)             _DETECTED_DISTRO="illumos" ;;
-		esac
 	else
 		case "$(uname -s)" in
 			OpenBSD*)                      _DETECTED_DISTRO="openbsd" ;;
 			NetBSD*)                       _DETECTED_DISTRO="netbsd" ;;
 			FreeBSD*)                      _DETECTED_DISTRO="freebsd" ;;
-			SunOS*)                        _DETECTED_DISTRO="illumos" ;;
 			Darwin*)                       _DETECTED_DISTRO="macos" ;;
 			MINGW*|CYGWIN*|MSYS*|Windows*) _DETECTED_DISTRO="windows" ;;
-			*)                             _DETECTED_DISTRO="unknown" ;;
+			*)
+				if [ -f "/etc/release" ]; then
+					case "$(command cat /etc/release 2> "/dev/null")" in
+						*OmniOS*)      _DETECTED_DISTRO="omnios" ;;
+						*SmartOS*)     _DETECTED_DISTRO="smartos" ;;
+						*OpenIndiana*) _DETECTED_DISTRO="openindiana" ;;
+						*)             _DETECTED_DISTRO="illumos" ;;
+					esac
+				else
+					case "$(uname -s)" in
+						SunOS*) _DETECTED_DISTRO="illumos" ;;
+						*)      _DETECTED_DISTRO="unknown" ;;
+					esac
+				fi
+				;;
 		esac
 	fi
 	_cache_write "distro" "${_DETECTED_DISTRO}"

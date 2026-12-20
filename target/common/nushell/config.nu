@@ -6,6 +6,9 @@
 ### SHELL ENVIRONMENT
 ### ================================
 
+def _first_or_null [] { if ($in | is-empty) { null } else { $in | first } }
+def _nth_or_empty [n: int] { if (($in | length) > $n) { $in | get $n } else { "" } }
+
 $env.config.buffer_editor = (if $nu.os-info.name == "windows" { "notepad++" } else { $env.EDITOR? | default "vim" });
 $env.config.show_banner = false;
 $env.config.completions.external.enable = true;
@@ -88,7 +91,7 @@ def get-msys-shell [] {
 		}
 	}
 	for sh_name in ["zsh", "bash", "sh", "ksh"] {
-		let detected = (which -a $sh_name | where { |it| not ($it.path | str lowercase | str contains "system32") } | get 0?)
+		let detected = (which -a $sh_name | where { |it| not ($it.path | str lowercase | str contains "system32") } | _first_or_null)
 		if ($detected | is-not-empty) {
 			return $detected.path
 		}
@@ -109,7 +112,7 @@ def get-git-cmd [] {
 	for c in $candidates {
 		if ($c | is-not-empty) and ($c | path exists) { return $c }
 	}
-	let detected = (which -a git | where { |it| not ($it.path | str lowercase | str contains "msys64") } | get 0?.path? | default "git")
+	let detected = (which -a git | where { |it| not ($it.path | str lowercase | str contains "msys64") } | each { |it| $it.path } | _first_or_null | default "git")
 	$detected
 }
 
@@ -124,7 +127,7 @@ def get-gh-cmd [] {
 	for c in $candidates {
 		if ($c | is-not-empty) and ($c | path exists) { return $c }
 	}
-	let detected = (which -a gh | where { |it| not ($it.path | str lowercase | str contains "msys64") } | get 0?.path? | default "")
+	let detected = (which -a gh | where { |it| not ($it.path | str lowercase | str contains "msys64") } | each { |it| $it.path } | _first_or_null | default "")
 	$detected
 }
 
@@ -137,7 +140,7 @@ let _vault_candidates = [
 	(if ($MsysHome | is-not-empty) { [$MsysHome, ".config", "vault"] | path join } else { "" }),
 	(if ($MsysHome | is-not-empty) { [$MsysHome, ".vault"] | path join } else { "" })
 ]
-let _active_vault = ($_vault_candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get 0?)
+let _active_vault = ($_vault_candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | _first_or_null)
 
 def _is_gitcrypt_locked [file_path: string] {
 	try {
@@ -216,7 +219,7 @@ def _resolve_known_folder [reg_name: string, fallback: string] {
 	let home = ($env.USERPROFILE? | default ($env.HOME? | default "~"));
 	let out = (try { do { ^reg.exe query 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' /v $reg_name } | complete } catch { { exit_code: 1, stdout: "" } });
 	if $out.exit_code == 0 {
-		let matched = ($out.stdout | lines | where { |l| $l =~ 'REG_' } | get 0? | default "");
+		let matched = ($out.stdout | lines | where { |l| $l =~ 'REG_' } | _first_or_null | default "");
 		if ($matched | is-not-empty) {
 			let raw = ($matched | split row -r 'REG_\w+\s+' | last | str trim);
 			let expanded = ($raw
@@ -289,7 +292,7 @@ def resolve-vault-ssh-key [explicit_key: string, key_name: string] {
 		(if ($msys_home | is-not-empty) { [$msys_home, ".vault", "keys", "ssh", $key_name] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".vault", "keys", $key_name] | path join } else { "" })
 	]
-	$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get 0?
+	$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | _first_or_null
 }
 
 ### ================================
@@ -769,7 +772,7 @@ def --wrapped _archive-dispatch [ps_func: string, sh_func: string, preset_format
 			(if ($user_home | is-not-empty) { [$user_home, ".shell", "target", "windows", "powershell", "lib", "archive.ps1"] | path join } else { "" }),
 			'C:\Program Files\Shell\target\windows\powershell\lib\archive.ps1'
 		]
-		let ps1_path = ($candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get 0? | default "")
+		let ps1_path = ($candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | _first_or_null | default "")
 		let loader = (if ($ps1_path | is-not-empty) {
 			let escaped_ps1 = ($ps1_path | str replace -a "'" "''")
 			$". '($escaped_ps1)'"
@@ -793,7 +796,7 @@ def --wrapped _archive-dispatch [ps_func: string, sh_func: string, preset_format
 			(if ($user_home | is-not-empty) { [$user_home, ".config", "shell"] | path join } else { "" }),
 			(if ($user_home | is-not-empty) { [$user_home, ".shell"] | path join } else { "" })
 		]
-		let repo = ($candidates | where { |p| ($p | is-not-empty) and ([$p, "library", "functions", "archive.sh"] | path join | path exists) } | get 0? | default "")
+		let repo = ($candidates | where { |p| ($p | is-not-empty) and ([$p, "library", "functions", "archive.sh"] | path join | path exists) } | _first_or_null | default "")
 		if ($repo | is-empty) {
 			_ui_err "Módulo library/functions/archive.sh não encontrado."
 			error make { msg: "Módulo library/functions/archive.sh não encontrado." }
@@ -1595,7 +1598,7 @@ def sync-extensions [
 		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "profile"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".profile"] | path join } else { "" })
 	]
-	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 
 	if ($target | is-not-empty) {
 		let action_arg = if $export { "export" } else if $status { "status" } else { "install" }
@@ -1733,7 +1736,7 @@ def uped [
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "emacs"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".emacs.d"] | path join } else { "" })
 	]
-	let emacs_dir = ($emacs_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let emacs_dir = ($emacs_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 	if ($emacs_dir | is-not-empty) {
 		$found = true
 		if ($is_status) {
@@ -1759,7 +1762,7 @@ def uped [
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "helix"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "helix"] | path join } else { "" })
 	]
-	let helix_dir = ($helix_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let helix_dir = ($helix_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 	if ($helix_dir | is-not-empty) {
 		$found = true
 		if ($is_status) {
@@ -1781,7 +1784,7 @@ def uped [
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "nvim"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "nvim"] | path join } else { "" })
 	]
-	let nvim_dir = ($nvim_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let nvim_dir = ($nvim_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 	if ($nvim_dir | is-not-empty) {
 		$found = true
 		if ($is_status) {
@@ -1804,7 +1807,7 @@ def uped [
 		(if ($user_home | is-not-empty) { [$user_home, ".vim"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".vim"] | path join } else { "" })
 	]
-	let vim_dir = ($vim_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let vim_dir = ($vim_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 	if ($vim_dir | is-not-empty) {
 		$found = true
 		if ($is_status) {
@@ -1830,7 +1833,7 @@ def uped [
 		} else {
 			(try { ($p | path expand | path type) == "dir" } catch { false })
 		}
-	} | get 0?)
+	} | _first_or_null)
 	if ($vimfiles_dir | is-not-empty) {
 		$found = true
 		ensure-vim-junction $vimfiles_dir $is_status $is_dry
@@ -1874,7 +1877,7 @@ def uprc [
 		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "profile"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".profile"] | path join } else { "" })
 	]
-	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 
 	if ($target | is-not-empty) {
 		if (not $is_query) and (not $is_pull) and (not $is_dry) {
@@ -1924,7 +1927,7 @@ def _resolve_vault_root [] {
 		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "vault"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".vault"] | path join } else { "" })
 	]
-	$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get 0?
+	$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | _first_or_null
 }
 
 def _get_vault_ssh_dir [vault_root: string] {
@@ -2089,7 +2092,7 @@ def vault-keys [--quiet (-q), --no-config] {
 			let pub2 = ($k | str replace -r '\.key$' '.pub')
 			let probe = if ($pub1 | path exists) { $pub1 } else if ($pub2 | path exists) { $pub2 } else { $k }
 			let fp_out = (try { do { ^ssh-keygen -lf $probe } | complete | get stdout | str trim } catch { "" })
-			let fp = if ($fp_out | is-not-empty) { ($fp_out | split row -r '\s+' | get 1? | default "") } else { "" }
+			let fp = if ($fp_out | is-not-empty) { ($fp_out | split row -r '\s+' | _nth_or_empty 1) } else { "" }
 			if ($fp | is-not-empty) and ($loaded | str contains $fp) {
 				$skipped += 1
 				continue
@@ -2184,7 +2187,7 @@ def vault-perms [path?: string] {
 			(if ($msys_home | is-not-empty) { [$msys_home, ".config", "vault"] | path join } else { "" }),
 			(if ($msys_home | is-not-empty) { [$msys_home, ".vault"] | path join } else { "" })
 		]
-		$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | get 0?
+		$candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | _first_or_null
 	}
 	if ($target | is-empty) or (not ($target | path exists)) {
 		_ui_err $"Diretório do Vault não encontrado: ($target)"
@@ -2223,7 +2226,7 @@ def upvt [
 		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "vault"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".vault"] | path join } else { "" })
 	]
-	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 
 	if ($target | is-not-empty) {
 		let git_bin = (get-git-cmd)
@@ -2340,7 +2343,7 @@ def upsh [
 		(if ($msys_home | is-not-empty) { [$msys_home, ".config", "shell"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".shell"] | path join } else { "" })
 	]
-	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 
 	if ($target | is-not-empty) {
 		let git_bin = (get-git-cmd)
@@ -2493,7 +2496,7 @@ def upagy [
 	--dry-run (-n)     # Simula o comando de atualização sem executá-lo
 	...args: string
 ] {
-	let agy_cmd = (which agy | where type == external | get 0?)
+	let agy_cmd = (which agy | where type == external | _first_or_null)
 	if ($agy_cmd | is-empty) {
 		_ui_err "Antigravity CLI (agy) não encontrado no sistema."
 		return
@@ -2524,7 +2527,7 @@ def upwsl [
 	--dry-run (-n)
 	...args: string
 ] {
-	let wsl_cmd = (which wsl.exe | where type == external | get 0?)
+	let wsl_cmd = (which wsl.exe | where type == external | _first_or_null)
 	if ($wsl_cmd | is-empty) {
 		_ui_err "WSL (wsl.exe) não encontrado no sistema."
 		return
@@ -2552,7 +2555,7 @@ def upwsl [
 		_ui_ok "WSL atualizado com sucesso!"
 	} else if ($wsl_all =~ 'HTTP_E_STATUS_FORBIDDEN|\(403\)|Forbidden') {
 		_ui_warn "Rate limit anônimo da API do GitHub - 60 req/h por IP - atingido pelo wsl.exe - HTTP 403."
-		let wg_cmd = (which winget | where type == external | get 0?)
+		let wg_cmd = (which winget | where type == external | _first_or_null)
 		if ($wg_cmd | is-not-empty) {
 			_ui_sub "Acionando fallback via Winget - Microsoft.WSL..."
 			let wg_res = (do { ^$wg_cmd.path upgrade --id Microsoft.WSL -e --accept-source-agreements --accept-package-agreements } | complete)
@@ -2588,7 +2591,7 @@ def upstp [
 		(if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "setup"] | path join } else { "" })
 	]
-	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let target = ($candidates | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 	let git_bin = (get-git-cmd)
 	let gh_bin = (get-gh-cmd)
 
@@ -2647,7 +2650,7 @@ def setup [...args: string] {
 		(if ($user_home | is-not-empty) { [$user_home, ".setup"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "setup"] | path join } else { "" })
 	]
-	let found = ($candidates | where { |p| ($p | is-not-empty) and ([$p, "setup.sh"] | path join | path exists) } | get 0?)
+	let found = ($candidates | where { |p| ($p | is-not-empty) and ([$p, "setup.sh"] | path join | path exists) } | _first_or_null)
 	if ($found | is-empty) {
 		upstp --install
 	}
@@ -2837,7 +2840,7 @@ def update-emacs-modes [] {
 		(if ($user_home | is-not-empty) { [$user_home, ".config", "emacs"] | path join } else { "" }),
 		(if ($msys_home | is-not-empty) { [$msys_home, ".emacs.d"] | path join } else { "" })
 	]
-	let emacs_dir = ($emacs_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | get 0?)
+	let emacs_dir = ($emacs_paths | where { |p| ($p | is-not-empty) and ([$p, ".git"] | path join | path exists) } | _first_or_null)
 	if ($emacs_dir | is-empty) {
 		_ui_warn "Diretório do GNU Emacs não encontrado em ~/.emacs.d ou ~/.config/emacs."
 		return
@@ -3207,7 +3210,7 @@ def --wrapped restore-point [...args: string@ushell-complete-rp] {
 			^$pw -NoProfile -Command "Get-ComputerRestorePoint | Format-Table SequenceNumber, CreationTime, Description -AutoSize"
 		}
 		"restore" | "activate" => {
-			let id = ($args | get 1? | default "")
+			let id = ($args | _nth_or_empty 1)
 			if ($id | is-empty) {
 				print "Uso: rp restore <SequenceNumber>"
 				return
@@ -3230,7 +3233,7 @@ def --wrapped restore-point [...args: string@ushell-complete-rp] {
 		}
 		_ => {
 			let slot = if ($sub in ["save", "checkpoint"]) {
-				let next = ($args | get 1? | default "")
+				let next = ($args | _nth_or_empty 1)
 				if ($next | is-empty) { "manual" } else { $next }
 			} else { $sub }
 			if ($slot !~ '^[a-zA-Z0-9._-]+$') or ($slot | str starts-with "-") {
