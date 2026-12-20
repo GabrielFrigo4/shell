@@ -51,7 +51,7 @@ DOMAIN_SPECS: tuple[tuple[str, str | None], ...] = (
     ("library/functions/spec.py", None),
     ("library/functions/_archive/spec.py", "_archive.spec"),
     ("library/desktop/_desktop/spec.py", None),
-    ("library/hypervisor/_hyp/spec.py", "_hyp.spec"),
+    ("library/virtualization/_hyp/spec.py", "_hyp.spec"),
     ("library/system/_sys/spec.py", None),
 )
 
@@ -103,7 +103,7 @@ def discover_domain_specs(shell_root: Path) -> list[ModuleType]:
     Returns:
         Ordered list of loaded domain spec modules.
     """
-    for root_cand in (shell_root / "library", shell_root / "library" / "functions", shell_root / "library" / "hypervisor"):
+    for root_cand in (shell_root / "library", shell_root / "library" / "functions", shell_root / "library" / "virtualization"):
         cand_str = str(root_cand)
         if cand_str not in sys.path:
             sys.path.insert(0, cand_str)

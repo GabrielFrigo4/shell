@@ -217,7 +217,7 @@ def _ensure_import_paths(shell_root: Path) -> None:
     for candidate in (
         shell_root / "library",
         shell_root / "library" / "functions",
-        shell_root / "library" / "hypervisor",
+        shell_root / "library" / "virtualization",
     ):
         text = str(candidate)
         if text not in sys.path:
@@ -305,7 +305,7 @@ def _audit_hypervisor(shell_root: Path, groups: Mapping[str, Any]) -> list[str]:
     from _hyp import profile, spec as hyp_spec
 
     errors: list[str] = []
-    profile_path = shell_root / "library" / "hypervisor" / "_hyp" / "profile.py"
+    profile_path = shell_root / "library" / "virtualization" / "_hyp" / "profile.py"
     scanned = _extract_flags_from_functions(
         profile_path, {"parse_args", "extract_name_flag", "parse_destroy_args"}
     )

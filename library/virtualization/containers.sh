@@ -540,7 +540,16 @@ _hyp_incus_get_ip() {
 }
 
 _hyp_lxc_ensure_kmods() {
-	local _mod=""
+	local _mod="" _missing="" _rc=0
+	_missing="$(_hyp_flua_exec kmod-probe linux64 linux linprocfs linsysfs fdescfs tmpfs 2> "/dev/null")" || _rc=$?
+	if [ "${_rc}" -eq 0 ]; then
+		return 0
+	elif [ "${_rc}" -eq 1 ]; then
+		for _mod in ${_missing}; do
+			_as_root kldload "${_mod}" > "/dev/null" 2>&1 || true
+		done
+		return 0
+	fi
 	for _mod in linux64 linux linprocfs linsysfs fdescfs tmpfs; do
 		kldstat -q -m "${_mod}" 2> "/dev/null" || _as_root kldload "${_mod}" > "/dev/null" 2>&1 || true
 	done

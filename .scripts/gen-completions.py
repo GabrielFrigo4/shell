@@ -104,7 +104,7 @@ def _ensure_import_paths(shell_root: Path) -> None:
     for candidate in (
         shell_root / "library",
         shell_root / "library" / "functions",
-        shell_root / "library" / "hypervisor",
+        shell_root / "library" / "virtualization",
     ):
         text = str(candidate)
         if text not in sys.path:

@@ -108,26 +108,32 @@ jobs:
                       ### --------------------------------
                       gmake test
                       if [ -x /usr/libexec/flua ]; then
-                          /usr/libexec/flua -e 'assert(loadfile("library/hypervisor/freebsd.lua"))'
-                          /usr/libexec/flua library/hypervisor/freebsd.lua probe
-                          /usr/libexec/flua library/hypervisor/freebsd.lua --help > "/dev/null"
+                          /usr/libexec/flua -e 'assert(loadfile("library/virtualization/freebsd.lua"))'
+                          /usr/libexec/flua -e 'assert(loadfile("library/virtualization/_flua/common.lua"))'
+                          /usr/libexec/flua -e 'assert(loadfile("library/virtualization/_flua/jail.lua"))'
+                          /usr/libexec/flua -e 'assert(loadfile("library/virtualization/_flua/vm.lua"))'
+                          /usr/libexec/flua library/virtualization/freebsd.lua probe
+                          /usr/libexec/flua library/virtualization/freebsd.lua jail-list --ucl > "/dev/null"
+                          _km_rc=0; /usr/libexec/flua library/virtualization/freebsd.lua kmod-probe kernel > "/dev/null" 2>&1 || _km_rc=$?
+                          [ "${_km_rc}" -eq 0 ] || [ "${_km_rc}" -eq 1 ] || [ "${_km_rc}" -eq 2 ] || exit 1
+                          /usr/libexec/flua library/virtualization/freebsd.lua --help > "/dev/null"
                           _flua_tmp="$(mktemp -d)"
                           mkdir -p "${_flua_tmp}/vm/linux" "${_flua_tmp}/jails/alpine/etc" "${_flua_tmp}/bastille/web"
                           : > "${_flua_tmp}/vm/linux/linux.conf"
                           printf '192.168.10.10\n' > "${_flua_tmp}/jails/alpine/.lxc-ip"
                           printf 'ID=alpine\n' > "${_flua_tmp}/jails/alpine/etc/os-release"
                           printf 'ip4.addr = 192.168.10.11;\n' > "${_flua_tmp}/bastille/web/jail.conf"
-                          [ "$(/usr/libexec/flua library/hypervisor/freebsd.lua vm-dirs "${_flua_tmp}/vm")" = "linux" ] || exit 1
-                          [ "$(/usr/libexec/flua library/hypervisor/freebsd.lua linux-jails "${_flua_tmp}/jails" alpine)" = "alpine" ] || exit 1
-                          [ "$(/usr/libexec/flua library/hypervisor/freebsd.lua linux-jail-distro "${_flua_tmp}/jails/alpine")" = "alpine-openrc" ] || exit 1
-                          _alloc_ip="$(/usr/libexec/flua library/hypervisor/freebsd.lua alloc-jail-ip "" "${_flua_tmp}/bastille" "${_flua_tmp}/jails")"
+                          [ "$(/usr/libexec/flua library/virtualization/freebsd.lua vm-dirs "${_flua_tmp}/vm")" = "linux" ] || exit 1
+                          [ "$(/usr/libexec/flua library/virtualization/freebsd.lua linux-jails "${_flua_tmp}/jails" alpine)" = "alpine" ] || exit 1
+                          [ "$(/usr/libexec/flua library/virtualization/freebsd.lua linux-jail-distro "${_flua_tmp}/jails/alpine")" = "alpine-openrc" ] || exit 1
+                          _alloc_ip="$(/usr/libexec/flua library/virtualization/freebsd.lua alloc-jail-ip "" "${_flua_tmp}/bastille" "${_flua_tmp}/jails")"
                           case "${_alloc_ip}" in
                               192.168.10.10|192.168.10.11) echo "FAIL: flua alloc reused ${_alloc_ip}" >&2; exit 1 ;;
                               192.168.10.*) ;;
                               *) echo "FAIL: flua alloc invalid ${_alloc_ip}" >&2; exit 1 ;;
                           esac
-                          if /usr/libexec/flua library/hypervisor/freebsd.lua vm-active "__nonexistent_vm__"; then exit 1; fi
-                          if /usr/libexec/flua library/hypervisor/freebsd.lua jail-exists "__nonexistent_jail__"; then exit 1; fi
+                          if /usr/libexec/flua library/virtualization/freebsd.lua vm-active "__nonexistent_vm__"; then exit 1; fi
+                          if /usr/libexec/flua library/virtualization/freebsd.lua jail-exists "__nonexistent_jail__"; then exit 1; fi
                           rm -rf "${_flua_tmp}"
                       else
                           echo "WARN: /usr/libexec/flua ausente neste runner FreeBSD"
@@ -418,7 +424,7 @@ jobs:
                       zsh -n target/illumos/zsh/prompt.sh
                       bash -n target/illumos/bash/prompt.sh
                       sh -n target/illumos/environment.sh
-                      bash -n library/hypervisor.sh library/hypervisor/*.sh
+                      bash -n library/hypervisor.sh library/virtualization/*.sh
                       zsh -i -c 'echo "illumos Zsh prompt: ${PROMPT}"'
                       bash -i -c 'echo "illumos Bash prompt: ${PS1}"'
                       if [ -x "./benchmark.sh" ]; then

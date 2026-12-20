@@ -18,7 +18,7 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 _HYP_PARENT = str(
-    Path(__file__).resolve().parent.parent / "library" / "hypervisor"
+    Path(__file__).resolve().parent.parent / "library" / "virtualization"
 )
 if _HYP_PARENT not in sys.path:
     sys.path.insert(0, _HYP_PARENT)

@@ -12,12 +12,12 @@ _hyp_py_dir() {
 	fi
 	local _hpy_cand=""
 	for _hpy_cand in \
-		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/hypervisor}" \
-		"./library/hypervisor" \
-		"/usr/local/share/shell/library/hypervisor" \
-		"${HOME:+${HOME}/.local/share/shell/library/hypervisor}" \
-		"${HOME:+${HOME}/.config/shell/library/hypervisor}" \
-		"${HOME:+${HOME}/.shell/library/hypervisor}"; do
+		"${SHELL_REPO_DIR:+${SHELL_REPO_DIR}/library/virtualization}" \
+		"./library/virtualization" \
+		"/usr/local/share/shell/library/virtualization" \
+		"${HOME:+${HOME}/.local/share/shell/library/virtualization}" \
+		"${HOME:+${HOME}/.config/shell/library/virtualization}" \
+		"${HOME:+${HOME}/.shell/library/virtualization}"; do
 		if [ -n "${_hpy_cand}" ] && [ -d "${_hpy_cand}/_hyp" ]; then
 			cd "${_hpy_cand}" 2> "/dev/null" && pwd || printf '%s\n' "${_hpy_cand}"
 			return 0
@@ -108,7 +108,7 @@ _hyp_py_raw() {
 	if [ -z "${_HYP_DIR:-}" ] || [ ! -d "${_HYP_DIR}/_hyp" ]; then
 		_HYP_DIR="$(_hyp_py_dir || true)"
 		if [ -z "${_HYP_DIR}" ]; then
-			_ui_err "Módulo interno '_hyp' não encontrado em library/hypervisor."
+			_ui_err "Módulo interno '_hyp' não encontrado em library/virtualization."
 			return 1
 		fi
 	fi
@@ -275,9 +275,11 @@ _hyp_flua_exec() {
 		_HYP_DIR="$(_hyp_py_dir || true)"
 		[ -n "${_HYP_DIR}" ] && [ -r "${_HYP_DIR}/freebsd.lua" ] || return 2
 	fi
-	env ${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} \
-		${VM_ROOT+"VM_ROOT=${VM_ROOT}"} \
-		/usr/libexec/flua "${_HYP_DIR}/freebsd.lua" "$@"
+	(
+		[ -n "${FREEBSD_JAIL_NAME+x}" ] && export FREEBSD_JAIL_NAME
+		[ -n "${VM_ROOT+x}" ] && export VM_ROOT
+		exec /usr/libexec/flua "${_HYP_DIR}/freebsd.lua" "$@"
+	)
 }
 
 _hyp_jail_running() {
