@@ -2,6 +2,8 @@
 # Module: NuShell Environment Setup
 # ----------------------------------------------------------------
 
+def _env_first_or_null [] { if ($in | is-empty) { null } else { $in | first } }
+
 let _is_win = ($nu.os-info.name == "windows")
 
 $env.ENV_CONVERSIONS = {
@@ -73,7 +75,7 @@ $env.MICRO_TRUECOLOR = 1
 $env.PYTHONPYCACHEPREFIX = (if ($env.XDG_CACHE_HOME? | is-not-empty) { [$env.XDG_CACHE_HOME, "pycache"] | path join } else { [$env.HOME, ".cache", "pycache"] | path join })
 
 if not $_is_win and not ($env.ENV? | default "" | is-not-empty) {
-	let _os_lc = ($nu.os-info.name | str lowercase)
+	let _os_lc = ($nu.os-info.name | str downcase)
 	if $_os_lc == "openbsd" and ([$env.HOME, ".kshrc"] | path join | path exists) {
 		$env.ENV = ([$env.HOME, ".kshrc"] | path join)
 	} else if $_os_lc == "freebsd" and ([$env.HOME, ".shrc"] | path join | path exists) {
@@ -86,7 +88,7 @@ let _resolved_msys = if $_is_win {
 	let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$_msys_root, "home"] | path join)))
 	let _msys_user = ($env.MSYS2_USER? | default ($env.USERNAME? | default ""))
 	let _msys_home = if ($_msys_user | is-not-empty) { [$_msys_home_base, $_msys_user] | path join } else { "" }
-	let _msys_home_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str lowercase)] | path join } else { "" }
+	let _msys_home_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str downcase)] | path join } else { "" }
 	if ([$_msys_home_base, ".local"] | path join | path exists) or ([$_msys_home_base, ".emacs.d"] | path join | path exists) { $_msys_home_base } else if ($_msys_home | is-not-empty) and ($_msys_home | path exists) { $_msys_home } else if ($_msys_home_lower | is-not-empty) and ($_msys_home_lower | path exists) { $_msys_home_lower } else { "" }
 } else {
 	""
@@ -101,7 +103,7 @@ let _shell_candidates = [
 	(if $_is_win and ($_resolved_msys | is-not-empty) { [$_resolved_msys, ".config", "shell"] | path join } else { "" }),
 	(if $_is_win { "C:\\Program Files\\Shell" } else { "/usr/local/share/shell" })
 ]
-let _active_shell = ($_shell_candidates | where { |p| ($p | is-not-empty) and ([$p, "shell.sh"] | path join | path exists) } | get 0?)
+let _active_shell = ($_shell_candidates | where { |p| ($p | is-not-empty) and ([$p, "shell.sh"] | path join | path exists) } | _env_first_or_null)
 if ($_active_shell | is-not-empty) and not ($env.SHELL_REPO_DIR? | default "" | is-not-empty) {
 	$env.SHELL_REPO_DIR = $_active_shell
 }
@@ -113,12 +115,12 @@ if ($_active_shell | is-not-empty) and not ($env.SHELL_REPO_DIR? | default "" | 
 if $_is_win {
 	let _win_reg = (try { registry query --hklm 'SOFTWARE\Microsoft\Windows NT\CurrentVersion' } catch { [] })
 	let _win_ver = if ($_win_reg | is-not-empty) {
-		let maj = (try { $_win_reg | where name == "CurrentMajorVersionNumber" | get 0?.value? | into int } catch { 0 })
-		let min = (try { $_win_reg | where name == "CurrentMinorVersionNumber" | get 0?.value? | into int } catch { 0 })
-		let cur = ($_win_reg | where name == "CurrentVersion" | get 0?.value? | default "" | into string)
-		let bld = ($_win_reg | where name == "CurrentBuildNumber" | get 0?.value? | default ($_win_reg | where name == "CurrentBuild" | get 0?.value? | default "0"))
-		let dv = ($_win_reg | where name == "DisplayVersion" | get 0?.value? | default ($_win_reg | where name == "ReleaseId" | get 0?.value? | default "") | into string)
-		let prod = ($_win_reg | where name == "ProductName" | get 0?.value? | default "" | into string)
+		let maj = (try { $_win_reg | where name == "CurrentMajorVersionNumber" | each { |it| $it.value } | _env_first_or_null | into int } catch { 0 })
+		let min = (try { $_win_reg | where name == "CurrentMinorVersionNumber" | each { |it| $it.value } | _env_first_or_null | into int } catch { 0 })
+		let cur = ($_win_reg | where name == "CurrentVersion" | each { |it| $it.value } | _env_first_or_null | default "" | into string)
+		let bld = ($_win_reg | where name == "CurrentBuildNumber" | each { |it| $it.value } | _env_first_or_null | default ($_win_reg | where name == "CurrentBuild" | each { |it| $it.value } | _env_first_or_null | default "0"))
+		let dv = ($_win_reg | where name == "DisplayVersion" | each { |it| $it.value } | _env_first_or_null | default ($_win_reg | where name == "ReleaseId" | each { |it| $it.value } | _env_first_or_null | default "") | into string)
+		let prod = ($_win_reg | where name == "ProductName" | each { |it| $it.value } | _env_first_or_null | default "" | into string)
 		{
 			major: (if $maj > 0 { $maj } else { try { ($cur | split row '.' | get 0 | into int) } catch { 0 } }),
 			minor: (if $maj > 0 { $min } else { try { ($cur | split row '.' | get 1 | into int) } catch { 0 } }),
@@ -128,12 +130,12 @@ if $_is_win {
 		}
 	} else {
 		let reg_out = (try { do { ^reg.exe query 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion' } | complete | get stdout } catch { "" })
-		let maj = (try { $reg_out | parse -r 'CurrentMajorVersionNumber\s+REG_DWORD\s+(?<v>0x[0-9a-fA-F]+|\d+)' | get 0?.v? | into int } catch { 0 })
-		let min = (try { $reg_out | parse -r 'CurrentMinorVersionNumber\s+REG_DWORD\s+(?<v>0x[0-9a-fA-F]+|\d+)' | get 0?.v? | into int } catch { 0 })
-		let cur = (try { $reg_out | parse -r 'CurrentVersion\s+REG_SZ\s+(?<v>\S+)' | get 0?.v? | default "" } catch { "" })
-		let bld = (try { $reg_out | parse -r '(?:CurrentBuildNumber|CurrentBuild)\s+REG_SZ\s+(?<bld>\d+)' | get 0?.bld? | default "0" | into int } catch { 0 })
-		let dv = (try { $reg_out | parse -r '(?:DisplayVersion|ReleaseId)\s+REG_SZ\s+(?<dv>\S+)' | get 0?.dv? | default "" } catch { "" })
-		let prod = (try { $reg_out | parse -r 'ProductName\s+REG_SZ\s+(?<p>[^\r\n]+)' | get 0?.p? | default "" | str trim } catch { "" })
+		let maj = (try { $reg_out | parse -r 'CurrentMajorVersionNumber\s+REG_DWORD\s+(?<v>0x[0-9a-fA-F]+|\d+)' | each { |it| $it.v } | _env_first_or_null | into int } catch { 0 })
+		let min = (try { $reg_out | parse -r 'CurrentMinorVersionNumber\s+REG_DWORD\s+(?<v>0x[0-9a-fA-F]+|\d+)' | each { |it| $it.v } | _env_first_or_null | into int } catch { 0 })
+		let cur = (try { $reg_out | parse -r 'CurrentVersion\s+REG_SZ\s+(?<v>\S+)' | each { |it| $it.v } | _env_first_or_null | default "" } catch { "" })
+		let bld = (try { $reg_out | parse -r '(?:CurrentBuildNumber|CurrentBuild)\s+REG_SZ\s+(?<bld>\d+)' | each { |it| $it.bld } | _env_first_or_null | default "0" | into int } catch { 0 })
+		let dv = (try { $reg_out | parse -r '(?:DisplayVersion|ReleaseId)\s+REG_SZ\s+(?<dv>\S+)' | each { |it| $it.dv } | _env_first_or_null | default "" } catch { "" })
+		let prod = (try { $reg_out | parse -r 'ProductName\s+REG_SZ\s+(?<p>[^\r\n]+)' | each { |it| $it.p } | _env_first_or_null | default "" | str trim } catch { "" })
 		{
 			major: (if $maj > 0 { $maj } else { try { ($cur | split row '.' | get 0 | into int) } catch { 0 } }),
 			minor: (if $maj > 0 { $min } else { try { ($cur | split row '.' | get 1 | into int) } catch { 0 } }),
@@ -143,7 +145,7 @@ if $_is_win {
 		}
 	}
 	let _host_ver = (try { (sys host).os_version | default "" | into string } catch { "" })
-	let _host_parts = (try { $_host_ver | parse -r '(?<maj>\d+)\.(?<min>\d+)(?:\.(?<bld>\d+))?' | get 0? } catch { null })
+	let _host_parts = (try { $_host_ver | parse -r '(?<maj>\d+)\.(?<min>\d+)(?:\.(?<bld>\d+))?' | _env_first_or_null } catch { null })
 	let _win_major = (if $_win_ver.major > 0 { $_win_ver.major } else if ($_host_parts != null) { try { $_host_parts.maj | into int } catch { 0 } } else { 0 })
 	let _win_minor = (if $_win_ver.major > 0 { $_win_ver.minor } else if ($_host_parts != null) { try { $_host_parts.min | into int } catch { 0 } } else { 0 })
 	let _win_build = (if $_win_ver.build > 0 { $_win_ver.build } else if ($_host_parts != null) { try { $_host_parts.bld | into int } catch { 0 } } else { 0 })
@@ -156,8 +158,8 @@ if $_is_win {
 	})
 	let _win_dv = $_win_ver.dv
 	let _win_prod = $_win_ver.product
-	let _srv_match = (try { $_win_prod | parse -r 'Windows Server\s+(?<v>\S+)' | get 0?.v? | default "" } catch { "" })
-	let _cli_match = (try { $_win_prod | parse -r 'Windows\s+(?<v>\d+)' | get 0?.v? | default "" } catch { "" })
+	let _srv_match = (try { $_win_prod | parse -r 'Windows Server\s+(?<v>\S+)' | each { |it| $it.v } | _env_first_or_null | default "" } catch { "" })
+	let _cli_match = (try { $_win_prod | parse -r 'Windows\s+(?<v>\d+)' | each { |it| $it.v } | _env_first_or_null | default "" } catch { "" })
 	mut _win_base = (if ($_srv_match | is-not-empty) {
 		$"Server ($_srv_match)"
 	} else if ($_cli_match | is-not-empty) {
@@ -186,7 +188,7 @@ if $_is_win {
 	$env.PROMPT_OS_KERNEL = $_win_nt
 	$env.PROMPT_OS_KERNEL_ICON = "󰣆"
 } else {
-	let _os_id = ($nu.os-info.name | str lowercase)
+	let _os_id = ($nu.os-info.name | str downcase)
 	let _host_os_ver = (try { (sys host).os_version | default "" | into string } catch { "" })
 	let _host_kver = (try { (sys host).kernel_version | default "" | into string | split row '-' | get 0 } catch { "" })
 	mut _os_icon = ""
@@ -202,8 +204,8 @@ if $_is_win {
 		mut _vid = ""
 		if ("/etc/os-release" | path exists) {
 			let _rel = (try { open --raw /etc/os-release } catch { "" })
-			$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | get 0?.capture0? | default "" | str lowercase } catch { "" })
-			$_vid = (try { $_rel | parse -r '(?m)^VERSION_ID="?([^"\r\n]+)"?' | get 0?.capture0? | default "" } catch { "" })
+			$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _env_first_or_null | default "" | str downcase } catch { "" })
+			$_vid = (try { $_rel | parse -r '(?m)^VERSION_ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _env_first_or_null | default "" } catch { "" })
 		}
 		$_os_icon = match $_did {
 			"fedora" => ""
@@ -277,7 +279,7 @@ if $_is_win {
 }
 
 $env.PROMPT_IS_ADMIN = (if ($env.PROMPT_IS_ADMIN? | is-not-empty) {
-	($env.PROMPT_IS_ADMIN | into string | str lowercase) in ["1", "true", "yes"]
+	($env.PROMPT_IS_ADMIN | into string | str downcase) in ["1", "true", "yes"]
 } else if $_is_win {
 	try { ((^net session | complete).exit_code == 0) } catch { false }
 } else {

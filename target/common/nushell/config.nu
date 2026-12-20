@@ -16,7 +16,7 @@ $env.config.completions.external.max_results = 100;
 $env.config.completions.external.completer = {|place|
 	let spans = if (($place | describe) | str starts-with "record") { $place.command } else { $place }
 	if ($spans | is-empty) { return null }
-	let cmd_name = ($spans.0 | path basename | str replace -r '\.exe$' '' | str lowercase)
+	let cmd_name = ($spans.0 | path basename | str replace -r '\.exe$' '' | str downcase)
 	if (which carapace | is-not-empty) {
 		try { return (^carapace $cmd_name nushell ...$spans | from json) } catch { return null }
 	}
@@ -57,7 +57,7 @@ let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$
 let _msys_user = ($env.MSYS2_USER? | default ($env.USERNAME? | default ""))
 
 let _msys_target = if ($_msys_user | is-not-empty) { [$_msys_home_base, $_msys_user] | path join } else { "" }
-let _msys_target_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str lowercase)] | path join } else { "" }
+let _msys_target_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str downcase)] | path join } else { "" }
 
 let MsysHome = if ([$_msys_home_base, ".local"] | path join | path exists) or ([$_msys_home_base, ".emacs.d"] | path join | path exists) {
 	$_msys_home_base
@@ -91,7 +91,7 @@ def get-msys-shell [] {
 		}
 	}
 	for sh_name in ["zsh", "bash", "sh", "ksh"] {
-		let detected = (which -a $sh_name | where { |it| not ($it.path | str lowercase | str contains "system32") } | _first_or_null)
+		let detected = (which -a $sh_name | where { |it| not ($it.path | str downcase | str contains "system32") } | _first_or_null)
 		if ($detected | is-not-empty) {
 			return $detected.path
 		}
@@ -112,7 +112,7 @@ def get-git-cmd [] {
 	for c in $candidates {
 		if ($c | is-not-empty) and ($c | path exists) { return $c }
 	}
-	let detected = (which -a git | where { |it| not ($it.path | str lowercase | str contains "msys64") } | each { |it| $it.path } | _first_or_null | default "git")
+	let detected = (which -a git | where { |it| not ($it.path | str downcase | str contains "msys64") } | each { |it| $it.path } | _first_or_null | default "git")
 	$detected
 }
 
@@ -127,7 +127,7 @@ def get-gh-cmd [] {
 	for c in $candidates {
 		if ($c | is-not-empty) and ($c | path exists) { return $c }
 	}
-	let detected = (which -a gh | where { |it| not ($it.path | str lowercase | str contains "msys64") } | each { |it| $it.path } | _first_or_null | default "")
+	let detected = (which -a gh | where { |it| not ($it.path | str downcase | str contains "msys64") } | each { |it| $it.path } | _first_or_null | default "")
 	$detected
 }
 
@@ -713,7 +713,7 @@ def open-smart [...args: string] {
 			explorer.exe $target
 		} else {
 			let doc_exts = [".pdf", ".epub", ".djvu", ".sqlite", ".sqlite3", ".db", ".org", ".md", ".txt", ".tex", ".el", ".sh", ".py", ".c", ".h", ".rs", ".go", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".xml", ".csv", ".log", ".diff", ".patch", ".zip", ".tar", ".gz", ".xz", ".7z"]
-			let ext = ($target | path parse | get extension | str lowercase)
+			let ext = ($target | path parse | get extension | str downcase)
 			let dot_ext = $".($ext)"
 			if ($doc_exts | any { |e| $e == $dot_ext }) and (which emacsclientw | is-not-empty) {
 				let srv = (_emacs_server_file)
@@ -1011,7 +1011,7 @@ def --wrapped t [...rest] {
 ### ================================
 
 def _runtime_normalize [mode?: string] {
-	let m = ($mode | default ($env.SHELL_RUNTIME? | default "auto") | str lowercase)
+	let m = ($mode | default ($env.SHELL_RUNTIME? | default "auto") | str downcase)
 	if ($m in ["auto", "native"]) {
 		"native"
 	} else if ($m == "compat") {
@@ -1111,7 +1111,7 @@ def --wrapped agy-container [...rest] {
 alias agy-ct = agy-container;
 
 def --env --wrapped runtime [...rest] {
-	let action = if ($rest | is-empty) { "status" } else { $rest | first | str lowercase }
+	let action = if ($rest | is-empty) { "status" } else { $rest | first | str downcase }
 	if ($action in ["-h", "--help", "help"]) {
 		print "Uso: runtime [auto|native|compat|container|vm|status|exec <cmd>...]"
 		return
@@ -1131,7 +1131,7 @@ def --env --wrapped runtime [...rest] {
 	if ($norm | is-empty) {
 		error make { msg: $"Modo de runtime inválido '($action)'. Use 'auto', 'native', 'compat', 'container' ou 'vm'." }
 	}
-	$env.SHELL_RUNTIME = ($action | str lowercase)
+	$env.SHELL_RUNTIME = ($action | str downcase)
 }
 
 def --wrapped agy [...rest] {
@@ -1353,14 +1353,14 @@ def clean-system [...args: string] {
 def _is_prod_repo [repo: string] {
 	let msys_home = ($env._MSYS_HOME? | default "")
 	if ($repo | is-empty) or not ($repo | path exists) { return false }
-	let norm = (try { ($repo | path expand | str replace -a '\' '/' | str trim -r -c '/' | str lowercase) } catch { ($repo | str replace -a '\' '/' | str trim -r -c '/' | str lowercase) })
+	let norm = (try { ($repo | path expand | str replace -a '\' '/' | str trim -r -c '/' | str downcase) } catch { ($repo | str replace -a '\' '/' | str trim -r -c '/' | str downcase) })
 	if $norm in ["c:/program files/shell", "/usr/local/share/shell", "/usr/local/share/profile", "/usr/local/share/setup"] {
 		return true
 	}
 	mut bases = []
 	for b in [($env.HOME? | default ""), ($env.USERPROFILE? | default ""), $msys_home] {
 		if ($b | is-not-empty) and ($b | path exists) {
-			let nb = (try { ($b | path expand | str replace -a '\' '/' | str trim -r -c '/' | str lowercase) } catch { "" })
+			let nb = (try { ($b | path expand | str replace -a '\' '/' | str trim -r -c '/' | str downcase) } catch { "" })
 			if ($nb | is-not-empty) and not ($nb in $bases) {
 				$bases = ($bases | append $nb)
 			}
@@ -1613,7 +1613,7 @@ def sync-extensions [
 		if ($sh | is-not-empty) {
 			let target_fwd = ($target | str replace -a '\' '/')
 			let target_posix = if ($target_fwd =~ '^[A-Za-z]:') {
-				$"/($target_fwd | str substring 0..<1 | str lowercase)($target_fwd | str substring 2..)"
+				$"/($target_fwd | str substring 0..<1 | str downcase)($target_fwd | str substring 2..)"
 			} else {
 				$target_fwd
 			}
@@ -1647,7 +1647,7 @@ def ensure-vim-junction [vimfiles_dir: string, is_status: bool, is_dry: bool] {
 		if not ($parent | path exists) { continue }
 		let parent_exp = (try { ($parent | path expand) } catch { $parent })
 		let full_d = ([$parent_exp, ".vim"] | path join)
-		let key = ($full_d | str replace -a '/' '\' | str trim -r -c '\' | str lowercase)
+		let key = ($full_d | str replace -a '/' '\' | str trim -r -c '\' | str downcase)
 		if not ($key in $seen) {
 			$seen = ($seen | append $key)
 			$dests = ($dests | append $full_d)
@@ -1900,7 +1900,7 @@ def uprc [
 
 				let target_fwd = ($target | str replace -a '\' '/')
 				let target_posix = if ($target_fwd =~ '^[A-Za-z]:') {
-					$"/($target_fwd | str substring 0..<1 | str lowercase)($target_fwd | str substring 2..)"
+					$"/($target_fwd | str substring 0..<1 | str downcase)($target_fwd | str substring 2..)"
 				} else {
 					$target_fwd
 				}
@@ -2625,7 +2625,7 @@ def upstp [
 		if ($sh | is-not-empty) {
 			let target_fwd = ($target | str replace -a '\' '/')
 			let target_posix = if ($target_fwd =~ '^[A-Za-z]:') {
-				$"/($target_fwd | str substring 0..<1 | str lowercase)($target_fwd | str substring 2..)"
+				$"/($target_fwd | str substring 0..<1 | str downcase)($target_fwd | str substring 2..)"
 			} else {
 				$target_fwd
 			}
@@ -2659,7 +2659,7 @@ def setup [...args: string] {
 	if ($sh | is-not-empty) {
 		let target_fwd = ($target | str replace -a '\' '/')
 		let target_posix = if ($target_fwd =~ '^[A-Za-z]:') {
-			$"/($target_fwd | str substring 0..<1 | str lowercase)($target_fwd | str substring 2..)"
+			$"/($target_fwd | str substring 0..<1 | str downcase)($target_fwd | str substring 2..)"
 		} else {
 			$target_fwd
 		}
@@ -2943,7 +2943,7 @@ def update-network [] {
 alias upnet = update-network;
 
 def --wrapped net-switch [...args: string] {
-	let mode = (if ($args | is-empty) { "status" } else { ($args | first | str lowercase) })
+	let mode = (if ($args | is-empty) { "status" } else { ($args | first | str downcase) })
 	let pw = (_win_pwsh)
 	if $mode in ["status", "list", "-h", "--help"] {
 		^$pw -NoProfile -Command "Get-NetAdapter | Select-Object Name,InterfaceDescription,Status,LinkSpeed | Format-Table -AutoSize"
