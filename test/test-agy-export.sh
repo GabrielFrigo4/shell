@@ -42,16 +42,12 @@ printf 'binary-pb-payload' > "${_agy_home}/conversations/${_id_a}.pb"
 printf 'scratch-should-never-appear\n' > "${_agy_home}/brain/${_id_a}/scratch/notes.md"
 printf '# Plano de Implementação\n\n- Passo 1 com ```bloco```\n' > "${_agy_home}/brain/${_id_a}/implementation_plan.md"
 
-_ws_a_json="${_ws_a}"
-if command -v cygpath > "/dev/null" 2>&1; then
-	_ws_a_json="$(cygpath -m "${_ws_a}")"
-fi
-
-cat << EOF > "${_agy_home}/last_conversations.json"
-{
-  "${_ws_a_json}": "${_id_a}"
-}
-EOF
+PYTHONDONTWRITEBYTECODE=1 python3 -B - "${_agy_home}/last_conversations.json" "${_ws_a}" "${_id_a}" << 'PYEOF'
+import json, os, sys
+out_path, ws_path, conv_id = sys.argv[1:4]
+with open(out_path, "w", encoding="utf-8") as fh:
+    json.dump({os.path.realpath(ws_path): conv_id}, fh)
+PYEOF
 
 cat << 'EOF' > "${_agy_home}/brain/${_id_a}/.system_generated/logs/transcript.jsonl"
 {"role":"user","content":"Preciso exportar a sessão com ```code``` dentro."}

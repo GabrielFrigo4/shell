@@ -2951,7 +2951,7 @@ def bench-shell [
 	print "----------------------------------------------------------------"
 	print $"nu limpo             ($c_med)ms    ($c_min)ms    ($c_max)ms"
 	print $"nu + perfil          ($f_med)ms    ($f_min)ms    ($f_max)ms    ($status)"
-	print $"Overhead do perfil   ($overhead)ms   (target: < ($p_lim)ms, U < ($u_lim)ms, W <= ($w_lim)ms)"
+	print $"Overhead do perfil   ($overhead)ms   [target: < ($p_lim)ms, U < ($u_lim)ms, W <= ($w_lim)ms]"
 	print ""
 	if $status == "FAIL" {
 		_ui_err $"Benchmark Nushell FALHOU - mediana com perfil: ($f_med) ms > ($w_lim) ms"

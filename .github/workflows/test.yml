@@ -225,7 +225,7 @@ jobs:
                       for _t_sh in bash zsh; do
                         command -v "${_t_sh}" > "/dev/null" 2>&1 || continue
                         for _tf in test/test-*.sh; do
-                          "${_t_sh}" "${_tf}" || exit 1
+                          "${_t_sh}" "${_tf}" || { echo "FAIL: ${_t_sh} ${_tf}" >&2; exit 1; }
                         done
                       done
                       ./install.sh --pure

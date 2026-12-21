@@ -33,21 +33,18 @@ agy-export() {
 	_agy_script="$(_agy_export_resolve_script || true)"
 	if [ -z "${_agy_script}" ]; then
 		printf '❌ Script .scripts/agy-export.py não encontrado no runtime do Shell.\n' >&2
-		unset _agy_py _agy_script _agy_home_arg _agy_vkey_arg _agy_vdir_arg
+		unset _agy_py _agy_script
 		return 1
 	fi
-	_agy_home_arg="${AGY_HOME:-}"
-	_agy_vkey_arg="${VAULT_KEY_FILE:-}"
-	_agy_vdir_arg="${VAULT_DIR:-}"
-	if command -v cygpath > "/dev/null" 2>&1; then
-		case "${_agy_home_arg}" in /*) _agy_home_arg="$(cygpath -m "${_agy_home_arg}")" ;; esac
-		case "${_agy_vkey_arg}" in /*) _agy_vkey_arg="$(cygpath -m "${_agy_vkey_arg}")" ;; esac
-		case "${_agy_vdir_arg}" in /*) _agy_vdir_arg="$(cygpath -m "${_agy_vdir_arg}")" ;; esac
-	fi
-	PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 \
-		AGY_HOME="${_agy_home_arg}" VAULT_KEY_FILE="${_agy_vkey_arg}" VAULT_DIR="${_agy_vdir_arg}" \
-		"${_agy_py}" -B "${_agy_script}" "$@"
+	(
+		if command -v cygpath > "/dev/null" 2>&1 && "${_agy_py}" -c 'import os,sys; sys.exit(0 if os.name == "nt" else 1)' > "/dev/null" 2>&1; then
+			case "${AGY_HOME:-}" in /*) AGY_HOME="$(cygpath -m "${AGY_HOME}")"; export AGY_HOME ;; esac
+			case "${VAULT_KEY_FILE:-}" in /*) VAULT_KEY_FILE="$(cygpath -m "${VAULT_KEY_FILE}")"; export VAULT_KEY_FILE ;; esac
+		fi
+		PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 \
+			exec "${_agy_py}" -B "${_agy_script}" "$@"
+	)
 	_agy_rc=$?
-	unset _agy_py _agy_script _agy_home_arg _agy_vkey_arg _agy_vdir_arg
+	unset _agy_py _agy_script
 	return "${_agy_rc}"
 }
