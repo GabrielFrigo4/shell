@@ -485,7 +485,12 @@ _hyp_hyperv_dispatch() {
 			_hyp_vm_list_action "windows" "${_guest_id}" "${1:-}"
 			;;
 		--status|status|info)
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}"
+			_hv_rc=0
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}" || _hv_rc=$?
+			if [ "${_hv_rc}" -eq 1 ]; then
+				_ui_info "${_label} ('${_vm_name}') ainda não existe no Hyper-V (use '${_guest_id} create' para criar)."
+			fi
+			return "${_hv_rc}"
 			;;
 		--console|console)
 			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1

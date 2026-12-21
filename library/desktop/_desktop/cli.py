@@ -17,6 +17,11 @@ __lazy_modules__ = [
 import argparse
 import os
 import sys
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(newline="\n")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(newline="\n")
 from pathlib import Path
 from typing import NoReturn
 

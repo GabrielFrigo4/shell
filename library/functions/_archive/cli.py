@@ -16,6 +16,11 @@ __lazy_modules__ = [
 
 import os
 import sys
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(newline="\n")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(newline="\n")
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path

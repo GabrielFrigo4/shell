@@ -19,6 +19,11 @@ import os
 import shlex
 import sys
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(newline="\n")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(newline="\n")
+
 import _compat
 
 from . import firewall, lifecycle, network, packages, restore, tools, wifi

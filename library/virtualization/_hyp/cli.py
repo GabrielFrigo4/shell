@@ -17,6 +17,11 @@ __lazy_modules__ = [
 
 import sys
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(newline="\n")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(newline="\n")
+
 import _compat
 
 from . import cpu, defaults, help_text, images, listing, ops, profile
