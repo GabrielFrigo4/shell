@@ -1120,13 +1120,10 @@ function Reinstall-Shell {
 }
 
 function Bench-Shell {
-	param(
-		[Parameter(ValueFromRemainingArguments=$true)][string[]]$RawArgs
-	)
 	$iters = 8
 	$gateMode = $false
 	$expectIter = $false
-	foreach ($a in $RawArgs) {
+	foreach ($a in $args) {
 		if ($expectIter) {
 			if ($a -match '^\d+$') { $iters = [int]$a }
 			$expectIter = $false
