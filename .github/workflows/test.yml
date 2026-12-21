@@ -535,10 +535,11 @@ jobs:
                   if (-not (Get-Command clink -ErrorAction SilentlyContinue)) { $pkgs += "clink-maintained" }
                   if (-not (Get-Command nu -ErrorAction SilentlyContinue)) { $pkgs += "nushell" }
                   if ($pkgs.Count -gt 0) {
+                      $before = @(([System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")) -split ';' | Where-Object { $_ })
                       choco install @pkgs -y --no-progress | Out-Null
                       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                      $newPath = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-                      $newPath -split ';' | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+                      $after = @(([System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")) -split ';' | Where-Object { $_ })
+                      $after | Where-Object { $_ -and ($before -notcontains $_) -and (Test-Path $_) } | Select-Object -Unique | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
                   }
 
             - name: Test in Windows (zsh, bash)
