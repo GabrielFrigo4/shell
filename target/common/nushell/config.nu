@@ -1321,13 +1321,13 @@ def upcho [] {
 	_ui_ok "Chocolatey atualizado com sucesso!"
 }
 
-alias update-windows = upwin
 def upwin [] {
 	_ui_step "Executando Windows Update com reinicialização automática se necessário..."
 	let pw = "pwsh"
 	^$pw -NoProfile -Command "Get-WindowsUpdate -AcceptAll -Install -AutoReboot"
 	_ui_ok "Windows Update finalizado!"
 }
+alias update-windows = upwin;
 
 def upsys [] {
 	_ui_step "Atualizando gerenciadores de pacotes do sistema..."
@@ -3370,7 +3370,6 @@ def --wrapped agy-vz [...args: string] { _unix_vm_dispatch "agy-vz" ...$args }
 def --wrapped userland [...args: string] { _unix_vm_dispatch "userland" ...$args }
 def --wrapped gnu [...args: string] { _unix_vm_dispatch "gnu" ...$args }
 def --wrapped bsd [...args: string] { _unix_vm_dispatch "bsd" ...$args }
-def --wrapped default [...args: string] { _unix_vm_dispatch "default" ...$args }
 def --wrapped profile-run [...args: string] { _unix_vm_dispatch "profile-run" ...$args }
 alias profile = profile-run;
 alias prfl = profile-run;

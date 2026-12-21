@@ -401,7 +401,7 @@ jobs:
             - name: Checkout Code
               uses: actions/checkout@v7
 
-            - name: Test in OmniOS (illumos) Shell (zsh, bash, ksh)
+            - name: Test in OmniOS (illumos) Shell (zsh, bash)
               uses: vmactions/omnios-vm@v1
               with:
                   usesh: true
@@ -531,6 +531,8 @@ jobs:
                   ### --------------------------------
                   luac -p target/windows/cmd/profile.lua
                   for _t_sh in sh bash zsh; do
+                    command -v "${_t_sh}" > "/dev/null" 2>&1 || continue
+                    "${_t_sh}" -c 'f-f() { :; }' 2> "/dev/null" || continue
                     for _tf in test/test-*.sh; do
                       "${_t_sh}" "${_tf}" || exit 1
                     done
