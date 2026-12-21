@@ -130,7 +130,7 @@ for extra in ({"NO_COLOR": "1"}, {"CLICOLOR": "0"}, {"TERM": "dumb"}):
 
 all_ui = '. "$1"; _ui_step s; _ui_sub u; _ui_ok o; _ui_info i; _ui_banner b'
 pty_all = run_pty({}, all_ui)
-assert "==>" in pty_all and "\u21b3" in pty_all and "\u2714" in pty_all and "\uf05a" in pty_all and "\x1b[" in pty_all, repr(pty_all)
+assert "==>" in pty_all and "\u21b3" in pty_all and "\u2714" in pty_all and "\u2022" in pty_all and "\x1b[" in pty_all, repr(pty_all)
 pipe_all = subprocess.run(
     ["sh", "-c", all_ui, "_", ui_sh],
     env={"PATH": os.environ.get("PATH", ""), "TERM": "xterm-256color"},
