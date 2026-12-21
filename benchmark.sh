@@ -470,7 +470,30 @@ for _shell in "$@"; do
 		_target="< ${_target_limit}ms (U < ${_ultra_limit}ms, W < ${_max_tolerance}ms)"
 		case "${_shell}" in
 			pwsh) _cmd_bench="${_shell_bin} -Command exit" ;;
-			nu)   _cmd_bench="${_shell_bin} -i -c exit" ;;
+			nu)
+				_nu_cfg_dir="${NU_CONFIG_DIR:-}"
+				if [ -z "${_nu_cfg_dir}" ]; then
+					if [ "${_os}" = "windows" ] && [ -n "${APPDATA:-}" ] && [ -d "${APPDATA}/nushell" ]; then
+						_nu_cfg_dir="${APPDATA}/nushell"
+					elif [ -n "${XDG_CONFIG_HOME:-}" ] && [ -d "${XDG_CONFIG_HOME}/nushell" ]; then
+						_nu_cfg_dir="${XDG_CONFIG_HOME}/nushell"
+					elif [ -d "${HOME}/.config/nushell" ]; then
+						_nu_cfg_dir="${HOME}/.config/nushell"
+					elif [ "${_os}" = "macos" ] && [ -d "${HOME}/Library/Application Support/nushell" ]; then
+						_nu_cfg_dir="${HOME}/Library/Application Support/nushell"
+					fi
+				fi
+				if [ "${_os}" = "windows" ] && [ -n "${_nu_cfg_dir}" ] && command -v cygpath > "/dev/null" 2>&1; then
+					_nu_cfg_dir="$(cygpath -m "${_nu_cfg_dir}" 2> "/dev/null" || echo "${_nu_cfg_dir}")"
+				fi
+				if [ -n "${_nu_cfg_dir}" ] && [ -f "${_nu_cfg_dir}/env.nu" ] && [ -f "${_nu_cfg_dir}/config.nu" ]; then
+					_cmd_bench="${_shell_bin} --env-config \"${_nu_cfg_dir}/env.nu\" --config \"${_nu_cfg_dir}/config.nu\" -i -c exit"
+				elif [ -n "${_nu_cfg_dir}" ] && [ -f "${_nu_cfg_dir}/config.nu" ]; then
+					_cmd_bench="${_shell_bin} --config \"${_nu_cfg_dir}/config.nu\" -i -c exit"
+				else
+					_cmd_bench="${_shell_bin} -i -c exit"
+				fi
+				;;
 			cmd)  _cmd_bench="${_shell_bin} /c exit" ;;
 			*)    _cmd_bench="${_shell_bin} -i -c exit" ;;
 		esac

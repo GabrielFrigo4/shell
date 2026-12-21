@@ -225,8 +225,8 @@ function update-setup -d "Atualiza o clone local do Universal Setup via git pull
     chmod 0755 "$target/setup.sh" "$target/bootstrap.sh" "$target/.githooks/"* 2>/dev/null
     _ui_ok "Universal Setup atualizado com sucesso!"
 end
-alias upstp="update-setup"
-alias upsetup="update-setup"
+function upstp --wraps='update-setup'; update-setup $argv; end
+function upsetup --wraps='update-setup'; update-setup $argv; end
 
 function setup -d "Executa o orquestrador Universal Setup (setup.sh)"
     set -l target ""
@@ -297,7 +297,7 @@ function update-shell -d "Atualiza o repositório Universal Shell via git pull"
     _git_pull_resilient "$target" --clean-prod
     _ui_ok "Universal Shell atualizado com sucesso!"
 end
-alias upsh="update-shell"
+function upsh --wraps='update-shell'; update-shell $argv; end
 
 function reinstall-shell -d "Atualiza e reinstala o Universal Shell preservando o contexto ativo"
     set -l target ""
@@ -325,7 +325,7 @@ function reinstall-shell -d "Atualiza e reinstala o Universal Shell preservando 
     end
     _ui_ok "Universal Shell totalmente reinstalado e recarregado!"
 end
-alias resh="reinstall-shell"
+function resh --wraps='reinstall-shell'; reinstall-shell $argv; end
 
 function bench-shell -d "Executa benchmark de latência do Universal Shell"
     set -l target ""
@@ -341,8 +341,8 @@ function bench-shell -d "Executa benchmark de latência do Universal Shell"
     end
     sh "$target/benchmark.sh" $argv
 end
-alias bsh="bench-shell"
-alias shell-bench="bench-shell"
+function bsh --wraps='bench-shell'; bench-shell $argv; end
+function shell-bench --wraps='bench-shell'; bench-shell $argv; end
 
 function update-vault -d "Sincroniza o repositório Universal Vault e recarrega"
     for arg in $argv
@@ -411,7 +411,7 @@ function update-vault -d "Sincroniza o repositório Universal Vault e recarrega"
     type -q vault-keys; and vault-keys --quiet > "/dev/null" 2>&1
     _ui_ok "Universal Vault atualizado com sucesso!"
 end
-alias upvt="update-vault"
+function upvt --wraps='update-vault'; update-vault $argv; end
 
 function _ensure_windows_vim_junction --argument-names vimfiles_dir win_home is_status is_dry
     test -n "$vimfiles_dir"; and test -d "$vimfiles_dir"; or return 0
@@ -657,7 +657,7 @@ function update-editors -d "Atualiza os repositórios da Suíte de Editores"
         _ui_ok "Suíte de Editores sincronizada com sucesso!"
     end
 end
-alias uped="update-editors"
+function uped --wraps='update-editors'; update-editors $argv; end
 
 function update-profile -d "Atualiza Universal Profile e sincroniza dotfiles"
     for arg in $argv
@@ -705,9 +705,9 @@ function update-profile -d "Atualiza Universal Profile e sincroniza dotfiles"
     end
     _ui_ok "Universal Profile atualizado e sincronizado com sucesso!"
 end
-alias uprc="update-profile"
-alias upprofile="update-profile"
-alias sync-profile="update-profile"
+function uprc --wraps='update-profile'; update-profile $argv; end
+function upprofile --wraps='update-profile'; update-profile $argv; end
+function sync-profile --wraps='update-profile'; update-profile $argv; end
 
 function update-git -d "Varre e atualiza recursivamente repositórios Git"
     set -l root_dir "."
@@ -745,7 +745,7 @@ function update-git -d "Varre e atualiza recursivamente repositórios Git"
     end
     _ui_ok "Operação Git/Got concluída!"
 end
-alias upgit="update-git"
+function upgit --wraps='update-git'; update-git $argv; end
 
 function clean-system -d "Limpeza de pacotes órfãos, dependências obsoletas e caches do sistema"
     _ui_step "Executando limpeza de pacotes órfãos e caches do sistema..."
@@ -785,11 +785,11 @@ function clean-system -d "Limpeza de pacotes órfãos, dependências obsoletas e
 
     _ui_ok "Limpeza do sistema concluída com sucesso!"
 end
-alias cleansys="clean-system"
-alias clearsys="clean-system"
-alias sysclean="clean-system"
-alias syscls="clean-system"
-alias clear-system="clean-system"
+function cleansys --wraps='clean-system'; clean-system $argv; end
+function clearsys --wraps='clean-system'; clean-system $argv; end
+function sysclean --wraps='clean-system'; clean-system $argv; end
+function syscls --wraps='clean-system'; clean-system $argv; end
+function clear-system --wraps='clean-system'; clean-system $argv; end
 
 function update-agy -d "Atualiza o Antigravity CLI (agy)"
     set -l mode "update"
@@ -885,9 +885,9 @@ function update-agy -d "Atualiza o Antigravity CLI (agy)"
     end
     _ui_ok "Antigravity CLI (agy) atualizado com sucesso!"
 end
-alias upagy="update-agy"
+function upagy --wraps='update-agy'; update-agy $argv; end
 
-if string match -rq '^(MINGW|MSYS|CYGWIN|.*_NT)' -- (uname -s 2>/dev/null)
+if set -q MSYSTEM
     function update-wsl -d "Atualiza o WSL (wsl.exe --update)"
         set -l mode "update"
         for arg in $argv
@@ -958,7 +958,7 @@ if string match -rq '^(MINGW|MSYS|CYGWIN|.*_NT)' -- (uname -s 2>/dev/null)
         _ui_err "Falha ao atualizar WSL (código $ret)."
         return $ret
     end
-    alias upwsl="update-wsl"
+    function upwsl --wraps='update-wsl'; update-wsl $argv; end
 end
 
 function _ut_needs_root --argument-names dir
@@ -1003,7 +1003,7 @@ function update-npm -d "Atualiza pacotes globais via npm"
     end
     and _ui_ok "Pacotes globais do npm atualizados!"
 end
-alias upnpm="update-npm"
+function upnpm --wraps='update-npm'; update-npm $argv; end
 
 function _ut_is_real_pnpm
     set -l pnpm_bin (command -s pnpm 2>/dev/null)
@@ -1038,7 +1038,7 @@ function update-pnpm -d "Atualiza pacotes globais via pnpm"
     _ui_step "Atualizando pacotes globais via pnpm..."
     env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 command pnpm update -g; and _ui_ok "Pacotes globais do pnpm atualizados!"
 end
-alias uppnpm="update-pnpm"
+function uppnpm --wraps='update-pnpm'; update-pnpm $argv; end
 
 function update-bun -d "Atualiza pacotes globais via Bun"
     for arg in $argv
@@ -1057,7 +1057,7 @@ function update-bun -d "Atualiza pacotes globais via Bun"
     _ui_step "Atualizando pacotes globais via Bun..."
     command bun update -g; and _ui_ok "Pacotes globais do Bun atualizados!"
 end
-alias upbun="update-bun"
+function upbun --wraps='update-bun'; update-bun $argv; end
 
 function update-deno -d "Atualiza o runtime Deno"
     for arg in $argv
@@ -1076,7 +1076,7 @@ function update-deno -d "Atualiza o runtime Deno"
     _ui_step "Atualizando runtime Deno..."
     command deno upgrade; and _ui_ok "Deno atualizado!"
 end
-alias updeno="update-deno"
+function updeno --wraps='update-deno'; update-deno $argv; end
 
 function update-uv -d "Atualiza ferramentas Python via uv"
     for arg in $argv
@@ -1096,7 +1096,7 @@ function update-uv -d "Atualiza ferramentas Python via uv"
     _ui_step "Atualizando ferramentas Python via uv..."
     command uv tool upgrade --all; and _ui_ok "Ferramentas uv atualizadas!"
 end
-alias upuv="update-uv"
+function upuv --wraps='update-uv'; update-uv $argv; end
 
 function update-pipx -d "Atualiza aplicativos Python via pipx"
     for arg in $argv
@@ -1115,7 +1115,7 @@ function update-pipx -d "Atualiza aplicativos Python via pipx"
     _ui_step "Atualizando aplicativos via pipx..."
     command pipx upgrade-all; and _ui_ok "Aplicativos pipx atualizados!"
 end
-alias uppipx="update-pipx"
+function uppipx --wraps='update-pipx'; update-pipx $argv; end
 
 function update-rustup -d "Atualiza toolchains Rust via rustup"
     for arg in $argv
@@ -1134,8 +1134,8 @@ function update-rustup -d "Atualiza toolchains Rust via rustup"
     _ui_step "Atualizando toolchains Rust via rustup..."
     command rustup update; and _ui_ok "Toolchains Rust atualizados!"
 end
-alias uprust="update-rustup"
-alias uprustup="update-rustup"
+function uprust --wraps='update-rustup'; update-rustup $argv; end
+function uprustup --wraps='update-rustup'; update-rustup $argv; end
 
 function update-cargo -d "Atualiza binários Cargo via cargo-install-update"
     for arg in $argv
@@ -1155,7 +1155,7 @@ function update-cargo -d "Atualiza binários Cargo via cargo-install-update"
     _ui_step "Atualizando binários Cargo..."
     command cargo install-update -a; and _ui_ok "Binários Cargo atualizados!"
 end
-alias upcargo="update-cargo"
+function upcargo --wraps='update-cargo'; update-cargo $argv; end
 
 function update-go -d "Atualiza binários Go via gup"
     for arg in $argv
@@ -1175,7 +1175,7 @@ function update-go -d "Atualiza binários Go via gup"
     _ui_step "Atualizando binários Go via gup..."
     command gup update; and _ui_ok "Binários Go atualizados!"
 end
-alias upgo="update-go"
+function upgo --wraps='update-go'; update-go $argv; end
 
 function update-zig -d "Atualiza toolchain Zig via zvm ou zigup"
     for arg in $argv
@@ -1199,7 +1199,7 @@ function update-zig -d "Atualiza toolchain Zig via zvm ou zigup"
         _ui_err "zvm ou zigup não encontrado."; return 127
     end
 end
-alias upzig="update-zig"
+function upzig --wraps='update-zig'; update-zig $argv; end
 
 function update-gem -d "Atualiza Ruby gems"
     for arg in $argv
@@ -1224,7 +1224,7 @@ function update-gem -d "Atualiza Ruby gems"
     end
     and _ui_ok "Ruby gems atualizadas!"
 end
-alias upgem="update-gem"
+function upgem --wraps='update-gem'; update-gem $argv; end
 
 function update-composer -d "Atualiza pacotes globais do Composer"
     for arg in $argv
@@ -1243,7 +1243,7 @@ function update-composer -d "Atualiza pacotes globais do Composer"
     _ui_step "Atualizando pacotes globais via Composer..."
     command composer global update; and _ui_ok "Composer atualizado!"
 end
-alias upcomposer="update-composer"
+function upcomposer --wraps='update-composer'; update-composer $argv; end
 
 function update-mise -d "Atualiza ferramentas via mise"
     for arg in $argv
@@ -1262,7 +1262,7 @@ function update-mise -d "Atualiza ferramentas via mise"
     _ui_step "Atualizando ferramentas via mise..."
     command mise upgrade; and _ui_ok "Ferramentas mise atualizadas!"
 end
-alias upmise="update-mise"
+function upmise --wraps='update-mise'; update-mise $argv; end
 
 function update-tools -d "Orquestrador oportunista de ferramentas globais e CLIs"
     for arg in $argv
@@ -1305,7 +1305,7 @@ function update-tools -d "Orquestrador oportunista de ferramentas globais e CLIs
         _ui_ok "Ferramentas globais ($count) processadas com sucesso!"
     end
 end
-alias uptls="update-tools"
+function uptls --wraps='update-tools'; update-tools $argv; end
 
 function _packages_posix_dispatch
     set -l entry_func $argv[1]
@@ -1353,11 +1353,11 @@ function update-brew -d "Atualiza pacotes e fórmulas via Homebrew"; _packages_p
 function update-flatpak -d "Atualiza aplicativos e runtimes Flatpak"; _packages_posix_dispatch update-flatpak $argv; end
 function update-snap -d "Atualiza pacotes Snap"; _packages_posix_dispatch update-snap $argv; end
 function update-mas -d "Atualiza aplicativos da Mac App Store via mas"; _packages_posix_dispatch update-mas $argv; end
-alias upaur="update-aur"
-alias upbrew="update-brew"
-alias upflat="update-flatpak"
-alias upsnap="update-snap"
-alias upmas="update-mas"
+function upaur --wraps='update-aur'; update-aur $argv; end
+function upbrew --wraps='update-brew'; update-brew $argv; end
+function upflat --wraps='update-flatpak'; update-flatpak $argv; end
+function upsnap --wraps='update-snap'; update-snap $argv; end
+function upmas --wraps='update-mas'; update-mas $argv; end
 
 function _system_posix_dispatch
     set -l entry_func $argv[1]
@@ -1377,11 +1377,11 @@ function _system_posix_dispatch
 end
 
 function update-system -d "Atualiza pacotes do sistema operacional nativo"; _packages_posix_dispatch update-system $argv; end
-alias upsys="update-system"
+function upsys --wraps='update-system'; update-system $argv; end
 function update-wifi -d "Sincroniza credenciais Wi-Fi configuradas com o SO"; _system_posix_dispatch update-wifi $argv; end
-alias upwf="update-wifi"
+function upwf --wraps='update-wifi'; update-wifi $argv; end
 function update-network -d "Valida conectividade e sincroniza credenciais de rede"; _system_posix_dispatch update-network $argv; end
-alias upnet="update-network"
+function upnet --wraps='update-network'; update-network $argv; end
 
 function update-packages -d "Atualiza gerenciadores de pacotes extras não-sistema"
     for arg in $argv
@@ -1404,7 +1404,7 @@ function update-packages -d "Atualiza gerenciadores de pacotes extras não-siste
         _ui_ok "Gerenciadores extras ($count) processados!"
     end
 end
-alias uppm="update-packages"
+function uppm --wraps='update-packages'; update-packages $argv; end
 
 function update-environment -d "Sincroniza repositórios residentes do Universal Environment"
     for arg in $argv
@@ -1427,7 +1427,7 @@ function update-environment -d "Sincroniza repositórios residentes do Universal
     update-editors $argv
     _ui_ok "Componentes do ecossistema sincronizados!"
 end
-alias upenv="update-environment"
+function upenv --wraps='update-environment'; update-environment $argv; end
 
 function update-all -d "Orquestra atualização completa do sistema e ecossistema"
     _ui_banner "Atualização Global do Ecossistema e Sistema"
@@ -1438,8 +1438,8 @@ function update-all -d "Orquestra atualização completa do sistema e ecossistem
     clean-system $argv
     _ui_banner "Atualização Global Concluída com Sucesso"
 end
-alias upall="update-all"
-alias u="update-all"
+function upall --wraps='update-all'; update-all $argv; end
+function u --wraps='update-all'; update-all $argv; end
 
 # ----------------------------------------------------------------
 # Module: Desktop Applications & Editor Aliases
@@ -1454,7 +1454,7 @@ function open-vlc -d "Abre o VLC media player"
         return 127
     end
 end
-alias ov="open-vlc"
+function ov --wraps='open-vlc'; open-vlc $argv; end
 
 function open-mpv -d "Abre o MPV media player"
     if type -q mpv
@@ -1464,7 +1464,7 @@ function open-mpv -d "Abre o MPV media player"
         return 127
     end
 end
-alias om="open-mpv"
+function om --wraps='open-mpv'; open-mpv $argv; end
 
 function open-wireshark -d "Abre o Wireshark analisador de rede"
     if type -q wireshark
@@ -1475,8 +1475,8 @@ function open-wireshark -d "Abre o Wireshark analisador de rede"
         return 127
     end
 end
-alias open-shark="open-wireshark"
-alias os="open-wireshark"
+function open-shark --wraps='open-wireshark'; open-wireshark $argv; end
+function os --wraps='open-wireshark'; open-wireshark $argv; end
 
 function open-firefox -d "Abre o navegador Mozilla Firefox"
     if type -q firefox
@@ -1487,7 +1487,7 @@ function open-firefox -d "Abre o navegador Mozilla Firefox"
         return 127
     end
 end
-alias of="open-firefox"
+function of --wraps='open-firefox'; open-firefox $argv; end
 
 function open-browser -d "Abre o navegador web universal via cascata de preferência"
     set -l browser ""
@@ -1520,8 +1520,8 @@ function open-browser -d "Abre o navegador web universal via cascata de preferê
         return 127
     end
 end
-alias open-web="open-browser"
-alias ow="open-browser"
+function open-web --wraps='open-browser'; open-browser $argv; end
+function ow --wraps='open-browser'; open-browser $argv; end
 
 function open-onlyoffice -d "Abre o OnlyOffice Desktop Editors"
     set -l bin ""
@@ -1539,7 +1539,7 @@ function open-onlyoffice -d "Abre o OnlyOffice Desktop Editors"
         return 127
     end
 end
-alias oo="open-onlyoffice"
+function oo --wraps='open-onlyoffice'; open-onlyoffice $argv; end
 
 function open-libreoffice -d "Abre a suíte LibreOffice"
     set -l bin ""
@@ -1557,7 +1557,7 @@ function open-libreoffice -d "Abre a suíte LibreOffice"
         return 127
     end
 end
-alias ol="open-libreoffice"
+function ol --wraps='open-libreoffice'; open-libreoffice $argv; end
 
 function open-terminal -d "Abre novo emulador de terminal"
     set -l term ""
@@ -1575,7 +1575,7 @@ function open-terminal -d "Abre novo emulador de terminal"
         return 127
     end
 end
-alias ot="open-terminal"
+function ot --wraps='open-terminal'; open-terminal $argv; end
 
 function open-thunderbird -d "Abre o cliente de e-mail Mozilla Thunderbird"
     if type -q thunderbird
@@ -1586,19 +1586,19 @@ function open-thunderbird -d "Abre o cliente de e-mail Mozilla Thunderbird"
         return 127
     end
 end
-alias open-mail="open-thunderbird"
-alias omail="open-thunderbird"
-alias oth="open-thunderbird"
+function open-mail --wraps='open-thunderbird'; open-thunderbird $argv; end
+function omail --wraps='open-thunderbird'; open-thunderbird $argv; end
+function oth --wraps='open-thunderbird'; open-thunderbird $argv; end
 
 function open-kate -d "Abre o editor Kate"
     if type -q kate; kate $argv >/dev/null 2>&1 &; disown 2>/dev/null; else; _ui_err "kate não encontrado."; return 127; end
 end
-alias ok="open-kate"
+function ok --wraps='open-kate'; open-kate $argv; end
 
 function open-geany -d "Abre o editor Geany"
     if type -q geany; geany $argv >/dev/null 2>&1 &; disown 2>/dev/null; else; _ui_err "geany não encontrado."; return 127; end
 end
-alias og="open-geany"
+function og --wraps='open-geany'; open-geany $argv; end
 
 function open-code -d "Abre o Visual Studio Code"
     set -l bin ""
@@ -1607,24 +1607,24 @@ function open-code -d "Abre o Visual Studio Code"
     end
     if test -n "$bin"; $bin $argv; else; _ui_err "VS Code não encontrado."; return 127; end
 end
-alias oc="open-code"
+function oc --wraps='open-code'; open-code $argv; end
 
 function open-codium -d "Abre o VSCodium"
     if type -q codium; codium $argv; else; _ui_err "codium não encontrado."; return 127; end
 end
-alias ocm="open-codium"
+function ocm --wraps='open-codium'; open-codium $argv; end
 
 function open-antigravity -d "Abre o Google Antigravity IDE"
     if type -q antigravity-ide; antigravity-ide $argv; else; _ui_err "antigravity-ide não encontrado."; return 127; end
 end
-alias open-ant="open-antigravity"
-alias oa="open-antigravity"
-alias ant="antigravity-ide"
+function open-ant --wraps='open-antigravity'; open-antigravity $argv; end
+function oa --wraps='open-antigravity'; open-antigravity $argv; end
+function ant --wraps='antigravity-ide'; antigravity-ide $argv; end
 
 function open-zed -d "Abre o editor Zed"
     if type -q zed; zed $argv; else; _ui_err "zed não encontrado."; return 127; end
 end
-alias oz="open-zed"
+function oz --wraps='open-zed'; open-zed $argv; end
 
 # ----------------------------------------------------------------
 # Module: Modern Single-Character & Rust CLI Tools
@@ -1815,17 +1815,17 @@ function pst
 end
 
 if type -q btm
-    alias t="btm"
+    function t --wraps='btm'; btm $argv; end
 else if type -q btop
-    alias t="btop"
+    function t --wraps='btop'; btop $argv; end
 else if type -q htop
-    alias t="htop"
+    function t --wraps='htop'; htop $argv; end
 else
-    alias t="top"
+    function t --wraps='top'; top $argv; end
 end
 
 if not type -q delta; and type -q git-delta
-    alias delta="git-delta"
+    function delta --wraps='git-delta'; git-delta $argv; end
 end
 
 ### ================================
@@ -1847,7 +1847,7 @@ function runtime-exec -d "Executa comando no backend configurado por SHELL_RUNTI
     '
     command sh -c "$script" _ $argv
 end
-alias rt="runtime-exec"
+function rt --wraps='runtime-exec'; runtime-exec $argv; end
 
 function runtime -d "Controla e inspeciona SHELL_RUNTIME na sessão Fish"
     set -l sub "status"
@@ -1889,17 +1889,17 @@ end
 function agy-compat -d "Executa agy no FreeBSD Linuxulator com tuning"
     command sh -c '. "${SHELL_REPO_DIR}/core/ui.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/core/detect.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/core/path.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/target/freebsd/compat.sh" && agy-compat "$@"' _ $argv
 end
-alias agy-cp="agy-compat"
+function agy-cp --wraps='agy-compat'; agy-compat $argv; end
 
 function agy-bhyve -d "Executa agy na VM Linux Bhyve"
     command sh -c '. "${SHELL_REPO_DIR}/core/ui.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/core/elevate.sh" 2> "/dev/null" || true; . "${SHELL_REPO_DIR}/target/freebsd/bhyve.sh" && agy-bhyve "$@"' _ $argv
 end
-alias agy-lx="agy-bhyve"
+function agy-lx --wraps='agy-bhyve'; agy-bhyve $argv; end
 
 function agy-container -d "Executa agy em container isolado"
     runtime-exec -m container -- agy $argv
 end
-alias agy-ct="agy-container"
+function agy-ct --wraps='agy-container'; agy-container $argv; end
 
 function agy -d "Despachante universal do Antigravity CLI"
     set -l host_os (command uname -s 2>/dev/null)
@@ -1949,47 +1949,47 @@ function vcs-switch; if _is_got_worktree; got update -b $argv; else; git switch 
 function vcs-add; if _is_got_worktree; got add $argv; else; git add $argv; end; end
 function vcs-revert; if _is_got_worktree; got revert $argv; else; git restore $argv; end; end
 
-alias gs="vcs-status"
-alias gd="vcs-diff"
-alias glog="vcs-log"
-alias gcm="vcs-commit -m"
-alias gl="vcs-pull"
-alias gp="vcs-push"
-alias gsw="vcs-switch"
-alias gbr="vcs-branch"
-alias grev="vcs-revert"
-alias gst="git status"
-alias gco="git checkout"
-alias gcb="git checkout -b"
-alias gswc="git switch -c"
-alias gaa="git add --all"
+function gs --wraps='vcs-status'; vcs-status $argv; end
+function gd --wraps='vcs-diff'; vcs-diff $argv; end
+function glog --wraps='vcs-log'; vcs-log $argv; end
+function gcm --wraps='vcs-commit -m'; vcs-commit -m $argv; end
+function gl --wraps='vcs-pull'; vcs-pull $argv; end
+function gp --wraps='vcs-push'; vcs-push $argv; end
+function gsw --wraps='vcs-switch'; vcs-switch $argv; end
+function gbr --wraps='vcs-branch'; vcs-branch $argv; end
+function grev --wraps='vcs-revert'; vcs-revert $argv; end
+function gst --wraps='git status'; git status $argv; end
+function gco --wraps='git checkout'; git checkout $argv; end
+function gcb --wraps='git checkout -b'; git checkout -b $argv; end
+function gswc --wraps='git switch -c'; git switch -c $argv; end
+function gaa --wraps='git add --all'; git add --all $argv; end
 
 if type -q tog
-    alias tg="tog"
-    alias tgl="tog log"
-    alias tgd="tog diff"
-    alias tgb="tog blame"
-    alias tgt="tog tree"
+    function tg --wraps='tog'; tog $argv; end
+    function tgl --wraps='tog log'; tog log $argv; end
+    function tgd --wraps='tog diff'; tog diff $argv; end
+    function tgb --wraps='tog blame'; tog blame $argv; end
+    function tgt --wraps='tog tree'; tog tree $argv; end
 end
 
-alias a="agy"
-alias aa="agy --dangerously-skip-permissions"
-alias agy-continue="agy -c"
-alias agyc="agy -c"
-alias agy-return="agy -c"
-alias agyr="agy -c"
-alias agy-auto="agy --dangerously-skip-permissions"
-alias agy-danger="agy --dangerously-skip-permissions"
-alias agya="agy --dangerously-skip-permissions"
-alias agyd="agy --dangerously-skip-permissions"
-alias agy-continue-auto="agy -c --dangerously-skip-permissions"
-alias agy-continue-danger="agy -c --dangerously-skip-permissions"
-alias agy-return-auto="agy -c --dangerously-skip-permissions"
-alias agy-return-danger="agy -c --dangerously-skip-permissions"
-alias agyca="agy -c --dangerously-skip-permissions"
-alias agycd="agy -c --dangerously-skip-permissions"
-alias agyra="agy -c --dangerously-skip-permissions"
-alias agyrd="agy -c --dangerously-skip-permissions"
+function a --wraps='agy'; agy $argv; end
+function aa --wraps='agy --dangerously-skip-permissions'; agy --dangerously-skip-permissions $argv; end
+function agy-continue --wraps='agy -c'; agy -c $argv; end
+function agyc --wraps='agy -c'; agy -c $argv; end
+function agy-return --wraps='agy -c'; agy -c $argv; end
+function agyr --wraps='agy -c'; agy -c $argv; end
+function agy-auto --wraps='agy --dangerously-skip-permissions'; agy --dangerously-skip-permissions $argv; end
+function agy-danger --wraps='agy --dangerously-skip-permissions'; agy --dangerously-skip-permissions $argv; end
+function agya --wraps='agy --dangerously-skip-permissions'; agy --dangerously-skip-permissions $argv; end
+function agyd --wraps='agy --dangerously-skip-permissions'; agy --dangerously-skip-permissions $argv; end
+function agy-continue-auto --wraps='agy -c --dangerously-skip-permissions'; agy -c --dangerously-skip-permissions $argv; end
+function agy-continue-danger --wraps='agy -c --dangerously-skip-permissions'; agy -c --dangerously-skip-permissions $argv; end
+function agy-return-auto --wraps='agy -c --dangerously-skip-permissions'; agy -c --dangerously-skip-permissions $argv; end
+function agy-return-danger --wraps='agy -c --dangerously-skip-permissions'; agy -c --dangerously-skip-permissions $argv; end
+function agyca --wraps='agy -c --dangerously-skip-permissions'; agy -c --dangerously-skip-permissions $argv; end
+function agycd --wraps='agy -c --dangerously-skip-permissions'; agy -c --dangerously-skip-permissions $argv; end
+function agyra --wraps='agy -c --dangerously-skip-permissions'; agy -c --dangerously-skip-permissions $argv; end
+function agyrd --wraps='agy -c --dangerously-skip-permissions'; agy -c --dangerously-skip-permissions $argv; end
 
 ### ================================
 ### CLEAN ARCHIVE BUILDER
@@ -2154,32 +2154,32 @@ function net-switch -d "Alterna a interface de saída ativa (universais: eth, wi
     _network_posix_dispatch net-switch $argv
 end
 
-alias net-use="net-switch"
-alias nsw="net-switch"
-alias netsw="net-switch"
-alias nuse="net-switch"
-alias use-ue="net-switch ue"
-alias sw-ue="net-switch ue"
-alias use-usb="net-switch usb"
-alias sw-usb="net-switch usb"
-alias use-re="net-switch re"
-alias sw-re="net-switch re"
-alias use-eth="net-switch eth"
-alias sw-eth="net-switch eth"
-alias use-wlan="net-switch wlan"
-alias sw-wlan="net-switch wlan"
-alias use-wifibox="net-switch wifibox"
-alias sw-wifibox="net-switch wifibox"
-alias use-wifi="net-switch wifi"
-alias sw-wifi="net-switch wifi"
-alias use-auto="net-switch auto"
-alias sw-auto="net-switch auto"
+function net-use --wraps='net-switch'; net-switch $argv; end
+function nsw --wraps='net-switch'; net-switch $argv; end
+function netsw --wraps='net-switch'; net-switch $argv; end
+function nuse --wraps='net-switch'; net-switch $argv; end
+function use-ue --wraps='net-switch ue'; net-switch ue $argv; end
+function sw-ue --wraps='net-switch ue'; net-switch ue $argv; end
+function use-usb --wraps='net-switch usb'; net-switch usb $argv; end
+function sw-usb --wraps='net-switch usb'; net-switch usb $argv; end
+function use-re --wraps='net-switch re'; net-switch re $argv; end
+function sw-re --wraps='net-switch re'; net-switch re $argv; end
+function use-eth --wraps='net-switch eth'; net-switch eth $argv; end
+function sw-eth --wraps='net-switch eth'; net-switch eth $argv; end
+function use-wlan --wraps='net-switch wlan'; net-switch wlan $argv; end
+function sw-wlan --wraps='net-switch wlan'; net-switch wlan $argv; end
+function use-wifibox --wraps='net-switch wifibox'; net-switch wifibox $argv; end
+function sw-wifibox --wraps='net-switch wifibox'; net-switch wifibox $argv; end
+function use-wifi --wraps='net-switch wifi'; net-switch wifi $argv; end
+function sw-wifi --wraps='net-switch wifi'; net-switch wifi $argv; end
+function use-auto --wraps='net-switch auto'; net-switch auto $argv; end
+function sw-auto --wraps='net-switch auto'; net-switch auto $argv; end
 
 function net-heal -d "Diagnostica e aplica auto-cura na conectividade Wi-Fi / DHCP / Wifibox"
     _network_posix_dispatch net-heal $argv
 end
-alias nheal="net-heal"
-alias wifi-heal="net-heal"
+function nheal --wraps='net-heal'; net-heal $argv; end
+function wifi-heal --wraps='net-heal'; net-heal $argv; end
 
 ### ================================
 ### HYPERVISOR & CONTAINERS
@@ -2277,11 +2277,11 @@ function agy-export -d "Exporta sessões do Antigravity CLI com redação de seg
     end
     env PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 $py -B "$script" $argv
 end
-alias agy-exp="agy-export"
-alias agye="agy-export"
+function agy-exp --wraps='agy-export'; agy-export $argv; end
+function agye --wraps='agy-export'; agy-export $argv; end
 
 function clean-cache -d "Limpa caches de ferramentas e pacotes do usuário"; _hypervisor_posix_dispatch clean-cache $argv; end
-alias cleancache="clean-cache"
+function cleancache --wraps='clean-cache'; clean-cache $argv; end
 function psgit -d "Executa push-git no repositório atual"; _hypervisor_posix_dispatch push-git $argv; end
 function upext -d "Sincroniza extensões de editores"; _hypervisor_posix_dispatch sync-extensions $argv; end
 function personal-server -d "Conecta ao servidor pessoal"; _hypervisor_posix_dispatch personal-server $argv; end
@@ -2291,12 +2291,12 @@ function take -d "Cria diretório e entra nele"
     mkdir -p -- $argv[1]; and cd -- $argv[1]
 end
 
-alias take-dir="take"
-alias mkcd="take"
-alias ccache="clean-cache"
-alias push-git="psgit"
-alias sync-extensions="upext"
-alias update-extensions="upext"
+function take-dir --wraps='take'; take $argv; end
+function mkcd --wraps='take'; take $argv; end
+function ccache --wraps='clean-cache'; clean-cache $argv; end
+function push-git --wraps='psgit'; psgit $argv; end
+function sync-extensions --wraps='upext'; upext $argv; end
+function update-extensions --wraps='upext'; upext $argv; end
 function cd-git-root -d "Vai para a raiz do repositório Git atual"
     set -l root (command git rev-parse --show-toplevel 2>/dev/null)
     if test -n "$root"
@@ -2306,7 +2306,7 @@ function cd-git-root -d "Vai para a raiz do repositório Git atual"
         return 1
     end
 end
-alias cdb="cd-git-root"
+function cdb --wraps='cd-git-root'; cd-git-root $argv; end
 function path-front -d "Adiciona diretório ao início do PATH sem duplicar"
     test -n "$argv[1]"; and test -d "$argv[1]"; or return 0
     if not contains -- "$argv[1]" $PATH
@@ -2335,8 +2335,8 @@ function hist-search -d "Busca no histórico do Fish"
         history
     end
 end
-alias hist="hist-search"
-alias hg="hist-search"
+function hist --wraps='hist-search'; hist-search $argv; end
+function hg --wraps='hist-search'; hist-search $argv; end
 function editor -d "Abre o editor preferido do ambiente"
     if set -q EDITOR; and test -n "$EDITOR"
         eval $EDITOR $argv
@@ -2348,34 +2348,34 @@ function editor -d "Abre o editor preferido do ambiente"
         command vi $argv
     end
 end
-alias e="editor"
+function e --wraps='editor'; editor $argv; end
 function agy-kvm -d "Executa Antigravity via KVM"; _hypervisor_posix_dispatch agy-kvm $argv; end
 function agy-vz -d "Executa Antigravity via VZ"; _hypervisor_posix_dispatch agy-vz $argv; end
 function agy-wsl -d "Executa Antigravity via WSL"; _hypervisor_posix_dispatch agy-wsl $argv; end
 function illumos-container -d "Orquestrador de Zones illumos/OmniOS"; _hypervisor_posix_dispatch illumos-container $argv; end
 function pull-git -d "Executa pull-git no repositório atual"; _hypervisor_posix_dispatch pull-git $argv; end
-alias plgit="pull-git"
+function plgit --wraps='pull-git'; pull-git $argv; end
 function update-emacs-modes -d "Atualiza modos do Emacs"; _hypervisor_posix_dispatch update-emacs-modes $argv; end
-alias upmodes="update-emacs-modes"
+function upmodes --wraps='update-emacs-modes'; update-emacs-modes $argv; end
 function userland -d "Seleciona userland (gnu/bsd/default)"; _hypervisor_posix_dispatch userland $argv; end
 function gnu -d "Ativa userland GNU"; _hypervisor_posix_dispatch gnu $argv; end
 function bsd -d "Ativa userland BSD"; _hypervisor_posix_dispatch bsd $argv; end
 function default -d "Restaura userland padrão"; _hypervisor_posix_dispatch default $argv; end
 function vault-run -d "Executa comando do Universal Vault"; _hypervisor_posix_dispatch vault-run $argv; end
-alias vault="vault-run"
-alias vlt="vault-run"
+function vault --wraps='vault-run'; vault-run $argv; end
+function vlt --wraps='vault-run'; vault-run $argv; end
 function profile-run -d "Executa comando do Universal Profile"; _hypervisor_posix_dispatch profile-run $argv; end
-alias profile="profile-run"
-alias prfl="profile-run"
+function profile --wraps='profile-run'; profile-run $argv; end
+function prfl --wraps='profile-run'; profile-run $argv; end
 function setup-run -d "Executa comando do Universal Setup"; _hypervisor_posix_dispatch setup-run $argv; end
-alias stp="setup-run"
+function stp --wraps='setup-run'; setup-run $argv; end
 function vcs-commit -d "Commit unificado Git/Got"; _hypervisor_posix_dispatch vcs-commit $argv; end
 function vcs-pull -d "Pull unificado Git/Got"; _hypervisor_posix_dispatch vcs-pull $argv; end
 function vcs-push -d "Push unificado Git/Got"; _hypervisor_posix_dispatch vcs-push $argv; end
 function vcs-switch -d "Switch unificado Git/Got"; _hypervisor_posix_dispatch vcs-switch $argv; end
 function vcs-branch -d "Branch unificado Git/Got"; _hypervisor_posix_dispatch vcs-branch $argv; end
-alias gbr="vcs-branch"
+function gbr --wraps='vcs-branch'; vcs-branch $argv; end
 function vcs-add -d "Add unificado Git/Got"; _hypervisor_posix_dispatch vcs-add $argv; end
 function vcs-revert -d "Revert unificado Git/Got"; _hypervisor_posix_dispatch vcs-revert $argv; end
-alias grev="vcs-revert"
+function grev --wraps='vcs-revert'; vcs-revert $argv; end
 function vcs-log -d "Log unificado Git/Got"; _hypervisor_posix_dispatch vcs-log $argv; end

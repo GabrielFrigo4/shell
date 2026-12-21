@@ -2898,12 +2898,43 @@ def reinstall-shell [] {
 }
 alias resh = reinstall-shell;
 
-def bench-shell [
-	iters_in?: int
-	--iterations (-i): int
-	--gate (-g)
-] {
-	let raw_iters = ($iterations | default ($iters_in | default 8))
+def --wrapped bench-shell [...rest] {
+	let is_win = (_is_windows)
+	let is_msys = ($env.MSYSTEM? | default "" | is-not-empty)
+	if (not $is_win) or $is_msys {
+		let home_dir = ($env.HOME? | default ($env.USERPROFILE? | default ""))
+		let msys_home = ($env._MSYS_HOME? | default "")
+		let candidates = [
+			($env.SHELL_REPO_DIR? | default ""),
+			"/usr/local/share/shell",
+			(if ($home_dir | is-not-empty) { [$home_dir, ".local", "share", "shell"] | path join } else { "" }),
+			(if ($home_dir | is-not-empty) { [$home_dir, ".config", "shell"] | path join } else { "" }),
+			(if ($home_dir | is-not-empty) { [$home_dir, ".shell"] | path join } else { "" }),
+			(if ($msys_home | is-not-empty) { [$msys_home, ".local", "share", "shell"] | path join } else { "" })
+		]
+		let bench_hits = ($candidates | where { |d| ($d | is-not-empty) and ([$d, "benchmark.sh"] | path join | path exists) })
+		if ($bench_hits | is-not-empty) and ((which sh | is-not-empty)) {
+			let bench_sh = ([$bench_hits.0, "benchmark.sh"] | path join)
+			^sh $bench_sh ...$rest
+			return
+		}
+	}
+	mut raw_iters = 8
+	mut gate = false
+	mut expect_iters = false
+	for arg in $rest {
+		if $expect_iters {
+			let parsed = (try { $arg | into int } catch { 8 })
+			$raw_iters = $parsed
+			$expect_iters = false
+		} else if ($arg == "-i") or ($arg == "--iterations") {
+			$expect_iters = true
+		} else if ($arg == "-g") or ($arg == "--gate") {
+			$gate = true
+		} else if ($arg =~ '^[0-9]+$') {
+			$raw_iters = ($arg | into int)
+		}
+	}
 	mut iters = 1
 	while $iters < (if $raw_iters < 1 { 8 } else { $raw_iters }) { $iters = $iters * 2 }
 	let env_file = ($nu.env-path)
@@ -2940,7 +2971,6 @@ def bench-shell [
 	let f_min = ($full_ms | math min | math round --precision 1)
 	let f_max = ($full_ms | math max | math round --precision 1)
 	let overhead = ([0.0, ($f_med - $c_med)] | math max | math round --precision 1)
-	let is_win = (_is_windows)
 	let is_ci = ($env.CI? | default "" | is-not-empty)
 	let u_lim = if $is_win { 128.0 } else if $is_ci { 64.0 } else { 32.0 }
 	let p_lim = if $is_win { 256.0 } else if $is_ci { 128.0 } else { 64.0 }

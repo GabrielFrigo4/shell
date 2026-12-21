@@ -79,8 +79,11 @@ if test -n "$fish_dir"
     test -f "$fish_dir/prompt.fish"; and source "$fish_dir/prompt.fish"
     test -f "$fish_dir/aliases.fish"; and source "$fish_dir/aliases.fish"
 end
-if set -q SHELL_REPO_DIR; and test -r "$SHELL_REPO_DIR/completions/fish/universal-shell.fish"
-    source "$SHELL_REPO_DIR/completions/fish/universal-shell.fish"
+if status is-interactive; and set -q SHELL_REPO_DIR; and test -r "$SHELL_REPO_DIR/completions/fish/universal-shell.fish"
+    function __ushell_load_completions --on-event fish_prompt
+        functions -e __ushell_load_completions
+        source "$SHELL_REPO_DIR/completions/fish/universal-shell.fish"
+    end
 end
 
 ### --------------------------------
@@ -100,14 +103,14 @@ if test -n "$_vault_root"
     if test -d "$_ssh_dir"
         set -l _cache_dir "$HOME/.cache/shell"
         if set -q XDG_RUNTIME_DIR; and test -n "$XDG_RUNTIME_DIR"
-            set -l _uid (id -un 2> "/dev/null")
+            set -l _uid "$USER"
             test -z "$_uid"; and set _uid "user"
             set _cache_dir "$XDG_RUNTIME_DIR/.universal_shell_cache_$_uid"
         end
         set -l _sig_file "$_cache_dir/ssh_keys_sig"
         set -l _sock ""
         set -q SSH_AUTH_SOCK; and set _sock "$SSH_AUTH_SOCK"
-        set -l _ssh_sig "$_sock|"(ls -ln "$_ssh_dir" 2> "/dev/null" | awk '{print $5,$6,$7,$8,$9}' | tr '\n' ';')
+        set -l _ssh_sig "$_sock|"(path mtime "$_ssh_dir"/* 2> "/dev/null" | string join ';')
         set -l _prev_sig ""
         if test -r "$_sig_file"
             read -l _prev_sig < "$_sig_file" 2> "/dev/null"
