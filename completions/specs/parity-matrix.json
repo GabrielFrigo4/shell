@@ -1,0 +1,590 @@
+{
+	"version": 1,
+	"shells": ["posix", "fish", "nu", "pwsh", "cmd"],
+	"coverage": {
+		"posix": {
+			"present": 251,
+			"canonical_total": 272,
+			"percent": 92.3
+		},
+		"fish": {
+			"present": 190,
+			"canonical_total": 272,
+			"percent": 69.9
+		},
+		"nu": {
+			"present": 186,
+			"canonical_total": 272,
+			"percent": 68.4
+		},
+		"pwsh": {
+			"present": 189,
+			"canonical_total": 272,
+			"percent": 69.5
+		},
+		"cmd": {
+			"present": 150,
+			"canonical_total": 272,
+			"percent": 55.1
+		}
+	},
+	"groups": {
+		"restore_point": {
+			"canonical_count": 5,
+			"present_counts": {
+				"posix": 5,
+				"fish": 3,
+				"nu": 3,
+				"pwsh": 3,
+				"cmd": 3
+			},
+			"missing_by_shell": {
+				"fish": ["be-save", "zfs-checkpoint"],
+				"nu": ["be-save", "zfs-checkpoint"],
+				"pwsh": ["be-save", "zfs-checkpoint"],
+				"cmd": ["be-save", "zfs-checkpoint"]
+			}
+		},
+		"vm_manager": {
+			"canonical_count": 17,
+			"present_counts": {
+				"posix": 17,
+				"fish": 17,
+				"nu": 17,
+				"pwsh": 17,
+				"cmd": 17
+			},
+			"missing_by_shell": {}
+		},
+		"vms_overview": {
+			"canonical_count": 1,
+			"present_counts": {
+				"posix": 1,
+				"fish": 1,
+				"nu": 1,
+				"pwsh": 1,
+				"cmd": 1
+			},
+			"missing_by_shell": {}
+		},
+		"container_manager": {
+			"canonical_count": 8,
+			"present_counts": {
+				"posix": 8,
+				"fish": 8,
+				"nu": 8,
+				"pwsh": 8,
+				"cmd": 4
+			},
+			"missing_by_shell": {
+				"cmd": [
+					"freebsd-container",
+					"linux-container",
+					"illumos-container",
+					"container"
+				]
+			}
+		},
+		"archive_maker": {
+			"canonical_count": 15,
+			"present_counts": {
+				"posix": 15,
+				"fish": 15,
+				"nu": 15,
+				"pwsh": 15,
+				"cmd": 15
+			},
+			"missing_by_shell": {}
+		},
+		"extract_archive": {
+			"canonical_count": 3,
+			"present_counts": {
+				"posix": 3,
+				"fish": 3,
+				"nu": 3,
+				"pwsh": 3,
+				"cmd": 3
+			},
+			"missing_by_shell": {}
+		},
+		"userland": {
+			"canonical_count": 1,
+			"present_counts": {
+				"posix": 1,
+				"fish": 1,
+				"nu": 1,
+				"pwsh": 0,
+				"cmd": 0
+			},
+			"missing_by_shell": {
+				"pwsh": ["userland"],
+				"cmd": ["userland"]
+			}
+		},
+		"runtime": {
+			"canonical_count": 1,
+			"present_counts": {
+				"posix": 1,
+				"fish": 1,
+				"nu": 1,
+				"pwsh": 1,
+				"cmd": 1
+			},
+			"missing_by_shell": {}
+		},
+		"runtime_exec": {
+			"canonical_count": 2,
+			"present_counts": {
+				"posix": 2,
+				"fish": 2,
+				"nu": 2,
+				"pwsh": 2,
+				"cmd": 2
+			},
+			"missing_by_shell": {}
+		},
+		"setup_ecosystem": {
+			"canonical_count": 6,
+			"present_counts": {
+				"posix": 4,
+				"fish": 4,
+				"nu": 4,
+				"pwsh": 6,
+				"cmd": 5
+			},
+			"missing_by_shell": {
+				"posix": ["Invoke-Setup", "Update-Setup"],
+				"fish": ["Invoke-Setup", "Update-Setup"],
+				"nu": ["Invoke-Setup", "Update-Setup"],
+				"cmd": ["Invoke-Setup"]
+			}
+		},
+		"vault_ecosystem": {
+			"canonical_count": 13,
+			"present_counts": {
+				"posix": 12,
+				"fish": 12,
+				"nu": 12,
+				"pwsh": 11,
+				"cmd": 11
+			},
+			"missing_by_shell": {
+				"posix": ["Update-Vault"],
+				"fish": ["Update-Vault"],
+				"nu": ["Update-Vault"],
+				"pwsh": ["vault", "vlt"],
+				"cmd": ["vault", "vlt"]
+			}
+		},
+		"profile_ecosystem": {
+			"canonical_count": 9,
+			"present_counts": {
+				"posix": 7,
+				"fish": 7,
+				"nu": 7,
+				"pwsh": 9,
+				"cmd": 9
+			},
+			"missing_by_shell": {
+				"posix": ["Update-Profile", "Sync-Extensions"],
+				"fish": ["Update-Profile", "Sync-Extensions"],
+				"nu": ["Update-Profile", "Sync-Extensions"]
+			}
+		},
+		"system_updates": {
+			"canonical_count": 101,
+			"present_counts": {
+				"posix": 88,
+				"fish": 63,
+				"nu": 62,
+				"pwsh": 74,
+				"cmd": 48
+			},
+			"missing_by_shell": {
+				"posix": [
+					"Update-All",
+					"Update-System",
+					"Update-Packages",
+					"Update-Tools",
+					"Update-Environment",
+					"Update-Npm",
+					"update-windows",
+					"upwin",
+					"Update-Windows",
+					"Update-Shell",
+					"Update-Editors",
+					"Update-EmacsModes",
+					"Update-Agy"
+				],
+				"fish": [
+					"Update-All",
+					"update-system",
+					"upsys",
+					"Update-System",
+					"Update-Packages",
+					"Update-Tools",
+					"Update-Environment",
+					"Update-Npm",
+					"update-windows",
+					"upwin",
+					"Update-Windows",
+					"Update-Shell",
+					"Update-Editors",
+					"Update-EmacsModes",
+					"Update-Agy",
+					"update-pkg",
+					"uppkg",
+					"update-apt",
+					"upapt",
+					"update-dnf",
+					"updnf",
+					"update-pacman",
+					"upman",
+					"upyay",
+					"upparu",
+					"update-yay",
+					"update-paru",
+					"update-ports",
+					"upp",
+					"upport",
+					"upprts",
+					"update-wifi",
+					"upwf",
+					"update-network",
+					"upnet",
+					"update-linux",
+					"uplx",
+					"updeb"
+				],
+				"nu": [
+					"Update-All",
+					"Update-System",
+					"Update-Packages",
+					"Update-Tools",
+					"Update-Environment",
+					"Update-Npm",
+					"update-windows",
+					"Update-Windows",
+					"Update-Shell",
+					"Update-Editors",
+					"Update-EmacsModes",
+					"Update-Agy",
+					"update-pkg",
+					"uppkg",
+					"update-apt",
+					"upapt",
+					"update-dnf",
+					"updnf",
+					"update-pacman",
+					"upman",
+					"update-aur",
+					"upyay",
+					"upparu",
+					"update-yay",
+					"update-paru",
+					"upaur",
+					"update-flatpak",
+					"upflat",
+					"update-snap",
+					"upsnap",
+					"update-brew",
+					"upbrew",
+					"update-ports",
+					"upp",
+					"upport",
+					"upprts",
+					"update-linux",
+					"uplx",
+					"updeb"
+				],
+				"pwsh": [
+					"update-pkg",
+					"uppkg",
+					"update-apt",
+					"upapt",
+					"update-dnf",
+					"updnf",
+					"update-pacman",
+					"upman",
+					"update-aur",
+					"upyay",
+					"upparu",
+					"update-yay",
+					"update-paru",
+					"upaur",
+					"update-flatpak",
+					"upflat",
+					"update-snap",
+					"upsnap",
+					"update-brew",
+					"upbrew",
+					"update-ports",
+					"upp",
+					"upport",
+					"upprts",
+					"update-linux",
+					"uplx",
+					"updeb"
+				],
+				"cmd": [
+					"update-pnpm",
+					"uppnpm",
+					"update-bun",
+					"upbun",
+					"update-deno",
+					"updeno",
+					"update-uv",
+					"upuv",
+					"update-pipx",
+					"uppipx",
+					"update-rustup",
+					"uprust",
+					"uprustup",
+					"update-cargo",
+					"upcargo",
+					"update-go",
+					"upgo",
+					"update-zig",
+					"upzig",
+					"update-gem",
+					"upgem",
+					"update-composer",
+					"upcomposer",
+					"update-mise",
+					"upmise",
+					"Update-EmacsModes",
+					"update-pkg",
+					"uppkg",
+					"update-apt",
+					"upapt",
+					"update-dnf",
+					"updnf",
+					"update-pacman",
+					"upman",
+					"update-aur",
+					"upyay",
+					"upparu",
+					"update-yay",
+					"update-paru",
+					"upaur",
+					"update-flatpak",
+					"upflat",
+					"update-snap",
+					"upsnap",
+					"update-brew",
+					"upbrew",
+					"update-ports",
+					"upp",
+					"upport",
+					"upprts",
+					"update-linux",
+					"uplx",
+					"updeb"
+				]
+			}
+		},
+		"agy_export": {
+			"canonical_count": 3,
+			"present_counts": {
+				"posix": 3,
+				"fish": 3,
+				"nu": 3,
+				"pwsh": 3,
+				"cmd": 3
+			},
+			"missing_by_shell": {}
+		},
+		"agy_cli": {
+			"canonical_count": 20,
+			"present_counts": {
+				"posix": 19,
+				"fish": 20,
+				"nu": 16,
+				"pwsh": 20,
+				"cmd": 13
+			},
+			"missing_by_shell": {
+				"posix": ["agy"],
+				"nu": ["agy-compat", "agy-cp", "agy-bhyve", "agy-lx"],
+				"cmd": [
+					"agy",
+					"agy-compat",
+					"agy-cp",
+					"agy-bhyve",
+					"agy-lx",
+					"agy-kvm",
+					"agy-vz"
+				]
+			}
+		},
+		"firewall_and_net": {
+			"canonical_count": 10,
+			"present_counts": {
+				"posix": 10,
+				"fish": 5,
+				"nu": 5,
+				"pwsh": 5,
+				"cmd": 5
+			},
+			"missing_by_shell": {
+				"fish": ["pf-status", "pf-open", "pf-close", "pf-log", "pf-unban"],
+				"nu": ["pf-status", "pf-open", "pf-close", "pf-log", "pf-unban"],
+				"pwsh": ["pf-status", "pf-open", "pf-close", "pf-log", "pf-unban"],
+				"cmd": ["pf-status", "pf-open", "pf-close", "pf-log", "pf-unban"]
+			}
+		},
+		"display_and_editors": {
+			"canonical_count": 30,
+			"present_counts": {
+				"posix": 30,
+				"fish": 0,
+				"nu": 1,
+				"pwsh": 1,
+				"cmd": 0
+			},
+			"missing_by_shell": {
+				"fish": [
+					"window-manager",
+					"wm",
+					"win",
+					"win-man",
+					"window",
+					"window-manager-wayland",
+					"wwm",
+					"way",
+					"wayland",
+					"window-manager-x11",
+					"xwm",
+					"xorg",
+					"x11",
+					"graphical-launcher",
+					"gui",
+					"graphical-launcher-wayland",
+					"wgui",
+					"graphical-launcher-x11",
+					"xgui",
+					"emacs-window-manager",
+					"ewm",
+					"ew",
+					"emacs-window-manager-wayland",
+					"wewm",
+					"wew",
+					"emacs-window-manager-x11",
+					"xewm",
+					"xew",
+					"exwm",
+					"exw"
+				],
+				"nu": [
+					"window-manager",
+					"wm",
+					"win",
+					"window",
+					"window-manager-wayland",
+					"wwm",
+					"way",
+					"wayland",
+					"window-manager-x11",
+					"xwm",
+					"xorg",
+					"x11",
+					"graphical-launcher",
+					"gui",
+					"graphical-launcher-wayland",
+					"wgui",
+					"graphical-launcher-x11",
+					"xgui",
+					"emacs-window-manager",
+					"ewm",
+					"ew",
+					"emacs-window-manager-wayland",
+					"wewm",
+					"wew",
+					"emacs-window-manager-x11",
+					"xewm",
+					"xew",
+					"exwm",
+					"exw"
+				],
+				"pwsh": [
+					"window-manager",
+					"wm",
+					"win",
+					"window",
+					"window-manager-wayland",
+					"wwm",
+					"way",
+					"wayland",
+					"window-manager-x11",
+					"xwm",
+					"xorg",
+					"x11",
+					"graphical-launcher",
+					"gui",
+					"graphical-launcher-wayland",
+					"wgui",
+					"graphical-launcher-x11",
+					"xgui",
+					"emacs-window-manager",
+					"ewm",
+					"ew",
+					"emacs-window-manager-wayland",
+					"wewm",
+					"wew",
+					"emacs-window-manager-x11",
+					"xewm",
+					"xew",
+					"exwm",
+					"exw"
+				],
+				"cmd": [
+					"window-manager",
+					"wm",
+					"win",
+					"win-man",
+					"window",
+					"window-manager-wayland",
+					"wwm",
+					"way",
+					"wayland",
+					"window-manager-x11",
+					"xwm",
+					"xorg",
+					"x11",
+					"graphical-launcher",
+					"gui",
+					"graphical-launcher-wayland",
+					"wgui",
+					"graphical-launcher-x11",
+					"xgui",
+					"emacs-window-manager",
+					"ewm",
+					"ew",
+					"emacs-window-manager-wayland",
+					"wewm",
+					"wew",
+					"emacs-window-manager-x11",
+					"xewm",
+					"xew",
+					"exwm",
+					"exw"
+				]
+			}
+		},
+		"vcs_helpers": {
+			"canonical_count": 27,
+			"present_counts": {
+				"posix": 25,
+				"fish": 25,
+				"nu": 25,
+				"pwsh": 27,
+				"cmd": 27
+			},
+			"missing_by_shell": {
+				"posix": ["Update-Git", "Push-Git"],
+				"fish": ["Update-Git", "Push-Git"],
+				"nu": ["Update-Git", "Push-Git"]
+			}
+		}
+	}
+}

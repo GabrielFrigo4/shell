@@ -18,6 +18,16 @@ if command -v python3 > "/dev/null" 2>&1 && python3 -B -c 'import sys; sys.exit(
 	}
 fi
 
+for _sf in \
+	"${_ROOT}/completions/specs/posix.json" \
+	"${_ROOT}/completions/specs/fish.json" \
+	"${_ROOT}/completions/specs/nu.json" \
+	"${_ROOT}/completions/specs/pwsh.json" \
+	"${_ROOT}/completions/specs/cmd.json" \
+	"${_ROOT}/completions/specs/parity-matrix.json"; do
+	[ -s "${_sf}" ] || { printf 'FAIL: missing per-shell spec %s\n' "${_sf}" >&2; exit 1; }
+done
+
 for _cf in 	"${_ROOT}/completions/zsh/_universal-shell" 	"${_ROOT}/completions/bash/universal-shell.bash" 	"${_ROOT}/completions/fish/universal-shell.fish" 	"${_ROOT}/completions/pwsh/universal-shell.ps1" 	"${_ROOT}/completions/nu/universal-shell.nu" 	"${_ROOT}/completions/cmd/universal-shell.lua" 	"${_ROOT}/completions/emacs/aweshell-completions.el"; do
 	[ -s "${_cf}" ] || { printf 'FAIL: missing completion file %s\n' "${_cf}" >&2; exit 1; }
 done

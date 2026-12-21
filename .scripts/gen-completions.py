@@ -21,8 +21,14 @@ if TYPE_CHECKING:
     from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from completions import SHELL_TARGETS, build_parity_matrix, build_shell_specs
+
 SHELL_ROOT = SCRIPT_DIR.parent
 SPEC_PATH = SCRIPT_DIR / "completions-spec.json"
+SPECS_DIR = SHELL_ROOT / "completions" / "specs"
 EMACS_AWESHELL_DIR = SHELL_ROOT.parent / "Editor" / "Emacs" / "usr" / "local" / "aweshell"
 
 _AGY_EXPORT_COMMANDS: tuple[str, ...] = ("agy-export", "agy-exp", "agye")
@@ -943,8 +949,23 @@ def _spec_is_synced(spec_path: Path, compiled: Mapping[str, Any]) -> bool:
     return existing == compiled
 
 
+def build_all_specs(shell_root: Path = SHELL_ROOT) -> tuple[dict[str, Any], dict[str, dict[str, Any]], dict[str, Any]]:
+    """Compile canonical IR, per-shell filtered specs, and parity matrix.
+
+    Args:
+        shell_root: Root directory of the `Shell` repository.
+
+    Returns:
+        Tuple of `(canonical_spec, shell_specs, parity_matrix)`.
+    """
+    canonical = build_spec(shell_root)
+    shell_specs, _ = build_shell_specs(shell_root, canonical)
+    parity = build_parity_matrix(canonical, shell_specs)
+    return canonical, shell_specs, parity
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Generate or verify `completions-spec.json` and all shell targets.
+    """Generate or verify canonical/per-shell JSON specs and shell targets.
 
     Args:
         argv: Optional argument list excluding the program name.
@@ -957,27 +978,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="Verify generated files are up to date")
     args = ap.parse_args(argv)
 
-    spec = build_spec(SHELL_ROOT)
-    spec_text = json.dumps(spec, indent="\t", ensure_ascii=False) + "\n"
+    spec, shell_specs, parity_matrix = build_all_specs(SHELL_ROOT)
+    json_targets: dict[Path, Mapping[str, Any]] = {SPEC_PATH: spec}
+    for shell_name in SHELL_TARGETS:
+        json_targets[SPECS_DIR / f"{shell_name}.json"] = shell_specs[shell_name]
+    json_targets[SPECS_DIR / "parity-matrix.json"] = parity_matrix
+
     emacs_content = gen_emacs_aweshell(spec)
     targets = {
-        SHELL_ROOT / "completions" / "zsh" / "_universal-shell": gen_zsh(spec),
-        SHELL_ROOT / "completions" / "bash" / "universal-shell.bash": gen_bash(spec),
-        SHELL_ROOT / "completions" / "fish" / "universal-shell.fish": gen_fish(spec),
-        SHELL_ROOT / "completions" / "pwsh" / "universal-shell.ps1": gen_pwsh(spec),
-        SHELL_ROOT / "completions" / "nu" / "universal-shell.nu": gen_nushell(spec),
-        SHELL_ROOT / "completions" / "cmd" / "universal-shell.lua": gen_clink_lua(spec),
+        SHELL_ROOT / "completions" / "zsh" / "_universal-shell": gen_zsh(shell_specs["posix"]),
+        SHELL_ROOT / "completions" / "bash" / "universal-shell.bash": gen_bash(shell_specs["posix"]),
+        SHELL_ROOT / "completions" / "fish" / "universal-shell.fish": gen_fish(shell_specs["fish"]),
+        SHELL_ROOT / "completions" / "pwsh" / "universal-shell.ps1": gen_pwsh(shell_specs["pwsh"]),
+        SHELL_ROOT / "completions" / "nu" / "universal-shell.nu": gen_nushell(shell_specs["nu"]),
+        SHELL_ROOT / "completions" / "cmd" / "universal-shell.lua": gen_clink_lua(shell_specs["cmd"]),
         SHELL_ROOT / "completions" / "emacs" / "aweshell-completions.el": emacs_content,
-        SHELL_ROOT / "core" / "cmd-info.sh": gen_cmd_info_posix(spec),
-        SHELL_ROOT / "target" / "windows" / "powershell" / "lib" / "cmd-info.ps1": gen_cmd_info_pwsh(spec),
+        SHELL_ROOT / "core" / "cmd-info.sh": gen_cmd_info_posix(shell_specs["posix"]),
+        SHELL_ROOT / "target" / "windows" / "powershell" / "lib" / "cmd-info.ps1": gen_cmd_info_pwsh(shell_specs["pwsh"]),
     }
     if EMACS_AWESHELL_DIR.is_dir():
         targets[EMACS_AWESHELL_DIR / "aweshell-completions.el"] = emacs_content
 
     stale: list[str] = []
     if args.check:
-        if not _spec_is_synced(SPEC_PATH, spec):
-            stale.append(str(SPEC_PATH))
+        for path, expected_obj in json_targets.items():
+            if not _spec_is_synced(path, expected_obj):
+                stale.append(str(path))
         for path, content in targets.items():
             if not path.is_file() or path.read_text(encoding="utf-8").replace("\r\n", "\n") != content.replace("\r\n", "\n"):
                 stale.append(str(path))
@@ -986,17 +1012,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             for item in stale:
                 print(f"  - {item}", file=sys.stderr)
             return 1
-        print(f"✅ All {len(targets)} completion files are synchronized with completions-spec.json.")
+        print(f"✅ All {len(json_targets)} spec JSONs and {len(targets)} completion files are synchronized.")
         return 0
 
-    SPEC_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SPEC_PATH.write_text(spec_text, encoding="utf-8", newline="\n")
+    for path, obj in json_targets.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(obj, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     for path, content in targets.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         newline = "\r\n" if path.suffix == ".ps1" else "\n"
         path.write_text(content, encoding="utf-8", newline=newline)
 
-    print(f"✅ Generated completions-spec.json and {len(targets)} completion files.")
+    print(f"✅ Generated {len(json_targets)} spec JSONs and {len(targets)} completion files.")
     return 0
 
 

@@ -181,5 +181,49 @@ class CompletionsPipelineTests(unittest.TestCase):
         self.assertEqual(sibling.read_bytes(), local_copy.read_bytes())
 
 
+    def test_per_shell_specs_and_parity_matrix_synced(self) -> None:
+        """All per-shell JSON specs and parity matrix match live extraction."""
+        canonical, shell_specs, parity = GEN.build_all_specs(SHELL_ROOT)
+        specs_dir = SHELL_ROOT / "completions" / "specs"
+        for shell_name, expected in shell_specs.items():
+            committed = json.loads((specs_dir / f"{shell_name}.json").read_text(encoding="utf-8"))
+            self.assertEqual(committed, expected, f"drift in {shell_name}.json")
+        committed_parity = json.loads((specs_dir / "parity-matrix.json").read_text(encoding="utf-8"))
+        self.assertEqual(committed_parity, parity)
+        self.assertEqual(committed_parity["version"], canonical["version"])
+
+    def test_zero_ghost_completions_across_shells(self) -> None:
+        """Windows-only commands never leak into UNIX shells and vice versa."""
+        zsh_src = (SHELL_ROOT / "completions" / "zsh" / "_universal-shell").read_text(encoding="utf-8")
+        fish_src = (SHELL_ROOT / "completions" / "fish" / "universal-shell.fish").read_text(encoding="utf-8")
+        nu_src = (SHELL_ROOT / "completions" / "nu" / "universal-shell.nu").read_text(encoding="utf-8")
+        pwsh_src = (SHELL_ROOT / "completions" / "pwsh" / "universal-shell.ps1").read_text(encoding="utf-8")
+        cmd_src = (SHELL_ROOT / "completions" / "cmd" / "universal-shell.lua").read_text(encoding="utf-8")
+
+        for unix_src in (zsh_src, fish_src, nu_src):
+            self.assertNotIn("Invoke-Setup", unix_src)
+            self.assertNotIn("Update-Windows", unix_src)
+
+        for win_src in (pwsh_src, cmd_src):
+            self.assertNotIn("'upapt'", win_src)
+            self.assertNotIn('"upapt"', win_src)
+            self.assertNotIn("'pf-status'", win_src)
+            self.assertNotIn('"pf-status"', win_src)
+            self.assertNotIn("'window-manager'", win_src)
+            self.assertNotIn('"window-manager"', win_src)
+            self.assertNotIn("'be-save'", win_src)
+            self.assertNotIn('"be-save"', win_src)
+
+    def test_homogeneous_interface_contract_across_shells(self) -> None:
+        """Shared commands preserve identical canonical flags and subcommands."""
+        canonical, shell_specs, _ = GEN.build_all_specs(SHELL_ROOT)
+        for shell_name, spec in shell_specs.items():
+            for gname, gdata in spec["groups"].items():
+                ref = canonical["groups"][gname]
+                self.assertEqual(gdata.get("subcommands", []), ref.get("subcommands", []), f"{shell_name}:{gname}")
+                self.assertEqual(gdata.get("flags", []), ref.get("flags", []), f"{shell_name}:{gname}")
+                self.assertEqual(gdata.get("flag_values", {}), ref.get("flag_values", {}), f"{shell_name}:{gname}")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -277,7 +277,7 @@ _ushell_bash_setup_ecosystem() {
     COMPREPLY=( $(compgen -W "--dry-run --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_setup_ecosystem setup update-setup upstp upsetup Invoke-Setup Update-Setup
+complete -o default -F _ushell_bash_setup_ecosystem setup update-setup upstp upsetup
 
 _ushell_bash_vault_ecosystem() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -298,7 +298,7 @@ _ushell_bash_vault_ecosystem() {
     COMPREPLY=( $(compgen -W "--force -f --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_vault_ecosystem vault vlt update-vault upvt Update-Vault vault-status vault-lock vault-unlock vault-perms vault-keys vault-ssh-config vault-audit vault-backup
+complete -o default -F _ushell_bash_vault_ecosystem vault vlt update-vault upvt vault-status vault-lock vault-unlock vault-perms vault-keys vault-ssh-config vault-audit vault-backup
 
 _ushell_bash_profile_ecosystem() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -319,7 +319,7 @@ _ushell_bash_profile_ecosystem() {
     COMPREPLY=( $(compgen -W "--dry-run --headless --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_profile_ecosystem update-profile uprc upprofile sync-profile Update-Profile sync-extensions upext update-extensions Sync-Extensions
+complete -o default -F _ushell_bash_profile_ecosystem update-profile uprc upprofile sync-profile sync-extensions upext update-extensions
 
 _ushell_bash_system_updates() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -340,7 +340,7 @@ _ushell_bash_system_updates() {
     COMPREPLY=( $(compgen -W "--dry-run --force --yes -y --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_system_updates update-all upall u Update-All update-system upsys Update-System update-packages uppm Update-Packages update-tools uptls Update-Tools update-environment upenv Update-Environment update-npm upnpm Update-Npm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise update-windows upwin Update-Windows clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh Update-Shell reinstall-shell resh bench-shell bsh shell-bench update-editors uped Update-Editors update-emacs-modes upmodes Update-EmacsModes update-agy upagy Update-Agy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upyay upparu update-yay update-paru upaur update-flatpak upflat update-snap upsnap update-brew upbrew update-ports upp upport upprts update-wifi upwf update-network upnet update-linux uplx updeb
+complete -o default -F _ushell_bash_system_updates update-all upall u update-system upsys update-packages uppm update-tools uptls update-environment upenv update-npm upnpm update-pnpm uppnpm update-bun upbun update-deno updeno update-uv upuv update-pipx uppipx update-rustup uprust uprustup update-cargo upcargo update-go upgo update-zig upzig update-gem upgem update-composer upcomposer update-mise upmise clean-system cleansys clearsys sysclean syscls clear-system update-shell upsh reinstall-shell resh bench-shell bsh shell-bench update-editors uped update-emacs-modes upmodes update-agy upagy update-pkg uppkg update-apt upapt update-dnf updnf update-pacman upman update-aur upyay upparu update-yay update-paru upaur update-flatpak upflat update-snap upsnap update-brew upbrew update-ports upp upport upprts update-wifi upwf update-network upnet update-linux uplx updeb
 
 _ushell_bash_agy_export() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -383,7 +383,7 @@ _ushell_bash_agy_cli() {
     COMPREPLY=( $(compgen -W "-c --dangerously-skip-permissions --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_agy_cli agy agy-native agy-compat agy-cp agy-bhyve agy-lx agy-container agy-ct agy-kvm agy-vz agy-wsl agy-continue agyc agy-auto agy-danger agya agyd agy-continue-auto agyca agycd
+complete -o default -F _ushell_bash_agy_cli agy-native agy-compat agy-cp agy-bhyve agy-lx agy-container agy-ct agy-kvm agy-vz agy-wsl agy-continue agyc agy-auto agy-danger agya agyd agy-continue-auto agyca agycd
 
 _ushell_bash_firewall_and_net() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -448,4 +448,4 @@ _ushell_bash_vcs_helpers() {
     COMPREPLY=( $(compgen -W "-n --dry-run --all --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_vcs_helpers vcs-status gs vcs-diff gd vcs-commit gcm vcs-pull gl vcs-push gp vcs-switch gsw vcs-branch gbr vcs-add vcs-revert grev vcs-log glog update-git upgit plgit pull-git Update-Git push-git psgit Push-Git
+complete -o default -F _ushell_bash_vcs_helpers vcs-status gs vcs-diff gd vcs-commit gcm vcs-pull gl vcs-push gp vcs-switch gsw vcs-branch gbr vcs-add vcs-revert grev vcs-log glog update-git upgit plgit pull-git push-git psgit

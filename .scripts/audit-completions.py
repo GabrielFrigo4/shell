@@ -22,6 +22,11 @@ if TYPE_CHECKING:
     from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from completions import SHELL_TARGETS, build_parity_matrix, build_shell_specs
+
 SHELL_ROOT = SCRIPT_DIR.parent
 
 _ALIAS_ASSIGN_RX = re.compile(r"([A-Za-z0-9_-]+)=(\"[^\"]*\"|'[^']*')")
@@ -437,6 +442,65 @@ def audit_spec(shell_root: Path, spec: Mapping[str, Any]) -> list[str]:
     return errors
 
 
+def _audit_per_shell_specs(shell_root: Path, canonical: Mapping[str, Any]) -> list[str]:
+    """Verify per-shell specs and parity matrix are synced and ghost-free.
+
+    Args:
+        shell_root: Root directory of the `Shell` repository.
+        canonical: Compiled canonical `completions-spec.json` mapping.
+
+    Returns:
+        List of drift, ghost-command, or interface-mismatch errors.
+    """
+    errors: list[str] = []
+    specs_dir = shell_root / "completions" / "specs"
+    expected_specs, extracted = build_shell_specs(shell_root, canonical)
+    expected_parity = build_parity_matrix(canonical, expected_specs)
+    canonical_groups = canonical.get("groups", {})
+
+    for shell_name in SHELL_TARGETS:
+        path = specs_dir / f"{shell_name}.json"
+        if not path.is_file():
+            errors.append(f"missing per-shell spec {path.relative_to(shell_root)}")
+            continue
+        try:
+            committed = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"invalid JSON in {path.relative_to(shell_root)}: {exc}")
+            continue
+        if committed != expected_specs[shell_name]:
+            errors.append(f"{path.relative_to(shell_root)} is out of sync with shell sources")
+
+        avail = extracted[shell_name]["commands"]
+        is_ci = bool(extracted[shell_name].get("case_insensitive", False))
+        avail_ci = {item.lower() for item in avail} if is_ci else set()
+        for gname, gdata in committed.get("groups", {}).items():
+            ref = canonical_groups.get(gname)
+            if not isinstance(ref, Mapping):
+                errors.append(f"{shell_name}.json: unknown group '{gname}'")
+                continue
+            for field in ("subcommands", "flags", "flag_values"):
+                if gdata.get(field, []) != ref.get(field, []):
+                    errors.append(f"{shell_name}.json: group '{gname}' violates homogeneous '{field}' contract")
+            for cmd in gdata.get("commands", []):
+                present = (cmd.lower() in avail_ci) if is_ci else (cmd in avail)
+                if not present:
+                    errors.append(f"{shell_name}.json: ghost command '{cmd}' not defined in {shell_name} sources")
+
+    parity_path = specs_dir / "parity-matrix.json"
+    if not parity_path.is_file():
+        errors.append(f"missing parity matrix {parity_path.relative_to(shell_root)}")
+    else:
+        try:
+            committed_parity = json.loads(parity_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"invalid JSON in {parity_path.relative_to(shell_root)}: {exc}")
+        else:
+            if committed_parity != expected_parity:
+                errors.append(f"{parity_path.relative_to(shell_root)} is out of sync with per-shell specs")
+    return errors
+
+
 def run_audit(shell_root: Path = SHELL_ROOT) -> list[str]:
     """Validate the committed `completions-spec.json` inside SHELL_ROOT.
 
@@ -460,6 +524,7 @@ def run_audit(shell_root: Path = SHELL_ROOT) -> list[str]:
     if committed != compiled:
         errors.append("completions-spec.json is semantically out of sync with compiled sources")
     errors.extend(audit_spec(shell_root, committed))
+    errors.extend(_audit_per_shell_specs(shell_root, committed))
     return errors
 
 
