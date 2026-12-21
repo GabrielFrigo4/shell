@@ -997,9 +997,9 @@ function update-npm -d "Atualiza pacotes globais via npm"
     set -l prefix (command npm prefix -g 2>/dev/null)
     _ui_step "Atualizando pacotes globais via npm ($prefix)..."
     if _ut_needs_root "$prefix"
-        _as_root npm update -g
+        _as_root npm update -g --ignore-scripts --loglevel=error --no-audit --no-fund
     else
-        command npm update -g
+        command npm update -g --ignore-scripts --loglevel=error --no-audit --no-fund
     end
     and _ui_ok "Pacotes globais do npm atualizados!"
 end
@@ -2369,13 +2369,3 @@ function profile --wraps='profile-run'; profile-run $argv; end
 function prfl --wraps='profile-run'; profile-run $argv; end
 function setup-run -d "Executa comando do Universal Setup"; _hypervisor_posix_dispatch setup-run $argv; end
 function stp --wraps='setup-run'; setup-run $argv; end
-function vcs-commit -d "Commit unificado Git/Got"; _hypervisor_posix_dispatch vcs-commit $argv; end
-function vcs-pull -d "Pull unificado Git/Got"; _hypervisor_posix_dispatch vcs-pull $argv; end
-function vcs-push -d "Push unificado Git/Got"; _hypervisor_posix_dispatch vcs-push $argv; end
-function vcs-switch -d "Switch unificado Git/Got"; _hypervisor_posix_dispatch vcs-switch $argv; end
-function vcs-branch -d "Branch unificado Git/Got"; _hypervisor_posix_dispatch vcs-branch $argv; end
-function gbr --wraps='vcs-branch'; vcs-branch $argv; end
-function vcs-add -d "Add unificado Git/Got"; _hypervisor_posix_dispatch vcs-add $argv; end
-function vcs-revert -d "Revert unificado Git/Got"; _hypervisor_posix_dispatch vcs-revert $argv; end
-function grev --wraps='vcs-revert'; vcs-revert $argv; end
-function vcs-log -d "Log unificado Git/Got"; _hypervisor_posix_dispatch vcs-log $argv; end

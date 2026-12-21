@@ -52,19 +52,23 @@ $env.config.completions.external.completer = {|place|
 	null
 };
 
-let _msys_root = ($env.MSYS2_ROOT? | default "C:\\msys64")
-let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$_msys_root, "home"] | path join)))
-let _msys_user = ($env.MSYS2_USER? | default ($env.USERNAME? | default ""))
-
-let _msys_target = if ($_msys_user | is-not-empty) { [$_msys_home_base, $_msys_user] | path join } else { "" }
-let _msys_target_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str lowercase)] | path join } else { "" }
-
-let MsysHome = if ([$_msys_home_base, ".local"] | path join | path exists) or ([$_msys_home_base, ".emacs.d"] | path join | path exists) {
-	$_msys_home_base
-} else if ($_msys_target | is-not-empty) and ($_msys_target | path exists) {
-	$_msys_target
-} else if ($_msys_target_lower | is-not-empty) and ($_msys_target_lower | path exists) {
-	$_msys_target_lower
+let MsysHome = if ($env._MSYS_HOME? | is-not-empty) {
+	$env._MSYS_HOME
+} else if ($nu.os-info.name == "windows") {
+	let _msys_root = ($env.MSYS2_ROOT? | default "C:\\msys64")
+	let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$_msys_root, "home"] | path join)))
+	let _msys_user = ($env.MSYS2_USER? | default ($env.USERNAME? | default ""))
+	let _msys_target = if ($_msys_user | is-not-empty) { [$_msys_home_base, $_msys_user] | path join } else { "" }
+	let _msys_target_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str lowercase)] | path join } else { "" }
+	if ([$_msys_home_base, ".local"] | path join | path exists) or ([$_msys_home_base, ".emacs.d"] | path join | path exists) {
+		$_msys_home_base
+	} else if ($_msys_target | is-not-empty) and ($_msys_target | path exists) {
+		$_msys_target
+	} else if ($_msys_target_lower | is-not-empty) and ($_msys_target_lower | path exists) {
+		$_msys_target_lower
+	} else {
+		""
+	}
 } else {
 	""
 }
@@ -178,25 +182,33 @@ def _win_start_gui [file_path: string, raw_args: list<string>, --hidden] {
 
 if ($_active_vault | is-not-empty) {
 	$env.VAULT_DIR = $_active_vault
-	let _key_path = ([$_active_vault, "keys", "vault.key"] | path join)
 	let _pattern = ($"($_active_vault)/**/*.env" | str replace -a '\' '/')
-	if ($_key_path | path exists) and (which git-crypt | is-not-empty) {
-		let _has_locked = ((glob $_pattern) | any { |f| _is_gitcrypt_locked $f })
-		if $_has_locked {
-			try { do { cd $_active_vault; ^git-crypt unlock $_key_path } | complete }
-		}
-	}
+	let _env_files = (glob $_pattern | where { |f|
+		let b = ($f | path basename)
+		(not ($b | str contains "template")) and (not ($b | str contains "example"))
+	})
 	let _vault_home = ($env.USERPROFILE? | default ($env.HOME? | default "~"))
-	for f in (glob $_pattern) {
-		let base_name = ($f | path basename)
-		if ($base_name | str contains "template") or ($base_name | str contains "example") {
-			continue
-		}
-		if (_is_gitcrypt_locked $f) {
-			continue
+	mut _unlocked = false
+	mut _vault_env = {}
+	for f in $_env_files {
+		mut raw_bytes = (try { open --raw $f } catch { null })
+		if ($raw_bytes == null) { continue }
+		let is_locked = (try { (($raw_bytes | bytes at 0..15 | bytes index-of 0x[4749544352595054]) >= 0) } catch { false })
+		if $is_locked {
+			if not $_unlocked {
+				let _key_path = ([$_active_vault, "keys", "vault.key"] | path join)
+				if ($_key_path | path exists) and (which git-crypt | is-not-empty) {
+					try { do { cd $_active_vault; ^git-crypt unlock $_key_path } | complete }
+					$_unlocked = true
+					$raw_bytes = (try { open --raw $f } catch { null })
+				}
+			}
+			if ($raw_bytes == null) or (try { (($raw_bytes | bytes at 0..15 | bytes index-of 0x[4749544352595054]) >= 0) } catch { true }) {
+				continue
+			}
 		}
 		let raw_lines = (try {
-			open --raw $f | decode utf-8 | lines | where { |it|
+			$raw_bytes | decode utf-8 | lines | where { |it|
 				let trimmed = ($it | str trim)
 				($trimmed | is-not-empty) and (not ($trimmed | str starts-with '#')) and ($trimmed | str contains '=')
 			}
@@ -204,15 +216,16 @@ if ($_active_vault | is-not-empty) {
 		for line in $raw_lines {
 			let parts = ($line | split row -n 2 '=')
 			let key = ($parts | get 0 | str trim | str replace -r '^export\s+' '')
-			if ($key | is-empty) {
-				continue
-			}
+			if ($key | is-empty) { continue }
 			mut val = ($parts | get 1 | str trim | str replace -r '^"(.*)"$' '$1' | str replace -r "^'(.*)'$" '$1')
 			$val = ($val | str replace -r '\$\{VAULT_DIR:-[^\}]+\}' $_active_vault)
 			$val = ($val | str replace -a '${VAULT_DIR}' $_active_vault | str replace -a '$VAULT_DIR' $_active_vault)
 			$val = ($val | str replace -a '${HOME}' $_vault_home | str replace -a '$HOME' $_vault_home)
-			load-env { $key: $val }
+			$_vault_env = ($_vault_env | upsert $key $val)
 		}
+	}
+	if ($_vault_env | is-not-empty) {
+		load-env $_vault_env
 	}
 }
 
@@ -220,34 +233,36 @@ if ($_active_vault | is-not-empty) {
 ### SHELL VARIABLES
 ### ================================
 
-def _resolve_known_folder [reg_name: string, fallback: string] {
-	if $nu.os-info.name != "windows" {
-		return $fallback
-	}
-	let home = ($env.USERPROFILE? | default ($env.HOME? | default "~"));
-	let out = (try { do { ^reg.exe query 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' /v $reg_name } | complete } catch { { exit_code: 1, stdout: "" } });
-	if $out.exit_code == 0 {
-		let matched = ($out.stdout | lines | where { |l| $l =~ 'REG_' } | _first_or_null | default "");
-		if ($matched | is-not-empty) {
-			let raw = ($matched | split row -r 'REG_\w+\s+' | last | str trim);
-			let expanded = ($raw
-				| str replace -a '%USERPROFILE%' ($env.USERPROFILE? | default $home)
-				| str replace -a '%OneDrive%' ($env.OneDrive? | default $"($home)\\OneDrive")
-				| str replace -a '%OneDriveConsumer%' ($env.OneDriveConsumer? | default $"($home)\\OneDrive"));
-			if ($expanded | is-not-empty) { return $expanded }
-		}
-	}
-	$fallback
-}
-
 let Home = ($env.USERPROFILE? | default ($env.HOME? | default "~"));
 let System32 = "C:\\Windows\\System32";
 let OneDrive = ($env.OneDrive? | default ([$Home, "OneDrive"] | path join));
-let Desktop = (_resolve_known_folder "Desktop" ([$Home, "Desktop"] | path join));
-let Documents = (_resolve_known_folder "Personal" ([$Home, "Documents"] | path join));
-let Images = (_resolve_known_folder "My Pictures" ([$Home, "Pictures"] | path join));
+let _usf_reg = if ($nu.os-info.name == "windows") {
+	try { registry query --hkcu 'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' } catch { [] }
+} else {
+	[]
+}
+
+def _resolve_known_folder [reg_table: list, reg_name: string, fallback: string] {
+	if ($reg_table | is-empty) { return $fallback }
+	let raw = (try { $reg_table | where name == $reg_name | each { |it| $it.value } | _first_or_null | default "" | into string } catch { "" })
+	if ($raw | is-empty) { return $fallback }
+	let home = ($env.USERPROFILE? | default ($env.HOME? | default "~"))
+	let expanded = ($raw
+		| str replace -a '%USERPROFILE%' ($env.USERPROFILE? | default $home)
+		| str replace -a '%OneDrive%' ($env.OneDrive? | default $"($home)\\OneDrive")
+		| str replace -a '%OneDriveConsumer%' ($env.OneDriveConsumer? | default $"($home)\\OneDrive"))
+	if ($expanded | is-not-empty) { $expanded } else { $fallback }
+}
+
+let Desktop = (_resolve_known_folder $_usf_reg "Desktop" ([$Home, "Desktop"] | path join));
+let Documents = (_resolve_known_folder $_usf_reg "Personal" ([$Home, "Documents"] | path join));
+let Images = (_resolve_known_folder $_usf_reg "My Pictures" ([$Home, "Pictures"] | path join));
 let Workspace = ([$Home, "Workspace"] | path join);
-let Downloads = (_resolve_known_folder "{374DE290-123F-4565-9164-39C4925E467B}" ([$Home, "Downloads"] | path join));
+let Downloads = (_resolve_known_folder $_usf_reg "{374DE290-123F-4565-9164-39C4925E467B}" ([$Home, "Downloads"] | path join));
+$env.DESKTOP = $Desktop
+$env.DOCUMENTS = $Documents
+$env.IMAGES = $Images
+$env.DOWNLOADS = $Downloads
 let VIRTUAL_STORE = ([($env.LOCALAPPDATA? | default ([$Home, "AppData", "Local"] | path join)), "VirtualStore"] | path join);
 let FASM_STORE = ([$VIRTUAL_STORE, "Program Files", "FASM"] | path join);
 let FASM2_STORE = ([$VIRTUAL_STORE, "Program Files", "FASM2"] | path join);
@@ -1146,7 +1161,7 @@ def --env --wrapped runtime [...rest] {
 	if ($action == "status") {
 		let cur = ($env.SHELL_RUNTIME? | default "auto")
 		let res = (_runtime_normalize $cur)
-		print $"Runtime configurado: ($cur)\nSistema operacional: windows\nBackend resolvido:   ($res)\nModos válidos:       auto, native, compat, container, vm"
+		print $"Runtime configurado: ($cur)\nSistema operacional: ($nu.os-info.name)\nBackend resolvido:   ($res)\nModos válidos:       auto, native, compat, container, vm"
 		return
 	}
 	let norm = (_runtime_normalize $action)
@@ -1266,9 +1281,9 @@ def _ui_emit [color: string, glyph: string, plain: string, msg: string, --stderr
 def _ui_step [msg: string] { _ui_emit (ansi cyan_bold) "==>" "==>" $msg }
 def _ui_sub  [msg: string] { _ui_emit (ansi blue_bold) "  ↳" "  ->" $msg }
 def _ui_ok   [msg: string] { _ui_emit (ansi green_bold) "  ✔" "  OK" $msg }
-def _ui_warn [msg: string] { _ui_emit (ansi yellow_bold) "  " "  WARN" $msg --stderr }
+def _ui_warn [msg: string] { _ui_emit (ansi yellow_bold) "  ▲" "  WARN" $msg --stderr }
 def _ui_err  [msg: string] { _ui_emit (ansi red_bold) "  ✘" "  FAIL" $msg --stderr }
-def _ui_info [msg: string] { _ui_emit (ansi magenta_bold) "  " "  INFO" $msg }
+def _ui_info [msg: string] { _ui_emit (ansi magenta_bold) "  •" "  INFO" $msg }
 
 def _ui_banner [title: string] {
 	let sep = "================================================================"
@@ -2400,9 +2415,16 @@ def upsh [
 		if ($nu_dir | path exists) and ($app_nu | is-not-empty) {
 			if ($app_nu | path exists) {
 				mut nu_synced = false
-				for f in ["config.nu", "env.nu"] {
-					let src = ([$nu_dir, $f] | path join)
-					let dst = ([$app_nu, $f] | path join)
+				let nu_pairs = if ($nu.os-info.name == "windows") {
+					[{ src: "config.nu", dst: "config.nu" }, { src: "env.nu", dst: "env.nu" }]
+				} else if ([$nu_dir, "config.unix.nu"] | path join | path exists) {
+					[{ src: "config.unix.nu", dst: "config.nu" }]
+				} else {
+					[{ src: "config.nu", dst: "config.nu" }, { src: "env.nu", dst: "env.nu" }]
+				}
+				for pair in $nu_pairs {
+					let src = ([$nu_dir, $pair.src] | path join)
+					let dst = ([$app_nu, $pair.dst] | path join)
 					if ($src | path exists) {
 						let is_same = if ($dst | path exists) {
 							try { ($dst | path expand) == ($src | path expand) } catch { false }
@@ -2414,6 +2436,10 @@ def upsh [
 							$nu_synced = true
 						}
 					}
+				}
+				if ($nu.os-info.name != "windows") and ([$nu_dir, "config.unix.nu"] | path join | path exists) {
+					let stale_env = ([$app_nu, "env.nu"] | path join)
+					if ($stale_env | path exists) { try { rm -f $stale_env } }
 				}
 				if $nu_synced {
 					_ui_sub $"Sincronizados perfis físicos NuShell em: ($app_nu)"
@@ -2710,7 +2736,8 @@ def upnpm [
 		return
 	}
 	if ($status) {
-		_ui_ok $"npm (^npm --version)"
+		let npm_ver = (try { ^npm --version | str trim } catch { "?" })
+		_ui_ok $"npm ($npm_ver)"
 		^npm outdated -g
 		return
 	}
@@ -2719,7 +2746,12 @@ def upnpm [
 		return
 	}
 	_ui_step "Atualizando pacotes globais via npm..."
-	^npm update -g
+	let outdated = (do { ^npm outdated -g --parseable --loglevel=error } | complete)
+	if $outdated.exit_code == 0 and ($outdated.stdout | str trim | is-empty) {
+		_ui_ok "Pacotes globais do npm já estão atualizados!"
+		return
+	}
+	^npm update -g --ignore-scripts --loglevel=error --no-audit --no-fund
 	_ui_ok "Pacotes globais do npm atualizados!"
 }
 alias update-npm = upnpm;
@@ -3161,6 +3193,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 		let setup_candidates = [
 			($env.SETUP_DIR? | default ""),
 			([$home_dir, ".local", "share", "setup"] | path join),
+			(if ($env._MSYS_HOME? | is-not-empty) { [$env._MSYS_HOME, ".local", "share", "setup"] | path join } else { "" }),
 			([$home_dir, "Workspace", "Environment", "Setup"] | path join)
 		]
 		let setup_dir = ($setup_candidates | where { |d| ($d | is-not-empty) and ([$d, "common", "vm", "vm-create.sh"] | path join | path exists) } | first | default "")
@@ -3169,7 +3202,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 			return
 		}
 		if $action == "bootstrap" {
-			let ip_val = (^$pw -NoProfile -ExecutionPolicy Bypass -File ([$setup_dir, "common", "vm", "backend-hyperv.ps1"] | path join) "ip" $vm_name | str trim)
+			let ip_val = (^$pw -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ([$setup_dir, "common", "vm", "backend-hyperv.ps1"] | path join) "ip" $vm_name | str trim)
 			^$sh_exe ([$setup_dir, "common", "vm", "bootstrap.sh"] | path join) $guest $vm_user $ip_val ...$rest
 		} else {
 			^$sh_exe ([$setup_dir, "common", "vm", "vm-create.sh"] | path join) $guest --name $vm_name ...$rest
@@ -3179,6 +3212,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 	let setup_candidates = [
 		($env.SETUP_DIR? | default ""),
 		([$env.USERPROFILE? | default "", ".local", "share", "setup"] | path join),
+		(if ($env._MSYS_HOME? | is-not-empty) { [$env._MSYS_HOME, ".local", "share", "setup"] | path join } else { "" }),
 		([$env.USERPROFILE? | default "", "Workspace", "Environment", "Setup"] | path join)
 	]
 	let hv_script = ($setup_candidates | each { |d| if ($d | is-not-empty) { ([$d, "common", "vm", "backend-hyperv.ps1"] | path join) } else { "" } } | where { |p| ($p | is-not-empty) and ($p | path exists) } | first | default "")
@@ -3197,25 +3231,25 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 			"snapshot" | "snap"                     => "snapshot",
 			_                                       => "ip"
 		})
-		^$pw -NoProfile -ExecutionPolicy Bypass -File $hv_script $norm $vm_name ...$rest
+		^$pw -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hv_script $norm $vm_name ...$rest
 		return
 	}
 	if $action in ["ps", "-ps", "--list", "-l", "list"] {
 		^$pw -NoProfile -Command "Get-VM | Select-Object Name,State,ProcessorCount,MemoryAssigned | Format-Table -AutoSize"
 		return
 	}
-	^$pw -NoProfile -ExecutionPolicy Bypass -File $hv_script "ensure" $vm_name | ignore
-	let ip = (^$pw -NoProfile -ExecutionPolicy Bypass -File $hv_script "ip" $vm_name | str trim)
+	^$pw -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hv_script "ensure" $vm_name | ignore
+	let ip = (^$pw -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hv_script "ip" $vm_name | str trim)
 	if ($ip | is-empty) {
 		_ui_err $"IP da VM '($vm_name)' não resolvido no Hyper-V."
 		return
 	}
 	if ($action | is-empty) {
-		^ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -t $"($vm_user)@($ip)"
+		^ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -t $"($vm_user)@($ip)"
 	} else if $action == "ssh" {
-		^ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $"($vm_user)@($ip)" ...$rest
+		^ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $"($vm_user)@($ip)" ...$rest
 	} else {
-		^ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $"($vm_user)@($ip)" $action ...$rest
+		^ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $"($vm_user)@($ip)" $action ...$rest
 	}
 }
 
@@ -3390,7 +3424,6 @@ def --wrapped net-heal [...args: string] {
 alias nheal = net-heal
 alias wifi-heal = net-heal
 
-# EOF
 
 ### ================================
 ### PARIDADE MULTI-PLATAFORMA
@@ -3450,3 +3483,5 @@ def update-composer [] { if (which composer | is-not-empty) { ^composer global u
 alias upcomposer = update-composer;
 def update-mise [] { if (which mise | is-not-empty) { ^mise upgrade } else { _ui_info "mise nao instalado." } }
 alias upmise = update-mise;
+
+# EOF

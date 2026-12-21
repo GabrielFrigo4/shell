@@ -1,0 +1,36 @@
+function _archive_posix_dispatch
+    set -l entry_func $argv[1]
+    set -l forward_args $argv[2..-1]
+    set -l repo ""
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
+        if test -n "$cand"; and test -f "$cand/library/functions/archive.sh"
+            set repo "$cand"
+            break
+        end
+    end
+    if test -z "$repo"
+        _ui_err "Módulo library/functions/archive.sh não encontrado."
+        return 1
+    end
+
+    set -l runner ""
+    for candidate_shell in zsh bash sh
+        if type -q $candidate_shell
+            set runner $candidate_shell
+            break
+        end
+    end
+    if test -z "$runner"
+        _ui_err "Nenhum shell POSIX (zsh/bash/sh) disponível para executar $entry_func."
+        return 1
+    end
+
+    command $runner -c '
+        _repo="$1"
+        _fn="$2"
+        shift 2
+        [ -f "${_repo}/core/ui.sh" ] && . "${_repo}/core/ui.sh" 2> "/dev/null" || true
+        . "${_repo}/library/functions/archive.sh"
+        "${_fn}" "$@"
+    ' _ "$repo" "$entry_func" $forward_args
+end

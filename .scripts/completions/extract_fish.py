@@ -51,7 +51,7 @@ def extract_fish_commands(shell_root: Path) -> dict[str, Any]:
     found: set[str] = set()
     loads_vault = False
     if fish_dir.is_dir():
-        for script in sorted(fish_dir.glob("*.fish")):
+        for script in sorted(fish_dir.rglob("*.fish")):
             text = script.read_text(encoding="utf-8", errors="ignore")
             found.update(_FISH_FN_RX.findall(text))
             found.update(_FISH_ALIAS_RX.findall(text))

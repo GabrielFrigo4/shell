@@ -8,12 +8,12 @@ let _is_win = ($nu.os-info.name == "windows")
 
 $env.ENV_CONVERSIONS = {
 	"PATH": {
-		from_string: { |s| $s | split row (char esep) | path expand --no-symlink }
-		to_string: { |v| $v | path expand --no-symlink | str join (char esep) }
+		from_string: { |s| $s | split row (char esep) }
+		to_string: { |v| $v | str join (char esep) }
 	}
 	"Path": {
-		from_string: { |s| $s | split row (char esep) | path expand --no-symlink }
-		to_string: { |v| $v | path expand --no-symlink | str join (char esep) }
+		from_string: { |s| $s | split row (char esep) }
+		to_string: { |v| $v | str join (char esep) }
 	}
 }
 
@@ -57,10 +57,10 @@ let _extra_paths = if $_is_win {
 	]
 }
 
+let _valid_extra = ($_extra_paths | where { |p| ($p | is-not-empty) and ($p | path exists) })
 let _cleaned_path = (
-	$_extra_paths
-	| append ($_initial_path | each { |p| $p | str trim | str trim -c '"' })
-	| where { |p| ($p | is-not-empty) and ($p | path exists) }
+	$_valid_extra
+	| append ($_initial_path | each { |p| $p | str trim | str trim -c '"' } | where { |p| $p | is-not-empty })
 	| uniq
 )
 
@@ -75,7 +75,7 @@ $env.MICRO_TRUECOLOR = 1
 $env.PYTHONPYCACHEPREFIX = (if ($env.XDG_CACHE_HOME? | is-not-empty) { [$env.XDG_CACHE_HOME, "pycache"] | path join } else { [$env.HOME, ".cache", "pycache"] | path join })
 
 if not $_is_win and not ($env.ENV? | default "" | is-not-empty) {
-	let _os_lc = ($nu.os-info.name | str lowercase)
+	let _os_lc = ($nu.os-info.name | str downcase)
 	if $_os_lc == "openbsd" and ([$env.HOME, ".kshrc"] | path join | path exists) {
 		$env.ENV = ([$env.HOME, ".kshrc"] | path join)
 	} else if $_os_lc == "freebsd" and ([$env.HOME, ".shrc"] | path join | path exists) {
@@ -88,10 +88,13 @@ let _resolved_msys = if $_is_win {
 	let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$_msys_root, "home"] | path join)))
 	let _msys_user = ($env.MSYS2_USER? | default ($env.USERNAME? | default ""))
 	let _msys_home = if ($_msys_user | is-not-empty) { [$_msys_home_base, $_msys_user] | path join } else { "" }
-	let _msys_home_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str lowercase)] | path join } else { "" }
+	let _msys_home_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str downcase)] | path join } else { "" }
 	if ([$_msys_home_base, ".local"] | path join | path exists) or ([$_msys_home_base, ".emacs.d"] | path join | path exists) { $_msys_home_base } else if ($_msys_home | is-not-empty) and ($_msys_home | path exists) { $_msys_home } else if ($_msys_home_lower | is-not-empty) and ($_msys_home_lower | path exists) { $_msys_home_lower } else { "" }
 } else {
 	""
+}
+if ($_resolved_msys | is-not-empty) {
+	$env._MSYS_HOME = $_resolved_msys
 }
 
 let _shell_candidates = [
@@ -144,8 +147,12 @@ if $_is_win {
 			product: $prod
 		}
 	}
-	let _host_ver = (try { (sys host).os_version | default "" | into string } catch { "" })
-	let _host_parts = (try { $_host_ver | parse -r '(?<maj>\d+)\.(?<min>\d+)(?:\.(?<bld>\d+))?' | _env_first_or_null } catch { null })
+	let _host_parts = if $_win_ver.major == 0 or $_win_ver.build == 0 {
+		let _host_ver = (try { (sys host).os_version | default "" | into string } catch { "" })
+		(try { $_host_ver | parse -r '(?<maj>\d+)\.(?<min>\d+)(?:\.(?<bld>\d+))?' | _env_first_or_null } catch { null })
+	} else {
+		null
+	}
 	let _win_major = (if $_win_ver.major > 0 { $_win_ver.major } else if ($_host_parts != null) { try { $_host_parts.maj | into int } catch { 0 } } else { 0 })
 	let _win_minor = (if $_win_ver.major > 0 { $_win_ver.minor } else if ($_host_parts != null) { try { $_host_parts.min | into int } catch { 0 } } else { 0 })
 	let _win_build = (if $_win_ver.build > 0 { $_win_ver.build } else if ($_host_parts != null) { try { $_host_parts.bld | into int } catch { 0 } } else { 0 })
@@ -188,9 +195,10 @@ if $_is_win {
 	$env.PROMPT_OS_KERNEL = $_win_nt
 	$env.PROMPT_OS_KERNEL_ICON = "󰣆"
 } else {
-	let _os_id = ($nu.os-info.name | str lowercase)
-	let _host_os_ver = (try { (sys host).os_version | default "" | into string } catch { "" })
-	let _host_kver = (try { (sys host).kernel_version | default "" | into string | split row '-' | get 0 } catch { "" })
+	let _os_id = ($nu.os-info.name | str downcase)
+	let _sys_host = (try { sys host } catch { {} })
+	let _host_os_ver = (try { $_sys_host.os_version? | default "" | into string } catch { "" })
+	let _host_kver = (try { $_sys_host.kernel_version? | default "" | into string | split row '-' | get 0 } catch { "" })
 	mut _os_icon = ""
 	mut _os_color = "blue"
 	mut _os_label = ""
@@ -204,7 +212,7 @@ if $_is_win {
 		mut _vid = ""
 		if ("/etc/os-release" | path exists) {
 			let _rel = (try { open --raw /etc/os-release } catch { "" })
-			$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _env_first_or_null | default "" | str lowercase } catch { "" })
+			$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _env_first_or_null | default "" | str downcase } catch { "" })
 			$_vid = (try { $_rel | parse -r '(?m)^VERSION_ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _env_first_or_null | default "" } catch { "" })
 		}
 		$_os_icon = match $_did {
@@ -279,11 +287,11 @@ if $_is_win {
 }
 
 $env.PROMPT_IS_ADMIN = (if ($env.PROMPT_IS_ADMIN? | is-not-empty) {
-	($env.PROMPT_IS_ADMIN | into string | str lowercase) in ["1", "true", "yes"]
+	($env.PROMPT_IS_ADMIN | into string | str downcase) in ["1", "true", "yes"]
 } else if $_is_win {
-	try { ((^net session | complete).exit_code == 0) } catch { false }
+	try { ((^fltmc | complete).exit_code == 0) } catch { false }
 } else {
-	try { (((^id -u | complete).stdout | str trim) == "0") } catch { false }
+	(($env.USER? | default "") == "root")
 })
 
 def create_left_prompt [] {

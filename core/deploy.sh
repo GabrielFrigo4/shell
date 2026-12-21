@@ -168,8 +168,13 @@ _install_extended_shell() {
 				_deploy_item "${_nu_dir}/config.nu" "${_win_app}/nushell/config.nu"
 				_deploy_item "${_nu_dir}/env.nu" "${_win_app}/nushell/env.nu"
 			else
-				_deploy_item "${_nu_dir}/config.nu" "${_cfg}/nushell/config.nu"
-				_deploy_item "${_nu_dir}/env.nu" "${_cfg}/nushell/env.nu"
+				if [ -f "${_nu_dir}/config.unix.nu" ]; then
+					_deploy_item "${_nu_dir}/config.unix.nu" "${_cfg}/nushell/config.nu"
+					rm -f "${_cfg}/nushell/env.nu" 2> "/dev/null" || true
+				else
+					_deploy_item "${_nu_dir}/config.nu" "${_cfg}/nushell/config.nu"
+					_deploy_item "${_nu_dir}/env.nu" "${_cfg}/nushell/env.nu"
+				fi
 			fi
 			;;
 		cmd)

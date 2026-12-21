@@ -81,11 +81,30 @@ else
 	}
 
 	_env_build_scan_path() {
-		if [ -z "${WSL_DISTRO_NAME:-}" ] && [ -z "${WSL_INTEROP:-}" ] && [ ! -e "/proc/sys/fs/binfmt_misc/WSLInterop" ] && [ -z "${MSYSTEM:-}" ]; then
-			_SHELL_SCAN_PATH="${PATH:-}"
+		if [ -n "${_SHELL_SCAN_PATH_BUILT:-}" ] && [ "${_SHELL_SCAN_PATH_RAW:-}" = "${PATH:-}" ]; then
 			return 0
 		fi
-		_shell_load_core_detect && _env_build_scan_path
+		if [ -z "${WSL_DISTRO_NAME:-}" ] && [ -z "${WSL_INTEROP:-}" ] && [ ! -e "/proc/sys/fs/binfmt_misc/WSLInterop" ] && [ -z "${MSYSTEM:-}" ]; then
+			_SHELL_SCAN_PATH="${PATH:-}"
+			_SHELL_SCAN_PATH_RAW="${PATH:-}"
+			_SHELL_SCAN_PATH_BUILT=1
+			return 0
+		fi
+		_ebsp_out=""
+		_ebsp_rest="${PATH:-}:"
+		while [ -n "${_ebsp_rest}" ]; do
+			_ebsp_dir="${_ebsp_rest%%:*}"
+			_ebsp_rest="${_ebsp_rest#*:}"
+			case "${_ebsp_dir}" in
+				""|/mnt/[a-z]|/mnt/[a-z]/*|/c/Windows*|/c/Program*) continue ;;
+			esac
+			_ebsp_out="${_ebsp_out:+${_ebsp_out}:}${_ebsp_dir}"
+		done
+		_SHELL_SCAN_PATH="${_ebsp_out:-/usr/local/bin:/usr/bin:/bin}"
+		_SHELL_SCAN_PATH_RAW="${PATH:-}"
+		_SHELL_SCAN_PATH_BUILT=1
+		unset _ebsp_out _ebsp_rest _ebsp_dir
+		return 0
 	}
 
 	_detect_cmd_cached() {

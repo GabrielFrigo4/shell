@@ -21,7 +21,7 @@ if [ -z "${ZSH_VERSION:-}" ]; then
 		elif command -v bash > "/dev/null" 2>&1; then
 			exec bash "$0" "$@"
 		elif [ "${_kebab_ok}" -eq 0 ] || [ -z "${KSH_VERSION:-}" ]; then
-			printf '%s\n' "❌ Current shell lacks required syntax support and neither zsh nor bash is installed." >&2
+			printf '%s\n' "✘ Current shell lacks required syntax support and neither zsh nor bash is installed." >&2
 			exit 1
 		fi
 	fi
@@ -516,16 +516,19 @@ for _target in ${TARGET_SHELLS}; do
 			if [ "${_target}" = "fish" ]; then
 				_fish_conf_d="${XDG_CONFIG_HOME:-${HOME}/.config}/fish/conf.d"
 				mkdir -p "${_fish_conf_d}"
-				printf 'set -gx SHELL_REPO_DIR "%s"\n' "${SHELL_REPO_DIR}" >| "${_fish_conf_d}/00-shell-repo.fish"
-				printf 'set -gx SHELL_CONTEXT "%s"\n' "${SHELL_CONTEXT}" >| "${_fish_conf_d}/00-shell-context.fish"
-				printf 'set -gx SHELL_USERLAND "%s"\n' "${SHELL_USERLAND}" >| "${_fish_conf_d}/00-shell-userland.fish"
-				printf 'set -gx SHELL_RUNTIME "%s"\n' "${SHELL_RUNTIME}" >| "${_fish_conf_d}/00-shell-runtime.fish"
-				if [ "${OS_NAME}" = "openbsd" ]; then
-					printf 'set -gx ENV "$HOME/.kshrc"\n' >| "${_fish_conf_d}/00-shell-env.fish"
-				elif [ "${OS_NAME}" = "freebsd" ]; then
-					printf 'set -gx ENV "$HOME/.shrc"\n' >| "${_fish_conf_d}/00-shell-env.fish"
-				fi
-				chmod 0644 "${_fish_conf_d}/00-shell-"*.fish 2> "/dev/null" || true
+				rm -f "${_fish_conf_d}/00-shell-repo.fish" "${_fish_conf_d}/00-shell-context.fish" "${_fish_conf_d}/00-shell-userland.fish" "${_fish_conf_d}/00-shell-runtime.fish" "${_fish_conf_d}/00-shell-env.fish" 2> "/dev/null" || true
+				{
+					printf 'set -gx SHELL_REPO_DIR "%s"\n' "${SHELL_REPO_DIR}"
+					printf 'set -gx SHELL_CONTEXT "%s"\n' "${SHELL_CONTEXT}"
+					printf 'set -gx SHELL_USERLAND "%s"\n' "${SHELL_USERLAND}"
+					printf 'set -gx SHELL_RUNTIME "%s"\n' "${SHELL_RUNTIME}"
+					if [ "${OS_NAME}" = "openbsd" ]; then
+						printf 'set -gx ENV "$HOME/.kshrc"\n'
+					elif [ "${OS_NAME}" = "freebsd" ]; then
+						printf 'set -gx ENV "$HOME/.shrc"\n'
+					fi
+				} >| "${_fish_conf_d}/00-shell.fish"
+				chmod 0644 "${_fish_conf_d}/00-shell.fish" 2> "/dev/null" || true
 				unset _fish_conf_d
 			fi
 			;;

@@ -1165,9 +1165,9 @@ end
 local function _ui_step(msg) _ui_emit(text_cyan, "==>", "==>", msg, false) end
 local function _ui_sub(msg)  _ui_emit(text_blue, "  ↳", "  ->", msg, false) end
 local function _ui_ok(msg)   _ui_emit(text_green, "  ✔", "  OK", msg, false) end
-local function _ui_warn(msg) _ui_emit(text_yellow, "  ", "  WARN", msg, true) end
+local function _ui_warn(msg) _ui_emit(text_yellow, "  ▲", "  WARN", msg, true) end
 local function _ui_err(msg)  _ui_emit(text_red, "  ✘", "  FAIL", msg, true) end
-local function _ui_info(msg) _ui_emit(text_magenta, "  ", "  INFO", msg, false) end
+local function _ui_info(msg) _ui_emit(text_magenta, "  •", "  INFO", msg, false) end
 local function _ui_banner(title)
 	local sep = string.rep("=", 64)
 	if _ui_has_color(io.stdout) then

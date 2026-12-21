@@ -37,7 +37,7 @@ else
 fi
 
 if [ -z "${_python_bin}" ]; then
-	echo "❌ ERRO: 'python3' não foi encontrado no PATH." >&2
+	echo "✘ ERRO: 'python3' não foi encontrado no PATH." >&2
 	echo "Instale o python3 para executar o benchmark (ex: pkg install python3)." >&2
 	exit 1
 fi
@@ -173,7 +173,7 @@ log_file = os.path.join(tmp, 'py.log')
 try:
     py_names = {'python3', 'python'}
     for path_dir in os.environ.get('PATH', '').split(os.pathsep):
-        if not path_dir or not os.path.isdir(path_dir):
+        if not path_dir or path_dir.startswith('/mnt/') or not os.path.isdir(path_dir):
             continue
         try:
             for entry in os.listdir(path_dir):
@@ -266,10 +266,10 @@ cmd_direct = [shell_bin, '-c', f'''
 LC_ALL=C
 [ \"{sh}\" = \"zsh\" ] && zmodload zsh/datetime 2> \"/dev/null\"
 export SHELL_REPO_DIR=\"{repo}\"
-for _f in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done
+for _f in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done
 for _f in \"{repo}/library/\"*.sh; do case \"\$_f\" in */desktop.sh) [ \"\${{SHELL_CONTEXT:-desktop}}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done
 [ -f \"{repo}/target/{os_name}/environment.sh\" ] && . \"{repo}/target/{os_name}/environment.sh\"
-for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done
+for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/detect-lite.sh|*/ui.sh|*/elevate.sh|*/path.sh|*/cmd-info.sh|*/runtime.sh|*/userland.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done
 [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\"
 t0=\${{EPOCHREALTIME:-}}
 if [ -n \"\$t0\" ]; then
@@ -291,7 +291,7 @@ try:
 except Exception:
     pass
 
-base = f'export SHELL_REPO_DIR=\"{repo}\"; for _f in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done; for _f in \"{repo}/library/\"*.sh; do case \"\$_f\" in */desktop.sh) [ \"\${{SHELL_CONTEXT:-desktop}}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/target/{os_name}/environment.sh\" ] && . \"{repo}/target/{os_name}/environment.sh\"; for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\";'
+base = f'export SHELL_REPO_DIR=\"{repo}\"; for _f in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done; for _f in \"{repo}/library/\"*.sh; do case \"\$_f\" in */desktop.sh) [ \"\${{SHELL_CONTEXT:-desktop}}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/target/{os_name}/environment.sh\" ] && . \"{repo}/target/{os_name}/environment.sh\"; for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/detect-lite.sh|*/ui.sh|*/elevate.sh|*/path.sh|*/cmd-info.sh|*/runtime.sh|*/userland.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\";'
 cmd_base = [shell_bin, '-c', base]
 cmd_loop = [shell_bin, '-c', base + ' for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do cd /tmp && cd \"\$OLDPWD\"; done;']
 try:
@@ -328,10 +328,10 @@ cmd_direct = [shell_bin, '-c', f'''
 export LC_ALL=C
 [ \"{sh}\" = \"zsh\" ] && zmodload zsh/datetime 2> \"/dev/null\"
 export SHELL_REPO_DIR=\"{repo}\"
-for _f in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done
+for _f in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done
 for _f in \"{repo}/library/\"*.sh; do case \"\$_f\" in */desktop.sh) [ \"\${{SHELL_CONTEXT:-desktop}}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done
 [ -f \"{repo}/target/{os_name}/environment.sh\" ] && . \"{repo}/target/{os_name}/environment.sh\"
-for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done
+for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/detect-lite.sh|*/ui.sh|*/elevate.sh|*/path.sh|*/cmd-info.sh|*/runtime.sh|*/userland.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done
 [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\"
 _update_prompt > \"/dev/null\" 2>&1
 t0=\${{EPOCHREALTIME:-}}
@@ -354,7 +354,7 @@ try:
 except Exception:
     pass
 
-base = f'export LC_ALL=C; export SHELL_REPO_DIR=\"{repo}\"; for _f in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done; for _f in \"{repo}/library/\"*.sh; do case \"\$_f\" in */desktop.sh) [ \"\${{SHELL_CONTEXT:-desktop}}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/target/{os_name}/environment.sh\" ] && . \"{repo}/target/{os_name}/environment.sh\"; for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\";'
+base = f'export LC_ALL=C; export SHELL_REPO_DIR=\"{repo}\"; for _f in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"{repo}/core/\$_f\" ] && . \"{repo}/core/\$_f\"; done; for _f in \"{repo}/library/\"*.sh; do case \"\$_f\" in */desktop.sh) [ \"\${{SHELL_CONTEXT:-desktop}}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/target/{os_name}/environment.sh\" ] && . \"{repo}/target/{os_name}/environment.sh\"; for _f in \"{repo}/core/\"*.sh; do case \"\$_f\" in */deploy.sh|*/perms.sh|*/detect.sh|*/detect-lite.sh|*/ui.sh|*/elevate.sh|*/path.sh|*/cmd-info.sh|*/runtime.sh|*/userland.sh) continue ;; esac; [ -f \"\$_f\" ] && . \"\$_f\"; done; [ -f \"{repo}/theme/{sh}.sh\" ] && . \"{repo}/theme/{sh}.sh\";'
 cmd_base = [shell_bin, '-c', base]
 cmd_prompt = [shell_bin, '-c', base + ' for i in 1 2 3 4; do _update_prompt; done;']
 try:
@@ -447,6 +447,8 @@ fi
 
 if [ "${_os}" = "windows" ]; then
 	_target_limit=256; _ultra_limit=128; _max_tolerance=512
+elif [ -n "${WSL_DISTRO_NAME:-}" ] || [ -n "${WSL_INTEROP:-}" ]; then
+	_target_limit=128; _ultra_limit=64; _max_tolerance=256
 elif [ -n "${CI:-}" ]; then
 	case "${_os}" in
 		macos)
@@ -574,7 +576,7 @@ if _is_shell_selected zsh && command -v zsh > "/dev/null" 2>&1; then
 	_prompt_zsh="${_repo_dir}/target/${_os}/zsh/prompt.sh"
 	if [ -f "${_prompt_zsh}" ]; then
 		_zsh_bin="$(_resolve_shell_bin "zsh")"
-		_shell_zsh_ms="$(_measure_cmd "${_zsh_bin} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; for _file in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"${_repo_dir}/core/\$_file\" ] && . \"${_repo_dir}/core/\$_file\"; done; for _file in \"${_repo_dir}/library/\"*.sh; do case \"\$_file\" in */desktop.sh) [ \"\${SHELL_CONTEXT:-desktop}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; [ -f \"${_repo_dir}/target/${_os}/environment.sh\" ] && . \"${_repo_dir}/target/${_os}/environment.sh\"; for _file in \"${_repo_dir}/core/\"*.sh; do case \"\$_file\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; . \"${_prompt_zsh}\"'")"
+		_shell_zsh_ms="$(_measure_cmd "${_zsh_bin} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; for _file in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"${_repo_dir}/core/\$_file\" ] && . \"${_repo_dir}/core/\$_file\"; done; for _file in \"${_repo_dir}/library/\"*.sh; do case \"\$_file\" in */desktop.sh) [ \"\${SHELL_CONTEXT:-desktop}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; [ -f \"${_repo_dir}/target/${_os}/environment.sh\" ] && . \"${_repo_dir}/target/${_os}/environment.sh\"; for _file in \"${_repo_dir}/core/\"*.sh; do case \"\$_file\" in */deploy.sh|*/perms.sh|*/detect.sh|*/detect-lite.sh|*/ui.sh|*/elevate.sh|*/path.sh|*/cmd-info.sh|*/runtime.sh|*/userland.sh) continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; . \"${_prompt_zsh}\"'")"
 		printf "%-24s %b\n" "Shell Stack (zsh)" "$(_format_ms "${_shell_zsh_ms}" "${_target_limit}")"
 	fi
 fi
@@ -583,7 +585,7 @@ if _is_shell_selected bash && command -v bash > "/dev/null" 2>&1; then
 	_prompt_bash="${_repo_dir}/target/${_os}/bash/prompt.sh"
 	if [ -f "${_prompt_bash}" ]; then
 		_bash_bin="$(_resolve_shell_bin "bash")"
-		_shell_bash_ms="$(_measure_cmd "${_bash_bin} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; for _file in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"${_repo_dir}/core/\$_file\" ] && . \"${_repo_dir}/core/\$_file\"; done; for _file in \"${_repo_dir}/library/\"*.sh; do case \"\$_file\" in */desktop.sh) [ \"\${SHELL_CONTEXT:-desktop}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; [ -f \"${_repo_dir}/target/${_os}/environment.sh\" ] && . \"${_repo_dir}/target/${_os}/environment.sh\"; for _file in \"${_repo_dir}/core/\"*.sh; do case \"\$_file\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; . \"${_prompt_bash}\"'")"
+		_shell_bash_ms="$(_measure_cmd "${_bash_bin} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; for _file in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"${_repo_dir}/core/\$_file\" ] && . \"${_repo_dir}/core/\$_file\"; done; for _file in \"${_repo_dir}/library/\"*.sh; do case \"\$_file\" in */desktop.sh) [ \"\${SHELL_CONTEXT:-desktop}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; [ -f \"${_repo_dir}/target/${_os}/environment.sh\" ] && . \"${_repo_dir}/target/${_os}/environment.sh\"; for _file in \"${_repo_dir}/core/\"*.sh; do case \"\$_file\" in */deploy.sh|*/perms.sh|*/detect.sh|*/detect-lite.sh|*/ui.sh|*/elevate.sh|*/path.sh|*/cmd-info.sh|*/runtime.sh|*/userland.sh) continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; . \"${_prompt_bash}\"'")"
 		printf "%-24s %b\n" "Shell Stack (bash)" "$(_format_ms "${_shell_bash_ms}" "${_target_limit}")"
 	fi
 fi
@@ -592,14 +594,14 @@ if [ "${_os}" = "freebsd" ] && _is_shell_selected sh && command -v sh > "/dev/nu
 	_prompt_sh="${_repo_dir}/target/freebsd/sh/prompt.sh"
 	if [ -f "${_prompt_sh}" ]; then
 		_sh_bin="$(_resolve_shell_bin "sh")"
-		_shell_sh_ms="$(_measure_cmd "${_sh_bin} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; export SHELL_INIT=1; for _file in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"${_repo_dir}/core/\$_file\" ] && . \"${_repo_dir}/core/\$_file\"; done; for _file in \"${_repo_dir}/library/\"*.sh; do case \"\$_file\" in */desktop.sh) [ \"\${SHELL_CONTEXT:-desktop}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; [ -f \"${_repo_dir}/target/freebsd/environment.sh\" ] && . \"${_repo_dir}/target/freebsd/environment.sh\"; for _file in \"${_repo_dir}/core/\"*.sh; do case \"\$_file\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; . \"${_prompt_sh}\"'")"
+		_shell_sh_ms="$(_measure_cmd "${_sh_bin} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; export SHELL_INIT=1; for _file in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"${_repo_dir}/core/\$_file\" ] && . \"${_repo_dir}/core/\$_file\"; done; for _file in \"${_repo_dir}/library/\"*.sh; do case \"\$_file\" in */desktop.sh) [ \"\${SHELL_CONTEXT:-desktop}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; [ -f \"${_repo_dir}/target/freebsd/environment.sh\" ] && . \"${_repo_dir}/target/freebsd/environment.sh\"; for _file in \"${_repo_dir}/core/\"*.sh; do case \"\$_file\" in */deploy.sh|*/perms.sh|*/detect.sh|*/detect-lite.sh|*/ui.sh|*/elevate.sh|*/path.sh|*/cmd-info.sh|*/runtime.sh|*/userland.sh) continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; . \"${_prompt_sh}\"'")"
 		printf "%-24s %b\n" "Shell Stack (sh)" "$(_format_ms "${_shell_sh_ms}" "${_target_limit}")"
 	fi
 fi
 
 if [ "${_os}" = "freebsd" ] && _is_shell_selected sh; then
 	_sh_bin="$(_resolve_shell_bin "sh")"
-	_shell_core_ms="$(_measure_cmd "${_sh_bin} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; for _file in detect.sh ui.sh elevate.sh perms.sh path.sh; do . \"${_repo_dir}/core/\$_file\"; done; . \"${_repo_dir}/target/freebsd/environment.sh\"; . \"${_repo_dir}/core/environment.sh\"'")"
+	_shell_core_ms="$(_measure_cmd "${_sh_bin} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; for _file in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do . \"${_repo_dir}/core/\$_file\"; done; . \"${_repo_dir}/target/freebsd/environment.sh\"; . \"${_repo_dir}/core/environment.sh\"'")"
 	printf "%-24s %b\n" "Shell Core (sh)" "$(_format_ms "${_shell_core_ms}" "${_target_limit}")"
 fi
 
@@ -611,7 +613,7 @@ if [ "${_os}" = "openbsd" ]; then
 		_prompt_ksh="${_repo_dir}/target/openbsd/ksh/prompt.sh"
 		if [ -f "${_prompt_ksh}" ]; then
 			_resolved_ksh="$(_resolve_shell_bin "${_ksh_bin}")"
-			_shell_ksh_ms="$(_measure_cmd "${_resolved_ksh} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; for _file in detect.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"${_repo_dir}/core/\$_file\" ] && . \"${_repo_dir}/core/\$_file\"; done; for _file in \"${_repo_dir}/library/\"*.sh; do case \"\$_file\" in */desktop.sh) [ \"\${SHELL_CONTEXT:-desktop}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; [ -f \"${_repo_dir}/target/openbsd/environment.sh\" ] && . \"${_repo_dir}/target/openbsd/environment.sh\"; for _file in \"${_repo_dir}/core/\"*.sh; do case \"\$_file\" in */deploy.sh|*/perms.sh|*/detect.sh|*/ui.sh|*/elevate.sh|*/path.sh) continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; . \"${_prompt_ksh}\"'")"
+			_shell_ksh_ms="$(_measure_cmd "${_resolved_ksh} -c 'export SHELL_REPO_DIR=\"${_repo_dir}\"; for _file in detect-lite.sh ui.sh elevate.sh perms.sh path.sh; do [ -f \"${_repo_dir}/core/\$_file\" ] && . \"${_repo_dir}/core/\$_file\"; done; for _file in \"${_repo_dir}/library/\"*.sh; do case \"\$_file\" in */desktop.sh) [ \"\${SHELL_CONTEXT:-desktop}\" = \"desktop\" ] || continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; [ -f \"${_repo_dir}/target/openbsd/environment.sh\" ] && . \"${_repo_dir}/target/openbsd/environment.sh\"; for _file in \"${_repo_dir}/core/\"*.sh; do case \"\$_file\" in */deploy.sh|*/perms.sh|*/detect.sh|*/detect-lite.sh|*/ui.sh|*/elevate.sh|*/path.sh|*/cmd-info.sh|*/runtime.sh|*/userland.sh) continue ;; esac; [ -f \"\$_file\" ] && . \"\$_file\"; done; . \"${_prompt_ksh}\"'")"
 			printf "%-24s %b\n" "Shell Stack (${_ksh_bin})" "$(_format_ms "${_shell_ksh_ms}" "${_target_limit}")"
 		fi
 	fi
@@ -646,7 +648,7 @@ for _prompt_shell in zsh bash; do
 done
 
 if [ "${_has_failure}" -ne 0 ]; then
-	printf "\n%b❌ ERRO: Latência de inicialização excedeu o teto de tolerância de %sms (2^n).%b\n" "${_ui_color_bold}${_ui_color_red}" "${_max_tolerance}" "${_ui_color_reset}" >&2
+	printf "\n%b✘ ERRO: Latência de inicialização excedeu o teto de tolerância de %sms (2^n).%b\n" "${_ui_color_bold}${_ui_color_red}" "${_max_tolerance}" "${_ui_color_reset}" >&2
 	exit 1
 fi
 

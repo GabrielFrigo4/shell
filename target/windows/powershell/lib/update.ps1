@@ -12,7 +12,7 @@ function Update-Winget {
 		return
 	}
 	_ui_step "Atualizando pacotes via Winget..."
-	winget upgrade --all
+	winget upgrade --all --accept-package-agreements --accept-source-agreements --silent
 	if ($LASTEXITCODE -eq 0) { _ui_ok "Winget atualizado com sucesso!" }
 }
 
@@ -1696,7 +1696,12 @@ function Update-Npm {
 		return
 	}
 	_ui_step "Atualizando pacotes globais via npm..."
-	& npm update -g
+	$outdated = (& npm outdated -g --parseable --loglevel=error 2>$null)
+        if ($LASTEXITCODE -eq 0 -and -not $outdated) {
+            _ui_ok 'Pacotes globais do npm ja estao atualizados!'
+            return
+        }
+        & npm update -g --ignore-scripts --loglevel=error --no-audit --no-fund
 	if ($LASTEXITCODE -eq 0) { _ui_ok "Pacotes globais do npm atualizados!" }
 }
 

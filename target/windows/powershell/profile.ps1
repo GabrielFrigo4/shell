@@ -393,9 +393,9 @@ function _ui_emit([string]$Ansi, [string]$GlyphPrefix, [string]$PlainPrefix, [st
 function _ui_step([string]$msg) { _ui_emit "1;36m" "==>" "==>" $msg $false }
 function _ui_sub([string]$msg)  { _ui_emit "1;34m" ("  " + [char]0x21B3) "  ->" $msg $false }
 function _ui_ok([string]$msg)   { _ui_emit "1;32m" ("  " + [char]0x2714) "  OK" $msg $false }
-function _ui_warn([string]$msg) { _ui_emit "1;33m" ("  " + [char]0xF071) "  WARN" $msg $true }
+function _ui_warn([string]$msg) { _ui_emit "1;33m" ("  " + [char]0x25B2) "  WARN" $msg $true }
 function _ui_err([string]$msg)  { _ui_emit "1;31m" ("  " + [char]0x2718) "  FAIL" $msg $true }
-function _ui_info([string]$msg) { _ui_emit "1;35m" ("  " + [char]0xF05A) "  INFO" $msg $false }
+function _ui_info([string]$msg) { _ui_emit "1;36m" ("  " + [char]0x2022) "  INFO" $msg $false }
 
 function _ui_banner([string]$title) {
 	$sep = "=" * 64

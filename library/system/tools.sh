@@ -122,14 +122,22 @@ update-npm() {
 			return 0
 			;;
 		dry-run)
-			_ut_dry_run_msg "${_utd_root}" npm update -g --ignore-scripts
+			_ut_dry_run_msg "${_utd_root}" npm update -g --ignore-scripts --loglevel=error --no-audit --no-fund
 			unset _utd_mode _utd_prefix _utd_root
 			return 0
 			;;
 	esac
+	_utd_out_rc=0
+	_utd_out="$(command npm outdated -g --parseable --loglevel=error 2> "/dev/null")" || _utd_out_rc=$?
+	if [ "${_utd_out_rc}" -eq 0 ] && [ -z "${_utd_out}" ]; then
+		_ui_ok "Pacotes globais do npm já estão atualizados!"
+		unset _utd_mode _utd_prefix _utd_root _utd_out_rc _utd_out
+		return 0
+	fi
+	unset _utd_out_rc _utd_out
 	_ui_step "Atualizando pacotes globais via npm (${_utd_prefix:-global})..."
 	_utd_rc=0
-	_ut_exec "${_utd_root}" npm update -g --ignore-scripts || _utd_rc=$?
+	_ut_exec "${_utd_root}" npm update -g --ignore-scripts --loglevel=error --no-audit --no-fund || _utd_rc=$?
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ut_exec "${_utd_root}" npm cache verify > "/dev/null" 2>&1 || true
 		_ui_ok "Pacotes globais do npm atualizados!"
