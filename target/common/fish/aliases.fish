@@ -2228,3 +2228,39 @@ function ixc -d "Orquestrador de Zones illumos/OmniOS"; _hypervisor_posix_dispat
 function restore-point -d "Pontos de restauração multi-SO/FS (1-para-1)"; _hypervisor_posix_dispatch restore-point $argv; end
 function rp -d "Atalho para restore-point"; _hypervisor_posix_dispatch restore-point $argv; end
 function checkpoint -d "Atalho para restore-point"; _hypervisor_posix_dispatch restore-point $argv; end
+
+### ================================
+### PARIDADE POSIX
+### ================================
+function agy-export -d "Exporta sessões do Antigravity CLI com redação de segredos"
+    set -l py (command -v python3 2>/dev/null)
+    if test -z "$py"
+        _ui_err "python3 não encontrado no PATH para executar agy-export."
+        return 1
+    end
+    set -l script ""
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
+        if test -n "$cand" -a -f "$cand/.scripts/agy-export.py"
+            set script "$cand/.scripts/agy-export.py"
+            break
+        end
+    end
+    if test -z "$script"
+        _ui_err "Script .scripts/agy-export.py não encontrado no runtime do Shell."
+        return 1
+    end
+    env PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 $py -B "$script" $argv
+end
+alias agy-exp="agy-export"
+alias agye="agy-export"
+
+function clean-cache -d "Limpa caches de ferramentas e pacotes do usuário"; _hypervisor_posix_dispatch clean-cache $argv; end
+alias cleancache="clean-cache"
+function psgit -d "Executa push-git no repositório atual"; _hypervisor_posix_dispatch push-git $argv; end
+function upext -d "Sincroniza extensões de editores"; _hypervisor_posix_dispatch sync-extensions $argv; end
+function personal-server -d "Conecta ao servidor pessoal"; _hypervisor_posix_dispatch personal-server $argv; end
+function venture-server -d "Conecta ao servidor venture"; _hypervisor_posix_dispatch venture-server $argv; end
+function ec -d "Abre arquivo no Emacs Client"; emacsclient -n $argv; end
+function take -d "Cria diretório e entra nele"
+    mkdir -p -- $argv[1]; and cd -- $argv[1]
+end

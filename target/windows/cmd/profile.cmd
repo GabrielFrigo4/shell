@@ -101,7 +101,24 @@ if "%_skip_doskey%"=="0" (
 )
 if "%_skip_doskey%"=="1" (
 	set "_skip_doskey="
-	set "_SHELL_CMD_PROFILE_ACTIVE="
+	doskey agy-export=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; agy-export $*"
+doskey agy-exp=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; agy-export $*"
+doskey agye=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; agy-export $*"
+doskey net-heal=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; net-heal $*"
+doskey nheal=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; net-heal $*"
+doskey wifi-heal=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; net-heal $*"
+doskey vm=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-GuestVm vm $*"
+doskey vms=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; vms $*"
+doskey cntr=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; cntr $*"
+doskey fbc=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; fbc $*"
+doskey lxc=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; lxc $*"
+doskey ixc=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; ixc $*"
+doskey vault-backup=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; vault-backup $*"
+doskey vault-age-encrypt=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; vault-age-encrypt $*"
+doskey vault-age-decrypt=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; vault-age-decrypt $*"
+doskey vault-age-keygen=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; vault-age-keygen $*"
+
+set "_SHELL_CMD_PROFILE_ACTIVE="
 	exit /b 0
 )
 set "_skip_doskey="

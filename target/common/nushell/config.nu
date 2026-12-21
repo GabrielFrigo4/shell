@@ -3258,4 +3258,45 @@ def --wrapped checkpoint [...args: string@ushell-complete-rp] {
 	if ($args | is-empty) { restore-point "manual" } else { restore-point ...$args }
 }
 
+### ================================
+### PARIDADE POSIX
+### ================================
+def --wrapped agy-export [...args: string] {
+	let py = if (which python3 | is-not-empty) { "python3" } else if (which python | is-not-empty) { "python" } else { "" }
+	if ($py | is-empty) {
+		_ui_err "python3/python não encontrado no PATH para executar agy-export."
+		return
+	}
+	let cands = [
+		($env.SHELL_REPO_DIR? | default ""),
+		([$env._MSYS_HOME?, ".local", "share", "shell"] | where { |x| ($x | default "" | is-not-empty) } | path join),
+		([$env.HOME? | default ($env.USERPROFILE? | default ""), ".local", "share", "shell"] | path join),
+		"/usr/local/share/shell"
+	] | where { |c| ($c | is-not-empty) and ([$c, ".scripts", "agy-export.py"] | path join | path exists) }
+	if ($cands | is-empty) {
+		_ui_err "Script .scripts/agy-export.py não encontrado no runtime do Shell."
+		return
+	}
+	let script = ([$cands.0, ".scripts", "agy-export.py"] | path join)
+	with-env { PYTHONDONTWRITEBYTECODE: "1", PYTHONUTF8: "1" } {
+		^$py -B $script ...$args
+	}
+}
+alias agy-exp = agy-export
+alias agye = agy-export
+
+def --wrapped net-heal [...args: string] {
+	if $nu.os-info.name == "windows" {
+		if (which ipconfig.exe | is-not-empty) { ^ipconfig.exe /flushdns | ignore }
+		let pw = if (which pwsh | is-not-empty) { "pwsh" } else { "powershell" }
+		^$pw -NoProfile -Command "Get-NetAdapter | Where-Object Status -eq 'Up' | Format-Table Name, InterfaceDescription, LinkSpeed -AutoSize"
+	} else {
+		let sh_bin = if (which sh | is-not-empty) { "sh" } else { "bash" }
+		let repo = ($env.SHELL_REPO_DIR? | default ([$env.HOME, ".local", "share", "shell"] | path join))
+		^$sh_bin -c $'export SHELL_REPO_DIR="($repo)"; . "$SHELL_REPO_DIR/shell.sh" 2>/dev/null; net-heal "$@"' -- ...$args
+	}
+}
+alias nheal = net-heal
+alias wifi-heal = net-heal
+
 # EOF

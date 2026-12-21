@@ -1898,3 +1898,49 @@ if ($carapaceCmd) {
 		. $ushellCompFile
 	}
 }
+
+### ================================
+### PARIDADE POSIX
+### ================================
+Set-Alias "clean-cache" "Clean-Cache" -Force -Option AllScope
+
+function agy-export {
+	$py = Get-Command "python3" -ErrorAction SilentlyContinue
+	if (-not $py) { $py = Get-Command "python" -ErrorAction SilentlyContinue }
+	if (-not $py) { Write-Error "python3/python nao encontrado no PATH para executar agy-export."; return 1 }
+	$candidates = @(
+		$(if ($env:SHELL_REPO_DIR) { $env:SHELL_REPO_DIR } else { "" }),
+		(Join-Path (Get-Msys2UserHome) ".local\share\shell"),
+		(Join-Path $HOME ".local\share\shell"),
+		(Join-Path $HOME ".config\shell")
+	) | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ ".scripts\agy-export.py")) }
+	$repo = $candidates | Select-Object -First 1
+	if (-not $repo) { Write-Error "Script .scripts/agy-export.py nao encontrado no runtime do Shell."; return 1 }
+	$script = Join-Path $repo ".scripts\agy-export.py"
+	$prevByte = $env:PYTHONDONTWRITEBYTECODE
+	$prevUtf8 = $env:PYTHONUTF8
+	try {
+		$env:PYTHONDONTWRITEBYTECODE = "1"
+		$env:PYTHONUTF8 = "1"
+		& $py.Source -B $script @args
+	} finally {
+		$env:PYTHONDONTWRITEBYTECODE = $prevByte
+		$env:PYTHONUTF8 = $prevUtf8
+	}
+}
+Set-Alias "agy-exp" "agy-export" -Force -Option AllScope
+Set-Alias "agye" "agy-export" -Force -Option AllScope
+
+function net-heal {
+	Write-Host "[*] Executando auto-cura de rede Windows (DNS + status de adaptadores)..." -ForegroundColor Cyan
+	& ipconfig /flushdns | Out-Null
+	Switch-Network status @args
+}
+Set-Alias "nheal" "net-heal" -Force -Option AllScope
+Set-Alias "wifi-heal" "net-heal" -Force -Option AllScope
+
+function vms  { Invoke-GuestVm vms  @args }
+function cntr { Invoke-GuestVm cntr @args }
+function fbc  { Invoke-GuestVm fbc  @args }
+function lxc  { Invoke-GuestVm lxc  @args }
+function ixc  { Invoke-GuestVm ixc  @args }

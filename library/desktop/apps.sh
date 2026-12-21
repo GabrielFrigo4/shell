@@ -402,7 +402,7 @@ open-smart() {
 	}
 	unset _dska_os_name _dska_avail
 
-	_dska_tokens="$(printf '%s\n' "${_dska_plan}" | command tr '\n' ' ')"
+	_dska_tokens="$(printf '%s\n' "${_dska_plan}" | command tr -d '\r' | command tr '\n' ' ')"
 	unset _dska_plan
 	_dska_opener="${_dska_tokens%% *}"
 	_dska_tokens="${_dska_tokens#* }"
