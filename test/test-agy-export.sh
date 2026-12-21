@@ -42,9 +42,14 @@ printf 'binary-pb-payload' > "${_agy_home}/conversations/${_id_a}.pb"
 printf 'scratch-should-never-appear\n' > "${_agy_home}/brain/${_id_a}/scratch/notes.md"
 printf '# Plano de Implementação\n\n- Passo 1 com ```bloco```\n' > "${_agy_home}/brain/${_id_a}/implementation_plan.md"
 
+_ws_a_json="${_ws_a}"
+if command -v cygpath > "/dev/null" 2>&1; then
+	_ws_a_json="$(cygpath -m "${_ws_a}")"
+fi
+
 cat << EOF > "${_agy_home}/last_conversations.json"
 {
-  "${_ws_a}": "${_id_a}"
+  "${_ws_a_json}": "${_id_a}"
 }
 EOF
 
