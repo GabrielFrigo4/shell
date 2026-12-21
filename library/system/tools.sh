@@ -533,7 +533,7 @@ update-gem() {
 			return 0
 			;;
 		dry-run)
-			_ut_dry_run_msg "${_utd_root}" gem update
+			_ut_dry_run_msg "${_utd_root}" gem update --no-document
 			unset _utd_mode _utd_gemdir _utd_root
 			return 0
 			;;
@@ -549,7 +549,7 @@ update-gem() {
 	_utd_log="$(mktemp "${TMPDIR:-/tmp}/ushell-gem.XXXXXX" 2> "/dev/null" || true)"
 	_utd_failed=""
 	if [ -n "${_utd_log}" ]; then
-		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update >| "${_utd_log}" 2>&1 || _utd_rc=$?
+		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update --no-document >| "${_utd_log}" 2>&1 || _utd_rc=$?
 		cat "${_utd_log}"
 		if [ "${_utd_rc}" -eq 0 ]; then
 			if ! _utd_failed="$(_sys_py tools gem-check < "${_utd_log}")"; then
@@ -558,7 +558,7 @@ update-gem() {
 		fi
 		rm -f -- "${_utd_log}" 2> "/dev/null" || true
 	else
-		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update || _utd_rc=$?
+		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update --no-document || _utd_rc=$?
 	fi
 	if [ "${_utd_rc}" -eq 0 ]; then
 		_ut_exec "${_utd_root}" gem cleanup > "/dev/null" 2>&1 || true
