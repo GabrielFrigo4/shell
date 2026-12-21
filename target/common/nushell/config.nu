@@ -2902,12 +2902,7 @@ def bench-shell [
 	iters_in?: int
 	--iterations (-i): int
 	--gate (-g)
-	--help (-h)
 ] {
-	if $help {
-		print "Uso: bench-shell [ITERACOES] [-i N|--iterations N] [--gate] [-h] (aliases: bsh, shell-bench)"
-		return
-	}
 	let raw_iters = ($iterations | default ($iters_in | default 8))
 	mut iters = 1
 	while $iters < (if $raw_iters < 1 { 8 } else { $raw_iters }) { $iters = $iters * 2 }
