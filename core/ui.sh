@@ -62,7 +62,7 @@ _ui_step() {
 
 _ui_sub() {
 	if _ui_has_icons; then
-		printf '%s  ↳%s %s\n' "${_ui_color_blue}" "${_ui_color_reset}" "$*"
+		printf '%s  ↳ %s%s\n' "${_ui_color_blue}" "${_ui_color_reset}" "$*"
 	elif _ui_has_color; then
 		printf '%s  ->%s %s\n' "${_ui_color_blue}" "${_ui_color_reset}" "$*"
 	else
@@ -72,7 +72,7 @@ _ui_sub() {
 
 _ui_ok() {
 	if _ui_has_icons; then
-		printf '%s  ✔%s %s\n' "${_ui_color_green}" "${_ui_color_reset}" "$*"
+		printf '%s  ✔ %s%s\n' "${_ui_color_green}" "${_ui_color_reset}" "$*"
 	elif _ui_has_color; then
 		printf '%s  OK%s %s\n' "${_ui_color_green}" "${_ui_color_reset}" "$*"
 	else
@@ -82,7 +82,7 @@ _ui_ok() {
 
 _ui_warn() {
 	if _ui_has_icons 2; then
-		printf '%s  %s %s\n' "${_ui_color_yellow}" "${_ui_color_reset}" "$*" >&2
+		printf '%s   %s%s\n' "${_ui_color_yellow}" "${_ui_color_reset}" "$*" >&2
 	elif _ui_has_color 2; then
 		printf '%s  WARN%s %s\n' "${_ui_color_yellow}" "${_ui_color_reset}" "$*" >&2
 	else
@@ -92,7 +92,7 @@ _ui_warn() {
 
 _ui_err() {
 	if _ui_has_icons 2; then
-		printf '%s  ✘%s %s\n' "${_ui_color_red}" "${_ui_color_reset}" "$*" >&2
+		printf '%s  ✘ %s%s\n' "${_ui_color_red}" "${_ui_color_reset}" "$*" >&2
 	elif _ui_has_color 2; then
 		printf '%s  FAIL%s %s\n' "${_ui_color_red}" "${_ui_color_reset}" "$*" >&2
 	else
@@ -102,7 +102,7 @@ _ui_err() {
 
 _ui_info() {
 	if _ui_has_icons; then
-		printf '%s  %s %s\n' "${_ui_color_magenta}" "${_ui_color_reset}" "$*"
+		printf '%s   %s%s\n' "${_ui_color_magenta}" "${_ui_color_reset}" "$*"
 	elif _ui_has_color; then
 		printf '%s  INFO%s %s\n' "${_ui_color_magenta}" "${_ui_color_reset}" "$*"
 	else

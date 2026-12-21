@@ -377,7 +377,7 @@ function _ui_has_icons([bool]$Stderr = $false) {
 function _ui_emit([string]$Ansi, [string]$GlyphPrefix, [string]$PlainPrefix, [string]$Msg, [bool]$Stderr = $false) {
 	$esc = [char]27
 	if (_ui_has_icons $Stderr) {
-		$line = "${esc}[${Ansi}${GlyphPrefix}${esc}[0m $Msg"
+		$line = "${esc}[${Ansi}${GlyphPrefix} ${esc}[0m$Msg"
 	} elseif (_ui_has_color $Stderr) {
 		$line = "${esc}[${Ansi}${PlainPrefix}${esc}[0m $Msg"
 	} else {

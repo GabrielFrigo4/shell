@@ -1254,7 +1254,7 @@ def _ui_emit [color: string, glyph: string, plain: string, msg: string, --stderr
 	let icons = if $stderr { _ui_has_icons --stderr } else { _ui_has_icons }
 	let colored = if $stderr { _ui_has_color --stderr } else { _ui_has_color }
 	let line = if $icons {
-		$"($color)($glyph)(ansi reset) ($msg)"
+		$"($color)($glyph) (ansi reset)($msg)"
 	} else if $colored {
 		$"($color)($plain)(ansi reset) ($msg)"
 	} else {

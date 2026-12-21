@@ -1153,7 +1153,7 @@ local function _ui_emit(color_fn, glyph, plain, msg, is_err)
 	local stream = is_err and io.stderr or io.stdout
 	local line
 	if _ui_has_icons(stream) then
-		line = color_fn(glyph) .. " " .. msg
+		line = color_fn(glyph .. " ") .. msg
 	elseif _ui_has_color(stream) then
 		line = color_fn(plain) .. " " .. msg
 	else
