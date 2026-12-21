@@ -1,3 +1,12 @@
+local function _has_flag(flags, short_f, long_f)
+	for _, tok in ipairs(split_cmd_args(flags or "")) do
+		if (short_f and tok == short_f) or (long_f and tok == long_f) then
+			return true
+		end
+	end
+	return false
+end
+
 -- ----------------------------------------------------------------
 -- Module: CMD/Clink Ecosystem & System Updaters (Lazy-Loaded)
 -- ----------------------------------------------------------------
@@ -129,7 +138,7 @@ end
 
 local function cmd_upgit(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: upgit [diretório] [opções] (alias: plgit, pull-git)")
 		print("")
 		print("Localiza e atualiza repositórios Git recursivamente com proteção resiliente.")
@@ -140,8 +149,8 @@ local function cmd_upgit(args)
 		print("  -h, --help      Exibe esta ajuda")
 		return
 	end
-	local is_status = flags:find("%-%-status") or flags:find("%-s")
-	local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
+	local is_status = _has_flag(flags, "-s", "--status")
+	local is_dry = _has_flag(flags, "-n", "--dry-run")
 	local root_dir = "."
 	for word in flags:gmatch("%S+") do
 		if not word:match("^%-") then
@@ -222,7 +231,7 @@ end
 
 local function cmd_psgit(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: psgit [diretório] [opções] (alias: push-git)")
 		print("")
 		print("Localiza repositórios Git recursivamente e envia commits pendentes upstream.")
@@ -233,8 +242,8 @@ local function cmd_psgit(args)
 		print("  -h, --help      Exibe esta ajuda")
 		return
 	end
-	local is_status = flags:find("%-%-status") or flags:find("%-s")
-	local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
+	local is_status = _has_flag(flags, "-s", "--status")
+	local is_dry = _has_flag(flags, "-n", "--dry-run")
 	local root_dir = "."
 	for word in flags:gmatch("%S+") do
 		if not word:match("^%-") then
@@ -315,7 +324,7 @@ end
 
 local function cmd_sync_extensions(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: sync-extensions [opções] (alias: upext, update-extensions)")
 		print("")
 		print("Sincroniza extensões declarativas de IDE (VS Code, VSCodium, Antigravity).")
@@ -345,7 +354,7 @@ local function cmd_sync_extensions(args)
 				:gsub("%-%-status", "status")
 				:gsub("(^|%s)%-s(%s|$)", "%1status%2")
 			local safe_flags = trim(mapped_flags):gsub('"', '\\"')
-			os.execute([["]] .. bash_cmd .. [[ -c "MSYS=winsymlinks:nativestrict ']] .. unix_target .. [[/profile.sh' extensions ]] .. safe_flags .. [[""]])
+			os.execute(bash_cmd .. [[ -c "MSYS=winsymlinks:nativestrict ']] .. unix_target .. [[/profile.sh' extensions ]] .. safe_flags .. [["]])
 		else
 			_ui_warn("Ambiente MSYS2/Bash não detectado no PATH.")
 		end
@@ -457,7 +466,7 @@ end
 
 local function cmd_uped(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: uped [opções] (alias: update-editors)")
 		print("")
 		print("Atualiza os repositórios da Suíte de Editores (Emacs, Helix, NeoVim, Vim).")
@@ -469,8 +478,8 @@ local function cmd_uped(args)
 		print("  -h, --help          Exibe esta ajuda")
 		return
 	end
-	local is_status = flags:find("%-%-status") or flags:find("%-s")
-	local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
+	local is_status = _has_flag(flags, "-s", "--status")
+	local is_dry = _has_flag(flags, "-n", "--dry-run")
 	local is_ext = flags:find("%-%-extensions") or flags:find("%-e")
 	local action_title = is_status and "Auditando status da" or (is_dry and "Simulando atualização da" or "Atualizando a")
 	_ui_step(action_title .. " Suíte de Editores no Windows...")
@@ -560,7 +569,7 @@ end
 
 local function cmd_uprc(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: uprc [opções] (alias: upprofile, update-profile, sync-profile)")
 		print("")
 		print("Atualiza o repositório Universal Profile e sincroniza dotfiles via profile.sh.")
@@ -583,9 +592,9 @@ local function cmd_uprc(args)
 	local target_dir = resolve_candidate(candidates, is_git_repo)
 
 	if target_dir then
-		local is_query = flags:find("%-%-status") or flags:find("%-s")
+		local is_query = _has_flag(flags, "-s", "--status")
 		local is_pull = flags:find("%-%-pull")
-		local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
+		local is_dry = _has_flag(flags, "-n", "--dry-run")
 		if not is_query and not is_pull and not is_dry then
 			_ui_step("Atualizando Universal Profile em: " .. target_dir .. "...")
 			git_pull_resilient(target_dir, true)
@@ -597,7 +606,7 @@ local function cmd_uprc(args)
 			if bash_cmd then
 				local unix_target = to_unix_path(target_dir)
 				local safe_flags = flags:gsub('"', '\\"')
-				os.execute([["]] .. bash_cmd .. [[ -c "MSYS=winsymlinks:nativestrict ']] .. unix_target .. [[/profile.sh' sync ]] .. safe_flags .. [[""]])
+				os.execute(bash_cmd .. [[ -c "MSYS=winsymlinks:nativestrict ']] .. unix_target .. [[/profile.sh' sync ]] .. safe_flags .. [["]])
 			else
 				_ui_warn("Ambiente MSYS2/Bash não detectado no PATH (excluído WSL em System32).")
 			end
@@ -610,7 +619,7 @@ end
 
 local function cmd_upvt(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: upvt [opções] (alias: update-vault)")
 		print("")
 		print("Atualiza o repositório Universal Vault e aplica permissões e chaves de segurança.")
@@ -631,10 +640,10 @@ local function cmd_upvt(args)
 	local target_dir = resolve_candidate(candidates, is_git_repo)
 
 	if target_dir then
-		local is_status = flags:find("%-%-status") or flags:find("%-s")
+		local is_status = _has_flag(flags, "-s", "--status")
 		local is_keys = flags:find("%-%-keys") or flags:find("%-k")
 		local is_perms = flags:find("%-%-perms") or flags:find("%-p")
-		local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
+		local is_dry = _has_flag(flags, "-n", "--dry-run")
 		if is_status then
 			_ui_step("Status do Universal Vault em: " .. target_dir .. "...")
 			os.execute([[git -C "]] .. target_dir .. [[" status -s -b]])
@@ -714,7 +723,7 @@ end
 
 local function cmd_upsh(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: upsh [opções] (alias: update-shell)")
 		print("")
 		print("Atualiza o repositório Universal Shell via git pull.")
@@ -733,8 +742,8 @@ local function cmd_upsh(args)
 	local target_dir = resolve_candidate(candidates, is_git_repo)
 
 	if target_dir then
-		local is_status = flags:find("%-%-status") or flags:find("%-s")
-		local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
+		local is_status = _has_flag(flags, "-s", "--status")
+		local is_dry = _has_flag(flags, "-n", "--dry-run")
 		if is_status then
 			_ui_step("Status do Universal Shell em: " .. target_dir .. "...")
 			os.execute([[git -C "]] .. target_dir .. [[" status -s -b]])
@@ -752,7 +761,7 @@ local function cmd_upsh(args)
 			.. ";function s($src,$dst){if(-not(Test-Path $src)){return};if($src -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $src -EA SilentlyContinue};if(Test-Path $dst){$i=Get-Item $dst -Force -EA SilentlyContinue;if($i -and($i.LinkType -or $i.FullName -eq(Get-Item $src -Force).FullName)){if($dst -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $dst -EA SilentlyContinue};return}};$p=Split-Path $dst;if($p -and -not(Test-Path $p)){New-Item -ItemType Directory -Path $p -Force -EA SilentlyContinue|Out-Null};Copy-Item $src $dst -Force -EA SilentlyContinue;if($dst -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $dst -EA SilentlyContinue}}"
 			.. ";$h=if($env:USERPROFILE){$env:USERPROFILE}else{$HOME}"
 			.. ";$cmdSrc=Join-Path $r 'target\\windows\\cmd'"
-			.. ";if($env:LOCALAPPDATA){$cl=Join-Path $env:LOCALAPPDATA 'clink';if(Test-Path $cl){s(Join-Path $cmdSrc 'profile.lua')(Join-Path $cl 'profile.lua');s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $cl 'profile.cmd')}}"
+			.. ";if($env:LOCALAPPDATA){$cl=Join-Path $env:LOCALAPPDATA 'clink';if(Test-Path $cl){s(Join-Path $cmdSrc 'profile.lua')(Join-Path $cl 'profile.lua');s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $cl 'profile.cmd');s(Join-Path $cmdSrc 'lib\\update.lua')(Join-Path $cl 'lib\\update.lua');s(Join-Path $r 'completions\\cmd\\universal-shell.lua')(Join-Path $cl 'universal-shell.lua')}}"
 			.. ";if($h){s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $h 'profile.cmd');s(Join-Path $cmdSrc 'autorun.cmd')(Join-Path $h 'autorun.cmd')}"
 			.. ";if($env:APPDATA){$nu=Join-Path $env:APPDATA 'nushell';$nuSrc=Join-Path $r 'target\\common\\nushell';if(Test-Path $nu){s(Join-Path $nuSrc 'config.nu')(Join-Path $nu 'config.nu');s(Join-Path $nuSrc 'env.nu')(Join-Path $nu 'env.nu')}}"
 			.. ";$psSrc=Join-Path $r 'target\\windows\\powershell'"
@@ -769,7 +778,7 @@ end
 
 local function cmd_upsys(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: upsys [opções] (alias: update-system)")
 		print("")
 		print("Atualiza pacotes dos gerenciadores nativos (Winget, Scoop, Chocolatey).")
@@ -830,12 +839,34 @@ local function cmd_reinstall_shell()
 	_ui_ok("Clink recarregado com sucesso!")
 end
 
-local function cmd_bench_shell()
+local function cmd_bench_shell(args)
+	local raw = trim(args or "")
+	if _has_flag(raw, "-h", "--help") then
+		print("Uso: bench-shell [ITERACOES] [-i N|--iterations N] [--gate] [-h] (aliases: bsh, shell-bench)")
+		return
+	end
 	local iters = 8
-	_ui_step("Medindo latência real (wall-clock) do CMD / Clink (" .. tostring(iters) .. " iterações)...")
+	local toks = split_cmd_args(raw)
+	for idx, tok in ipairs(toks) do
+		if tok:match("^%d+$") then
+			iters = tonumber(tok) or 8
+		elseif tok == "-i" or tok == "--iterations" or tok == "--iters" then
+			local nxt = toks[idx + 1]
+			if nxt and nxt:match("^%d+$") then iters = tonumber(nxt) or 8 end
+		else
+			local v = tok:match("^%-%-iterations=(%d+)$") or tok:match("^%-%-iters=(%d+)$") or tok:match("^%-i=(%d+)$")
+			if v then iters = tonumber(v) or 8 end
+		end
+	end
+	if iters < 1 then iters = 8 end
+	local p2 = 1
+	while p2 < iters do p2 = p2 * 2 end
+	iters = p2
+	_ui_step("Medindo latencia real (wall-clock) do CMD / Clink (" .. tostring(iters) .. " iteracoes, 2 warmups, standard: 2^n)...")
 	local ps_script = table.concat({
 		"$iters = " .. tostring(iters) .. ";",
 		"function Measure-Cmd([string]$argsStr, [bool]$feedExit) {",
+		"  for ($w = 0; $w -lt 2; $w++) { $p = [System.Diagnostics.Process]::Start([System.Diagnostics.ProcessStartInfo]::new('cmd.exe', $argsStr)); $p.WaitForExit(); }",
 		"  $times = @();",
 		"  for ($i = 0; $i -lt $iters; $i++) {",
 		"    $psi = [System.Diagnostics.ProcessStartInfo]::new('cmd.exe', $argsStr);",
@@ -851,43 +882,54 @@ local function cmd_bench_shell()
 		"    $sw.Stop();",
 		"    $times += $sw.Elapsed.TotalMilliseconds;",
 		"  }",
-		"  $st = $times | Measure-Object -Average -Minimum -Maximum;",
-		"  return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0:F1};{1:F1};{2:F1}', $st.Average, $st.Minimum, $st.Maximum);",
+		"  $s = $times | Sort-Object; $n = $s.Count;",
+		"  $med = if ($n % 2 -eq 1) { [double]$s[[int]($n/2)] } else { ([double]$s[$n/2-1] + [double]$s[$n/2]) / 2.0 };",
+		"  $st = $times | Measure-Object -Minimum -Maximum;",
+		"  return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0:F1};{1:F1};{2:F1}', $med, $st.Minimum, $st.Maximum);",
 		"}",
 		"Write-Output ('CLEAN|' + (Measure-Cmd '/d /c exit' $false));",
 		"Write-Output ('FULL|' + (Measure-Cmd '' $true));",
 	}, " ")
-	local pipe = io.popen('pwsh -NoLogo -NoProfile -Command "' .. ps_script .. '" 2>nul')
-	local clean_avg, clean_min, clean_max = 0, 0, 0
-	local full_avg, full_min, full_max = 0, 0, 0
+	local pipe = io.popen(get_pwsh_exe() .. ' -NoLogo -NoProfile -Command "' .. ps_script .. '" 2>nul')
+	local clean_med, clean_min, clean_max = 0, 0, 0
+	local full_med, full_min, full_max = 0, 0, 0
 	local ok = false
 	if pipe then
 		for line in pipe:lines() do
 			local tag, a, mn, mx = line:match("^(%u+)|([%d%.]+);([%d%.]+);([%d%.]+)$")
 			local function pn(v) return tonumber(v) or tonumber((v:gsub("%.", ","))) or 0 end
 			if tag == "CLEAN" then
-				clean_avg, clean_min, clean_max = pn(a), pn(mn), pn(mx)
+				clean_med, clean_min, clean_max = pn(a), pn(mn), pn(mx)
 			elseif tag == "FULL" then
-				full_avg, full_min, full_max = pn(a), pn(mn), pn(mx)
+				full_med, full_min, full_max = pn(a), pn(mn), pn(mx)
 				ok = true
 			end
 		end
 		pipe:close()
 	end
 	if not ok then
-		_ui_warn("pwsh indisponível para medição wall-clock precisa do CMD.")
+		_ui_warn("pwsh indisponivel para medicao wall-clock precisa do CMD.")
 		return
 	end
-	local overhead = full_avg - clean_avg
+	local overhead = full_med - clean_med
 	if overhead < 0 then overhead = 0 end
+	local status = "FAIL"
+	if full_med < 128 then status = "ULTRA"
+	elseif full_med < 256 then status = "PASS"
+	elseif full_med <= 512 then status = "WARN"
+	end
 	print("")
-	print("MODE                 AVG        MIN        MAX")
-	print("-----------------------------------------------------")
-	print(string.format("%-20s %6.1fms   %6.1fms   %6.1fms", "CMD limpo (/d)", clean_avg, clean_min, clean_max))
-	print(string.format("%-20s %6.1fms   %6.1fms   %6.1fms", "CMD + AutoRun/Clink", full_avg, full_min, full_max))
-	print(string.format("%-20s %6.1fms", "Overhead do perfil", overhead))
+	print("MODE                 MEDIAN     MIN        MAX        STATUS")
+	print("----------------------------------------------------------------")
+	print(string.format("%-20s %6.1fms   %6.1fms   %6.1fms", "CMD limpo (/d)", clean_med, clean_min, clean_max))
+	print(string.format("%-20s %6.1fms   %6.1fms   %6.1fms   %s", "CMD + AutoRun/Clink", full_med, full_min, full_max, status))
+	print(string.format("%-20s %6.1fms   (target: < 256ms, U < 128ms, W <= 512ms)", "Overhead do perfil", overhead))
 	print("")
-	_ui_ok(string.format("Benchmark CMD concluído (média real: %.1f ms)", full_avg))
+	if status == "FAIL" then
+		_ui_err(string.format("Benchmark CMD FALHOU (mediana: %.1f ms > 512 ms)", full_med))
+	else
+		_ui_ok(string.format("Benchmark CMD concluido [%s] (mediana: %.1f ms, delta: +%.1f ms)", status, full_med, overhead))
+	end
 end
 
 cmd_clean_cache = function()
@@ -941,7 +983,7 @@ end
 
 local function cmd_clean_system(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: clean-system [opções] (alias: cleansys, sysclean, syscls, clear-system, clearsys)")
 		print("")
 		print("Limpeza de pacotes órfãos e caches no Windows.")
@@ -959,7 +1001,7 @@ end
 
 local function cmd_upagy(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: upagy [opções] (alias: update-agy)")
 		print("")
 		print("Atualiza o binário do Antigravity CLI (agy update).")
@@ -978,7 +1020,7 @@ local function cmd_upagy(args)
 	local agy_path = path_pipe and path_pipe:read("*l") or "agy"
 	if path_pipe then path_pipe:close() end
 	agy_path = trim(agy_path)
-	if flags:find("%-%-status") or flags:find("%-s") then
+	if _has_flag(flags, "-s", "--status") then
 		local ver_pipe = io.popen([[agy --version 2>nul]])
 		local ver = ver_pipe and ver_pipe:read("*l") or ""
 		if ver_pipe then ver_pipe:close() end
@@ -987,7 +1029,7 @@ local function cmd_upagy(args)
 		_ui_ok("Antigravity CLI (agy): " .. ver .. " (" .. agy_path .. ")")
 		return
 	end
-	if flags:find("%-%-dry%-run") or flags:find("%-n") then
+	if _has_flag(flags, "-n", "--dry-run") then
 		_ui_sub("[DRY-RUN] " .. agy_path .. " update")
 		return
 	end
@@ -1002,7 +1044,7 @@ end
 
 local function cmd_upwsl(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: upwsl [opções] (alias: update-wsl)")
 		print("")
 		print("Atualiza o kernel e runtime do Windows Subsystem for Linux (wsl --update).")
@@ -1021,13 +1063,13 @@ local function cmd_upwsl(args)
 	local wsl_path = path_pipe and path_pipe:read("*l") or "wsl.exe"
 	if path_pipe then path_pipe:close() end
 	wsl_path = trim(wsl_path)
-	if flags:find("%-%-status") or flags:find("%-s") then
+	if _has_flag(flags, "-s", "--status") then
 		_ui_step("Status do WSL (" .. wsl_path .. ")...")
 		os.execute([[wsl.exe --version]])
 		os.execute([[wsl.exe -l -v]])
 		return
 	end
-	if flags:find("%-%-dry%-run") or flags:find("%-n") then
+	if _has_flag(flags, "-n", "--dry-run") then
 		_ui_sub("[DRY-RUN] " .. wsl_path .. " --update")
 		return
 	end
@@ -1047,8 +1089,8 @@ local function cmd_upwsl(args)
 		_ui_warn("Rate limit anônimo da API do GitHub (60 req/h por IP) atingido pelo wsl.exe (HTTP 403).")
 		if has_cmd("winget") then
 			_ui_sub("Acionando fallback via Winget (Microsoft.WSL)...")
-			local wg_ok = os.execute([[winget upgrade --id Microsoft.WSL -e --accept-source-agreements --accept-package-agreements]])
-			if wg_ok == 0 or wg_ok == true or wg_ok == -1978335189 then
+			local wg_ok, _, wg_code = os.execute([[winget upgrade --id Microsoft.WSL -e --accept-source-agreements --accept-package-agreements]])
+			if wg_ok == 0 or wg_ok == true or wg_code == 0 or wg_code == -1978335189 then
 				_ui_ok("WSL verificado/atualizado via Winget!")
 			else
 				_ui_warn("Fallback via Winget não concluiu atualização. Tente mais tarde ou pela Microsoft Store.")
@@ -1089,7 +1131,7 @@ end
 
 local function cmd_upall(args)
 	local flags = args and trim(args) or ""
-	if flags:find("%-%-help") or flags:find("%-h") then
+	if _has_flag(flags, "-h", "--help") then
 		print("Uso: upall [opções] (alias: update-all, u)")
 		print("")
 		print("Atualização geral e coordenada do ecossistema e gerenciadores de pacotes do sistema.")
@@ -1100,8 +1142,8 @@ local function cmd_upall(args)
 		print("  -h, --help      Exibe esta ajuda")
 		return
 	end
-	local is_status = flags:find("%-%-status") or flags:find("%-s")
-	local is_dry = flags:find("%-%-dry%-run") or flags:find("%-n")
+	local is_status = _has_flag(flags, "-s", "--status")
+	local is_dry = _has_flag(flags, "-n", "--dry-run")
 	local has_agy = has_cmd("agy")
 	local has_wsl = has_cmd("wsl.exe")
 	local home_dir = get_home_dir()
@@ -1120,6 +1162,8 @@ local function cmd_upall(args)
 		cmd_upsh(args)
 		cmd_uped(args)
 		cmd_uptls(args)
+		if has_agy then cmd_upagy(args) end
+		if has_wsl then cmd_upwsl(args) end
 		_ui_banner("Verificação de Status Concluída")
 		return
 	end
@@ -1131,6 +1175,8 @@ local function cmd_upall(args)
 		cmd_upsh(args)
 		cmd_uped(args)
 		cmd_uptls(args)
+		if has_agy then cmd_upagy(args) end
+		if has_wsl then cmd_upwsl(args) end
 		_ui_banner("Simulação Concluída")
 		return
 	end
@@ -1142,6 +1188,8 @@ local function cmd_upall(args)
 	cmd_upsh()
 	cmd_uped()
 	cmd_uptls()
+	if has_agy then cmd_upagy() end
+	if has_wsl then cmd_upwsl() end
 	cmd_clean_system()
 	_ui_banner("Atualização Global Concluída com Sucesso")
 end

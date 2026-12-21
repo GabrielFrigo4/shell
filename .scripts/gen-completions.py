@@ -604,7 +604,7 @@ def gen_pwsh(spec: Mapping[str, Any]) -> str:
     lines.append("    $grp = $script:_UShellCommandGroup[$cmdName]")
     lines.append("    if (-not $grp) { return }")
     lines.append("    $elems = $commandAst.CommandElements")
-    lines.append("    $prev = if ($elems.Count -ge 2) { $elems[$elems.Count - (if ($wordToComplete) { 2 } else { 1 })].Extent.Text } else { '' }")
+    lines.append("    $prev = if ($elems.Count -ge 2) { $elems[$elems.Count - $(if ($wordToComplete) { 2 } else { 1 })].Extent.Text } else { '' }")
     lines.append("    $src = if ($script:_UShellFlagValueMap.ContainsKey($grp) -and $script:_UShellFlagValueMap[$grp].ContainsKey($prev)) { $script:_UShellFlagValueMap[$grp][$prev] } else { $script:_UShellCompletionMap[$grp] }")
     lines.append("    foreach ($item in $src) {")
     lines.append("        if ($item.Text -like \"$wordToComplete*\") {")

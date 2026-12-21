@@ -125,3 +125,7 @@ _ksh_prompt() {
 }
 
 export PS1='$(_ksh_prompt)'
+
+_update_prompt() {
+	_ksh_prompt "$@"
+}

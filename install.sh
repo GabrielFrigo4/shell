@@ -201,8 +201,11 @@ else
 
 	command -v fish > "/dev/null" 2>&1 && TARGET_SHELLS="${TARGET_SHELLS} fish"
 	if [ "${OS_NAME}" = "windows" ]; then
-		command -v pwsh > "/dev/null" 2>&1 && TARGET_SHELLS="${TARGET_SHELLS} pwsh"
-		TARGET_SHELLS="${TARGET_SHELLS} nu cmd"
+		if command -v pwsh > "/dev/null" 2>&1 || [ -x "/c/Program Files/PowerShell/7/pwsh.exe" ]; then
+			TARGET_SHELLS="${TARGET_SHELLS} pwsh"
+		fi
+		command -v nu > "/dev/null" 2>&1 && TARGET_SHELLS="${TARGET_SHELLS} nu"
+		TARGET_SHELLS="${TARGET_SHELLS} cmd"
 	else
 		command -v nu > "/dev/null" 2>&1 && TARGET_SHELLS="${TARGET_SHELLS} nu"
 	fi
@@ -382,15 +385,22 @@ _install_shell_target() {
 			if [ -f "${_zshenv}" ] && grep -qF "unsetopt GLOBAL_RCS" "${_zshenv}" 2> "/dev/null"; then
 				sed '/unsetopt GLOBAL_RCS/s/^/# /' "${_zshenv}" >| "${_zshenv}.tmp" && mv -f "${_zshenv}.tmp" "${_zshenv}"
 			fi
+			if [ ! -f "${_zshenv}" ] || ! grep -qF ".local/bin" "${_zshenv}" 2> "/dev/null"; then
+				printf '
+export PATH="${HOME}/.local/bin:${HOME}/.gemini/antigravity-cli/bin:${HOME}/.cargo/bin:${PATH}"
+' >> "${_zshenv}"
+			fi
 		fi
 	fi
 
 	if [ "${_target_shell}" = "bash" ] && [ "${OS_NAME}" = "windows" ]; then
 		local _bash_profile="${HOME}/.bash_profile"
-		if [ -f "${_bash_profile}" ]; then
-			if ! grep -qF "CYG_SYS_BASHRC" "${_bash_profile}" 2> "/dev/null"; then
-				echo 'export CYG_SYS_BASHRC="1"' >> "${_bash_profile}"
-			fi
+		if [ ! -f "${_bash_profile}" ]; then
+			printf 'export CYG_SYS_BASHRC="1"
+[ -f "${HOME}/.bashrc" ] && . "${HOME}/.bashrc"
+' >| "${_bash_profile}"
+		elif ! grep -qF "CYG_SYS_BASHRC" "${_bash_profile}" 2> "/dev/null"; then
+			echo 'export CYG_SYS_BASHRC="1"' >> "${_bash_profile}"
 		fi
 	fi
 
@@ -506,6 +516,7 @@ for _target in ${TARGET_SHELLS}; do
 			if [ "${_target}" = "fish" ]; then
 				_fish_conf_d="${XDG_CONFIG_HOME:-${HOME}/.config}/fish/conf.d"
 				mkdir -p "${_fish_conf_d}"
+				printf 'set -gx SHELL_REPO_DIR "%s"\n' "${SHELL_REPO_DIR}" >| "${_fish_conf_d}/00-shell-repo.fish"
 				printf 'set -gx SHELL_CONTEXT "%s"\n' "${SHELL_CONTEXT}" >| "${_fish_conf_d}/00-shell-context.fish"
 				printf 'set -gx SHELL_USERLAND "%s"\n' "${SHELL_USERLAND}" >| "${_fish_conf_d}/00-shell-userland.fish"
 				printf 'set -gx SHELL_RUNTIME "%s"\n' "${SHELL_RUNTIME}" >| "${_fish_conf_d}/00-shell-runtime.fish"

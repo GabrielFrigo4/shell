@@ -67,6 +67,12 @@ done
 unset _expect_arg _arg
 case "${_iterations}" in
 	""|*[!0-9]*|0) _iterations=8 ;;
+	*)
+		_p2=1
+		while [ "${_p2}" -lt "${_iterations}" ]; do _p2="$(( _p2 * 2 ))"; done
+		_iterations="${_p2}"
+		unset _p2
+		;;
 esac
 
 if [ -t 1 ]; then
@@ -165,7 +171,19 @@ use_shell = any(tok in ('|', '||', '&&', ';', '&', '>', '>>', '<') for tok in cm
 tmp = tempfile.mkdtemp(prefix='bsh-gate-')
 log_file = os.path.join(tmp, 'py.log')
 try:
-    for py_name in ('python3', 'python'):
+    py_names = {'python3', 'python'}
+    for path_dir in os.environ.get('PATH', '').split(os.pathsep):
+        if not path_dir or not os.path.isdir(path_dir):
+            continue
+        try:
+            for entry in os.listdir(path_dir):
+                low = entry.lower()
+                stem = low[:-4] if low.endswith('.exe') else low
+                if stem in ('python', 'python3') or (stem.startswith('python3.') and stem[8:].isdigit()):
+                    py_names.add(entry)
+        except OSError:
+            pass
+    for py_name in sorted(py_names):
         shim = os.path.join(tmp, py_name)
         with open(shim, 'w', encoding='utf-8') as fh:
             fh.write('#!/bin/sh\nprintf "%s\n" "$0" >> "${BSH_GATE_LOG}"\nexit 99\n')
@@ -390,7 +408,10 @@ printf "%s\n" "----------------------------------------------------------------"
 _specified_shells=""
 for _arg in "$@"; do
 	case "${_arg}" in
-		zsh|bash|sh|ksh|oksh|fish) _specified_shells="${_specified_shells} ${_arg}" ;;
+		zsh|bash|sh|ksh|oksh|fish|pwsh|nu|nushell|cmd)
+			[ "${_arg}" = "nushell" ] && _arg="nu"
+			_specified_shells="${_specified_shells} ${_arg}"
+			;;
 	esac
 done
 
@@ -413,8 +434,15 @@ elif [ "${_os}" = "netbsd" ]; then
 else
 	set -- zsh bash
 fi
-if [ -z "${_specified_shells}" ] && [ "${_gate_mode}" -eq 0 ] && command -v fish > "/dev/null" 2>&1; then
-	set -- "$@" fish
+if [ -z "${_specified_shells}" ]; then
+	command -v fish > "/dev/null" 2>&1 && set -- "$@" fish
+	if [ "${_gate_mode}" -eq 0 ]; then
+		command -v nu > "/dev/null" 2>&1 && set -- "$@" nu
+		if [ "${_os}" = "windows" ]; then
+			command -v pwsh > "/dev/null" 2>&1 && set -- "$@" pwsh
+			command -v cmd.exe > "/dev/null" 2>&1 && set -- "$@" cmd
+		fi
+	fi
 fi
 
 if [ "${_os}" = "windows" ]; then
@@ -435,10 +463,17 @@ fi
 _has_failure=0
 
 for _shell in "$@"; do
-	if command -v "${_shell}" > "/dev/null" 2>&1; then
-		_shell_bin="$(_resolve_shell_bin "${_shell}")"
+	_probe_bin="${_shell}"
+	[ "${_shell}" = "cmd" ] && _probe_bin="cmd.exe"
+	if command -v "${_probe_bin}" > "/dev/null" 2>&1; then
+		_shell_bin="$(_resolve_shell_bin "${_probe_bin}")"
 		_target="< ${_target_limit}ms (U < ${_ultra_limit}ms, W < ${_max_tolerance}ms)"
-		_cmd_bench="${_shell_bin} -i -c exit"
+		case "${_shell}" in
+			pwsh) _cmd_bench="${_shell_bin} -Command exit" ;;
+			nu)   _cmd_bench="${_shell_bin} -i -c exit" ;;
+			cmd)  _cmd_bench="${_shell_bin} /c exit" ;;
+			*)    _cmd_bench="${_shell_bin} -i -c exit" ;;
+		esac
 		if [ "${_shell}" = "sh" ] && [ -f "${HOME}/.shrc" ]; then
 			_cmd_bench="env ENV=\"${HOME}/.shrc\" SHELL_INIT=1 ${_shell_bin} -i -c exit"
 		elif [ "${_shell}" = "ksh" ] && [ -f "${HOME}/.kshrc" ]; then
@@ -475,7 +510,9 @@ for _shell in "$@"; do
 		fi
 		_gate_note=""
 		if [ "${_gate_mode}" -eq 1 ]; then
+			_gate_ok=1
 			if ! _run_structural_gate "${_shell}" "${_cmd_bench}"; then
+				_gate_ok=0
 				_status_text="GATE_FAIL"
 				_status_color="${_ui_color_bold}${_ui_color_red}"
 				_has_failure=1
@@ -484,10 +521,17 @@ for _shell in "$@"; do
 				zsh)  _bare_bench="${_shell_bin} --no-rcs -f -c exit" ;;
 				bash) _bare_bench="${_shell_bin} --norc --noprofile -c exit" ;;
 				fish) _bare_bench="${_shell_bin} --no-config -c exit" ;;
+				pwsh) _bare_bench="${_shell_bin} -NoProfile -Command exit" ;;
+				nu)   _bare_bench="${_shell_bin} -n -c exit" ;;
+				cmd)  _bare_bench="${_shell_bin} /d /c exit" ;;
 				*)    _bare_bench="env ENV=/dev/null ${_shell_bin} -c exit" ;;
 			esac
 			_delta_ms="$(_measure_paired_delta "${_bare_bench}" "${_cmd_bench}" | tr -d '\r')"
-			_gate_note=" [gate: 0-py, delta=+${_delta_ms}ms]"
+			if [ "${_gate_ok}" -eq 1 ]; then
+				_gate_note=" [gate: 0-py, delta=+${_delta_ms}ms]"
+			else
+				_gate_note=" [gate: FAIL, delta=+${_delta_ms}ms]"
+			fi
 		fi
 		printf "%-12s %b%-12s%b %b%-10s%b %s%s\n" \
 			"${_shell}" \

@@ -7,16 +7,16 @@
 ### --------------------------------
 if not set -q SHELL_REPO_DIR
     set -l script_dir ""
-    set -l current_file (status filename 2>/dev/null)
+    set -l current_file (status current-filename 2>/dev/null)
     if test -n "$current_file"
         set -l resolved_file (path resolve -- "$current_file" 2>/dev/null)
         test -z "$resolved_file"; and set resolved_file "$current_file"
         set -l f_dir (path dirname -- "$resolved_file" 2>/dev/null)
         set script_dir (path dirname (path dirname (path dirname "$f_dir" 2>/dev/null) 2>/dev/null) 2>/dev/null)
     end
-    set -l repo_candidates "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell" "$script_dir"
+    set -l repo_candidates "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell" "/c/msys64/home/$USER/.local/share/shell" "$USERPROFILE/.local/share/shell" "$script_dir"
     for cand in $repo_candidates
-        if test -n "$cand" -a -f "$cand/shell.sh"
+        if test -n "$cand"; and test -f "$cand/shell.sh"
             set -gx SHELL_REPO_DIR "$cand"
             break
         end
@@ -66,7 +66,7 @@ end
 ### --------------------------------
 ### MODULAR SUBSYSTEMS
 ### --------------------------------
-set -l current_script (status filename 2>/dev/null)
+set -l current_script (status current-filename 2>/dev/null)
 set -l resolved_script (path resolve -- "$current_script" 2>/dev/null)
 test -z "$resolved_script"; and set resolved_script "$current_script"
 set -l fish_dir (path dirname -- "$resolved_script" 2>/dev/null)
@@ -88,7 +88,7 @@ end
 ### --------------------------------
 set -l _vault_root ""
 for _vc in "$VAULT_DIR" "$HOME/.local/share/vault" "$HOME/.config/vault" "$HOME/.vault"
-    if test -n "$_vc" -a -f "$_vc/vault.fish"
+    if test -n "$_vc"; and test -f "$_vc/vault.fish"
         set _vault_root "$_vc"
         break
     end

@@ -99,9 +99,19 @@ if "%_skip_doskey%"=="0" (
 		endlocal
 	)
 )
-if "%_skip_doskey%"=="1" (
-	set "_skip_doskey="
-	doskey agy-export=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; agy-export $*"
+if not defined PWSH_EXE (
+	if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" (
+		set "PWSH_EXE=pwsh"
+	) else if exist "%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe" (
+		set "PWSH_EXE=pwsh"
+	) else (
+		set "PWSH_EXE=powershell"
+	)
+)
+
+set "PWSH_BOOT=if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Update-All -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath '%SHELL_REPO_DIR%\target\windows\powershell\profile.ps1')) { . '%SHELL_REPO_DIR%\target\windows\powershell\profile.ps1' }"
+
+doskey agy-export=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; agy-export $*"
 doskey agy-exp=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; agy-export $*"
 doskey agye=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; agy-export $*"
 doskey net-heal=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; net-heal $*"
@@ -118,7 +128,9 @@ doskey vault-age-encrypt=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command 
 doskey vault-age-decrypt=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; vault-age-decrypt $*"
 doskey vault-age-keygen=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; vault-age-keygen $*"
 
-set "_SHELL_CMD_PROFILE_ACTIVE="
+if "%_skip_doskey%"=="1" (
+	set "_skip_doskey="
+	set "_SHELL_CMD_PROFILE_ACTIVE="
 	exit /b 0
 )
 set "_skip_doskey="
@@ -126,17 +138,6 @@ set "_skip_doskey="
 rem ================================
 rem DOSKEY FALLBACK
 rem ================================
-if not defined PWSH_EXE (
-	if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" (
-		set "PWSH_EXE=pwsh"
-	) else if exist "%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe" (
-		set "PWSH_EXE=pwsh"
-	) else (
-		set "PWSH_EXE=powershell"
-	)
-)
-
-set "PWSH_BOOT=if ($PROFILE.CurrentUserAllHosts -and (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { . $PROFILE.CurrentUserAllHosts }; if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (-not (Get-Command Update-All -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath '%SHELL_REPO_DIR%\target\windows\powershell\profile.ps1')) { . '%SHELL_REPO_DIR%\target\windows\powershell\profile.ps1' }"
 
 doskey upget=winget upgrade --all
 doskey upscp=scoop update ^&^& scoop update --all
@@ -198,18 +199,18 @@ doskey sysclean=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BO
 doskey syscls=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-System $*"
 doskey clean-system=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-System $*"
 doskey clear-system=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-System $*"
-doskey reinstall-shell=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Reinstall-Shell"
-doskey resh=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Reinstall-Shell"
-doskey bench-shell=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Bench-Shell"
-doskey bsh=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Bench-Shell"
-doskey shell-bench=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Bench-Shell"
-doskey clean-cache=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-Cache"
-doskey ccache=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-Cache"
-doskey cleancache=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-Cache"
-doskey update-wifi=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Update-Wifi"
-doskey upwf=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Update-Wifi"
-doskey update-network=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Update-Network"
-doskey upnet=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Update-Network"
+doskey reinstall-shell=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Reinstall-Shell $*"
+doskey resh=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Reinstall-Shell $*"
+doskey bench-shell=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Bench-Shell $*"
+doskey bsh=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Bench-Shell $*"
+doskey shell-bench=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Bench-Shell $*"
+doskey clean-cache=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-Cache $*"
+doskey ccache=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-Cache $*"
+doskey cleancache=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Clean-Cache $*"
+doskey update-wifi=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Update-Wifi $*"
+doskey upwf=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Update-Wifi $*"
+doskey update-network=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Update-Network $*"
+doskey upnet=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Update-Network $*"
 doskey net-switch=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network $*"
 doskey net-use=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network $*"
 doskey nsw=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network $*"
@@ -221,8 +222,8 @@ doskey use-eth=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOO
 doskey sw-eth=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network eth $*"
 doskey use-wifi=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network wifi $*"
 doskey sw-wifi=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network wifi $*"
-doskey use-auto=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network auto"
-doskey sw-auto=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network auto"
+doskey use-auto=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network auto $*"
+doskey sw-auto=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Switch-Network auto $*"
 doskey personal-server=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; personal-server $*"
 doskey venture-server=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; venture-server $*"
 
@@ -294,9 +295,9 @@ doskey ant=start "" antigravity-ide $*
 doskey open-smart=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-OpenSmart $*"
 doskey o=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-OpenSmart $*"
 doskey open=%PWSH_EXE% -NoProfile -ExecutionPolicy Bypass -Command "%PWSH_BOOT%; Invoke-OpenSmart $*"
-doskey take=(if not exist $* mkdir $*) ^&^& cd /d $*
-doskey take-dir=(if not exist $* mkdir $*) ^&^& cd /d $*
-doskey mkcd=(if not exist $* mkdir $*) ^&^& cd /d $*
+doskey take=(if not exist "$*" mkdir "$*") ^&^& cd /d "$*"
+doskey take-dir=(if not exist "$*" mkdir "$*") ^&^& cd /d "$*"
+doskey mkcd=(if not exist "$*" mkdir "$*") ^&^& cd /d "$*"
 doskey cdb=for /f "delims=" %i in ('git rev-parse --show-toplevel 2^>nul') do @cd /d "%i"
 doskey cd-git-root=for /f "delims=" %i in ('git rev-parse --show-toplevel 2^>nul') do @cd /d "%i"
 doskey ..=cd /d ..

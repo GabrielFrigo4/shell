@@ -110,7 +110,7 @@ function _fish_prompt_init_os
                         set -l deb_ver (head -n 1 /etc/debian_version 2>/dev/null | string trim)
                         if string match -rq '^[0-9]' -- "$deb_ver"
                             set os_name "$deb_ver"
-                        else if test -z "$ver_id" -a -n "$deb_ver"
+                        else if test -z "$ver_id"; and test -n "$deb_ver"
                             set os_name "$deb_ver"
                         end
                     end
@@ -119,7 +119,7 @@ function _fish_prompt_init_os
                         set os_name (head -n 1 /etc/alpine-release 2>/dev/null | string trim)
                     end
                 case 'devuan'
-                    if test -z "$ver_id" -a -r /etc/devuan_version
+                    if test -z "$ver_id"; and test -r /etc/devuan_version
                         set os_name (head -n 1 /etc/devuan_version 2>/dev/null | string trim)
                     end
                 case 'rhel' 'centos' 'rocky' 'almalinux' 'alma' 'ol'
@@ -136,13 +136,13 @@ function _fish_prompt_init_os
                         end
                     end
                 case 'slackware'
-                    if test -z "$ver_id" -a -r /etc/slackware-version
+                    if test -z "$ver_id"; and test -r /etc/slackware-version
                         set -l sw (head -n 1 /etc/slackware-version 2>/dev/null)
                         set os_name (string replace -r '^Slackware[[:space:]]+' '' -- "$sw" | string replace -r '[[:space:]].*' '')
                     end
             end
 
-            if test -z "$os_name" -a -n "$ver_id"
+            if test -z "$os_name"; and test -n "$ver_id"
                 set os_name "$ver_id"
                 if test -n "$ver_full"
                     set -l vtok (string replace -r '[[:space:]].*' '' -- "$ver_full")
@@ -203,7 +203,7 @@ function _fish_prompt_init_os
             if test -r /etc/os-release
                 set -l os_rel (cat /etc/os-release 2>/dev/null)
                 set -l idm (string match -r '^ID="?([^"\n]+)"?' -- $os_rel)
-                if test (count $idm) -ge 2 -a "$idm[2]" = "solaris"
+                if test (count $idm) -ge 2; and test "$idm[2]" = "solaris"
                     set os_icon "󰖨"
                 end
                 set -l vm (string match -r '^VERSION_ID="?([^"\n]+)"?' -- $os_rel)
@@ -254,7 +254,7 @@ function _fish_prompt_init_os
             end
             string match -rq '^[0-9]+$' -- "$bld"; or set bld ""
             set -l nt_ver ""
-            if test -n "$majmin" -a -n "$bld"
+            if test -n "$majmin"; and test -n "$bld"
                 set nt_ver "NT $majmin.$bld"
             else if test -n "$majmin"
                 set nt_ver "NT $majmin"
@@ -281,12 +281,12 @@ function _fish_prompt_init_os
                 set -l wm (string match -r 'Windows ([0-9]+)' -- "$prod")
                 set win_ver "$wm[2]"
             end
-            if test "$maj" = "10" -a -n "$bld"
+            if test "$maj" = "10"; and test -n "$bld"
                 if test "$bld" -ge 22000
                     if not string match -rq '^(Server|1[1-9]|[2-9][0-9])' -- "$win_ver"
                         set win_ver "11"
                     end
-                else if test -z "$win_ver" -a "$bld" -ge 10240
+                else if test -z "$win_ver"; and test "$bld" -ge 10240
                     set win_ver "10"
                 end
             end

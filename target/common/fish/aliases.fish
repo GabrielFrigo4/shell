@@ -231,7 +231,7 @@ alias upsetup="update-setup"
 function setup -d "Executa o orquestrador Universal Setup (setup.sh)"
     set -l target ""
     for cand in "$SETUP_DIR" "/usr/local/share/setup" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup"
-        if test -n "$cand" -a -f "$cand/setup.sh"
+        if test -n "$cand"; and test -f "$cand/setup.sh"
             set target "$cand"
             break
         end
@@ -262,7 +262,7 @@ function update-shell -d "Atualiza o repositório Universal Shell via git pull"
     set -l target ""
     set -l candidates "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
     for cand in $candidates
-        if test -n "$cand" -a -d "$cand/.git"
+        if test -n "$cand"; and test -d "$cand/.git"
             set target "$cand"
             break
         end
@@ -302,7 +302,7 @@ alias upsh="update-shell"
 function reinstall-shell -d "Atualiza e reinstala o Universal Shell preservando o contexto ativo"
     set -l target ""
     for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
-        if test -n "$cand" -a -f "$cand/install.sh"
+        if test -n "$cand"; and test -f "$cand/install.sh"
             set target "$cand"
             break
         end
@@ -330,7 +330,7 @@ alias resh="reinstall-shell"
 function bench-shell -d "Executa benchmark de latência do Universal Shell"
     set -l target ""
     for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
-        if test -n "$cand" -a -f "$cand/benchmark.sh"
+        if test -n "$cand"; and test -f "$cand/benchmark.sh"
             set target "$cand"
             break
         end
@@ -342,6 +342,7 @@ function bench-shell -d "Executa benchmark de latência do Universal Shell"
     sh "$target/benchmark.sh" $argv
 end
 alias bsh="bench-shell"
+alias shell-bench="bench-shell"
 
 function update-vault -d "Sincroniza o repositório Universal Vault e recarrega"
     for arg in $argv
@@ -357,7 +358,7 @@ function update-vault -d "Sincroniza o repositório Universal Vault e recarrega"
     set -l target ""
     set -l candidates "$VAULT_DIR" "$HOME/.local/share/vault" "$HOME/.config/vault" "$HOME/.vault"
     for cand in $candidates
-        if test -n "$cand" -a -d "$cand/.git"
+        if test -n "$cand"; and test -d "$cand/.git"
             set target "$cand"
             break
         end
@@ -672,7 +673,7 @@ function update-profile -d "Atualiza Universal Profile e sincroniza dotfiles"
     set -l target ""
     set -l candidates "$PROFILE_DIR" "$HOME/.local/share/profile" "$HOME/.config/profile" "$HOME/.profile.d"
     for cand in $candidates
-        if test -n "$cand" -a -d "$cand/.git"
+        if test -n "$cand"; and test -d "$cand/.git"
             set target "$cand"
             break
         end
@@ -814,7 +815,7 @@ function update-agy -d "Atualiza o Antigravity CLI (agy)"
     set -l agy_bin (command -s agy 2>/dev/null)
     if test -z "$agy_bin"
         for cand in "/usr/local/bin/agy" "$HOME/.gemini/antigravity-cli/bin/agy" "$HOME/.local/bin/agy"
-            if test -f "$cand" -a -x "$cand"
+            if test -f "$cand"; and test -x "$cand"
                 set agy_bin "$cand"
                 break
             end
@@ -1005,7 +1006,7 @@ end
 alias upnpm="update-npm"
 
 function _ut_is_real_pnpm
-    set -l pnpm_bin (command -v pnpm 2>/dev/null)
+    set -l pnpm_bin (command -s pnpm 2>/dev/null)
     test -n "$pnpm_bin"; or return 1
     if test -L "$pnpm_bin"
         set -l lnk (command readlink "$pnpm_bin" 2>/dev/null)
@@ -1311,7 +1312,7 @@ function _packages_posix_dispatch
     set -l forward_args $argv[2..-1]
     set -l repo ""
     for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
-        if test -n "$cand" -a -f "$cand/library/system/packages.sh"
+        if test -n "$cand"; and test -f "$cand/library/system/packages.sh"
             set repo "$cand"
             break
         end
@@ -1391,7 +1392,7 @@ function update-environment -d "Sincroniza repositórios residentes do Universal
     end
     _ui_step "Sincronizando componentes do Universal Environment..."
     for cand in "$SETUP_DIR" "/usr/local/share/setup" "$HOME/.local/share/setup" "$HOME/.config/setup" "$HOME/.setup"
-        if test -n "$cand" -a -e "$cand/.git"
+        if test -n "$cand"; and test -e "$cand/.git"
             update-setup $argv
             break
         end
@@ -1903,7 +1904,7 @@ end
 function _is_got_worktree
     set -l d "$PWD"
     while test -n "$d"
-        if test -d "$d/.got" -o -f "$d/.got/base-commit"
+        if test -d "$d/.got"; or test -f "$d/.got/base-commit"
             return 0
         end
         test "$d" = "/"; and return 1
@@ -1973,7 +1974,7 @@ function _archive_posix_dispatch
     set -l forward_args $argv[2..-1]
     set -l repo ""
     for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
-        if test -n "$cand" -a -f "$cand/library/functions/archive.sh"
+        if test -n "$cand"; and test -f "$cand/library/functions/archive.sh"
             set repo "$cand"
             break
         end
@@ -2089,7 +2090,7 @@ function _network_posix_dispatch
     set -l forward_args $argv[2..-1]
     set -l repo ""
     for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
-        if test -n "$cand" -a -f "$cand/library/system/network.sh"
+        if test -n "$cand"; and test -f "$cand/library/system/network.sh"
             set repo "$cand"
             break
         end
@@ -2163,7 +2164,7 @@ function _hypervisor_posix_dispatch
     set -l forward_args $argv[2..-1]
     set -l repo ""
     for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
-        if test -n "$cand" -a -f "$cand/library/hypervisor.sh"
+        if test -n "$cand"; and test -f "$cand/library/hypervisor.sh"
             set repo "$cand"
             break
         end
@@ -2233,14 +2234,14 @@ function checkpoint -d "Atalho para restore-point"; _hypervisor_posix_dispatch r
 ### PARIDADE POSIX
 ### ================================
 function agy-export -d "Exporta sessões do Antigravity CLI com redação de segredos"
-    set -l py (command -v python3 2>/dev/null)
+    set -l py (command -s python3 2>/dev/null)
     if test -z "$py"
         _ui_err "python3 não encontrado no PATH para executar agy-export."
         return 1
     end
     set -l script ""
     for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
-        if test -n "$cand" -a -f "$cand/.scripts/agy-export.py"
+        if test -n "$cand"; and test -f "$cand/.scripts/agy-export.py"
             set script "$cand/.scripts/agy-export.py"
             break
         end
@@ -2264,3 +2265,92 @@ function ec -d "Abre arquivo no Emacs Client"; emacsclient -n $argv; end
 function take -d "Cria diretório e entra nele"
     mkdir -p -- $argv[1]; and cd -- $argv[1]
 end
+
+alias take-dir="take"
+alias mkcd="take"
+alias ccache="clean-cache"
+alias push-git="psgit"
+alias sync-extensions="upext"
+alias update-extensions="upext"
+function cd-git-root -d "Vai para a raiz do repositório Git atual"
+    set -l root (command git rev-parse --show-toplevel 2>/dev/null)
+    if test -n "$root"
+        cd -- "$root"
+    else
+        _ui_err "Não está em um repositório Git."
+        return 1
+    end
+end
+alias cdb="cd-git-root"
+function path-front -d "Adiciona diretório ao início do PATH sem duplicar"
+    test -n "$argv[1]"; and test -d "$argv[1]"; or return 0
+    if not contains -- "$argv[1]" $PATH
+        set -gx PATH "$argv[1]" $PATH
+    end
+end
+function path-back -d "Adiciona diretório ao final do PATH sem duplicar"
+    test -n "$argv[1]"; and test -d "$argv[1]"; or return 0
+    if not contains -- "$argv[1]" $PATH
+        set -gx PATH $PATH "$argv[1]"
+    end
+end
+function path-dedup -d "Remove entradas duplicadas do PATH"
+    set -l seen
+    for p in $PATH
+        if not contains -- "$p" $seen
+            set -a seen "$p"
+        end
+    end
+    set -gx PATH $seen
+end
+function hist-search -d "Busca no histórico do Fish"
+    if test (count $argv) -gt 0
+        history search --contains -- $argv
+    else
+        history
+    end
+end
+alias hist="hist-search"
+alias hg="hist-search"
+function editor -d "Abre o editor preferido do ambiente"
+    if set -q EDITOR; and test -n "$EDITOR"
+        eval $EDITOR $argv
+    else if command -q hx
+        command hx $argv
+    else if command -q nvim
+        command nvim $argv
+    else
+        command vi $argv
+    end
+end
+alias e="editor"
+function agy-kvm -d "Executa Antigravity via KVM"; _hypervisor_posix_dispatch agy-kvm $argv; end
+function agy-vz -d "Executa Antigravity via VZ"; _hypervisor_posix_dispatch agy-vz $argv; end
+function agy-wsl -d "Executa Antigravity via WSL"; _hypervisor_posix_dispatch agy-wsl $argv; end
+function illumos-container -d "Orquestrador de Zones illumos/OmniOS"; _hypervisor_posix_dispatch illumos-container $argv; end
+function pull-git -d "Executa pull-git no repositório atual"; _hypervisor_posix_dispatch pull-git $argv; end
+alias plgit="pull-git"
+function update-emacs-modes -d "Atualiza modos do Emacs"; _hypervisor_posix_dispatch update-emacs-modes $argv; end
+alias upmodes="update-emacs-modes"
+function userland -d "Seleciona userland (gnu/bsd/default)"; _hypervisor_posix_dispatch userland $argv; end
+function gnu -d "Ativa userland GNU"; _hypervisor_posix_dispatch gnu $argv; end
+function bsd -d "Ativa userland BSD"; _hypervisor_posix_dispatch bsd $argv; end
+function default -d "Restaura userland padrão"; _hypervisor_posix_dispatch default $argv; end
+function vault-run -d "Executa comando do Universal Vault"; _hypervisor_posix_dispatch vault-run $argv; end
+alias vault="vault-run"
+alias vlt="vault-run"
+function profile-run -d "Executa comando do Universal Profile"; _hypervisor_posix_dispatch profile-run $argv; end
+alias profile="profile-run"
+alias prfl="profile-run"
+function setup-run -d "Executa comando do Universal Setup"; _hypervisor_posix_dispatch setup-run $argv; end
+alias stp="setup-run"
+function vcs-commit -d "Commit unificado Git/Got"; _hypervisor_posix_dispatch vcs-commit $argv; end
+function vcs-pull -d "Pull unificado Git/Got"; _hypervisor_posix_dispatch vcs-pull $argv; end
+function vcs-push -d "Push unificado Git/Got"; _hypervisor_posix_dispatch vcs-push $argv; end
+function vcs-switch -d "Switch unificado Git/Got"; _hypervisor_posix_dispatch vcs-switch $argv; end
+function vcs-branch -d "Branch unificado Git/Got"; _hypervisor_posix_dispatch vcs-branch $argv; end
+alias gbr="vcs-branch"
+function vcs-add -d "Add unificado Git/Got"; _hypervisor_posix_dispatch vcs-add $argv; end
+function vcs-revert -d "Revert unificado Git/Got"; _hypervisor_posix_dispatch vcs-revert $argv; end
+alias grev="vcs-revert"
+function vcs-log -d "Log unificado Git/Got"; _hypervisor_posix_dispatch vcs-log $argv; end

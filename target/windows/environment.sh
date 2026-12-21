@@ -7,6 +7,7 @@
 ### --------------------------------
 path-front "/usr/bin"
 [ -n "${MINGW_PREFIX:-}" ] && path-front "${MINGW_PREFIX}/bin"
+path-front "${HOME}/.cargo/bin"
 path-front "${HOME}/.local/bin"
 if [ -n "${LOCALAPPDATA:-}" ]; then
 	_win_lad="${LOCALAPPDATA}"

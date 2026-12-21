@@ -966,7 +966,22 @@ local function get_pwsh_exe()
 end
 
 local function ps_single_quote(value)
-	return "'" .. tostring(value):gsub('"', '\\"'):gsub("'", "''") .. "'"
+	return "'" .. tostring(value):gsub("'", "''") .. "'"
+end
+
+local function ps_escape_single_quote(value)
+	return tostring(value):gsub("'", "''")
+end
+
+local function get_shell_repo_dir()
+	local repo_dir = os.getenv("SHELL_REPO_DIR")
+	if repo_dir and repo_dir ~= "" then return repo_dir end
+	local repo_candidates = collect_home_candidates(
+		"SHELL_REPO_DIR",
+		{ [[.local\share\shell]], [[.config\shell]], [[.shell]] },
+		{ [[C:\Program Files\Shell]] }
+	)
+	return resolve_candidate(repo_candidates, is_dir)
 end
 
 local function get_pwsh_profile_loader()
@@ -1012,7 +1027,7 @@ local function get_pwsh_archive_loader()
 		table.insert(candidates, h .. [[\.local\share\shell\target\windows\powershell\lib\archive.ps1]])
 	end
 	for _, c in ipairs(candidates) do
-		if path_exists(c) then
+		if exists(c) then
 			return ". '" .. ps_escape_single_quote(c) .. "'"
 		end
 	end
@@ -1026,7 +1041,7 @@ local function build_ps_archive_cmd(ps_func, prefix_args, raw_args)
 	if prefix_args then
 		for _, a in ipairs(prefix_args) do table.insert(args, a) end
 	end
-	local parsed = split_raw_args(raw_args or "")
+	local parsed = split_cmd_args(raw_args or "")
 	for _, a in ipairs(parsed) do table.insert(args, a) end
 	local arg_parts = {}
 	for _, a in ipairs(args) do
@@ -1035,7 +1050,7 @@ local function build_ps_archive_cmd(ps_func, prefix_args, raw_args)
 	local call_str = ps_func
 	if #arg_parts > 0 then call_str = call_str .. " " .. table.concat(arg_parts, " ") end
 	local script = "& { " .. loader .. "; " .. call_str .. "; if ($null -ne $global:LASTEXITCODE -and $global:LASTEXITCODE -ne 0) { exit $global:LASTEXITCODE } }"
-	return pwsh_exe .. ' -NoProfile -ExecutionPolicy Bypass -Command "' .. script:gsub('"', '\"') .. '"'
+	return pwsh_exe .. ' -NoProfile -ExecutionPolicy Bypass -Command "' .. script:gsub('"', '\\"') .. '"'
 end
 
 local function build_ps_invoke_cmd(ps_func, raw_args)
@@ -1211,7 +1226,18 @@ local aliases = {
 	["upget"] = [[winget upgrade --all]],
 	["upscp"] = [[scoop update && scoop update --all]],
 	["upcho"] = pwsh_exe_cmd .. [[ -NoProfile -Command "Start-Process choco -ArgumentList 'upgrade all -y' -Verb RunAs -Wait"]],
-	["upwin"] = pwsh_exe_cmd .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (Get-Command Update-Windows -ErrorAction SilentlyContinue) { Update-Windows } else { Get-WindowsUpdate -AcceptAll -Install -AutoReboot } }"]],
+	["upwin"] = pwsh_exe_cmd .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (Get-Command Update-Windows -ErrorAction SilentlyContinue) { Update-Windows } else { Get-WindowsUpdate -AcceptAll -Install -IgnoreReboot } }"]],
+	["update-windows"] = pwsh_exe_cmd .. [[ -NoProfile -ExecutionPolicy Bypass -Command "& { if ($PROFILE -and (Test-Path -LiteralPath $PROFILE)) { . $PROFILE }; if (Get-Command Update-Windows -ErrorAction SilentlyContinue) { Update-Windows } else { Get-WindowsUpdate -AcceptAll -Install -IgnoreReboot } }"]],
+	["vcs-commit"] = [[git commit]],
+	["vcs-pull"] = [[git pull]],
+	["vcs-push"] = [[git push]],
+	["vcs-switch"] = [[git switch]],
+	["vcs-branch"] = [[git branch]],
+	["gbr"] = [[git branch]],
+	["vcs-add"] = [[git add]],
+	["vcs-revert"] = [[git revert]],
+	["grev"] = [[git revert]],
+	["vcs-log"] = [[git log --oneline --graph --decorate]],
 
 	["goto-msys"] = [[cd /d "]] .. msys_target_dir .. [["]],
 	["show-msys"] = [[start "" "]] .. msys_target_dir .. [["]],
@@ -1780,9 +1806,10 @@ local function load_updater_commands()
 		get_home_dir = get_home_dir,
 		get_pwsh_exe = get_pwsh_exe,
 		get_user = get_user,
+		exists = exists,
 		get_win_cache_path = get_win_cache_path,
 		has_cmd = has_cmd,
-		home_dir = home_dir,
+		home_dir = get_home_dir(),
 		is_dir = is_dir,
 		is_file = is_file,
 		is_git_repo = is_git_repo,
@@ -1909,7 +1936,7 @@ if clink and clink.argmatcher then
 				table.insert(args, '""')
 			end
 			local cmd = 'gh __complete ' .. table.concat(args, " ") .. ' 2>nul'
-			local pipe = io.popen('"' .. cmd .. '"', "r")
+			local pipe = io.popen(cmd, "r")
 			if not pipe then return {} end
 			local matches = {}
 			for line in pipe:lines() do

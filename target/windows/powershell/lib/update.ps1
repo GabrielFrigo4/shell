@@ -39,12 +39,49 @@ function Update-Choco {
 }
 
 function Update-Windows {
-	_ui_step "Executando Windows Update com reinicialização automática se necessário..."
-	$cmd = "Get-WindowsUpdate -AcceptAll -Install -AutoReboot"
-	$pw = "pwsh"
+	param(
+		[alias("s")][switch]$Status,
+		[alias("n")][switch]$DryRun,
+		[switch]$AutoReboot,
+		[alias("h")][switch]$Help,
+		[alias("i")][switch]$Info,
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$ExtraArgs
+	)
+	foreach ($a in $ExtraArgs) {
+		switch ($a) {
+			{ $_ -in @("--help", "-h") } { $Help = $true }
+			{ $_ -in @("--info", "-i") } { $Info = $true }
+			{ $_ -in @("--dry-run", "-n") } { $DryRun = $true }
+			{ $_ -in @("--status", "-s") } { $Status = $true }
+			"--auto-reboot" { $AutoReboot = $true }
+		}
+	}
+	if ($Info) { _Show-UpdateCmdInfo 'upwin'; return }
+	if ($Help) {
+		Write-Host "Uso: Update-Windows [-Status] [-DryRun] [-AutoReboot] [-Help] (alias: upwin, update-windows)"
+		return
+	}
+	if (-not (Get-Module -ListAvailable -Name PSWindowsUpdate -ErrorAction SilentlyContinue)) {
+		_ui_warn "Modulo PSWindowsUpdate nao encontrado. Instale com: Install-Module PSWindowsUpdate -Scope CurrentUser"
+		return
+	}
+	$pw = Join-Path $PSHOME "pwsh.exe"
+	if (-not (Test-Path -LiteralPath $pw)) { $pw = "pwsh" }
+	if ($Status) {
+		_ui_step "Verificando atualizacoes pendentes do Windows..."
+		& $pw -NoProfile -Command "Get-WindowsUpdate"
+		return
+	}
+	$rebootFlag = if ($AutoReboot) { " -AutoReboot" } else { " -IgnoreReboot" }
+	$cmd = "Get-WindowsUpdate -AcceptAll -Install$rebootFlag"
+	if ($DryRun) {
+		_ui_sub "[DRY-RUN] $pw -Command $cmd"
+		return
+	}
+	_ui_step "Executando Windows Update..."
 	$process = Start-Process -FilePath $pw -ArgumentList "-Command $cmd" -Verb RunAs -PassThru -WindowStyle Normal
 	Wait-Process -InputObject $process
-	_ui_ok "Windows Update finalizado!"
+	if ($process.ExitCode -eq 0) { _ui_ok "Windows Update finalizado!" } else { _ui_err "Windows Update retornou codigo $($process.ExitCode)." }
 }
 
 function _Test-ProdRepo([string]$RepoPath) {
@@ -1083,34 +1120,97 @@ function Reinstall-Shell {
 }
 
 function Bench-Shell {
+	param(
+		[Parameter(ValueFromRemainingArguments=$true)][string[]]$RawArgs
+	)
 	$iters = 8
-	_ui_step "Medindo latência do PowerShell ($iters iterações)..."
-	$pwshExe = "pwsh"
+	$gateMode = $false
+	$expectIter = $false
+	foreach ($a in $RawArgs) {
+		if ($expectIter) {
+			if ($a -match '^\d+$') { $iters = [int]$a }
+			$expectIter = $false
+			continue
+		}
+		switch -Regex ($a) {
+			'^(--help|-h)$' {
+				Write-Host "Uso: bench-shell [ITERACOES] [-i N|--iterations N] [--gate] [--info] [-h] (aliases: bsh, shell-bench)"
+				return
+			}
+			'^(--info)$' { _Show-UpdateCmdInfo 'bsh'; return }
+			'^(--gate|-g)$' { $gateMode = $true }
+			'^(--iterations|--iters|-i)$' { $expectIter = $true }
+			'^(--iterations=|--iters=|-i=)(\d+)$' { $iters = [int]$Matches[2] }
+			'^(\d+)$' { $iters = [int]$Matches[1] }
+		}
+	}
+	if ($iters -lt 1) { $iters = 8 }
+	$p2 = 1
+	while ($p2 -lt $iters) { $p2 *= 2 }
+	$iters = $p2
+
+	$pwshExe = Join-Path $PSHOME "pwsh.exe"
+	if (-not (Test-Path -LiteralPath $pwshExe)) {
+		$cmdObj = Get-Command "pwsh" -CommandType Application -ErrorAction SilentlyContinue
+		$pwshExe = if ($cmdObj) { $cmdObj.Source } else { "pwsh" }
+	}
+
+	function _Get-Median([double[]]$Values) {
+		$sorted = $Values | Sort-Object
+		$n = $sorted.Count
+		if ($n -eq 0) { return 0.0 }
+		if ($n % 2 -eq 1) { return [double]$sorted[[int]($n / 2)] }
+		return ([double]$sorted[($n / 2) - 1] + [double]$sorted[$n / 2]) / 2.0
+	}
+
+	_ui_step "Medindo latencia do PowerShell ($iters iteracoes, 2 warmups, standard: 2^n)..."
+	for ($w = 0; $w -lt 2; $w++) {
+		& $pwshExe -NoLogo -NoProfile -Command "exit" | Out-Null
+		& $pwshExe -NoLogo -Command "exit" | Out-Null
+	}
 	$cleanTimes = @()
 	$fullTimes = @()
 	for ($i = 0; $i -lt $iters; $i++) {
 		$sw = [System.Diagnostics.Stopwatch]::StartNew()
-		& $pwshExe -NoLogo -NoProfile -Command "exit"
+		& $pwshExe -NoLogo -NoProfile -Command "exit" | Out-Null
 		$sw.Stop()
 		$cleanTimes += $sw.Elapsed.TotalMilliseconds
 	}
 	for ($i = 0; $i -lt $iters; $i++) {
 		$sw = [System.Diagnostics.Stopwatch]::StartNew()
-		& $pwshExe -NoLogo -Command "exit"
+		& $pwshExe -NoLogo -Command "exit" | Out-Null
 		$sw.Stop()
 		$fullTimes += $sw.Elapsed.TotalMilliseconds
 	}
-	$cleanStats = $cleanTimes | Measure-Object -Average -Minimum -Maximum
-	$fullStats = $fullTimes | Measure-Object -Average -Minimum -Maximum
-	$overhead = [Math]::Max(0, $fullStats.Average - $cleanStats.Average)
+
+	$cleanMed = _Get-Median $cleanTimes
+	$fullMed  = _Get-Median $fullTimes
+	$cleanStats = $cleanTimes | Measure-Object -Minimum -Maximum
+	$fullStats  = $fullTimes  | Measure-Object -Minimum -Maximum
+	$overhead = [Math]::Max(0.0, $fullMed - $cleanMed)
+
+	$ultraLimit = 128.0
+	$passLimit  = 256.0
+	$warnLimit  = 512.0
+	$status = if ($fullMed -lt $ultraLimit) { "ULTRA" }
+		elseif ($fullMed -lt $passLimit) { "PASS" }
+		elseif ($fullMed -le $warnLimit) { "WARN" }
+		else { "FAIL" }
+
 	Write-Host ""
-	Write-Host "MODE                 AVG        MIN        MAX"
-	Write-Host "-----------------------------------------------------"
-	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms" -f "pwsh limpo", $cleanStats.Average, $cleanStats.Minimum, $cleanStats.Maximum)
-	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms" -f "pwsh + perfil", $fullStats.Average, $fullStats.Minimum, $fullStats.Maximum)
-	Write-Host ("{0,-20} {1,6:F1}ms" -f "Overhead do perfil", $overhead)
+	Write-Host "MODE                 MEDIAN     MIN        MAX        STATUS"
+	Write-Host "----------------------------------------------------------------"
+	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms" -f "pwsh limpo", $cleanMed, $cleanStats.Minimum, $cleanStats.Maximum)
+	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms   {4}" -f "pwsh + perfil", $fullMed, $fullStats.Minimum, $fullStats.Maximum, $status)
+	Write-Host ("{0,-20} {1,6:F1}ms   (target: < 256ms, U < 128ms, W <= 512ms)" -f "Overhead do perfil", $overhead)
 	Write-Host ""
-	_ui_ok ("Benchmark PowerShell concluído (média com perfil: {0:F1} ms)" -f $fullStats.Average)
+	if ($status -eq "FAIL") {
+		_ui_err ("Benchmark PowerShell FALHOU (mediana com perfil: {0:F1} ms > 512 ms)" -f $fullMed)
+		$global:LASTEXITCODE = 1
+	} else {
+		_ui_ok ("Benchmark PowerShell concluido [{0}] (mediana com perfil: {1:F1} ms, delta: +{2:F1} ms)" -f $status, $fullMed, $overhead)
+		$global:LASTEXITCODE = 0
+	}
 }
 
 function Clean-Cache {
@@ -1602,6 +1702,63 @@ function Update-Npm {
 	if ($LASTEXITCODE -eq 0) { _ui_ok "Pacotes globais do npm atualizados!" }
 }
 
+function _Invoke-ToolUpdate {
+	param(
+		[string]$Name,
+		[string]$Bin,
+		[string[]]$StatusArgs,
+		[string[]]$UpdateArgs,
+		[switch]$Status,
+		[switch]$DryRun,
+		[switch]$Help,
+		[switch]$Info,
+		[string]$AliasName
+	)
+	if ($Info) { _Show-UpdateCmdInfo $AliasName; return }
+	if ($Help) { Write-Host "Uso: update-$Name [-Status] [-DryRun] [-Help] (alias: $AliasName)"; return }
+	if (-not (Get-Command $Bin -CommandType Application -ErrorAction SilentlyContinue)) {
+		_ui_info "$Name ($Bin) nao instalado."
+		return
+	}
+	if ($Status) {
+		$ver = (& $Bin @StatusArgs 2>$null | Select-Object -First 1)
+		_ui_ok "${Name}: $ver"
+	} elseif ($DryRun) {
+		_ui_sub "[DRY-RUN] $Bin $($UpdateArgs -join ' ')"
+	} else {
+		_ui_step "Atualizando $Name..."
+		& $Bin @UpdateArgs
+		if ($LASTEXITCODE -eq 0) { _ui_ok "$Name atualizado!" } else { _ui_warn "$Name retornou codigo $LASTEXITCODE." }
+	}
+}
+
+function update-pnpm     { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name pnpm -Bin pnpm -StatusArgs @("--version") -UpdateArgs @("update","-g") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName uppnpm }
+function update-bun      { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name bun -Bin bun -StatusArgs @("--version") -UpdateArgs @("upgrade") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upbun }
+function update-deno     { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name deno -Bin deno -StatusArgs @("--version") -UpdateArgs @("upgrade") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName updeno }
+function update-uv       { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name uv -Bin uv -StatusArgs @("--version") -UpdateArgs @("tool","upgrade","--all") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upuv }
+function update-pipx     { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name pipx -Bin pipx -StatusArgs @("--version") -UpdateArgs @("upgrade-all") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName uppipx }
+function update-rustup   { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name rustup -Bin rustup -StatusArgs @("--version") -UpdateArgs @("update") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName uprust }
+function update-cargo    { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name cargo -Bin cargo -StatusArgs @("--version") -UpdateArgs @("install-update","-a") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upcargo }
+function update-go       { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name go -Bin go -StatusArgs @("version") -UpdateArgs @("version") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upgo }
+function update-zig      { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name zig -Bin zig -StatusArgs @("version") -UpdateArgs @("version") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upzig }
+function update-gem      { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name gem -Bin gem -StatusArgs @("--version") -UpdateArgs @("update","--user-install") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upgem }
+function update-composer { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name composer -Bin composer -StatusArgs @("--version") -UpdateArgs @("global","update") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upcomposer }
+function update-mise     { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name mise -Bin mise -StatusArgs @("--version") -UpdateArgs @("upgrade") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upmise }
+
+Set-Alias "uppnpm" "update-pnpm" -Force -Option AllScope
+Set-Alias "upbun" "update-bun" -Force -Option AllScope
+Set-Alias "updeno" "update-deno" -Force -Option AllScope
+Set-Alias "upuv" "update-uv" -Force -Option AllScope
+Set-Alias "uppipx" "update-pipx" -Force -Option AllScope
+Set-Alias "uprust" "update-rustup" -Force -Option AllScope
+Set-Alias "uprustup" "update-rustup" -Force -Option AllScope
+Set-Alias "upcargo" "update-cargo" -Force -Option AllScope
+Set-Alias "upgo" "update-go" -Force -Option AllScope
+Set-Alias "upzig" "update-zig" -Force -Option AllScope
+Set-Alias "upgem" "update-gem" -Force -Option AllScope
+Set-Alias "upcomposer" "update-composer" -Force -Option AllScope
+Set-Alias "upmise" "update-mise" -Force -Option AllScope
+
 function Update-Tools {
 	param(
 		[alias("s")][switch]$Status,
@@ -1626,30 +1783,19 @@ function Update-Tools {
 		return
 	}
 	_ui_step "Atualizando ferramentas globais de linguagem e CLIs..."
-	if (Get-Command npm -CommandType Application -ErrorAction SilentlyContinue) {
-		Update-Npm -Status:$Status -DryRun:$DryRun -Yes:$Yes
-	}
-	if (Get-Command uv -CommandType Application -ErrorAction SilentlyContinue) {
-		if ($Status) { _ui_ok (& uv --version) }
-		elseif ($DryRun) { _ui_sub "[DRY-RUN] uv tool upgrade --all" }
-		else { & uv tool upgrade --all }
-	}
-	if (Get-Command rustup -CommandType Application -ErrorAction SilentlyContinue) {
-		if ($Status) { _ui_ok ((& rustup --version | Select-Object -First 1)) }
-		elseif ($DryRun) { _ui_sub "[DRY-RUN] rustup update" }
-		else { & rustup update }
-	}
-	if (Get-Command pipx -CommandType Application -ErrorAction SilentlyContinue) {
-		if ($Status) { _ui_ok "pipx $(& pipx --version)" }
-		elseif ($DryRun) { _ui_sub "[DRY-RUN] pipx upgrade-all" }
-		else { & pipx upgrade-all }
-	}
-	if (Get-Command agy -CommandType Application -ErrorAction SilentlyContinue) {
-		Update-Agy -Status:$Status -DryRun:$DryRun
-	}
-	if (Get-Command wsl.exe -CommandType Application -ErrorAction SilentlyContinue) {
-		Update-Wsl -Status:$Status -DryRun:$DryRun
-	}
+	if (Get-Command npm -CommandType Application -ErrorAction SilentlyContinue) { Update-Npm -Status:$Status -DryRun:$DryRun -Yes:$Yes }
+	if (Get-Command pnpm -CommandType Application -ErrorAction SilentlyContinue) { update-pnpm -Status:$Status -DryRun:$DryRun }
+	if (Get-Command bun -CommandType Application -ErrorAction SilentlyContinue) { update-bun -Status:$Status -DryRun:$DryRun }
+	if (Get-Command deno -CommandType Application -ErrorAction SilentlyContinue) { update-deno -Status:$Status -DryRun:$DryRun }
+	if (Get-Command uv -CommandType Application -ErrorAction SilentlyContinue) { update-uv -Status:$Status -DryRun:$DryRun }
+	if (Get-Command pipx -CommandType Application -ErrorAction SilentlyContinue) { update-pipx -Status:$Status -DryRun:$DryRun }
+	if (Get-Command rustup -CommandType Application -ErrorAction SilentlyContinue) { update-rustup -Status:$Status -DryRun:$DryRun }
+	if (Get-Command cargo-install-update -CommandType Application -ErrorAction SilentlyContinue) { update-cargo -Status:$Status -DryRun:$DryRun }
+	if (Get-Command gem -CommandType Application -ErrorAction SilentlyContinue) { update-gem -Status:$Status -DryRun:$DryRun }
+	if (Get-Command composer -CommandType Application -ErrorAction SilentlyContinue) { update-composer -Status:$Status -DryRun:$DryRun }
+	if (Get-Command mise -CommandType Application -ErrorAction SilentlyContinue) { update-mise -Status:$Status -DryRun:$DryRun }
+	if (Get-Command agy -CommandType Application -ErrorAction SilentlyContinue) { Update-Agy -Status:$Status -DryRun:$DryRun }
+	if (Get-Command wsl.exe -CommandType Application -ErrorAction SilentlyContinue) { Update-Wsl -Status:$Status -DryRun:$DryRun }
 	_ui_ok "Ferramentas globais processadas!"
 }
 
@@ -1676,8 +1822,27 @@ function Update-Packages {
 		Write-Host "Uso: Update-Packages [-Status] [-DryRun] [-Yes] [-Help] (alias: uppm, update-packages)"
 		return
 	}
-	_ui_step "Atualizando pacotes de gerenciadores extras..."
-	_ui_info "Gerenciadores extras verificados no Windows."
+	_ui_step "Atualizando pacotes via gerenciadores Windows (winget / scoop / choco)..."
+	$ran = $false
+	if (Get-Command winget -CommandType Application -ErrorAction SilentlyContinue) {
+		$ran = $true
+		if ($Status) { & winget upgrade }
+		elseif ($DryRun) { _ui_sub "[DRY-RUN] winget upgrade --all --accept-source-agreements --accept-package-agreements" }
+		else { & winget upgrade --all --accept-source-agreements --accept-package-agreements }
+	}
+	if (Get-Command scoop -CommandType Application -ErrorAction SilentlyContinue) {
+		$ran = $true
+		if ($Status) { & scoop status }
+		elseif ($DryRun) { _ui_sub "[DRY-RUN] scoop update *" }
+		else { & scoop update; & scoop update * }
+	}
+	if (Get-Command choco -CommandType Application -ErrorAction SilentlyContinue) {
+		$ran = $true
+		if ($Status) { & choco outdated }
+		elseif ($DryRun) { _ui_sub "[DRY-RUN] choco upgrade all -y" }
+		else { Update-Choco }
+	}
+	if ($ran) { _ui_ok "Gerenciadores de pacotes Windows processados!" } else { _ui_info "Nenhum gerenciador extra encontrado (winget/scoop/choco)." }
 }
 
 function Update-Environment {

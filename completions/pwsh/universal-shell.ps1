@@ -293,7 +293,7 @@ $script:_UShellCompleterBlock = {
     $grp = $script:_UShellCommandGroup[$cmdName]
     if (-not $grp) { return }
     $elems = $commandAst.CommandElements
-    $prev = if ($elems.Count -ge 2) { $elems[$elems.Count - (if ($wordToComplete) { 2 } else { 1 })].Extent.Text } else { '' }
+    $prev = if ($elems.Count -ge 2) { $elems[$elems.Count - $(if ($wordToComplete) { 2 } else { 1 })].Extent.Text } else { '' }
     $src = if ($script:_UShellFlagValueMap.ContainsKey($grp) -and $script:_UShellFlagValueMap[$grp].ContainsKey($prev)) { $script:_UShellFlagValueMap[$grp][$prev] } else { $script:_UShellCompletionMap[$grp] }
     foreach ($item in $src) {
         if ($item.Text -like "$wordToComplete*") {

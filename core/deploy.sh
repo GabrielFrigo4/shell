@@ -57,6 +57,7 @@ _deploy_item() {
 	_dst="$2"
 
 	if [ ! -e "${_src}" ]; then
+		command -v _ui_warn > "/dev/null" 2>&1 && _ui_warn "[SKIP] Source not found: ${_src}"
 		return 0
 	fi
 

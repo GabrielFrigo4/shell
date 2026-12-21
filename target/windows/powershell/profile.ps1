@@ -186,21 +186,28 @@ function Test-IsAdmin {
 ### NAVEGACAO E EDICAO
 ### ================================
 
+function _Open-ProfileEditor([string]$TargetPath) {
+	foreach ($ed in @("notepad++", "hx", "nvim", "code", "notepad.exe")) {
+		if (Get-Command $ed -ErrorAction SilentlyContinue) { & $ed $TargetPath; return }
+	}
+}
 function Edit-Profile-Logic {
 	$target = if ($PROFILE) {
 		[System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($PROFILE), 'profile.ps1')
 	} else {
-		"${Home}\OneDrive\Documentos\PowerShell\profile.ps1"
+		$cands = @("${Home}\Documents\PowerShell\profile.ps1", "${Home}\OneDrive\Documents\PowerShell\profile.ps1", "${Home}\OneDrive\Documentos\PowerShell\profile.ps1")
+		($cands | Where-Object { Test-Path $_ } | Select-Object -First 1) ?? $cands[0]
 	}
-	notepad++ $target
+	_Open-ProfileEditor $target
 }
 function Edit-Profile-Visual {
 	$target = if ($PROFILE) {
 		[System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($PROFILE), 'Microsoft.PowerShell_profile.ps1')
 	} else {
-		"${Home}\OneDrive\Documentos\PowerShell\Microsoft.PowerShell_profile.ps1"
+		$cands = @("${Home}\Documents\PowerShell\Microsoft.PowerShell_profile.ps1", "${Home}\OneDrive\Documents\PowerShell\Microsoft.PowerShell_profile.ps1", "${Home}\OneDrive\Documentos\PowerShell\Microsoft.PowerShell_profile.ps1")
+		($cands | Where-Object { Test-Path $_ } | Select-Object -First 1) ?? $cands[0]
 	}
-	notepad++ $target
+	_Open-ProfileEditor $target
 }
 
 function Goto-User { Set-Location -Path "${Home}" }
@@ -498,7 +505,7 @@ Set-Alias "upenv" "Update-Environment" -Force -Option AllScope
 Set-Alias "upagy" "Update-Agy" -Force -Option AllScope
 Set-Alias "upwsl" "Update-Wsl" -Force -Option AllScope
 Set-Alias "upsh" "Update-Shell" -Force -Option AllScope
-Set-Alias "upmod" "Update-Module" -Force -Option AllScope
+# upmod bound below to Update-PsModules (Update-PSResource / Update-Module)
 Set-Alias "upwin" "Update-Windows" -Force -Option AllScope
 Set-Alias "upgit" "Update-Git" -Force -Option AllScope
 Set-Alias "plgit" "Update-Git" -Force -Option AllScope
@@ -679,7 +686,7 @@ function _Test-EmacsServerFile([string]$Path) {
 	$tcp = $null
 	$alive = $false
 	try {
-		$tcp = New-Object System.Net.Sockets.TcpClient
+		$tcp = [System.Net.Sockets.TcpClient]::new()
 		$ar = $tcp.BeginConnect("127.0.0.1", $port, $null, $null)
 		if ($ar.AsyncWaitHandle.WaitOne(150)) {
 			$tcp.EndConnect($ar)
@@ -1150,17 +1157,18 @@ function mktbr { Invoke-MakeArchive -f tbr @args }
 function mktlz { Invoke-MakeArchive -f tlz @args }
 function mktlzma { Invoke-MakeArchive -f tlzma @args }
 function mktlzo { Invoke-MakeArchive -f tlzo @args }
-function mktZ { Invoke-MakeArchive -f tZ @args }
 function mktz { Invoke-MakeArchive -f tZ @args }
 
 function path-front([string]$dir) {
 	if ($dir -and (Test-Path $dir)) {
-		$env:PATH = "$dir;$env:PATH"
+		$parts = $env:PATH -split ';' | Where-Object { $_ -and -not [string]::Equals($_, $dir, [System.StringComparison]::OrdinalIgnoreCase) }
+		$env:PATH = (@($dir) + $parts) -join ';'
 	}
 }
 function path-back([string]$dir) {
 	if ($dir -and (Test-Path $dir)) {
-		$env:PATH = "$env:PATH;$dir"
+		$parts = $env:PATH -split ';' | Where-Object { $_ -and -not [string]::Equals($_, $dir, [System.StringComparison]::OrdinalIgnoreCase) }
+		$env:PATH = ($parts + @($dir)) -join ';'
 	}
 }
 function path-dedup {
@@ -1893,10 +1901,10 @@ if ($carapaceCmd) {
 			}
 		}
 	}
-	$ushellCompFile = if ($env:SHELL_REPO_DIR) { Join-Path $env:SHELL_REPO_DIR "completions\pwsh\universal-shell.ps1" } else { "" }
-	if ($ushellCompFile -and [System.IO.File]::Exists($ushellCompFile)) {
-		. $ushellCompFile
-	}
+}
+$ushellCompFile = if ($env:SHELL_REPO_DIR) { Join-Path $env:SHELL_REPO_DIR "completions\pwsh\universal-shell.ps1" } else { "" }
+if ($ushellCompFile -and [System.IO.File]::Exists($ushellCompFile)) {
+	. $ushellCompFile
 }
 
 ### ================================
@@ -1908,9 +1916,10 @@ function agy-export {
 	$py = Get-Command "python3" -ErrorAction SilentlyContinue
 	if (-not $py) { $py = Get-Command "python" -ErrorAction SilentlyContinue }
 	if (-not $py) { Write-Error "python3/python nao encontrado no PATH para executar agy-export."; return 1 }
+	$msysHome = Get-Msys2UserHome
 	$candidates = @(
 		$(if ($env:SHELL_REPO_DIR) { $env:SHELL_REPO_DIR } else { "" }),
-		(Join-Path (Get-Msys2UserHome) ".local\share\shell"),
+		$(if ($msysHome) { Join-Path $msysHome ".local\share\shell" } else { "" }),
 		(Join-Path $HOME ".local\share\shell"),
 		(Join-Path $HOME ".config\shell")
 	) | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ ".scripts\agy-export.py")) }
@@ -1944,3 +1953,73 @@ function cntr { Invoke-GuestVm cntr @args }
 function fbc  { Invoke-GuestVm fbc  @args }
 function lxc  { Invoke-GuestVm lxc  @args }
 function ixc  { Invoke-GuestVm ixc  @args }
+
+function freebsd-container { Invoke-GuestVm fbc @args }
+function linux-container   { Invoke-GuestVm lxc @args }
+function illumos-container { Invoke-GuestVm ixc @args }
+function container         { Invoke-GuestVm cntr @args }
+
+function _Invoke-PosixShellHelper([string]$CmdName, [string[]]$RestArgs) {
+	$shExe = Get-Command "sh" -CommandType Application -ErrorAction SilentlyContinue
+	if (-not $shExe -and (Test-Path "C:\msys64\usr\bin\sh.exe")) { $shExe = Get-Item "C:\msys64\usr\bin\sh.exe" }
+	if (-not $shExe) { Write-Error "sh nao encontrado no PATH para executar $CmdName."; return 1 }
+	$repo = $env:SHELL_REPO_DIR
+	if (-not $repo) {
+		$mh = Get-Msys2UserHome
+		if ($mh) { $repo = Join-Path $mh ".local\share\shell" }
+	}
+	if (-not $repo -or -not (Test-Path -LiteralPath (Join-Path $repo "shell.sh"))) {
+		Write-Error "SHELL_REPO_DIR nao encontrado para executar $CmdName."
+		return 1
+	}
+	$escaped = ($RestArgs | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" }) -join " "
+	$repoPosix = $repo -replace '\\', '/'
+	& $shExe.FullName -c ". '$repoPosix/shell.sh' && $CmdName $escaped"
+}
+
+function agy-kvm    { _Invoke-PosixShellHelper "agy-kvm" $args }
+function agy-vz     { _Invoke-PosixShellHelper "agy-vz" $args }
+function agy-bhyve  { _Invoke-PosixShellHelper "agy-bhyve" $args }
+function agy-lx     { _Invoke-PosixShellHelper "agy-lx" $args }
+function agy-compat { _Invoke-PosixShellHelper "agy-compat" $args }
+function agy-cp     { _Invoke-PosixShellHelper "agy-cp" $args }
+
+function vcs-commit { git commit @args }
+function vcs-pull   { git pull @args }
+function vcs-push   { git push @args }
+function vcs-switch { git switch @args }
+function vcs-branch { git branch @args }
+function vcs-add    { git add @args }
+function vcs-revert { git revert @args }
+function vcs-log    { git log --oneline --graph --decorate @args }
+Set-Alias "gbr" "vcs-branch" -Force -Option AllScope
+Set-Alias "grev" "vcs-revert" -Force -Option AllScope
+
+function hist-search {
+	param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Query)
+	if (Get-Command Invoke-HistSearch -ErrorAction SilentlyContinue) {
+		Invoke-HistSearch @Query
+	} else {
+		$q = ($Query -join " ")
+		if ($q) { Get-History | Where-Object { $_.CommandLine -like "*$q*" } } else { Get-History }
+	}
+}
+
+function profile-run { _Invoke-PosixShellHelper "profile-run" $args }
+Set-Alias "prfl" "profile-run" -Force -Option AllScope
+function setup-run   { _Invoke-PosixShellHelper "setup-run" $args }
+Set-Alias "stp" "setup-run" -Force -Option AllScope
+function vault-run   { _Invoke-PosixShellHelper "vault-run" $args }
+if (-not (Get-Command "vault" -ErrorAction SilentlyContinue)) { Set-Alias "vault" "vault-run" -Force -Option AllScope }
+if (-not (Get-Command "vlt" -ErrorAction SilentlyContinue))   { Set-Alias "vlt" "vault-run" -Force -Option AllScope }
+
+function Update-PsModules {
+	if (Get-Command "Update-PSResource" -ErrorAction SilentlyContinue) {
+		Update-PSResource @args
+	} elseif (Get-Command "Update-Module" -ErrorAction SilentlyContinue) {
+		Update-Module @args
+	} else {
+		Write-Warning "Nem Update-PSResource nem Update-Module disponivel."
+	}
+}
+Set-Alias "upmod" "Update-PsModules" -Force -Option AllScope

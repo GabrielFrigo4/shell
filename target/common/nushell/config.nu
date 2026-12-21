@@ -150,8 +150,12 @@ def _is_gitcrypt_locked [file_path: string] {
 	}
 }
 
+def _is_windows [] {
+	($nu.os-info.name | str lowercase) == "windows"
+}
+
 def _win_pwsh [] {
-	"pwsh"
+	if (which pwsh | is-not-empty) { "pwsh" } else { "powershell.exe" }
 }
 
 def _ps_quote [s: string] {
@@ -160,6 +164,10 @@ def _ps_quote [s: string] {
 }
 
 def _win_start_gui [file_path: string, raw_args: list<string>, --hidden] {
+	if not (_is_windows) {
+		if (which xdg-open | is-not-empty) { ^xdg-open $file_path ...$raw_args } else if (which open | is-not-empty) { ^open $file_path ...$raw_args } else { ^$file_path ...$raw_args }
+		return
+	}
 	let flag = if $hidden { ["/b"] } else { [] }
 	try { ^cmd.exe /c start "" ...$flag $file_path ...$raw_args } catch {
 		let pw = (_win_pwsh)
@@ -302,7 +310,7 @@ def resolve-vault-ssh-key [explicit_key: string, key_name: string] {
 alias wh = which;
 alias show = start .;
 alias brw = lynx -use_mouse=on -nobrowse=on -nopause=on -show_cursor=off;
-alias man = wsl man;
+def --wrapped man [...args: string] { if (_is_windows) { ^wsl man ...$args } else { ^man ...$args } }
 alias wman = win-man;
 alias uman = unix-man;
 alias mandoc = unix-man;
@@ -386,8 +394,12 @@ def ek [] {
 			sleep 300ms
 		}
 	}
-	if not $graceful or ((do { ^tasklist /FI "IMAGENAME eq emacs.exe" } | complete).stdout | str contains "emacs.exe") {
-		try { do { ^taskkill /IM emacs.exe /F } | complete | ignore }
+	if (_is_windows) {
+		if not $graceful or ((do { ^tasklist /FI "IMAGENAME eq emacs.exe" } | complete).stdout | str contains "emacs.exe") {
+			try { do { ^taskkill /IM emacs.exe /F } | complete | ignore }
+		}
+	} else if not $graceful {
+		try { do { ^pkill -f emacs } | complete | ignore }
 	}
 	if ($srv | path exists) { try { rm -f $srv } }
 }
@@ -448,9 +460,9 @@ alias clr = clear;
 alias .. = cd ..;
 alias ... = cd ../..;
 alias .... = cd ../../..;
-alias ~ = cd $Home;
-def poweroff [] { ^shutdown.exe /s /t 0 }
-def reboot [] { ^shutdown.exe /r /t 0 }
+def --env ~ [] { cd ($env.HOME? | default ($env.USERPROFILE? | default "~")) }
+def poweroff [] { if (_is_windows) { ^shutdown.exe /s /t 0 } else { ^poweroff } }
+def reboot [] { if (_is_windows) { ^shutdown.exe /r /t 0 } else { ^reboot } }
 def --env --wrapped z [...rest] {
 	if ($rest | is-empty) {
 		cd ($env.USERPROFILE? | default ($env.HOME? | default "~"))
@@ -713,7 +725,7 @@ def open-smart [...args: string] {
 			explorer.exe $target
 		} else {
 			let doc_exts = [".pdf", ".epub", ".djvu", ".sqlite", ".sqlite3", ".db", ".org", ".md", ".txt", ".tex", ".el", ".sh", ".py", ".c", ".h", ".rs", ".go", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".xml", ".csv", ".log", ".diff", ".patch", ".zip", ".tar", ".gz", ".xz", ".7z"]
-			let ext = ($target | path parse | get extension | str lowercase)
+			let ext = ($target | path parse | get -o extension | default "" | str lowercase)
 			let dot_ext = $".($ext)"
 			if ($doc_exts | any { |e| $e == $dot_ext }) and (which emacsclientw | is-not-empty) {
 				let srv = (_emacs_server_file)
@@ -2194,11 +2206,18 @@ def vault-perms [path?: string] {
 		return
 	}
 	_ui_step $"Ajustando permissões de segurança em ($target)..."
-	let win_target = ($target | path expand | str replace -a '/' '\')
-	^icacls $win_target /inheritance:r /grant:r $"($user):\(OI\)\(CI\)F" /c /q
-	^icacls $"($win_target)\\*" /reset /t /c /q
-	if ([$win_target, ".git"] | path join | path exists) {
-		^git -C $win_target config core.hooksPath .githooks
+	if (_is_windows) {
+		let win_target = ($target | path expand | str replace -a '/' '\')
+		^icacls $win_target /inheritance:r /grant:r $"($user):\(OI\)\(CI\)F" /c /q
+		^icacls $"($win_target)\\*" /reset /t /c /q
+		if ([$win_target, ".git"] | path join | path exists) {
+			^git -C $win_target config core.hooksPath .githooks
+		}
+	} else {
+		^chmod -R go-rwx $target
+		if ([$target, ".git"] | path join | path exists) {
+			^git -C $target config core.hooksPath .githooks
+		}
 	}
 	_ui_ok $"Permissões ajustadas com sucesso [acesso restrito a '($user)']."
 }
@@ -2868,42 +2887,70 @@ def reinstall-shell [] {
 }
 alias resh = reinstall-shell;
 
-def bench-shell [] {
-	let iters = 8
-	_ui_step $"Medindo latência do Nushell: ($iters) iterações..."
+def bench-shell [
+	iters_in?: int
+	--iterations (-i): int
+	--gate (-g)
+	--help (-h)
+] {
+	if $help {
+		print "Uso: bench-shell [ITERACOES] [-i N|--iterations N] [--gate] [-h] (aliases: bsh, shell-bench)"
+		return
+	}
+	let raw_iters = ($iterations | default ($iters_in | default 8))
+	mut iters = 1
+	while $iters < (if $raw_iters < 1 { 8 } else { $raw_iters }) { $iters = $iters * 2 }
+	let env_file = ($nu.env-path)
+	let cfg_file = ($nu.config-path)
+	_ui_step $"Medindo latencia do Nushell: ($iters) iteracoes, 2 warmups, standard: 2^n..."
+	for _ in 1..2 {
+		^$nu.current-exe -n -c "exit"
+		if (($env_file | path exists) and ($cfg_file | path exists)) {
+			^$nu.current-exe --env-config $env_file --config $cfg_file -i -c "exit"
+		} else {
+			^$nu.current-exe -i -c "exit"
+		}
+	}
 	let clean_ms = (1..$iters | each { |_|
 		let t0 = (date now)
 		^$nu.current-exe -n -c "exit"
 		(((date now) - $t0) / 1ms)
 	})
-	let env_file = ($nu.env-path)
-	let cfg_file = ($nu.config-path)
 	let full_ms = (1..$iters | each { |_|
 		let t0 = (date now)
 		if (($env_file | path exists) and ($cfg_file | path exists)) {
-			^$nu.current-exe --env-config $env_file --config $cfg_file -c "exit"
+			^$nu.current-exe --env-config $env_file --config $cfg_file -i -c "exit"
 		} else if ($cfg_file | path exists) {
-			^$nu.current-exe --config $cfg_file -c "exit"
+			^$nu.current-exe --config $cfg_file -i -c "exit"
 		} else {
-			^$nu.current-exe -c "exit"
+			^$nu.current-exe -i -c "exit"
 		}
 		(((date now) - $t0) / 1ms)
 	})
-	let c_avg = ($clean_ms | math avg | math round --precision 1)
+	let c_med = ($clean_ms | math median | math round --precision 1)
 	let c_min = ($clean_ms | math min | math round --precision 1)
 	let c_max = ($clean_ms | math max | math round --precision 1)
-	let f_avg = ($full_ms | math avg | math round --precision 1)
+	let f_med = ($full_ms | math median | math round --precision 1)
 	let f_min = ($full_ms | math min | math round --precision 1)
 	let f_max = ($full_ms | math max | math round --precision 1)
-	let overhead = ([0.0, ($f_avg - $c_avg)] | math max | math round --precision 1)
+	let overhead = ([0.0, ($f_med - $c_med)] | math max | math round --precision 1)
+	let is_win = (_is_windows)
+	let u_lim = if $is_win { 128.0 } else { 32.0 }
+	let p_lim = if $is_win { 256.0 } else { 64.0 }
+	let w_lim = if $is_win { 512.0 } else { 128.0 }
+	let status = if $f_med < $u_lim { "ULTRA" } else if $f_med < $p_lim { "PASS" } else if $f_med <= $w_lim { "WARN" } else { "FAIL" }
 	print ""
-	print "MODE                 AVG        MIN        MAX"
-	print "-----------------------------------------------------"
-	print $"nu limpo             ($c_avg)ms    ($c_min)ms    ($c_max)ms"
-	print $"nu + perfil          ($f_avg)ms    ($f_min)ms    ($f_max)ms"
-	print $"Overhead do perfil   ($overhead)ms"
+	print "MODE                 MEDIAN     MIN        MAX        STATUS"
+	print "----------------------------------------------------------------"
+	print $"nu limpo             ($c_med)ms    ($c_min)ms    ($c_max)ms"
+	print $"nu + perfil          ($f_med)ms    ($f_min)ms    ($f_max)ms    ($status)"
+	print $"Overhead do perfil   ($overhead)ms   (target: < ($p_lim)ms, U < ($u_lim)ms, W <= ($w_lim)ms)"
 	print ""
-	_ui_ok $"Benchmark Nushell concluído - média com perfil: ($f_avg) ms"
+	if $status == "FAIL" {
+		_ui_err $"Benchmark Nushell FALHOU - mediana com perfil: ($f_med) ms > ($w_lim) ms"
+	} else {
+		_ui_ok $"Benchmark Nushell concluido [($status)] - mediana com perfil: ($f_med) ms, delta: +($overhead) ms"
+	}
 }
 alias bsh = bench-shell;
 alias shell-bench = bench-shell;
@@ -3185,7 +3232,7 @@ def --wrapped vms [...args: string] { _unix_vm_dispatch "vms" ...$args }
 
 
 def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "shell", "exec", "ssh", "snapshot", "--pwd", "-C", "--root", "-u", "--user", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--distro", "--setup", "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--version", "--fs", "--name", "-n", "--force", "--help"] }
-def ushell-complete-rp [] { ["manual", "system", "agent", "save", "status", "list", "restore", "clean", "backend", "--all", "--help"] }
+def ushell-complete-rp [] { ["manual", "system", "agent", "save", "status", "list", "restore", "clean", "backend", "stage", "next", "promote", "confirm", "rename", "activate", "-a", "--all", "-h", "--help", "-i", "--info"] }
 def _rp_win_is_admin [] {
 	let ov = ($env.RESTORE_WIN_ADMIN_OVERRIDE? | default "")
 	if ($ov | is-not-empty) { return ($ov == "1") }
@@ -3195,7 +3242,11 @@ def _rp_win_is_admin [] {
 	false
 }
 def --wrapped restore-point [...args: string@ushell-complete-rp] {
-	let pw = if (which pwsh | is-not-empty) { "pwsh" } else { "powershell.exe" }
+	if not (_is_windows) {
+		_unix_vm_dispatch "restore-point" ...$args
+		return
+	}
+	let pw = (_win_pwsh)
 	let sub = if ($args | is-empty) { "list" } else { $args | get 0 }
 	match $sub {
 		"-h" | "--help" | "help" => {
@@ -3269,7 +3320,7 @@ def --wrapped agy-export [...args: string] {
 	}
 	let cands = [
 		($env.SHELL_REPO_DIR? | default ""),
-		([$env._MSYS_HOME?, ".local", "share", "shell"] | where { |x| ($x | default "" | is-not-empty) } | path join),
+		(if ($env._MSYS_HOME? | default "" | is-not-empty) { [$env._MSYS_HOME, ".local", "share", "shell"] | path join } else { "" }),
 		([$env.HOME? | default ($env.USERPROFILE? | default ""), ".local", "share", "shell"] | path join),
 		"/usr/local/share/shell"
 	] | where { |c| ($c | is-not-empty) and ([$c, ".scripts", "agy-export.py"] | path join | path exists) }
@@ -3300,3 +3351,63 @@ alias nheal = net-heal
 alias wifi-heal = net-heal
 
 # EOF
+
+### ================================
+### PARIDADE MULTI-PLATAFORMA
+### ================================
+def --wrapped agy-kvm [...args: string] { _unix_vm_dispatch "agy-kvm" ...$args }
+def --wrapped agy-vz [...args: string] { _unix_vm_dispatch "agy-vz" ...$args }
+def --wrapped userland [...args: string] { _unix_vm_dispatch "userland" ...$args }
+def --wrapped gnu [...args: string] { _unix_vm_dispatch "gnu" ...$args }
+def --wrapped bsd [...args: string] { _unix_vm_dispatch "bsd" ...$args }
+def --wrapped default [...args: string] { _unix_vm_dispatch "default" ...$args }
+def --wrapped profile-run [...args: string] { _unix_vm_dispatch "profile-run" ...$args }
+alias profile = profile-run;
+alias prfl = profile-run;
+def --wrapped setup-run [...args: string] { _unix_vm_dispatch "setup-run" ...$args }
+alias stp = setup-run;
+def --wrapped vault-run [...args: string] { _unix_vm_dispatch "vault-run" ...$args }
+alias vault = vault-run;
+alias vlt = vault-run;
+def --wrapped vault-backup [...args: string] { _unix_vm_dispatch "vault-backup" ...$args }
+def --wrapped vault-age-keygen [...args: string] { _unix_vm_dispatch "vault-age-keygen" ...$args }
+def --wrapped vault-age-encrypt [...args: string] { _unix_vm_dispatch "vault-age-encrypt" ...$args }
+def --wrapped vault-age-decrypt [...args: string] { _unix_vm_dispatch "vault-age-decrypt" ...$args }
+def --wrapped vcs-commit [...args: string] { ^git commit ...$args }
+def --wrapped vcs-pull [...args: string] { ^git pull ...$args }
+def --wrapped vcs-push [...args: string] { ^git push ...$args }
+def --wrapped vcs-switch [...args: string] { ^git switch ...$args }
+def --wrapped vcs-branch [...args: string] { ^git branch ...$args }
+alias gbr = vcs-branch;
+def --wrapped vcs-add [...args: string] { ^git add ...$args }
+def --wrapped vcs-revert [...args: string] { ^git revert ...$args }
+alias grev = vcs-revert;
+def --wrapped vcs-log [...args: string] { ^git log --oneline --graph --decorate ...$args }
+def hist-search [query?: string] {
+	if ($query | is-not-empty) { history | where command =~ $query } else { history }
+}
+def update-pnpm [] { if (which pnpm | is-not-empty) { ^pnpm update -g } else { _ui_info "pnpm nao instalado." } }
+alias uppnpm = update-pnpm;
+def update-bun [] { if (which bun | is-not-empty) { ^bun upgrade } else { _ui_info "bun nao instalado." } }
+alias upbun = update-bun;
+def update-deno [] { if (which deno | is-not-empty) { ^deno upgrade } else { _ui_info "deno nao instalado." } }
+alias updeno = update-deno;
+def update-uv [] { if (which uv | is-not-empty) { ^uv tool upgrade --all } else { _ui_info "uv nao instalado." } }
+alias upuv = update-uv;
+def update-pipx [] { if (which pipx | is-not-empty) { ^pipx upgrade-all } else { _ui_info "pipx nao instalado." } }
+alias uppipx = update-pipx;
+def update-rustup [] { if (which rustup | is-not-empty) { ^rustup update } else { _ui_info "rustup nao instalado." } }
+alias uprust = update-rustup;
+alias uprustup = update-rustup;
+def update-cargo [] { if (which cargo-install-update | is-not-empty) { ^cargo install-update -a } else { _ui_info "cargo-install-update nao instalado." } }
+alias upcargo = update-cargo;
+def update-go [] { if (which go | is-not-empty) { ^go version } else { _ui_info "go nao instalado." } }
+alias upgo = update-go;
+def update-zig [] { if (which zig | is-not-empty) { ^zig version } else { _ui_info "zig nao instalado." } }
+alias upzig = update-zig;
+def update-gem [] { if (which gem | is-not-empty) { ^gem update --user-install } else { _ui_info "gem nao instalado." } }
+alias upgem = update-gem;
+def update-composer [] { if (which composer | is-not-empty) { ^composer global update } else { _ui_info "composer nao instalado." } }
+alias upcomposer = update-composer;
+def update-mise [] { if (which mise | is-not-empty) { ^mise upgrade } else { _ui_info "mise nao instalado." } }
+alias upmise = update-mise;
