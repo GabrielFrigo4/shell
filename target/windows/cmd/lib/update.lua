@@ -831,7 +831,7 @@ local function cmd_reinstall_shell()
 end
 
 local function cmd_bench_shell()
-	local iters = 5
+	local iters = 8
 	_ui_step("Medindo latência real (wall-clock) do CMD / Clink (" .. tostring(iters) .. " iterações)...")
 	local ps_script = table.concat({
 		"$iters = " .. tostring(iters) .. ";",

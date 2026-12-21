@@ -28,7 +28,12 @@ if command -v python3 > "/dev/null" 2>&1; then
 elif command -v python > "/dev/null" 2>&1 && python -c "import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)" > "/dev/null" 2>&1; then
 	_python_bin="python"
 else
-	_python_bin="$(PATH="${PATH}" sh -c 'IFS=:; for d in $PATH; do [ -d "$d" ] || continue; for f in "$d"/python3.[0-9]*; do [ -x "$f" ] && [ ! -d "$f" ] && printf "%s\n" "${f##*/}"; done; done | sort -t. -k2,2nr | head -n 1')"
+	for _candidate in python3.15 python3.14 python3.13 python3.12 python3.11 python3.10 python3.9; do
+		if command -v "${_candidate}" > "/dev/null" 2>&1; then
+			_python_bin="${_candidate}"
+			break
+		fi
+	done
 fi
 
 if [ -z "${_python_bin}" ]; then
@@ -408,6 +413,9 @@ elif [ "${_os}" = "netbsd" ]; then
 else
 	set -- zsh bash
 fi
+if [ -z "${_specified_shells}" ] && [ "${_gate_mode}" -eq 0 ] && command -v fish > "/dev/null" 2>&1; then
+	set -- "$@" fish
+fi
 
 if [ "${_os}" = "windows" ]; then
 	_target_limit=256; _ultra_limit=128; _max_tolerance=512
@@ -475,6 +483,7 @@ for _shell in "$@"; do
 			case "${_shell}" in
 				zsh)  _bare_bench="${_shell_bin} --no-rcs -f -c exit" ;;
 				bash) _bare_bench="${_shell_bin} --norc --noprofile -c exit" ;;
+				fish) _bare_bench="${_shell_bin} --no-config -c exit" ;;
 				*)    _bare_bench="env ENV=/dev/null ${_shell_bin} -c exit" ;;
 			esac
 			_delta_ms="$(_measure_paired_delta "${_bare_bench}" "${_cmd_bench}" | tr -d '\r')"

@@ -1083,7 +1083,7 @@ function Reinstall-Shell {
 }
 
 function Bench-Shell {
-	$iters = 5
+	$iters = 8
 	_ui_step "Medindo latência do PowerShell ($iters iterações)..."
 	$pwshExe = "pwsh"
 	$cleanTimes = @()

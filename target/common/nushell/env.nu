@@ -75,7 +75,7 @@ $env.MICRO_TRUECOLOR = 1
 $env.PYTHONPYCACHEPREFIX = (if ($env.XDG_CACHE_HOME? | is-not-empty) { [$env.XDG_CACHE_HOME, "pycache"] | path join } else { [$env.HOME, ".cache", "pycache"] | path join })
 
 if not $_is_win and not ($env.ENV? | default "" | is-not-empty) {
-	let _os_lc = ($nu.os-info.name | str downcase)
+	let _os_lc = ($nu.os-info.name | str lowercase)
 	if $_os_lc == "openbsd" and ([$env.HOME, ".kshrc"] | path join | path exists) {
 		$env.ENV = ([$env.HOME, ".kshrc"] | path join)
 	} else if $_os_lc == "freebsd" and ([$env.HOME, ".shrc"] | path join | path exists) {
@@ -88,7 +88,7 @@ let _resolved_msys = if $_is_win {
 	let _msys_home_base = ($env.MSYS2_HOME? | default ($env.MSYS_HOME? | default ([$_msys_root, "home"] | path join)))
 	let _msys_user = ($env.MSYS2_USER? | default ($env.USERNAME? | default ""))
 	let _msys_home = if ($_msys_user | is-not-empty) { [$_msys_home_base, $_msys_user] | path join } else { "" }
-	let _msys_home_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str downcase)] | path join } else { "" }
+	let _msys_home_lower = if ($_msys_user | is-not-empty) { [$_msys_home_base, ($_msys_user | str lowercase)] | path join } else { "" }
 	if ([$_msys_home_base, ".local"] | path join | path exists) or ([$_msys_home_base, ".emacs.d"] | path join | path exists) { $_msys_home_base } else if ($_msys_home | is-not-empty) and ($_msys_home | path exists) { $_msys_home } else if ($_msys_home_lower | is-not-empty) and ($_msys_home_lower | path exists) { $_msys_home_lower } else { "" }
 } else {
 	""
@@ -188,7 +188,7 @@ if $_is_win {
 	$env.PROMPT_OS_KERNEL = $_win_nt
 	$env.PROMPT_OS_KERNEL_ICON = "󰣆"
 } else {
-	let _os_id = ($nu.os-info.name | str downcase)
+	let _os_id = ($nu.os-info.name | str lowercase)
 	let _host_os_ver = (try { (sys host).os_version | default "" | into string } catch { "" })
 	let _host_kver = (try { (sys host).kernel_version | default "" | into string | split row '-' | get 0 } catch { "" })
 	mut _os_icon = ""
@@ -204,7 +204,7 @@ if $_is_win {
 		mut _vid = ""
 		if ("/etc/os-release" | path exists) {
 			let _rel = (try { open --raw /etc/os-release } catch { "" })
-			$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _env_first_or_null | default "" | str downcase } catch { "" })
+			$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _env_first_or_null | default "" | str lowercase } catch { "" })
 			$_vid = (try { $_rel | parse -r '(?m)^VERSION_ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _env_first_or_null | default "" } catch { "" })
 		}
 		$_os_icon = match $_did {
@@ -279,7 +279,7 @@ if $_is_win {
 }
 
 $env.PROMPT_IS_ADMIN = (if ($env.PROMPT_IS_ADMIN? | is-not-empty) {
-	($env.PROMPT_IS_ADMIN | into string | str downcase) in ["1", "true", "yes"]
+	($env.PROMPT_IS_ADMIN | into string | str lowercase) in ["1", "true", "yes"]
 } else if $_is_win {
 	try { ((^net session | complete).exit_code == 0) } catch { false }
 } else {
