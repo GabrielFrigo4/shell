@@ -3,7 +3,7 @@
 	"target": {
 		"shell": "nu",
 		"case_insensitive": false,
-		"command_count": 186,
+		"command_count": 191,
 		"group_count": 18,
 		"os_guarded": ["bench-shell", "restore-point", "vault-perms"]
 	},
@@ -534,6 +534,7 @@
 				"upcomposer",
 				"update-mise",
 				"upmise",
+				"update-windows",
 				"upwin",
 				"clean-system",
 				"cleansys",
@@ -598,6 +599,10 @@
 			"commands": [
 				"agy",
 				"agy-native",
+				"agy-compat",
+				"agy-cp",
+				"agy-bhyve",
+				"agy-lx",
 				"agy-container",
 				"agy-ct",
 				"agy-kvm",

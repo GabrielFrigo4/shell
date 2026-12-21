@@ -3,7 +3,7 @@
 	"target": {
 		"shell": "cmd",
 		"case_insensitive": true,
-		"command_count": 150,
+		"command_count": 182,
 		"group_count": 16
 	},
 	"groups": {
@@ -177,7 +177,16 @@
 			]
 		},
 		"container_manager": {
-			"commands": ["fbc", "lxc", "ixc", "cntr"],
+			"commands": [
+				"freebsd-container",
+				"fbc",
+				"linux-container",
+				"lxc",
+				"illumos-container",
+				"ixc",
+				"container",
+				"cntr"
+			],
 			"subcommands": [
 				["create", "Cria e provisiona container"],
 				["init", "Alias de create"],
@@ -412,6 +421,8 @@
 		},
 		"vault_ecosystem": {
 			"commands": [
+				"vault",
+				"vlt",
 				"update-vault",
 				"upvt",
 				"vault-status",
@@ -481,6 +492,31 @@
 				"upenv",
 				"update-npm",
 				"upnpm",
+				"update-pnpm",
+				"uppnpm",
+				"update-bun",
+				"upbun",
+				"update-deno",
+				"updeno",
+				"update-uv",
+				"upuv",
+				"update-pipx",
+				"uppipx",
+				"update-rustup",
+				"uprust",
+				"uprustup",
+				"update-cargo",
+				"upcargo",
+				"update-go",
+				"upgo",
+				"update-zig",
+				"upzig",
+				"update-gem",
+				"upgem",
+				"update-composer",
+				"upcomposer",
+				"update-mise",
+				"upmise",
 				"update-windows",
 				"upwin",
 				"clean-system",
@@ -544,6 +580,7 @@
 		},
 		"agy_cli": {
 			"commands": [
+				"agy",
 				"agy-native",
 				"agy-container",
 				"agy-ct",
@@ -802,12 +839,27 @@
 				"category": "Container",
 				"summary": "Containers FreeBSD nativos via BastilleBSD"
 			},
+			"freebsd-container": {
+				"title": "FreeBSD Jails (BastilleBSD)",
+				"category": "Container",
+				"summary": "Containers FreeBSD nativos via BastilleBSD"
+			},
 			"lxc": {
 				"title": "Linux Containers (Incus | Linuxulator | LX Zone)",
 				"category": "Container",
 				"summary": "Containers Linux cross-OS (Devuan/Alpine OpenRC ou Incus)"
 			},
+			"linux-container": {
+				"title": "Linux Containers (Incus | Linuxulator | LX Zone)",
+				"category": "Container",
+				"summary": "Containers Linux cross-OS (Devuan/Alpine OpenRC ou Incus)"
+			},
 			"ixc": {
+				"title": "illumos UNIX Zones (OmniOS)",
+				"category": "Container",
+				"summary": "Zones nativas sparse/lipkg no OmniOS/illumos UNIX"
+			},
+			"illumos-container": {
 				"title": "illumos UNIX Zones (OmniOS)",
 				"category": "Container",
 				"summary": "Zones nativas sparse/lipkg no OmniOS/illumos UNIX"

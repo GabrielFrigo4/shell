@@ -383,7 +383,7 @@ _ushell_bash_agy_cli() {
     COMPREPLY=( $(compgen -W "-c --dangerously-skip-permissions --help -h --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
-complete -o default -F _ushell_bash_agy_cli agy-native agy-compat agy-cp agy-bhyve agy-lx agy-container agy-ct agy-kvm agy-vz agy-wsl agy-continue agyc agy-auto agy-danger agya agyd agy-continue-auto agyca agycd
+complete -o default -F _ushell_bash_agy_cli agy agy-native agy-compat agy-cp agy-bhyve agy-lx agy-container agy-ct agy-kvm agy-vz agy-wsl agy-continue agyc agy-auto agy-danger agya agyd agy-continue-auto agyca agycd
 
 _ushell_bash_firewall_and_net() {
   local cur="${COMP_WORDS[COMP_CWORD]}"

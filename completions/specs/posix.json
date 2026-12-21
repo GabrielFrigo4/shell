@@ -3,7 +3,7 @@
 	"target": {
 		"shell": "posix",
 		"case_insensitive": false,
-		"command_count": 251,
+		"command_count": 252,
 		"group_count": 18,
 		"os_exclusive": {
 			"freebsd": ["agy-bhyve", "agy-compat", "agy-cp", "agy-lx"]
@@ -624,6 +624,7 @@
 		},
 		"agy_cli": {
 			"commands": [
+				"agy",
 				"agy-native",
 				"agy-compat",
 				"agy-cp",

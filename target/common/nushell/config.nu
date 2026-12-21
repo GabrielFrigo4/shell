@@ -1122,6 +1122,16 @@ def --wrapped agy-container [...rest] {
 }
 alias agy-ct = agy-container;
 
+def --wrapped agy-compat [...rest] {
+	runtime-exec -m compat -- agy ...$rest
+}
+alias agy-cp = agy-compat;
+
+def --wrapped agy-bhyve [...rest] {
+	runtime-exec -m vm -- agy ...$rest
+}
+alias agy-lx = agy-bhyve;
+
 def --env --wrapped runtime [...rest] {
 	let action = if ($rest | is-empty) { "status" } else { $rest | first | str lowercase }
 	if ($action in ["-h", "--help", "help"]) {
@@ -1311,6 +1321,7 @@ def upcho [] {
 	_ui_ok "Chocolatey atualizado com sucesso!"
 }
 
+alias update-windows = upwin
 def upwin [] {
 	_ui_step "Executando Windows Update com reinicialização automática se necessário..."
 	let pw = "pwsh"

@@ -518,6 +518,35 @@ Set-Alias "uprc" "Update-Profile" -Force -Option AllScope
 Set-Alias "upprofile" "Update-Profile" -Force -Option AllScope
 Set-Alias "sync-profile" "Update-Profile" -Force -Option AllScope
 Set-Alias "upvt" "Update-Vault" -Force -Option AllScope
+function vault {
+	param(
+		[Parameter(Position = 0)]
+		[string]$Action = "status",
+		[Parameter(ValueFromRemainingArguments = $true)]
+		[object[]]$Rest
+	)
+	switch ($Action.ToLowerInvariant()) {
+		{ $_ -in @("-h", "--help", "help") } {
+			Write-Output "Uso: vault [status|lock|unlock|perms|keys|ssh-config|audit|backup|update] (alias: vlt)"
+			return
+		}
+		{ $_ -in @("-i", "--info") } {
+			if (Get-Command Show-ShellCmdInfo -ErrorAction SilentlyContinue) { Show-ShellCmdInfo "vault" }
+			return
+		}
+		"status"     { vault-status @Rest; return }
+		"lock"       { vault-lock @Rest; return }
+		"unlock"     { vault-unlock @Rest; return }
+		"perms"      { vault-perms @Rest; return }
+		"keys"       { vault-keys @Rest; return }
+		"ssh-config" { vault-ssh-config @Rest; return }
+		"audit"      { vault-audit @Rest; return }
+		"backup"     { vault-backup @Rest; return }
+		"update"     { Update-Vault @Rest; return }
+		default      { vault-status $Action @Rest; return }
+	}
+}
+Set-Alias "vlt" "vault" -Force -Option AllScope
 Set-Alias "upstp" "Update-Setup" -Force -Option AllScope
 Set-Alias "upsetup" "Update-Setup" -Force -Option AllScope
 Set-Alias "setup" "Invoke-Setup" -Force -Option AllScope

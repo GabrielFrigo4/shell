@@ -15,7 +15,7 @@ local p_vms_overview = clink.argmatcher("vms")
 p_vms_overview:addarg("ps", "--list")
 p_vms_overview:addflags("--help", "-h", "--info", "-i")
 
-local p_container_manager = clink.argmatcher("fbc", "lxc", "ixc", "cntr")
+local p_container_manager = clink.argmatcher("freebsd-container", "fbc", "linux-container", "lxc", "illumos-container", "ixc", "container", "cntr")
 p_container_manager:addarg("create", "init", "bootstrap", "destroy", "start", "stop", "restart", "status", "ps", "list", "console", "shell", "exec", "ip", "ssh")
 p_container_manager:addflags("-n", "--name", "--pwd", "-C", "--root", "-u", "--user", "--start", "--stop", "--restart", "--status", "--list", "--console", "--shell", "--no-shell", "--setup" .. clink.argmatcher():addarg("base", "shells", "server", "desktop", "dev", "dev-host", "icpc", "contest", "ai", "security", "workspace", "virtualization", "host"), "--no-setup", "--profile", "--no-profile", "--editors", "--no-editors", "--vault", "--no-vault", "--none", "--vanilla", "--with", "--share", "--share-ro", "--no-share", "--force", "--help", "-h", "--distro" .. clink.argmatcher():addarg("debian", "rocky", "devuan", "alpine"), "--info", "-i")
 
@@ -36,7 +36,7 @@ local p_setup_ecosystem = clink.argmatcher("setup", "update-setup", "upstp", "up
 p_setup_ecosystem:addarg("base", "server", "dev-host", "desktop", "virtualization")
 p_setup_ecosystem:addflags("--dry-run", "--help", "-h", "--info", "-i")
 
-local p_vault_ecosystem = clink.argmatcher("update-vault", "upvt", "vault-status", "vault-lock", "vault-unlock", "vault-perms", "vault-keys", "vault-ssh-config", "vault-audit", "vault-backup")
+local p_vault_ecosystem = clink.argmatcher("vault", "vlt", "update-vault", "upvt", "vault-status", "vault-lock", "vault-unlock", "vault-perms", "vault-keys", "vault-ssh-config", "vault-audit", "vault-backup")
 p_vault_ecosystem:addarg("status", "lock", "unlock", "perms", "keys", "ssh-config", "audit", "backup")
 p_vault_ecosystem:addflags("--force", "-f", "--help", "-h", "--info", "-i")
 
@@ -44,13 +44,13 @@ local p_profile_ecosystem = clink.argmatcher("update-profile", "uprc", "upprofil
 p_profile_ecosystem:addarg("sync", "export", "import")
 p_profile_ecosystem:addflags("--dry-run", "--headless", "--help", "-h", "--info", "-i")
 
-local p_system_updates = clink.argmatcher("update-all", "upall", "u", "update-system", "upsys", "update-packages", "uppm", "update-tools", "uptls", "update-environment", "upenv", "update-npm", "upnpm", "update-windows", "upwin", "clean-system", "cleansys", "clearsys", "sysclean", "syscls", "clear-system", "update-shell", "upsh", "reinstall-shell", "resh", "bench-shell", "bsh", "shell-bench", "update-editors", "uped", "update-emacs-modes", "upmodes", "update-agy", "upagy", "update-wifi", "upwf", "update-network", "upnet")
+local p_system_updates = clink.argmatcher("update-all", "upall", "u", "update-system", "upsys", "update-packages", "uppm", "update-tools", "uptls", "update-environment", "upenv", "update-npm", "upnpm", "update-pnpm", "uppnpm", "update-bun", "upbun", "update-deno", "updeno", "update-uv", "upuv", "update-pipx", "uppipx", "update-rustup", "uprust", "uprustup", "update-cargo", "upcargo", "update-go", "upgo", "update-zig", "upzig", "update-gem", "upgem", "update-composer", "upcomposer", "update-mise", "upmise", "update-windows", "upwin", "clean-system", "cleansys", "clearsys", "sysclean", "syscls", "clear-system", "update-shell", "upsh", "reinstall-shell", "resh", "bench-shell", "bsh", "shell-bench", "update-editors", "uped", "update-emacs-modes", "upmodes", "update-agy", "upagy", "update-wifi", "upwf", "update-network", "upnet")
 p_system_updates:addflags("--dry-run", "--force", "--yes", "-y", "--help", "-h", "--info", "-i")
 
 local p_agy_export = clink.argmatcher("agy-export", "agy-exp", "agye")
 p_agy_export:addflags("--id", "-l", "--list", "-a", "--include-empty", "--full", "--with-artifacts", "--all", "--bundle", "--raw", "--stdout", "-o", "--out", "--clip", "--no-redact", "--help", "-h")
 
-local p_agy_cli = clink.argmatcher("agy-native", "agy-container", "agy-ct", "agy-wsl", "agy-continue", "agyc", "agy-auto", "agy-danger", "agya", "agyd", "agy-continue-auto", "agyca", "agycd")
+local p_agy_cli = clink.argmatcher("agy", "agy-native", "agy-container", "agy-ct", "agy-wsl", "agy-continue", "agyc", "agy-auto", "agy-danger", "agya", "agyd", "agy-continue-auto", "agyca", "agycd")
 p_agy_cli:addarg("update")
 p_agy_cli:addflags("-c", "--dangerously-skip-permissions", "--help", "-h", "--info", "-i")
 

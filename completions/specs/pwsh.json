@@ -3,7 +3,7 @@
 	"target": {
 		"shell": "pwsh",
 		"case_insensitive": true,
-		"command_count": 189,
+		"command_count": 191,
 		"group_count": 17
 	},
 	"groups": {
@@ -421,6 +421,8 @@
 		},
 		"vault_ecosystem": {
 			"commands": [
+				"vault",
+				"vlt",
 				"update-vault",
 				"upvt",
 				"vault-status",

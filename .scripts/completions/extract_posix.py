@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 _FN_DEF_RX = re.compile(r"^\s*([A-Za-z][A-Za-z0-9_-]*)\s*\(\)\s*\{", re.M)
+_EVAL_FN_DEF_RX = re.compile(r"^\s*eval\s+['\"]([A-Za-z][A-Za-z0-9_-]*)\s*\(\)\s*\{", re.M)
 _ALIAS_QUOTED_RX = re.compile(r"([A-Za-z0-9_-]+)=(?:\"[^\"]*\"|'[^']*')")
 _ALIAS_UNQUOTED_RX = re.compile(r"([A-Za-z0-9_-]+)=([^\s;|&'\"]+)")
 _OS_TARGET_DIRS: tuple[str, ...] = (
@@ -35,6 +36,7 @@ def _scan_posix_file(path: Path) -> set[str]:
     found: set[str] = set()
     text = path.read_text(encoding="utf-8", errors="ignore")
     found.update(_FN_DEF_RX.findall(text))
+    found.update(_EVAL_FN_DEF_RX.findall(text))
     for raw_line in text.splitlines():
         stripped = raw_line.strip()
         if not stripped.startswith("alias "):

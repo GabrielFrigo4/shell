@@ -3,7 +3,7 @@
 	"target": {
 		"shell": "fish",
 		"case_insensitive": false,
-		"command_count": 190,
+		"command_count": 196,
 		"group_count": 17
 	},
 	"groups": {
@@ -498,6 +498,8 @@
 				"update-all",
 				"upall",
 				"u",
+				"update-system",
+				"upsys",
 				"update-packages",
 				"uppm",
 				"update-tools",
@@ -557,7 +559,11 @@
 				"update-snap",
 				"upsnap",
 				"update-brew",
-				"upbrew"
+				"upbrew",
+				"update-wifi",
+				"upwf",
+				"update-network",
+				"upnet"
 			],
 			"subcommands": [],
 			"flags": [
@@ -900,6 +906,11 @@
 				"title": "Update All (Environment + System + Tools + Packages)",
 				"category": "Lifecycle / Updates",
 				"summary": "Orquestrador raiz de atualização completa + limpeza"
+			},
+			"upsys": {
+				"title": "Update System Packages & OS",
+				"category": "Lifecycle / Updates",
+				"summary": "Atualiza pacotes nativos e kernel/base do SO"
 			},
 			"uptls": {
 				"title": "Update Developer & CLI Tools",

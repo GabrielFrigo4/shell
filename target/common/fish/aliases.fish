@@ -1359,6 +1359,30 @@ alias upflat="update-flatpak"
 alias upsnap="update-snap"
 alias upmas="update-mas"
 
+function _system_posix_dispatch
+    set -l entry_func $argv[1]
+    set -l forward_args $argv[2..-1]
+    set -l repo ""
+    for cand in "$SHELL_REPO_DIR" "/usr/local/share/shell" "$HOME/.local/share/shell" "$HOME/.config/shell" "$HOME/.shell"
+        if test -n "$cand"; and test -f "$cand/library/system.sh"
+            set repo "$cand"
+            break
+        end
+    end
+    if test -z "$repo"
+        _ui_err "Repositório Shell não localizado para executar $entry_func."
+        return 1
+    end
+    env SHELL_REPO_DIR="$repo" sh -c '. "$1/core/detect.sh"; . "$1/core/ui.sh"; . "$1/core/elevate.sh"; . "$1/library/system.sh"; fn="$2"; shift 2; "$fn" "$@"' _ "$repo" "$entry_func" $forward_args
+end
+
+function update-system -d "Atualiza pacotes do sistema operacional nativo"; _packages_posix_dispatch update-system $argv; end
+alias upsys="update-system"
+function update-wifi -d "Sincroniza credenciais Wi-Fi configuradas com o SO"; _system_posix_dispatch update-wifi $argv; end
+alias upwf="update-wifi"
+function update-network -d "Valida conectividade e sincroniza credenciais de rede"; _system_posix_dispatch update-network $argv; end
+alias upnet="update-network"
+
 function update-packages -d "Atualiza gerenciadores de pacotes extras não-sistema"
     for arg in $argv
         switch $arg
@@ -1407,6 +1431,7 @@ alias upenv="update-environment"
 
 function update-all -d "Orquestra atualização completa do sistema e ecossistema"
     _ui_banner "Atualização Global do Ecossistema e Sistema"
+    update-system $argv
     update-packages $argv
     update-tools $argv
     update-environment $argv
