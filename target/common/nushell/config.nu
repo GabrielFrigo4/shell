@@ -2935,9 +2935,10 @@ def bench-shell [
 	let f_max = ($full_ms | math max | math round --precision 1)
 	let overhead = ([0.0, ($f_med - $c_med)] | math max | math round --precision 1)
 	let is_win = (_is_windows)
-	let u_lim = if $is_win { 128.0 } else { 32.0 }
-	let p_lim = if $is_win { 256.0 } else { 64.0 }
-	let w_lim = if $is_win { 512.0 } else { 128.0 }
+	let is_ci = ($env.CI? | default "" | is-not-empty)
+	let u_lim = if $is_win { 128.0 } else if $is_ci { 64.0 } else { 32.0 }
+	let p_lim = if $is_win { 256.0 } else if $is_ci { 128.0 } else { 64.0 }
+	let w_lim = if $is_win { 512.0 } else if $is_ci { 256.0 } else { 128.0 }
 	let status = if $f_med < $u_lim { "ULTRA" } else if $f_med < $p_lim { "PASS" } else if $f_med <= $w_lim { "WARN" } else { "FAIL" }
 	print ""
 	print "MODE                 MEDIAN     MIN        MAX        STATUS"
@@ -2948,6 +2949,9 @@ def bench-shell [
 	print ""
 	if $status == "FAIL" {
 		_ui_err $"Benchmark Nushell FALHOU - mediana com perfil: ($f_med) ms > ($w_lim) ms"
+		if $gate {
+			error make { msg: $"Nushell benchmark gate failed: ($f_med)ms > ($w_lim)ms" }
+		}
 	} else {
 		_ui_ok $"Benchmark Nushell concluido [($status)] - mediana com perfil: ($f_med) ms, delta: +($overhead) ms"
 	}

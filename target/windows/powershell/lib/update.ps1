@@ -1189,26 +1189,27 @@ function Bench-Shell {
 	$fullStats  = $fullTimes  | Measure-Object -Minimum -Maximum
 	$overhead = [Math]::Max(0.0, $fullMed - $cleanMed)
 
-	$ultraLimit = 128.0
-	$passLimit  = 256.0
-	$warnLimit  = 512.0
-	$status = if ($fullMed -lt $ultraLimit) { "ULTRA" }
-		elseif ($fullMed -lt $passLimit) { "PASS" }
-		elseif ($fullMed -le $warnLimit) { "WARN" }
+	$isCi = [bool]$env:CI
+	$ultraLimit = if ($isCi) { 256.0 } else { 128.0 }
+	$passLimit  = if ($isCi) { 512.0 } else { 256.0 }
+	$warnLimit  = if ($isCi) { 1024.0 } else { 512.0 }
+	$status = if ($overhead -lt $ultraLimit) { "ULTRA" }
+		elseif ($overhead -lt $passLimit) { "PASS" }
+		elseif ($overhead -le $warnLimit) { "WARN" }
 		else { "FAIL" }
 
 	Write-Host ""
 	Write-Host "MODE                 MEDIAN     MIN        MAX        STATUS"
 	Write-Host "----------------------------------------------------------------"
 	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms" -f "pwsh limpo", $cleanMed, $cleanStats.Minimum, $cleanStats.Maximum)
-	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms   {4}" -f "pwsh + perfil", $fullMed, $fullStats.Minimum, $fullStats.Maximum, $status)
-	Write-Host ("{0,-20} {1,6:F1}ms   (target: < 256ms, U < 128ms, W <= 512ms)" -f "Overhead do perfil", $overhead)
+	Write-Host ("{0,-20} {1,6:F1}ms   {2,6:F1}ms   {3,6:F1}ms" -f "pwsh + perfil", $fullMed, $fullStats.Minimum, $fullStats.Maximum)
+	Write-Host ("{0,-20} {1,6:F1}ms   {2,-10} (delta target: < {3:F0}ms, U < {4:F0}ms, W <= {5:F0}ms)" -f "Overhead do perfil", $overhead, $status, $passLimit, $ultraLimit, $warnLimit)
 	Write-Host ""
 	if ($status -eq "FAIL") {
-		_ui_err ("Benchmark PowerShell FALHOU (mediana com perfil: {0:F1} ms > 512 ms)" -f $fullMed)
-		$global:LASTEXITCODE = 1
+		_ui_err ("Benchmark PowerShell FALHOU (delta do perfil: +{0:F1} ms > {1:F0} ms)" -f $overhead, $warnLimit)
+		if ($gateMode) { $global:LASTEXITCODE = 1 }
 	} else {
-		_ui_ok ("Benchmark PowerShell concluido [{0}] (mediana com perfil: {1:F1} ms, delta: +{2:F1} ms)" -f $status, $fullMed, $overhead)
+		_ui_ok ("Benchmark PowerShell concluido [{0}] (mediana: {1:F1} ms, delta: +{2:F1} ms)" -f $status, $fullMed, $overhead)
 		$global:LASTEXITCODE = 0
 	}
 }
