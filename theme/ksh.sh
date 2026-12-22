@@ -124,7 +124,7 @@ _ksh_prompt() {
 	fi
 }
 
-export PS1='$(_ksh_prompt)'
+PS1='$(_ksh_prompt)'
 
 _update_prompt() {
 	_ksh_prompt "$@"

@@ -24,6 +24,6 @@ _theme_render() {
 	PS1="${_newline}${_delimiter}┌─${_os_color}${_os_icon}${_theme_color_magenta}${_os_name}${_sub_info} ${_theme_color_blue} ${_theme_color_magenta}${_shell_name}${_delimiter}─${_theme_color_yellow} ${_theme_color_cyan}${_pwd}${_delimiter}${_root_info}${_git_info}"
 	PS1="${PS1}${_newline}${_delimiter}└─${_terminal_color}${_theme_color_reset} "
 
-	[ -n "${ZSH_VERSION:-}" ] && export PROMPT="${PS1}"
+	[ -n "${ZSH_VERSION:-}" ] && PROMPT="${PS1}"
 	return 0
 }

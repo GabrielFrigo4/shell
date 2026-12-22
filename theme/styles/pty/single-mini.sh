@@ -22,6 +22,6 @@ _theme_render() {
 	fi
 
 	PS1="${_theme_color_blue} ${_theme_color_magenta}${_shell_name} ${_theme_color_yellow} ${_theme_color_cyan}${_pwd}${_git_info} ${_terminal_color}${_theme_color_reset} "
-	[ -n "${ZSH_VERSION:-}" ] && export PROMPT="${PS1}"
+	[ -n "${ZSH_VERSION:-}" ] && PROMPT="${PS1}"
 	return 0
 }

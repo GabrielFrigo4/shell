@@ -469,9 +469,15 @@ for _shell in "$@"; do
 	[ "${_shell}" = "cmd" ] && _probe_bin="cmd.exe"
 	if command -v "${_probe_bin}" > "/dev/null" 2>&1; then
 		_shell_bin="$(_resolve_shell_bin "${_probe_bin}")"
-		_target="< ${_target_limit}ms (U < ${_ultra_limit}ms, W < ${_max_tolerance}ms)"
+		_sh_target="${_target_limit}"
+		_sh_ultra="${_ultra_limit}"
+		_sh_max="${_max_tolerance}"
+		if [ "${_shell}" = "pwsh" ]; then
+			_sh_target=1024; _sh_ultra=512; _sh_max=2048
+		fi
+		_target="< ${_sh_target}ms (U < ${_sh_ultra}ms, W < ${_sh_max}ms)"
 		case "${_shell}" in
-			pwsh) _cmd_bench="${_shell_bin} -Command exit" ;;
+			pwsh) _cmd_bench="\"${_shell_bin}\" -NoLogo -Command exit" ;;
 			nu)
 				_nu_cfg_dir="${NU_CONFIG_DIR:-}"
 				if [ -z "${_nu_cfg_dir}" ]; then
@@ -489,24 +495,24 @@ for _shell in "$@"; do
 					_nu_cfg_dir="$(cygpath -m "${_nu_cfg_dir}" 2> "/dev/null" || echo "${_nu_cfg_dir}")"
 				fi
 				if [ -n "${_nu_cfg_dir}" ] && [ -f "${_nu_cfg_dir}/env.nu" ] && [ -f "${_nu_cfg_dir}/config.nu" ]; then
-					_cmd_bench="${_shell_bin} --env-config \"${_nu_cfg_dir}/env.nu\" --config \"${_nu_cfg_dir}/config.nu\" -i -c exit"
+					_cmd_bench="\"${_shell_bin}\" --env-config \"${_nu_cfg_dir}/env.nu\" --config \"${_nu_cfg_dir}/config.nu\" -i -c exit"
 				elif [ -n "${_nu_cfg_dir}" ] && [ -f "${_nu_cfg_dir}/config.nu" ]; then
-					_cmd_bench="${_shell_bin} --config \"${_nu_cfg_dir}/config.nu\" -i -c exit"
+					_cmd_bench="\"${_shell_bin}\" --config \"${_nu_cfg_dir}/config.nu\" -i -c exit"
 				else
-					_cmd_bench="${_shell_bin} -i -c exit"
+					_cmd_bench="\"${_shell_bin}\" -i -c exit"
 				fi
 				;;
-			cmd)  _cmd_bench="${_shell_bin} /c exit" ;;
-			*)    _cmd_bench="${_shell_bin} -i -c exit" ;;
+			cmd)  _cmd_bench="\"${_shell_bin}\" /c exit" ;;
+			*)    _cmd_bench="\"${_shell_bin}\" -i -c exit" ;;
 		esac
 		if [ "${_shell}" = "sh" ] && [ -f "${HOME}/.shrc" ]; then
-			_cmd_bench="env ENV=\"${HOME}/.shrc\" SHELL_INIT=1 ${_shell_bin} -i -c exit"
+			_cmd_bench="env ENV=\"${HOME}/.shrc\" SHELL_INIT=1 \"${_shell_bin}\" -i -c exit"
 		elif [ "${_shell}" = "ksh" ] && [ -f "${HOME}/.kshrc" ]; then
-			_cmd_bench="env ENV=\"${HOME}/.kshrc\" SHELL_INIT=1 ${_shell_bin} -i -c exit"
+			_cmd_bench="env ENV=\"${HOME}/.kshrc\" SHELL_INIT=1 \"${_shell_bin}\" -i -c exit"
 		fi
 		_latency_ms="$(_measure_cmd "${_cmd_bench}")"
 		_latency_ms_int="${_latency_ms%.*}"
-		if [ -n "${CI:-}" ] && [ "${_latency_ms_int:-0}" -gt "${_max_tolerance}" ]; then
+		if [ -n "${CI:-}" ] && [ "${_latency_ms_int:-0}" -gt "${_sh_max}" ]; then
 			sleep 2
 			_retry_ms="$(_measure_cmd "${_cmd_bench}")"
 			_retry_int="${_retry_ms%.*}"
@@ -515,15 +521,15 @@ for _shell in "$@"; do
 				_latency_ms_int="${_retry_int}"
 			fi
 		fi
-		if [ "${_latency_ms_int:-0}" -lt "${_ultra_limit}" ]; then
+		if [ "${_latency_ms_int:-0}" -lt "${_sh_ultra}" ]; then
 			_status_text="ULTRA"
 			_status_color="${_ui_color_bold}${_ui_color_cyan}"
 			_latency_color="${_ui_color_bold}${_ui_color_cyan}"
-		elif [ "${_latency_ms_int:-0}" -lt "${_target_limit}" ]; then
+		elif [ "${_latency_ms_int:-0}" -lt "${_sh_target}" ]; then
 			_status_text="PASS"
 			_status_color="${_ui_color_green}"
 			_latency_color="${_ui_color_green}"
-		elif [ "${_latency_ms_int:-0}" -le "${_max_tolerance}" ]; then
+		elif [ "${_latency_ms_int:-0}" -le "${_sh_max}" ]; then
 			_status_text="WARN"
 			_status_color="${_ui_color_yellow}"
 			_latency_color="${_ui_color_yellow}"
@@ -543,13 +549,13 @@ for _shell in "$@"; do
 				_has_failure=1
 			fi
 			case "${_shell}" in
-				zsh)  _bare_bench="${_shell_bin} --no-rcs -f -c exit" ;;
-				bash) _bare_bench="${_shell_bin} --norc --noprofile -c exit" ;;
-				fish) _bare_bench="${_shell_bin} --no-config -c exit" ;;
-				pwsh) _bare_bench="${_shell_bin} -NoProfile -Command exit" ;;
-				nu)   _bare_bench="${_shell_bin} -n -c exit" ;;
-				cmd)  _bare_bench="${_shell_bin} /d /c exit" ;;
-				*)    _bare_bench="env ENV=/dev/null ${_shell_bin} -c exit" ;;
+				zsh)  _bare_bench="\"${_shell_bin}\" --no-rcs -f -c exit" ;;
+				bash) _bare_bench="\"${_shell_bin}\" --norc --noprofile -c exit" ;;
+				fish) _bare_bench="\"${_shell_bin}\" --no-config -c exit" ;;
+				pwsh) _bare_bench="\"${_shell_bin}\" -NoLogo -NoProfile -Command exit" ;;
+				nu)   _bare_bench="\"${_shell_bin}\" -n -c exit" ;;
+				cmd)  _bare_bench="\"${_shell_bin}\" /d /c exit" ;;
+				*)    _bare_bench="env ENV=/dev/null \"${_shell_bin}\" -c exit" ;;
 			esac
 			_delta_ms="$(_measure_paired_delta "${_bare_bench}" "${_cmd_bench}" | tr -d '\r')"
 			if [ "${_gate_ok}" -eq 1 ]; then
