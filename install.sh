@@ -502,6 +502,18 @@ export PATH="${HOME}/.local/bin:${HOME}/.gemini/antigravity-cli/bin:${HOME}/.car
 			_ui_ok "Added source lines to ${_root_rc_file}"
 		fi
 	fi
+	if [ "${OS_NAME}" = "windows" ]; then
+		_deploy_win_paths
+		if [ -n "${_win_home:-}" ] && [ "${_win_home}" != "${HOME}" ]; then
+			local _win_rc_file="${_win_home}/$(basename "${_rc_file}")"
+			cp -f "${_rc_file}" "${_win_rc_file}" 2> "/dev/null" || true
+			if [ "${_target_shell}" = "zsh" ] && [ -f "${HOME}/.zshenv" ]; then
+				cp -f "${HOME}/.zshenv" "${_win_home}/.zshenv" 2> "/dev/null" || true
+			elif [ "${_target_shell}" = "bash" ] && [ -f "${HOME}/.bash_profile" ]; then
+				cp -f "${HOME}/.bash_profile" "${_win_home}/.bash_profile" 2> "/dev/null" || true
+			fi
+		fi
+	fi
 }
 
 ### --------------------------------
@@ -529,6 +541,17 @@ for _target in ${TARGET_SHELLS}; do
 					fi
 				} >| "${_fish_conf_d}/00-shell.fish"
 				chmod 0644 "${_fish_conf_d}/00-shell.fish" 2> "/dev/null" || true
+				if [ "${OS_NAME}" = "windows" ]; then
+					_deploy_win_paths
+					if [ -n "${_win_home:-}" ] && [ "${_win_home}" != "${HOME}" ]; then
+						_win_fish_conf_d="${_win_home}/.config/fish/conf.d"
+						mkdir -p "${_win_fish_conf_d}"
+						rm -f "${_win_fish_conf_d}/00-shell-repo.fish" "${_win_fish_conf_d}/00-shell-context.fish" "${_win_fish_conf_d}/00-shell-userland.fish" "${_win_fish_conf_d}/00-shell-runtime.fish" "${_win_fish_conf_d}/00-shell-env.fish" 2> "/dev/null" || true
+						cp -f "${_fish_conf_d}/00-shell.fish" "${_win_fish_conf_d}/00-shell.fish" 2> "/dev/null" || true
+						chmod 0644 "${_win_fish_conf_d}/00-shell.fish" 2> "/dev/null" || true
+						unset _win_fish_conf_d
+					fi
+				fi
 				unset _fish_conf_d
 			fi
 			;;

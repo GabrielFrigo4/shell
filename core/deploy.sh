@@ -132,6 +132,9 @@ _install_extended_shell() {
 			_fish_src="${SHELL_REPO_DIR}/target/common/fish/config.fish"
 			_fish_dst="${_cfg}/fish/config.fish"
 			_deploy_item "${_fish_src}" "${_fish_dst}"
+			if [ "${_is_win}" -eq 1 ] && [ -n "${_win_home:-}" ] && [ "${_win_home}" != "${HOME}" ]; then
+				_deploy_item "${_fish_src}" "${_win_home}/.config/fish/config.fish"
+			fi
 			;;
 		pwsh|powershell)
 			_ui_step "Implantando perfil PowerShell..."

@@ -5,7 +5,15 @@
 ### --------------------------------
 ### ENVIRONMENT & PATH
 ### --------------------------------
-if not set -q SHELL_REPO_DIR
+if set -q SHELL_REPO_DIR; and string match -q '*\\*' -- "$SHELL_REPO_DIR"
+    if type -q cygpath
+        set -l _posix_repo (cygpath -u -- "$SHELL_REPO_DIR" 2>/dev/null)
+        if test -n "$_posix_repo"; and test -f "$_posix_repo/shell.sh"
+            set -gx SHELL_REPO_DIR "$_posix_repo"
+        end
+    end
+end
+if not set -q SHELL_REPO_DIR; or not test -f "$SHELL_REPO_DIR/shell.sh"
     set -l script_dir ""
     set -l current_file (status current-filename 2>/dev/null)
     if test -n "$current_file"
