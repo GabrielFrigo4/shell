@@ -485,12 +485,7 @@ _hyp_hyperv_dispatch() {
 			_hyp_vm_list_action "windows" "${_guest_id}" "${1:-}"
 			;;
 		--status|status|info)
-			_hv_rc=0
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}" || _hv_rc=$?
-			if [ "${_hv_rc}" -eq 1 ]; then
-				_ui_info "${_label} ('${_vm_name}') ainda não existe no Hyper-V (use '${_guest_id} create' para criar)."
-			fi
-			return "${_hv_rc}"
+			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}"
 			;;
 		--console|console)
 			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
@@ -514,9 +509,9 @@ _hyp_hyperv_dispatch() {
 			;;
 		*)
 			_hyp_vm_ensure_exists "windows" "${_guest_id}" "${_label}" || return 1
-			_target_ip="${_vm_ip}"
 			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ensure "${_vm_name}" > "/dev/null" 2>&1 || true
-			[ -z "${_target_ip}" ] && _target_ip="$("${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}" 2> "/dev/null" | tr -d '\r' | head -n 1 || true)"
+			_target_ip="$("${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}" 2> "/dev/null" | tr -d '\r' | head -n 1 || true)"
+			[ -z "${_target_ip}" ] && _target_ip="${_vm_ip}"
 			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido no Hyper-V."; return 1; }
 			if [ "${_action}" = "bootstrap" ]; then
 				_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_target_ip}" "$@"

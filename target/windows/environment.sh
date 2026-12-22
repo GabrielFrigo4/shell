@@ -9,9 +9,7 @@ path-front "/usr/bin"
 [ -n "${MINGW_PREFIX:-}" ] && path-front "${MINGW_PREFIX}/bin"
 path-front "${HOME}/.cargo/bin"
 path-front "${HOME}/.local/bin"
-path-back "/c/Program Files/PowerShell/7"
-path-back "/c/Program Files/nu/bin"
-path-back "/c/Program Files/qemu"
+_win_posix=""
 if [ -n "${LOCALAPPDATA:-}" ]; then
 	_win_lad="${LOCALAPPDATA}"
 	case "${_win_lad}" in
@@ -44,10 +42,14 @@ if [ -n "${LOCALAPPDATA:-}" ]; then
 			;;
 		*) _win_posix="${_win_lad}" ;;
 	esac
-	path-back "${_win_posix}/Coursier/data/bin"
-	path-back "${_win_posix}/Programs/nu/bin"
-	unset _win_lad _win_drv _win_rest _win_posix _win_bs
 fi
+[ -n "${_win_posix}" ] && path-back "${_win_posix}/Microsoft/WindowsApps"
+path-back "/c/Program Files/PowerShell/7"
+[ -n "${_win_posix}" ] && path-back "${_win_posix}/Programs/nu/bin"
+path-back "/c/Program Files/nu/bin"
+path-back "/c/Program Files/qemu"
+[ -n "${_win_posix}" ] && path-back "${_win_posix}/Coursier/data/bin"
+unset _win_lad _win_drv _win_rest _win_posix _win_bs
 path-dedup
 
 ### --------------------------------
