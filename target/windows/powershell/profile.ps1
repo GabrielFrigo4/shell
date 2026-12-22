@@ -1939,7 +1939,6 @@ if ($ushellCompFile -and [System.IO.File]::Exists($ushellCompFile)) {
 ### ================================
 ### PARIDADE POSIX
 ### ================================
-Set-Alias "clean-cache" "Clean-Cache" -Force -Option AllScope
 
 function agy-export {
 	$py = Get-Command "python3" -ErrorAction SilentlyContinue

@@ -462,6 +462,10 @@ if [ "\$1" = "prefix" ]; then
 	printf '%s\n' "${_ro}"
 	exit 0
 fi
+if [ "\$1" = "outdated" ]; then
+	printf '%s/lib/node_modules/pkg:pkg@2.0.0:pkg@1.0.0:pkg@2.0.0\n' "${_ro}"
+	exit 1
+fi
 printf 'DIRECT %s\n' "\$*" >> "${_tmp}/npm.log"
 EOF
 	chmod 0755 "${_bin}/npm"
@@ -471,12 +475,12 @@ EOF
 		_detect_os() { printf 'linux\n'; }
 		: >| "${_tmp}/npm.log"
 		PATH="${_bin}" HOME="${_tmp}/home" update-npm
-		grep -q '^ROOT npm update -g --ignore-scripts$' "${_tmp}/npm.log" || _fail "update-npm did not elevate for read-only prefix"
+		grep -q '^ROOT npm update -g --ignore-scripts --loglevel=error --no-audit --no-fund$' "${_tmp}/npm.log" || _fail "update-npm did not elevate for read-only prefix"
 	fi
 	_detect_os() { printf 'windows\n'; }
 	: >| "${_tmp}/npm.log"
 	PATH="${_bin}" HOME="${_tmp}/home" update-npm
-	grep -q '^DIRECT update -g --ignore-scripts$' "${_tmp}/npm.log" || _fail "update-npm elevated on windows"
+	grep -q '^DIRECT update -g --ignore-scripts --loglevel=error --no-audit --no-fund$' "${_tmp}/npm.log" || _fail "update-npm elevated on windows"
 
 	_bin_p="${_tmp}/bin_pnpm"
 	_make_shim_bin "${_bin_p}" env head id tr sed grep uname sh printf
