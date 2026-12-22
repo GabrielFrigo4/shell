@@ -69,6 +69,18 @@ _perms_apply_entrypoints() {
 	[ -f "${_repo_dir}/init.sh" ] && chmod 0755 "${_repo_dir}/init.sh" 2> "/dev/null" || true
 	[ -f "${_repo_dir}/install.sh" ] && chmod 0755 "${_repo_dir}/install.sh" 2> "/dev/null" || true
 	[ -f "${_repo_dir}/benchmark.sh" ] && chmod 0755 "${_repo_dir}/benchmark.sh" 2> "/dev/null" || true
+	if { [ -d "${_repo_dir}/.git" ] || [ -f "${_repo_dir}/.git" ]; } && command -v git > "/dev/null" 2>&1; then
+		local _git_entry=""
+		local _git_rel=""
+		command git -C "${_repo_dir}" ls-files -s 2> "/dev/null" | while IFS= read -r _git_entry; do
+			case "${_git_entry}" in
+				"100755 "*)
+					_git_rel="${_git_entry#*	}"
+					[ -n "${_git_rel}" ] && [ -f "${_repo_dir}/${_git_rel}" ] && chmod 0755 "${_repo_dir}/${_git_rel}" 2> "/dev/null" || true
+					;;
+			esac
+		done
+	fi
 }
 
 _self_heal_perms() {
