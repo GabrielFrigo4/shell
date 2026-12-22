@@ -35,7 +35,7 @@ $env.MICRO_TRUECOLOR = 1
 $env.PYTHONPYCACHEPREFIX = (if ($env.XDG_CACHE_HOME? | is-not-empty) { [$env.XDG_CACHE_HOME, "pycache"] | path join } else { [$env.HOME, ".cache", "pycache"] | path join })
 
 if not ($env.ENV? | default "" | is-not-empty) {
-	let _os_lc = ($nu.os-info.name | str downcase)
+	let _os_lc = ($nu.os-info.name | str lowercase)
 	if $_os_lc == "openbsd" and ([$env.HOME, ".kshrc"] | path join | path exists) {
 		$env.ENV = ([$env.HOME, ".kshrc"] | path join)
 	} else if $_os_lc == "freebsd" and ([$env.HOME, ".shrc"] | path join | path exists) {
@@ -57,7 +57,7 @@ if not ($env.SHELL_REPO_DIR? | default "" | is-not-empty) {
 ### PROMPT THEME
 ### ================================
 
-let _os_id = ($nu.os-info.name | str downcase)
+let _os_id = ($nu.os-info.name | str lowercase)
 let _sys_host = (try { sys host } catch { {} })
 let _host_os_ver = (try { $_sys_host.os_version? | default "" | into string } catch { "" })
 let _host_kver = (try { $_sys_host.kernel_version? | default "" | into string | split row '-' | get 0 } catch { "" })
@@ -73,7 +73,7 @@ if $_os_id == "linux" {
 	mut _vid = ""
 	if ("/etc/os-release" | path exists) {
 		let _rel = (try { open --raw /etc/os-release } catch { "" })
-		$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _u_first | default "" | str downcase } catch { "" })
+		$_did = (try { $_rel | parse -r '(?m)^ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _u_first | default "" | str lowercase } catch { "" })
 		$_vid = (try { $_rel | parse -r '(?m)^VERSION_ID="?([^"\r\n]+)"?' | each { |it| $it.capture0 } | _u_first | default "" } catch { "" })
 	}
 	$_os_icon = match $_did {
@@ -123,7 +123,7 @@ $env.PROMPT_OS_COLOR = $_os_color
 $env.PROMPT_OS_KERNEL = $_os_kernel
 $env.PROMPT_OS_KERNEL_ICON = $_os_kernel_icon
 $env.PROMPT_IS_ADMIN = (if ($env.PROMPT_IS_ADMIN? | is-not-empty) {
-	($env.PROMPT_IS_ADMIN | into string | str downcase) in ["1", "true", "yes"]
+	($env.PROMPT_IS_ADMIN | into string | str lowercase) in ["1", "true", "yes"]
 } else {
 	(($env.USER? | default "") == "root")
 })
@@ -302,7 +302,7 @@ def _u_shell_repo [] {
 	if ($env.SHELL_REPO_DIR? | is-not-empty) and ([$env.SHELL_REPO_DIR, "shell.sh"] | path join | path exists) {
 		return $env.SHELL_REPO_DIR
 	}
-	for c in [($env.HOME | path join ".local" "share" "shell"), ($env.HOME | path join ".config" "shell"), ($env.HOME | path join ".shell"), "/usr/local/share/shell"] {
+	for c in [($env.HOME | path join ".local" "share" "shell"), ($env.HOME | path join ".config" "shell"), ($env.HOME | path join ".shell"), "/usr/local/share/shell", ($env.HOME | path join "Workspace" "Environment" "Shell"), $env.PWD] {
 		if ([$c, "shell.sh"] | path join | path exists) { return $c }
 	}
 	""

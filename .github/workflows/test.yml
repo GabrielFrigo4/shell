@@ -88,7 +88,7 @@ jobs:
                   ### --------------------------------
                   ./benchmark.sh --gate
                   if command -v nu >/dev/null 2>&1; then
-                      nu --config target/common/nushell/config.unix.nu -c "bench-shell -i 4 --gate"
+                      SHELL_REPO_DIR="${PWD}" nu --config target/common/nushell/config.unix.nu -c "bench-shell -i 4 --gate"
                   fi
 
     freebsd:
