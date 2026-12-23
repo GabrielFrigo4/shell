@@ -292,5 +292,17 @@ _shell_cmd_info() {
 	printf "  Categoria : %s\n" "${_cat}"
 	printf "  Aliases   : %s\n" "${_als}"
 	[ -n "${_sum}" ] && printf "  Resumo    : %s\n" "${_sum}"
+	case "${_cmd}" in
+		lx|lxc|fb|fbc|ob|nb|ix|ixc|wn|linux|linux-container|freebsd|freebsd-container|openbsd|netbsd|illumos|illumos-container|windows-vm)
+			if command -v _hyp_py > "/dev/null" 2>&1; then
+				local _isa_out=""
+				if ! _isa_out="$(_hyp_py isa check -- "${_cmd}" 2> "/dev/null")"; then
+					local _c_red=""
+					command -v _ui_has_color > "/dev/null" 2>&1 && _ui_has_color 1 && _c_red="${_UI_RED:-}"
+					printf "  %sCompat    : %s%s\n" "${_c_red}" "${_isa_out}" "${_c_rst}"
+				fi
+			fi
+			;;
+	esac
 	return 0
 }

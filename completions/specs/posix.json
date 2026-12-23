@@ -238,6 +238,7 @@
 				["--share-ro", "Anexa diretório do host em RO"],
 				["--no-share", "Desabilita compartilhamento do host"],
 				["--force", "Força remoção sem confirmação (com destroy)"],
+				["--dry-run", "Simula criação sem modificar o host"],
 				["--help", "Exibe ajuda"],
 				["-h", "Exibe ajuda"],
 				["--distro", "Distro Linux do container (debian|rocky|devuan|alpine)"],

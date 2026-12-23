@@ -721,6 +721,10 @@
 					"Força remoção sem confirmação (com destroy)"
 				],
 				[
+					"--dry-run",
+					"Simula criação sem modificar o host"
+				],
+				[
 					"--help",
 					"Exibe ajuda"
 				],
