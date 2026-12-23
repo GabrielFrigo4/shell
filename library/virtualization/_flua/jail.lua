@@ -39,16 +39,6 @@ return function(common)
 	end
 
 	local function collect_bastille0_ips(used)
-		local fbsd_mod = common.require_optional("fbsd")
-		if fbsd_mod and type(fbsd_mod.exec) == "function" then
-			local ok, out = pcall(fbsd_mod.exec, { "ifconfig", "bastille0" })
-			if ok and type(out) == "string" then
-				for ip in out:gmatch("inet%s+(192%.168%.10%.%d+)") do
-					used[ip] = true
-				end
-				return
-			end
-		end
 		local ifp = io.popen("ifconfig bastille0 2>/dev/null")
 		if ifp then
 			for line in ifp:lines() do
