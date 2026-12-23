@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import unittest
@@ -97,8 +98,9 @@ class TestIsaMatrix(unittest.TestCase):
             "shift \"${_hyp_entry_shift}\"; "
             "printf '%s|%s|%s\\n' \"${_hyp_entry_name}\" \"${_hyp_entry_user}\" \"$*\""
         )
+        shell_bin = shutil.which("bash") or shutil.which("zsh") or "sh"
         proc = subprocess.run(
-            ["sh", "-c", script],
+            [shell_bin, "-c", script],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
