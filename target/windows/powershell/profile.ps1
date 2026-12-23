@@ -196,7 +196,8 @@ function Edit-Profile-Logic {
 		[System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($PROFILE), 'profile.ps1')
 	} else {
 		$cands = @("${Home}\Documents\PowerShell\profile.ps1", "${Home}\OneDrive\Documents\PowerShell\profile.ps1", "${Home}\OneDrive\Documentos\PowerShell\profile.ps1")
-		($cands | Where-Object { Test-Path $_ } | Select-Object -First 1) ?? $cands[0]
+		$found = $cands | Where-Object { Test-Path $_ } | Select-Object -First 1
+		if ($found) { $found } else { $cands[0] }
 	}
 	_Open-ProfileEditor $target
 }
@@ -205,7 +206,8 @@ function Edit-Profile-Visual {
 		[System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($PROFILE), 'Microsoft.PowerShell_profile.ps1')
 	} else {
 		$cands = @("${Home}\Documents\PowerShell\Microsoft.PowerShell_profile.ps1", "${Home}\OneDrive\Documents\PowerShell\Microsoft.PowerShell_profile.ps1", "${Home}\OneDrive\Documentos\PowerShell\Microsoft.PowerShell_profile.ps1")
-		($cands | Where-Object { Test-Path $_ } | Select-Object -First 1) ?? $cands[0]
+		$found = $cands | Where-Object { Test-Path $_ } | Select-Object -First 1
+		if ($found) { $found } else { $cands[0] }
 	}
 	_Open-ProfileEditor $target
 }
@@ -1683,17 +1685,24 @@ function Invoke-GuestVm {
 	if (-not $meta) { _ui_err "Guest desconhecido: $GuestId"; return }
 	$extra = if ($Rest -and $Rest.Count -gt 1) { @($Rest[1..($Rest.Count - 1)]) } else { @() }
 
-	if ($action -eq "create" -or $action -eq "init" -or $action -eq "bootstrap") {
+	if ($action -eq "create" -or $action -eq "init") {
+		$vmDir = Split-Path -Path (_Resolve-HyperVScript) -Parent
+		$pyExe = (Get-Command python -ErrorAction SilentlyContinue).Source
+		if (-not $pyExe) { $pyExe = (Get-Command python3 -ErrorAction SilentlyContinue).Source }
+		if (-not $pyExe -or -not $vmDir) { _ui_err "Python 3.11+ ou Setup\common\vm indisponível para $action."; $global:LASTEXITCODE = 1; return }
+		$prevPp = $env:PYTHONPATH; $env:PYTHONPATH = $vmDir
+		try {
+			& $pyExe -B -m _vm.cli create $GuestId --name $meta.Name @extra
+			$global:LASTEXITCODE = $LASTEXITCODE
+		} finally { $env:PYTHONPATH = $prevPp }
+		return
+	}
+	if ($action -eq "bootstrap") {
 		$sh = Get-Msys2Shell
 		if (-not $sh) { _ui_err "MSYS2/POSIX shell necessário para $action."; $global:LASTEXITCODE = 1; return }
-		$setupScript = if ($action -eq "bootstrap") { "bootstrap.sh" } else { "vm-create.sh" }
 		$argStr = ($extra | ForEach-Object { "'$($_ -replace "'", "'\''")'" }) -join " "
-		if ($action -eq "bootstrap") {
-			$ipVal = if ($meta.Ip) { $meta.Ip } else { "" }
-			& $sh -lc "SETUP_DIR='${env:SETUP_DIR}'; [ -z `"`$SETUP_DIR`" ] && SETUP_DIR=`"`$HOME/.local/share/setup`"; sh `"`$SETUP_DIR/common/vm/$setupScript`" '$GuestId' '$($meta.User)' '$ipVal' $argStr"
-		} else {
-			& $sh -lc "SETUP_DIR='${env:SETUP_DIR}'; [ -z `"`$SETUP_DIR`" ] && SETUP_DIR=`"`$HOME/.local/share/setup`"; sh `"`$SETUP_DIR/common/vm/$setupScript`" '$GuestId' --name '$($meta.Name)' $argStr"
-		}
+		$ipVal = if ($meta.Ip) { $meta.Ip } else { "" }
+		& $sh -lc "SETUP_DIR='${env:SETUP_DIR}'; [ -z `"`$SETUP_DIR`" ] && SETUP_DIR=`"`$HOME/.local/share/setup`"; sh `"`$SETUP_DIR/common/vm/bootstrap.sh`" '$GuestId' '$($meta.User)' '$ipVal' $argStr"
 		return
 	}
 
