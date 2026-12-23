@@ -122,6 +122,7 @@ class ProvisionProfile:
     share_mode: str = "rw"
     share_dir: str = ""
     user: str = ""
+    dry_run: int = 0
 
 
 def valid_setup_profile(name: str) -> bool:
@@ -326,6 +327,9 @@ def parse_args(
         elif arg in ("--no-nfs", "--no-share"):
             prof.share = 0
             prof.share_dir = ""
+            idx += 1
+        elif arg == "--dry-run":
+            prof.dry_run = 1
             idx += 1
         elif arg == "--root":
             prof.user = "root"
@@ -568,6 +572,7 @@ def profile_assignments(
         data["_hyp_prov_share_mode"] = prof.share_mode
         data["_hyp_prov_share_dir"] = prof.share_dir
         data["_hyp_prov_user"] = prof.user
+        data["_hyp_prov_dry_run"] = prof.dry_run
     if positionals is not None:
         data["_hyp_pos_1"] = positionals[0]
         data["_hyp_pos_2"] = positionals[1]

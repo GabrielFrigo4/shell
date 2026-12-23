@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import _compat
 import _ui
 
-from . import spec
+from . import _isa, spec
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -277,17 +277,34 @@ def _decorate_help(text: str, icon_key: str) -> str:
     if tier == "plain":
         return text
     bold_cyan = _ui.ANSI_COLORS["cyan"]
+    red = _ui.ANSI_COLORS["red"]
     reset = _ui.ANSI_COLORS["reset"]
     use_icons = tier == "rich"
     os_name = _TOPIC_OS_ICON.get(icon_key, "")
     header_icon = _ui.os_icon(os_name, fallback_os=os_name, raw=True) if (use_icons and os_name) else ("\uf108 " if use_icons else "")
+    host_isa = _isa.detect_host_isa()
+    topic_compat = _isa.check_compat(icon_key, host_isa) if icon_key in ("lx", "lxc", "fb", "fbc", "ob", "nb", "ix", "ixc", "wn") else _isa.CompatResult("OK", "")
     out_lines: list[str] = []
     for idx, line in enumerate(text.splitlines()):
         if idx == 0 and line.startswith("Uso: "):
-            out_lines.append(f"{bold_cyan}{header_icon}{line}{reset}")
+            if topic_compat.status != "OK":
+                out_lines.append(f"{bold_cyan}{header_icon}{line}{reset} {red}[incompatível: {topic_compat.reason}]{reset}")
+            else:
+                out_lines.append(f"{bold_cyan}{header_icon}{line}{reset}")
             continue
         if any(line.startswith(pfx) for pfx in _SECTION_PREFIXES):
             out_lines.append(f"{bold_cyan}{line}{reset}")
+            continue
+        if "--distro <" in line and icon_key in ("lx", "lxc"):
+            distro_notes: list[str] = []
+            for dname in ("debian", "devuan", "rocky", "alpine"):
+                if dname in line:
+                    dc = _isa.check_compat(dname, host_isa)
+                    if dc.status != "OK":
+                        distro_notes.append(f"{red}{dname}: {dc.reason}{reset}")
+            if distro_notes:
+                line = f"{line} ({'; '.join(distro_notes)})"
+            out_lines.append(line)
             continue
         if use_icons:
             replaced = False

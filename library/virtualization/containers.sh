@@ -193,8 +193,19 @@ _hyp_container_setup_user() {
 	_hyp_ct_sh_exec "${_engine}" "${_target}" "${_script}" "${_engine}" "${_distro}" "${_user}" "${_is_server}"
 }
 
+_hyp_container_dry_run() {
+	local _engine="$1" _target="$2" _distro="$3" _spec="$4" _ip="$5" _share="$6" _prof="$7" _isa_msg=""
+	if ! _isa_msg="$(_hyp_py isa check -- "${_distro}")"; then
+		_ui_err "Dry-run (${_engine} -> ${_target}, distro=${_distro}): incompatível — ${_isa_msg}"
+		return 1
+	fi
+	_ui_ok "Dry-run container (${_engine} -> ${_target}, distro=${_distro}, spec=${_spec}, ip=${_ip}, share=${_share}, perfil=${_prof})."
+	return 0
+}
+
 _hyp_container_consume_entry_flags() {
 	_hyp_entry_user="${_hyp_custom_user:-}"
+	_hyp_entry_name="${_hyp_custom_name:-}"
 	_hyp_entry_pwd=0
 	_hyp_entry_shift=0
 	while [ "$#" -gt 0 ]; do
@@ -217,6 +228,24 @@ _hyp_container_consume_entry_flags() {
 				_hyp_entry_user="${1#--user=}"
 				if [ -z "${_hyp_entry_user}" ]; then
 					_ui_err "Flag '--user=' exige o nome do usuário."
+					return 1
+				fi
+				_hyp_entry_shift=$(( _hyp_entry_shift + 1 ))
+				shift 1
+				;;
+			-n|--name)
+				if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+					_ui_err "Flag '$1' exige o nome do container."
+					return 1
+				fi
+				_hyp_entry_name="$2"
+				_hyp_entry_shift=$(( _hyp_entry_shift + 2 ))
+				shift 2
+				;;
+			--name=*)
+				_hyp_entry_name="${1#--name=}"
+				if [ -z "${_hyp_entry_name}" ]; then
+					_ui_err "Flag '--name=' exige o nome do container."
 					return 1
 				fi
 				_hyp_entry_shift=$(( _hyp_entry_shift + 1 ))
@@ -873,7 +902,7 @@ freebsd-container() {
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	case "${_action}" in
-		create|init|bootstrap|destroy|rm|delete|--list|-l|list|ps|-ps|--ps) ;;
+		create|init|bootstrap|destroy|rm|delete|--list|-l|list|ps|-ps|--ps|--dry-run) ;;
 		*)
 			_hyp_container_pick_target "bastille" "fbc" "${_jail_name}" || return 1
 			_jail_name="${_hyp_picked_ct}"
@@ -882,14 +911,19 @@ freebsd-container() {
 	if [ -n "${_hyp_custom_name:-}" ] || [ "${_hyp_ct_was_picked}" -eq 1 ]; then _hyp_ct_scoped=1; fi
 
 	case "${_action}" in
-		create|init)
+		create|init|--dry-run)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
+			[ "${_action}" = "--dry-run" ] && set -- --dry-run "$@"
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
 			local _rel="${_hyp_pos_2:-$(freebsd-version -u 2> "/dev/null" | cut -d- -f1,2 || uname -r 2> "/dev/null" | cut -d- -f1,2 || true)}"
 			[ -n "${_rel}" ] || { _ui_err "Não foi possível detectar o release do FreeBSD neste host."; return 1; }
 			local _jip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target_jail}")}"
+			if [ "${_hyp_prov_dry_run}" -eq 1 ]; then
+				_hyp_container_dry_run "bastille" "${_target_jail}" "freebsd" "${_rel}" "${_jip}" "${_hyp_prov_share_dir:-none}" "${_hyp_prov_setup_run:-default}"
+				return $?
+			fi
 			_hyp_prov_prompt "${_target_jail}"
 			_ui_step "Provisionando Jail FreeBSD '${_target_jail}' (${_rel}, ${_jip})..."
 			if [ -f "/usr/local/etc/bastille/bastille.conf" ] && [ "$(sysrc -qn zfs_enable 2> "/dev/null" || true)" = "YES" ]; then
@@ -972,9 +1006,10 @@ freebsd-container() {
 			_hyp_container_exec_as "bastille" "fbc" "${_jail_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		exec)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _jail_name="${_hyp_entry_name}"
 			if [ "$#" -eq 0 ]; then
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1
@@ -1056,7 +1091,7 @@ _hyp_lxc_freebsd_linuxulator() {
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	case "${_action}" in
-		create|init|bootstrap|destroy|rm|delete|--list|-l|list|ps|-ps|--ps) ;;
+		create|init|bootstrap|destroy|rm|delete|--list|-l|list|ps|-ps|--ps|--dry-run) ;;
 		*)
 			_hyp_container_pick_target "linuxulator" "lxc" "${_ct_name}" || return 1
 			_ct_name="${_hyp_picked_ct}"
@@ -1066,11 +1101,19 @@ _hyp_lxc_freebsd_linuxulator() {
 	local _jroot="/compat/linux-jails/${_ct_name}"
 
 	case "${_action}" in
-		create|init)
+		create|init|--dry-run)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
+			[ "${_action}" = "--dry-run" ] && set -- --dry-run "$@"
 			_hyp_prov_parse_args "$@" || return 1
 			local _lxc_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
+			if [ "${_hyp_prov_dry_run}" -eq 1 ]; then
+				local _dr_name="${_hyp_pos_1:-${_ct_name}}"
+				local _dr_ip="${_hyp_pos_3:-host}"
+				if ifconfig bastille0 > "/dev/null" 2>&1; then _dr_ip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_dr_name}")}"; fi
+				_hyp_container_dry_run "linuxulator" "${_dr_name}" "${_lxc_distro}" "${_hyp_pos_2:-auto}" "${_dr_ip}" "${_hyp_prov_share_dir:-none}" "${_hyp_prov_setup_run:-default}"
+				return $?
+			fi
 			case "${_lxc_distro}" in
 				devuan|alpine) ;;
 				*) _ui_err "Distro inválida: '${_lxc_distro}' (use devuan ou alpine)."; return 1 ;;
@@ -1253,9 +1296,10 @@ _hyp_lxc_freebsd_linuxulator() {
 			_hyp_container_exec_as "linuxulator" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		exec)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && { _ct_name="${_hyp_entry_name}"; _jroot="/compat/linux-jails/${_ct_name}"; }
 			if [ "$#" -eq 0 ]; then
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1
@@ -1487,7 +1531,7 @@ linux-container() {
 	local _action="${1:-}"
 	[ "$#" -ge 1 ] && shift 1
 	case "${_action}" in
-		create|init|bootstrap|destroy|rm|delete|--list|-l|list|ps|-ps|--ps) ;;
+		create|init|bootstrap|destroy|rm|delete|--list|-l|list|ps|-ps|--ps|--dry-run) ;;
 		*)
 			_hyp_container_pick_target "incus" "lxc" "${_container_name}" || return 1
 			_container_name="${_hyp_picked_ct}"
@@ -1496,11 +1540,16 @@ linux-container() {
 	if [ -n "${_hyp_custom_name:-}" ] || [ "${_hyp_ct_was_picked}" -eq 1 ]; then _hyp_ct_scoped=1; fi
 
 	case "${_action}" in
-		create|init)
+		create|init|--dry-run)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
+			[ "${_action}" = "--dry-run" ] && set -- --dry-run "$@"
 			_hyp_prov_parse_args "$@" || return 1
 			local _incus_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-debian}}"
+			if [ "${_hyp_prov_dry_run}" -eq 1 ]; then
+				_hyp_container_dry_run "incus" "${_hyp_pos_1:-${_container_name}}" "${_incus_distro}" "${_hyp_pos_2:-auto}" "dhcp" "${_hyp_prov_share_dir:-none}" "${_hyp_prov_setup_run:-default}"
+				return $?
+			fi
 			case "${_incus_distro}" in
 				debian|rocky|alpine) ;;
 				*) _ui_err "Distro inválida: '${_incus_distro}' (use debian, rocky ou alpine)."; return 1 ;;
@@ -1601,9 +1650,10 @@ linux-container() {
 			_hyp_container_exec_as "incus" "lxc" "${_container_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		exec)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _container_name="${_hyp_entry_name}"
 			if [ "$#" -eq 0 ]; then
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1

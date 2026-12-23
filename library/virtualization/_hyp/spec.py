@@ -257,6 +257,7 @@ def build_cli_spec() -> dict[str, dict[str, Any]]:
                 ["--share-ro", "Anexa diretório do host em RO"],
                 ["--no-share", "Desabilita compartilhamento do host"],
                 ["--force", "Força remoção sem confirmação (com destroy)"],
+                ["--dry-run", "Simula criação sem modificar o host"],
                 ["--help", "Exibe ajuda"],
                 ["-h", "Exibe ajuda"],
                 ["--distro", f"Distro Linux do container ({ct_distro_list})"],

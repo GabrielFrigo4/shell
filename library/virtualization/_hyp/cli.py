@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 __lazy_modules__ = [
+    "_hyp._isa",
     "_hyp.cpu",
     "_hyp.defaults",
     "_hyp.help_text",
@@ -24,7 +25,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 import _compat
 
-from . import cpu, defaults, help_text, images, listing, ops, profile
+from . import _isa, cpu, defaults, help_text, images, listing, ops, profile
 
 
 def _strip_sep(args: list[str]) -> list[str]:
@@ -622,6 +623,28 @@ def _handle_images(cmd: str, args: list[str]) -> int:
     raise ValueError(f"Subcomando images desconhecido: '{cmd}'.")
 
 
+def _handle_isa(cmd: str, args: list[str]) -> int:
+    """Dispatch `isa` subcommands to `_hyp._isa`.
+
+    Args:
+        cmd: Subcommand name (`detect` or `check`).
+        args: Positional arguments after CMD.
+
+    Returns:
+        Exit status `0` when compatible/detected, `1` otherwise.
+    """
+    if cmd == "detect":
+        host = _isa.detect_host_isa()
+        return _emit_line(f"{host.arch}:{host.level}")
+    if cmd == "check":
+        res = _isa.check_compat(_arg(args, 0))
+        if res.status == "OK":
+            return _emit_line("OK")
+        _emit_line(f"{res.status}: {res.reason}")
+        return 1
+    raise ValueError(f"Subcomando isa desconhecido: '{cmd}'.")
+
+
 def _handle_help(args: list[str]) -> int:
     """Dispatch `help` rendering to `_hyp.help_text`.
 
@@ -681,6 +704,8 @@ def main(argv: list[str] | None = None) -> int:
             return _handle_ops(cmd, rest)
         if group == "images":
             return _handle_images(cmd, rest)
+        if group == "isa":
+            return _handle_isa(cmd, rest)
         raise ValueError(f"Grupo desconhecido: '{group}'.")
     except (ValueError, RuntimeError) as exc:
         sys.stderr.write(f"{exc}\n")
