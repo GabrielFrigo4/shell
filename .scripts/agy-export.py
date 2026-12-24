@@ -23,7 +23,8 @@ def load_vault_literals():
         if not path or not os.path.isfile(path):
             continue
         try:
-            raw = open(path, "rb").read()
+            with open(path, "rb") as fp:
+                raw = fp.read()
             txt = raw.decode("utf-8", errors="ignore").strip()
             if len(txt) >= 16:
                 out.append(txt)
@@ -66,7 +67,8 @@ def parse_last_conversations(root):
     if not os.path.isfile(path):
         return mapping
     try:
-        data = json.load(open(path, "r", encoding="utf-8", errors="replace"))
+        with open(path, "r", encoding="utf-8", errors="replace") as fp:
+            data = json.load(fp)
     except Exception:
         return mapping
     if isinstance(data, dict):
@@ -89,16 +91,17 @@ def parse_history_workspaces(root):
     if not os.path.isfile(path):
         return ws_by_id
     try:
-        for line in open(path, "r", encoding="utf-8", errors="replace"):
-            try:
-                obj = json.loads(line)
-            except Exception:
-                continue
-            if isinstance(obj, dict):
-                uid = obj.get("conversationId") or obj.get("conversation_id") or obj.get("id") or obj.get("uuid")
-                ws = obj.get("workspace") or obj.get("cwd") or obj.get("project")
-                if isinstance(uid, str) and isinstance(ws, str) and uid and ws:
-                    ws_by_id[uid] = ws
+        with open(path, "r", encoding="utf-8", errors="replace") as fp:
+            for line in fp:
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                if isinstance(obj, dict):
+                    uid = obj.get("conversationId") or obj.get("conversation_id") or obj.get("id") or obj.get("uuid")
+                    ws = obj.get("workspace") or obj.get("cwd") or obj.get("project")
+                    if isinstance(uid, str) and isinstance(ws, str) and uid and ws:
+                        ws_by_id[uid] = ws
     except OSError:
         pass
     return ws_by_id
@@ -194,26 +197,27 @@ def render_markdown(session, full_mode, with_artifacts):
     out = [f"# Sessão Antigravity CLI ({session['id']})\n\n- **Workspace:** `{session['workspace']}`\n- **Atualizada em:** `{ts}`\n- **Fonte:** `{os.path.basename(src) if src else 'indisponível'}`\n\n## Transcrição\n\n"]
     labels = {"user": "Usuário", "assistant": "Assistente", "model": "Assistente", "tool": "Ferramenta", "system": "Sistema"}
     if src and os.path.isfile(src):
-        for line in open(src, "r", encoding="utf-8", errors="replace"):
-            try:
-                obj = json.loads(line)
-            except Exception:
-                continue
-            if not isinstance(obj, dict):
-                continue
-            role, blocks = extract_entry(obj, full_mode)
-            if not blocks:
-                continue
-            out.append(f"### {labels.get(role, role.capitalize())}\n\n")
-            for btype, val in blocks:
-                if btype == "text":
-                    out.append(val.rstrip() + "\n\n")
-                elif btype == "tool":
-                    out.append(f"- **Tool call:** {val}\n\n")
-                elif btype == "tool_out":
-                    out.append(safe_fence(val, "text") + "\n")
-                elif btype == "error":
-                    out.append(f"> Erro: {val}\n\n")
+        with open(src, "r", encoding="utf-8", errors="replace") as fp:
+            for line in fp:
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                role, blocks = extract_entry(obj, full_mode)
+                if not blocks:
+                    continue
+                out.append(f"### {labels.get(role, role.capitalize())}\n\n")
+                for btype, val in blocks:
+                    if btype == "text":
+                        out.append(val.rstrip() + "\n\n")
+                    elif btype == "tool":
+                        out.append(f"- **Tool call:** {val}\n\n")
+                    elif btype == "tool_out":
+                        out.append(safe_fence(val, "text") + "\n")
+                    elif btype == "error":
+                        out.append(f"> Erro: {val}\n\n")
     else:
         out.append("_Nenhum arquivo transcript JSONL encontrado nesta sessão._\n\n")
     if with_artifacts:
@@ -221,7 +225,8 @@ def render_markdown(session, full_mode, with_artifacts):
         if mds:
             out.append("## Artefatos da Sessão\n\n")
             for fn in mds:
-                out.append(f"### `{fn}`\n\n" + safe_fence(open(os.path.join(session["dir"], fn), "r", encoding="utf-8", errors="replace").read(), "markdown") + "\n")
+                with open(os.path.join(session["dir"], fn), "r", encoding="utf-8", errors="replace") as fp:
+                    out.append(f"### `{fn}`\n\n" + safe_fence(fp.read(), "markdown") + "\n")
     return "".join(out)
 
 
@@ -235,7 +240,8 @@ def write_bundle(session, out_path, with_artifacts, do_redact, vault_literals):
     try:
         with tarfile.open(tmp_tar, "w:gz") as tar:
             for src, arcname in files:
-                text = open(src, "r", encoding="utf-8", errors="replace").read()
+                with open(src, "r", encoding="utf-8", errors="replace") as fp:
+                    text = fp.read()
                 if do_redact:
                     text, n = redact_text(text, vault_literals)
                     redactions += n
@@ -313,7 +319,8 @@ def main():
     lines = md.count("\n")
     if args.out_path:
         os.makedirs(os.path.dirname(os.path.abspath(args.out_path)), exist_ok=True)
-        open(args.out_path, "w", encoding="utf-8", newline="").write(md)
+        with open(args.out_path, "w", encoding="utf-8", newline="") as fp:
+            fp.write(md)
         sys.stderr.write(f"✅ Sessão {session['id'][:8]} exportada para {args.out_path} ({lines} linhas, {len(md)} bytes).\n")
         return 0
     if args.stdout or (not args.clip and not sys.stdout.isatty()):

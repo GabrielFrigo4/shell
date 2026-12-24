@@ -341,7 +341,7 @@ def --wrapped update-shell [...rest] {
 alias upsh = update-shell
 
 def reload-shell [] { exec ^nu --config $nu.config-path }
-alias resh = reload-shell
+alias resh = reinstall-shell
 
 def --env mkcd [dir: string] { mkdir $dir; cd $dir }
 def --env up [n: int = 1] {

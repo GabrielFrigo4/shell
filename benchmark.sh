@@ -432,7 +432,7 @@ elif [ "${_os}" = "openbsd" ]; then
 elif [ "${_os}" = "netbsd" ]; then
 	set -- zsh bash
 else
-	set -- zsh bash
+	set -- zsh bash sh
 fi
 if [ -z "${_specified_shells}" ]; then
 	command -v fish > "/dev/null" 2>&1 && set -- "$@" fish
