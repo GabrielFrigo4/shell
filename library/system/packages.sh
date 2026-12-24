@@ -170,7 +170,7 @@ update-flatpak() {
 			--noninteractive) _fpku_has_ni=1 ;;
 		esac
 	done
-	if [ "${_fpku_has_ni}" -eq 0 ] && { [ ! -t 0 ] || [ ! -t 1 ]; }; then
+	if [ "${_fpku_has_ni}" -eq 0 ]; then
 		set -- "$@" --noninteractive
 	fi
 	unset _fpku_arg _fpku_has_ni

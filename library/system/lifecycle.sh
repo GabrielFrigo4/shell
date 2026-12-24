@@ -387,6 +387,13 @@ update-all() {
 	if [ "${_uall_fails}" -gt 0 ]; then
 		_uall_rc=1
 	fi
+	if [ -t 0 ]; then
+		if [ -n "${ZSH_VERSION:-}" ]; then
+			while IFS= read -r -t 0 -k 1 _ 2> "/dev/null"; do :; done
+		elif [ -n "${BASH_VERSION:-}" ]; then
+			while IFS= read -r -t 0 -n 1 _ 2> "/dev/null"; do :; done
+		fi
+	fi
 	unset _uall_is_query _uall_had_cp _uall_prev_cp _uall_fails
 	return "${_uall_rc}"
 }
