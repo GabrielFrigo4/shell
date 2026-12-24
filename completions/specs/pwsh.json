@@ -3,7 +3,7 @@
 	"target": {
 		"shell": "pwsh",
 		"case_insensitive": true,
-		"command_count": 184,
+		"command_count": 191,
 		"group_count": 17
 	},
 	"groups": {
@@ -421,7 +421,20 @@
 			]
 		},
 		"vault_ecosystem": {
-			"commands": ["vault", "vlt", "update-vault", "upvt", "vault-perms"],
+			"commands": [
+				"vault",
+				"vlt",
+				"update-vault",
+				"upvt",
+				"vault-status",
+				"vault-lock",
+				"vault-unlock",
+				"vault-perms",
+				"vault-keys",
+				"vault-ssh-config",
+				"vault-audit",
+				"vault-backup"
+			],
 			"subcommands": [
 				["status", "Status do git-crypt e chave mestra"],
 				["lock", "Tranca o cofre com segurança"],

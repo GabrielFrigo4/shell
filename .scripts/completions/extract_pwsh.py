@@ -67,6 +67,10 @@ def extract_pwsh_commands(shell_root: Path) -> dict[str, Any]:
         sibling_vault = shell_root.parent / "Vault" / "vault.ps1"
         if sibling_vault.is_file():
             found.update(_scan_ps1_file(sibling_vault))
+            vault_core = sibling_vault.parent / "core"
+            if vault_core.is_dir():
+                for core_ps1 in sorted(vault_core.glob("*.ps1")):
+                    found.update(_scan_ps1_file(core_ps1))
         else:
             found.update(_VAULT_LOADER_CONTRACT)
 
