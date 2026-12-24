@@ -147,6 +147,70 @@ try {
 	mktar -q -o $gitTarOut $gitRepo
 	Assert-True ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $gitTarOut)) "mktar inside git repo must succeed"
 
+	$vaultMock = Join-Path $tmpRoot "vault_mock"
+	New-Item -ItemType Directory -Path $vaultMock -Force | Out-Null
+	Set-Content -Path (Join-Path $vaultMock "secrets.env") -Value "export VAULT_TEST_TOKEN='ok-token'`nPERSONAL_SERVER_IP=192.0.2.10`nVENTURE_SERVER_IP=192.0.2.20`nVAULT_REF=`${VAULT_DIR}/keys" -Encoding UTF8
+	Set-Content -Path (Join-Path $vaultMock "template.env") -Value "VAULT_TEMPLATE_LEAK=bad" -Encoding UTF8
+	$vaultScript = @'
+$script:VaultScriptWasLoaded = $true
+$env:VAULT_LAZY_LOADED = "1"
+function global:vault-status { "status-ok" }
+function global:vault-keys { "keys-ok" }
+function global:vault-lock { "lock-ok" }
+function global:vault-unlock { "unlock-ok" }
+function global:vault-perms { "perms-ok" }
+function global:vault-ssh-config { "ssh-config-ok" }
+function global:vault-audit { "audit-ok" }
+function global:vault-backup { "backup-ok" }
+'@
+	Set-Content -Path (Join-Path $vaultMock "vault.ps1") -Value $vaultScript -Encoding UTF8
+
+	$vaultProbe = Join-Path $tmpRoot "vault_probe.ps1"
+	$probeScript = @"
+`$ErrorActionPreference = 'Stop'
+`$env:VAULT_DIR = '$($vaultMock.Replace("'", "''"))'
+Remove-Item Env:VAULT_TEST_TOKEN, Env:PERSONAL_SERVER_IP, Env:VENTURE_SERVER_IP, Env:VAULT_TEMPLATE_LEAK, Env:VAULT_LAZY_LOADED, Env:VAULT_REF -ErrorAction SilentlyContinue
+. '$($profilePath.Replace("'", "''"))'
+if (`$env:VAULT_TEST_TOKEN -ne 'ok-token') { throw 'VAULT_TEST_TOKEN not eager-loaded' }
+if (`$env:PERSONAL_SERVER_IP -ne '192.0.2.10') { throw 'PERSONAL_SERVER_IP not eager-loaded' }
+if (`$env:VENTURE_SERVER_IP -ne '192.0.2.20') { throw 'VENTURE_SERVER_IP not eager-loaded' }
+if (`$env:VAULT_REF -ne ('{0}/keys' -f `$env:VAULT_DIR)) { throw 'VAULT_DIR expansion failed' }
+if (`$env:VAULT_TEMPLATE_LEAK) { throw 'template.env must be skipped' }
+if (`$env:VAULT_LAZY_LOADED) { throw 'vault.ps1 must stay lazy-loaded at startup' }
+if ((vault-status) -ne 'status-ok') { throw 'vault-status lazy-load failed' }
+if (`$env:VAULT_LAZY_LOADED -ne '1') { throw 'vault.ps1 must load on first vault-* call' }
+foreach (`$pair in @(
+	@('vault-keys', 'keys-ok'),
+	@('vault-lock', 'lock-ok'),
+	@('vault-unlock', 'unlock-ok'),
+	@('vault-perms', 'perms-ok'),
+	@('vault-ssh-config', 'ssh-config-ok'),
+	@('vault-audit', 'audit-ok'),
+	@('vault-backup', 'backup-ok')
+)) {
+	if ((& `$pair[0]) -ne `$pair[1]) { throw ("{0} dispatch failed" -f `$pair[0]) }
+}
+if ((vault status) -ne 'status-ok') { throw 'vault status failed' }
+if ((vault perms) -ne 'perms-ok') { throw 'vault perms failed' }
+if ((vault ssh-config) -ne 'ssh-config-ok') { throw 'vault ssh-config failed' }
+if ((vault audit) -ne 'audit-ok') { throw 'vault audit failed' }
+if ((vault backup) -ne 'backup-ok') { throw 'vault backup failed' }
+vault-age-keygen
+vault-age-encrypt
+vault-age-decrypt
+function global:ssh { `$args -join ' ' }
+Remove-Item Env:PERSONAL_SERVER_IP, Env:VENTURE_SERVER_IP -ErrorAction SilentlyContinue
+`$script:_VaultLoaded = `$false
+Set-Content -Path (Join-Path `$env:VAULT_DIR 'vault.ps1') -Value ('`$env:PERSONAL_SERVER_IP = "192.0.2.30"; `$env:VENTURE_SERVER_IP = "192.0.2.40"') -Encoding UTF8
+if ((personal-server) -notmatch '192\.0\.2\.30') { throw 'personal-server must call _Ensure-VaultLoaded' }
+`$script:_VaultLoaded = `$false
+if ((venture-server) -notmatch '192\.0\.2\.40') { throw 'venture-server must call _Ensure-VaultLoaded' }
+"@
+	Set-Content -Path $vaultProbe -Value $probeScript -Encoding UTF8
+	$pwshBin = (Get-Process -Id $PID).Path
+	& $pwshBin -NoProfile -ExecutionPolicy Bypass -File $vaultProbe
+	Assert-True ($LASTEXITCODE -eq 0) "vault eager/lazy regression probe must succeed"
+
 	$ErrorActionPreference = "Continue"
 	mkzip -f formato_invalido -q $plain 2>$null
 	Assert-True ($LASTEXITCODE -ne 0) "invalid format must fail non-zero"

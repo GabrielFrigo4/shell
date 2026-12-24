@@ -89,18 +89,92 @@ foreach ($candidate in $vaultCandidates) {
 
 $script:_VaultDir = $vaultDir
 $script:_VaultLoaded = $false
+$script:_VaultEnvLoaded = $false
+function _Load-VaultEnv([string]$Root) {
+	if (-not $Root -or -not [System.IO.Directory]::Exists($Root)) { return $false }
+	$env:VAULT_DIR = $Root
+	$homeDir = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { "~" }
+	$files = try {
+		[System.IO.Directory]::EnumerateFiles($Root, '*.env', [System.IO.SearchOption]::AllDirectories)
+	} catch {
+		return $false
+	}
+	foreach ($file in $files) {
+		$name = [System.IO.Path]::GetFileName($file)
+		if ($name -match '(?i)template|example') { continue }
+		$isCrypt = $false
+		try {
+			$fs = [System.IO.File]::OpenRead($file)
+			try {
+				$buf = New-Object byte[] 10
+				$read = $fs.Read($buf, 0, 10)
+				if ($read -ge 8) {
+					$header = [System.Text.Encoding]::ASCII.GetString($buf, 0, $read)
+					if ($header.Contains('GITCRYPT')) { $isCrypt = $true }
+				}
+			} finally {
+				$fs.Dispose()
+			}
+		} catch {
+			continue
+		}
+		if ($isCrypt) { continue }
+		foreach ($rawLine in [System.IO.File]::ReadLines($file)) {
+			$line = $rawLine.Trim()
+			if (-not $line -or $line.StartsWith('#') -or -not $line.Contains('=')) { continue }
+			$parts = $line.Split('=', 2)
+			$key = ($parts[0].Trim() -replace '^export\s+', '').Trim()
+			if (-not $key) { continue }
+			$val = $parts[1].Trim()
+			if (($val.Length -ge 2) -and (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'")))) {
+				$val = $val.Substring(1, $val.Length - 2)
+			}
+			if ($val.Contains('$')) {
+				$val = $val.Replace('${HOME}', $homeDir).Replace('$HOME', $homeDir)
+				$val = [System.Text.RegularExpressions.Regex]::Replace($val, '\$\{VAULT_DIR:-[^\}]+\}', $Root)
+				$val = $val.Replace('${VAULT_DIR}', $Root).Replace('$VAULT_DIR', $Root)
+			}
+			[System.Environment]::SetEnvironmentVariable($key, $val, [System.EnvironmentVariableTarget]::Process)
+		}
+	}
+	$script:_VaultEnvLoaded = $true
+	return $true
+}
 function _Ensure-VaultLoaded {
 	if ($script:_VaultLoaded -or -not $script:_VaultDir) { return $script:_VaultLoaded }
 	$vScript = [System.IO.Path]::Combine($script:_VaultDir, 'vault.ps1')
 	if (-not [System.IO.File]::Exists($vScript)) { return $false }
 	$script:_VaultLoaded = $true
+	$before = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+	foreach ($fn in (Get-ChildItem -Path 'Function:\')) {
+		$before[$fn.Name] = $fn.ScriptBlock
+	}
 	. $vScript
+	foreach ($fn in (Get-ChildItem -Path 'Function:\')) {
+		if (-not $before.ContainsKey($fn.Name) -or -not [object]::ReferenceEquals($before[$fn.Name], $fn.ScriptBlock)) {
+			Set-Item -Path "Function:\global:$($fn.Name)" -Value $fn.ScriptBlock
+		}
+	}
 	return $true
 }
 if ($vaultDir) {
-	foreach ($vFn in @('vault', 'vault-keys', 'vault-lock', 'vault-unlock', 'personal-server', 'venture-server')) {
+	[void](_Load-VaultEnv $vaultDir)
+	$vaultLazyCommands = @(
+		'vault-status',
+		'vault-keys',
+		'vault-lock',
+		'vault-unlock',
+		'vault-perms',
+		'vault-ssh-config',
+		'vault-audit',
+		'vault-backup',
+		'vault-age-keygen',
+		'vault-age-encrypt',
+		'vault-age-decrypt'
+	)
+	foreach ($vFn in $vaultLazyCommands) {
 		if (-not (Test-Path -LiteralPath "Function:\$vFn")) {
-			Set-Item -Path "Function:\global:$vFn" -Value ([scriptblock]::Create("if (_Ensure-VaultLoaded) { & '$vFn' @args }"))
+			Set-Item -Path "Function:\global:$vFn" -Value ([scriptblock]::Create("if (_Ensure-VaultLoaded) { `$cmd = Get-Command -Name '$vFn' -CommandType Function -ErrorAction SilentlyContinue; if (`$cmd -and `$cmd.ScriptBlock.ToString() -notmatch '_Ensure-VaultLoaded') { & `$cmd @args } }"))
 		}
 	}
 }
@@ -542,16 +616,16 @@ function vault {
 			if (Get-Command Show-ShellCmdInfo -ErrorAction SilentlyContinue) { Show-ShellCmdInfo "vault" }
 			return
 		}
-		"status"     { vault-status @Rest; return }
-		"lock"       { vault-lock @Rest; return }
-		"unlock"     { vault-unlock @Rest; return }
-		"perms"      { vault-perms @Rest; return }
-		"keys"       { vault-keys @Rest; return }
-		"ssh-config" { vault-ssh-config @Rest; return }
-		"audit"      { vault-audit @Rest; return }
-		"backup"     { vault-backup @Rest; return }
+		"status"     { [void](_Ensure-VaultLoaded); vault-status @Rest; return }
+		"lock"       { [void](_Ensure-VaultLoaded); vault-lock @Rest; return }
+		"unlock"     { [void](_Ensure-VaultLoaded); vault-unlock @Rest; return }
+		"perms"      { [void](_Ensure-VaultLoaded); vault-perms @Rest; return }
+		"keys"       { [void](_Ensure-VaultLoaded); vault-keys @Rest; return }
+		"ssh-config" { [void](_Ensure-VaultLoaded); vault-ssh-config @Rest; return }
+		"audit"      { [void](_Ensure-VaultLoaded); vault-audit @Rest; return }
+		"backup"     { [void](_Ensure-VaultLoaded); vault-backup @Rest; return }
 		"update"     { Update-Vault @Rest; return }
-		default      { vault-status $Action @Rest; return }
+		default      { [void](_Ensure-VaultLoaded); vault-status $Action @Rest; return }
 	}
 }
 Set-Alias "vlt" "vault" -Force -Option AllScope
@@ -660,6 +734,9 @@ function Resolve-VaultSshKey([string]$explicitKey, [string]$keyName) {
 
 function personal-server {
 	$ip = $env:PERSONAL_SERVER_IP
+	if (-not $ip -and (_Ensure-VaultLoaded)) {
+		$ip = $env:PERSONAL_SERVER_IP
+	}
 	if (-not $ip) {
 		_ui_err "PERSONAL_SERVER_IP não definida (configure no Vault ou variável de ambiente)."
 		return
@@ -676,6 +753,9 @@ function personal-server {
 
 function venture-server {
 	$ip = $env:VENTURE_SERVER_IP
+	if (-not $ip -and (_Ensure-VaultLoaded)) {
+		$ip = $env:VENTURE_SERVER_IP
+	}
 	if (-not $ip) {
 		_ui_err "VENTURE_SERVER_IP não definida (configure no Vault ou variável de ambiente)."
 		return
