@@ -182,17 +182,18 @@ class TestWaylandSessionRendering(unittest.TestCase):
     def test_xml_and_shell_escaping_and_rejections(self) -> None:
         """Verify special characters in paths are escaped and invalid inputs fail."""
         with tempfile.TemporaryDirectory() as tmp:
-            nasty_dir = Path(tmp) / "a&b 'c' \"d\""
+            nasty_dir = Path(tmp) / ("a&b 'c'" if os.name == "nt" else "a&b 'c' \"d\"")
             session.stage_wayland_session(self._make_spec(nasty_dir, "labwc"))
             ET.parse(nasty_dir / "labwc" / "rc.xml")
             ET.parse(nasty_dir / "labwc" / "menu.xml")
             _assert_sh_syntax(self, nasty_dir / "labwc" / "autostart")
             _assert_sh_syntax(self, nasty_dir / "status.sh")
 
-            nasty_niri = Path(tmp) / 'niri "x"'
-            session.stage_wayland_session(self._make_spec(nasty_niri, "niri"))
-            kdl = (nasty_niri / "niri.kdl").read_text(encoding="utf-8")
-            self.assertIn('niri \\"x\\"', kdl)
+            if os.name != "nt":
+                nasty_niri = Path(tmp) / 'niri "x"'
+                session.stage_wayland_session(self._make_spec(nasty_niri, "niri"))
+                kdl = (nasty_niri / "niri.kdl").read_text(encoding="utf-8")
+                self.assertIn('niri \\"x\\"', kdl)
 
             with self.assertRaises(ValueError):
                 session.stage_wayland_session(self._make_spec(Path(tmp) / "bad", "not-a-wm"))

@@ -246,8 +246,9 @@ class TestPackExtractRoundTrip(unittest.TestCase):
                 )
                 self.assertTrue((dest / "proj" / "link.txt").is_symlink(), fmt)
                 self.assertEqual(os.readlink(dest / "proj" / "link.txt"), "pasta com espaço/ação.txt")
-                mode = stat.S_IMODE((dest / "proj" / "run.sh").lstat().st_mode)
-                self.assertTrue(mode & 0o111, f"{fmt} lost exec bit: {oct(mode)}")
+                if os.name != "nt":
+                    mode = stat.S_IMODE((dest / "proj" / "run.sh").lstat().st_mode)
+                    self.assertTrue(mode & 0o111, f"{fmt} lost exec bit: {oct(mode)}")
 
     def test_include_all_multi_target_and_relative_extract(self) -> None:
         """Confirm -a, multi-target packing, and relative-path extraction."""
@@ -498,10 +499,11 @@ class TestWrappersAndRuntime(unittest.TestCase):
     """Verify POSIX wrapper smoke tests and Python 3.11+ floor guard."""
 
     @unittest.skipUnless(shutil.which("bash"), "bash not installed")
+    @unittest.skipIf(os.name == "nt", "POSIX bash path smoke test")
     def test_archive_sh_wrapper_smoke(self) -> None:
         """Confirm archive.sh loads with _repo only and runs help/info/extension."""
         cmd = (
-            f'_repo="{_SHELL_ROOT}"; unset SHELL_REPO_DIR _SHELL_ROOT _ROOT _MKAR_DIR; '
+            f'_repo="{_SHELL_ROOT.as_posix()}"; unset SHELL_REPO_DIR _SHELL_ROOT _ROOT _MKAR_DIR; '
             '. "${_repo}/library/functions/archive.sh"; '
             'test "$(_mkar_format_extension tzst)" = ".tar.zst"; '
             'make-archive -h | grep -q "Uso: make-archive"; '
@@ -510,10 +512,18 @@ class TestWrappersAndRuntime(unittest.TestCase):
         )
         env = dict(os.environ)
         env.pop("BASH_ENV", None)
-        res = subprocess.run(["bash", "-eu", "-c", cmd], env=env, capture_output=True, text=True)
+        res = subprocess.run(
+            ["bash", "-eu", "-c", cmd],
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         self.assertEqual(res.returncode, 0, res.stderr)
 
     @unittest.skipUnless(shutil.which("sh"), "sh not installed")
+    @unittest.skipIf(os.name == "nt", "POSIX symlink/PATH stub test")
     def test_python_runtime_rejects_old_python(self) -> None:
         """Confirm python-runtime.sh fails closed when only Python < 3.11 exists."""
         pyrt = _SHELL_ROOT.parent / "Setup" / "common" / "cli" / "python-runtime.sh"
@@ -546,12 +556,20 @@ class TestWrappersAndRuntime(unittest.TestCase):
                 "DETECTED_OS": "linux",
                 "DETECTED_PKG_MGR": "none",
             }
-            res = subprocess.run(["sh", str(pyrt)], env=env, capture_output=True, text=True)
+            res = subprocess.run(
+                ["sh", str(pyrt)],
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
             self.assertNotEqual(res.returncode, 0)
             self.assertIn("3.9.6", res.stdout + res.stderr)
 
 
     @unittest.skipUnless(shutil.which("bash"), "bash not installed")
+    @unittest.skipIf(os.name == "nt", "POSIX symlink/PATH stub test")
     def test_archive_sh_rejects_old_python(self) -> None:
         """Confirm archive.sh fails closed with version message when python3 < 3.11."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -585,11 +603,19 @@ class TestWrappersAndRuntime(unittest.TestCase):
                 "make-archive -h"
             )
             env = {"PATH": str(fake_bin), "HOME": tmp, "WORKSPACE_DIR": tmp, "_MKAR_NO_SYSTEM_ROOTS": "1"}
-            res = subprocess.run(["bash", "-u", "-c", cmd], env=env, capture_output=True, text=True)
+            res = subprocess.run(
+                ["bash", "-u", "-c", cmd],
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
             self.assertNotEqual(res.returncode, 0)
             self.assertIn("3.9.6", res.stdout + res.stderr)
 
     @unittest.skipUnless(shutil.which("bash"), "bash not installed")
+    @unittest.skipIf(os.name == "nt", "POSIX Darwin Homebrew stub test")
     def test_archive_sh_darwin_homebrew_fallback(self) -> None:
         """Confirm archive.sh probes Homebrew python3 on Darwin when PATH has < 3.11."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -637,7 +663,14 @@ class TestWrappersAndRuntime(unittest.TestCase):
                 "make-archive -h"
             )
             env = {"PATH": str(fake_bin), "HOME": tmp, "WORKSPACE_DIR": tmp, "_MKAR_NO_SYSTEM_ROOTS": "1"}
-            res = subprocess.run(["bash", "-u", "-c", cmd], env=env, capture_output=True, text=True)
+            res = subprocess.run(
+                ["bash", "-u", "-c", cmd],
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("Uso: make-archive", res.stdout)
             self.assertNotIn("3.9.6", res.stderr)
