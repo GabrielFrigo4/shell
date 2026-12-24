@@ -98,12 +98,16 @@ class TestIsaMatrix(unittest.TestCase):
             "shift \"${_hyp_entry_shift}\"; "
             "printf '%s|%s|%s\\n' \"${_hyp_entry_name}\" \"${_hyp_entry_user}\" \"$*\""
         )
-        shell_bin = shutil.which("bash") or shutil.which("zsh") or "sh"
+        if os.name == "nt" and not shutil.which("zsh") and not shutil.which("bash"):
+            self.skipTest("No POSIX shell available on Windows host")
+        shell_bin = shutil.which("zsh") or shutil.which("bash") or shutil.which("sh") or "sh"
         proc = subprocess.run(
             [shell_bin, "-c", script],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            timeout=30,
             check=True,
         )
         self.assertEqual(proc.stdout.strip(), "mybox|root|uname -a")

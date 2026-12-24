@@ -18,9 +18,9 @@
 			"percent": 70.2
 		},
 		"pwsh": {
-			"present": 191,
+			"present": 184,
 			"canonical_total": 272,
-			"percent": 70.2
+			"percent": 67.6
 		},
 		"cmd": {
 			"present": 182,
@@ -158,13 +158,22 @@
 				"posix": 12,
 				"fish": 12,
 				"nu": 12,
-				"pwsh": 13,
+				"pwsh": 6,
 				"cmd": 13
 			},
 			"missing_by_shell": {
 				"posix": ["Update-Vault"],
 				"fish": ["Update-Vault"],
-				"nu": ["Update-Vault"]
+				"nu": ["Update-Vault"],
+				"pwsh": [
+					"vault-status",
+					"vault-lock",
+					"vault-unlock",
+					"vault-keys",
+					"vault-ssh-config",
+					"vault-audit",
+					"vault-backup"
+				]
 			}
 		},
 		"profile_ecosystem": {

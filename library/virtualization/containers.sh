@@ -33,7 +33,7 @@ _hyp_container_attach_share() {
 	esac
 	local _meta_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers"
 	mkdir -p "${_meta_dir}" 2> "/dev/null" || true
-	printf '%s\n' "${_share_dir}" >| "${_meta_dir}/${_engine}-${_target}.share" 2> "/dev/null" || true
+	printf '%s\n%s\n' "${_share_dir}" "${_share_mode}" >| "${_meta_dir}/${_engine}-${_target}.share" 2> "/dev/null" || true
 }
 
 _hyp_container_maybe_share() {
@@ -599,11 +599,13 @@ _hyp_lxc_linuxulator_mount_fs() {
 	mount | grep -q " on ${_jroot}/run " || _as_root mount -t tmpfs -o mode=0755,size=64m tmpfs "${_jroot}/run" 2> "/dev/null" || true
 	local _meta="${XDG_STATE_HOME:-${HOME}/.local/state}/shell/containers/linuxulator-${_target}.share"
 	if [ -r "${_meta}" ]; then
-		local _sdir=""
-		_sdir="$(head -n 1 "${_meta}" 2> "/dev/null" || true)"
+		local _sdir="" _smode="rw"
+		_sdir="$(sed -n '1p' "${_meta}" 2> "/dev/null" || true)"
+		_smode="$(sed -n '2p' "${_meta}" 2> "/dev/null" || true)"
+		[ "${_smode}" = "ro" ] || _smode="rw"
 		if [ -n "${_sdir}" ] && [ -d "${_sdir}" ]; then
 			_as_root mkdir -p "${_jroot}${_sdir}" 2> "/dev/null" || true
-			mount | grep -q " on ${_jroot}${_sdir} " || _as_root mount_nullfs "${_sdir}" "${_jroot}${_sdir}" 2> "/dev/null" || true
+			mount | grep -q " on ${_jroot}${_sdir} " || _as_root mount_nullfs -o "${_smode}" "${_sdir}" "${_jroot}${_sdir}" 2> "/dev/null" || true
 		fi
 	fi
 }
@@ -996,9 +998,10 @@ freebsd-container() {
 			printf '%s\n' "${_fb_ip}"
 			;;
 		--console|console|shell|"")
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _jail_name="${_hyp_entry_name}"
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			_jail_name="${_hyp_container_target}"
 			_hyp_bastille_ensure_up "${_jail_name}"
@@ -1021,9 +1024,10 @@ freebsd-container() {
 			_hyp_container_exec_as "bastille" "fbc" "${_jail_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		--pwd|-C)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _jail_name="${_hyp_entry_name}"
 			_hyp_container_require_or_prompt "bastille" "fbc" "FreeBSD Jail" "${_jail_name}" || return 1
 			_jail_name="${_hyp_container_target}"
 			_hyp_bastille_ensure_up "${_jail_name}"
@@ -1152,13 +1156,17 @@ _hyp_lxc_freebsd_linuxulator() {
 				local _lxc_ip="host"
 				if ifconfig bastille0 > "/dev/null" 2>&1; then _lxc_ip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target}")}"; fi
 				printf '%s\n' "${_lxc_ip}" | _as_root tee "${_jroot}/.lxc-ip" > "/dev/null"
+				local _lxc_ok=0
+				trap 'if [ "${_lxc_ok:-0}" -eq 0 ]; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; fi; trap - INT TERM' INT TERM
 				_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
 				_as_root chroot "${_jroot}" /sbin/apk add --no-cache openrc ca-certificates || true
 				grep -q '^rc_sys=' "${_jroot}/etc/rc.conf" 2> "/dev/null" || printf 'rc_sys="lxc"\nrc_provide="loopback net localmount"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
 				_hyp_lxc_openrc_harden_runlevels "${_jroot}"
-				_hyp_lxc_jail_start "${_target}" "${_jroot}" || return 1
+				if ! _hyp_lxc_jail_start "${_target}" "${_jroot}"; then _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
 				_hyp_lxc_openrc_boot "linuxulator" "${_target}"
-				_hyp_container_maybe_share "linuxulator" "${_target}" || return 1
+				if ! _hyp_container_maybe_share "linuxulator" "${_target}"; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
+				_lxc_ok=1
+				trap - INT TERM
 				_hyp_container_finish_create "linuxulator" "${_target}" \
 					"Modo virgin: Linux Jail '${_target}' (Alpine + OpenRC) criada sem alterações adicionais." \
 					"Linux Jail '${_target}' (Alpine + OpenRC) pronta!" "alpine" "${_ct_user}"
@@ -1183,11 +1191,18 @@ _hyp_lxc_freebsd_linuxulator() {
 				_as_root rm -rf "${_jroot}"
 			fi
 			_as_root mkdir -p "${_jroot}"
-			local _db_script="" _devuan_mirror=""
+			local _db_script="" _devuan_mirror="" _devuan_keyring=""
 			_db_script="$(_hyp_py defaults find-debootstrap-script -- "${_suite}" || true)"
 			_devuan_mirror="$(_hyp_py images devuan-mirror -- "${_suite}" || true)"
-			[ -n "${_devuan_mirror}" ] || _devuan_mirror="http://deb.devuan.org/merged"
-			_as_root debootstrap --no-check-gpg --variant=minbase --include=openrc,ca-certificates,gnupg,devuan-keyring --exclude=systemd,systemd-sysv,sysvinit-core,sysv-rc,bootlogd "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script:+"${_db_script}"} || return 1
+			[ -n "${_devuan_mirror}" ] || _devuan_mirror="https://deb.devuan.org/merged"
+			for _kr_cand in "${DEVUAN_KEYRING:-}" "/usr/local/share/keyrings/devuan-archive-keyring.gpg" "/usr/share/keyrings/devuan-archive-keyring.gpg"; do
+				if [ -n "${_kr_cand}" ] && [ -r "${_kr_cand}" ]; then _devuan_keyring="${_kr_cand}"; break; fi
+			done
+			if [ -z "${_devuan_keyring}" ]; then
+				_ui_err "Keyring oficial do Devuan ausente (defina DEVUAN_KEYRING ou instale devuan-archive-keyring.gpg); abortando bootstrap fail-closed."
+				return 1
+			fi
+			_as_root debootstrap --keyring="${_devuan_keyring}" --variant=minbase --include=openrc,ca-certificates,gnupg,devuan-keyring --exclude=systemd,systemd-sysv,sysvinit-core,sysv-rc,bootlogd "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script:+"${_db_script}"} || return 1
 			_as_root mkdir -p "${_jroot}/etc/apt/preferences.d"
 			_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
 			if [ ! -s "${_jroot}/etc/resolv.conf" ] || grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
@@ -1205,10 +1220,14 @@ _hyp_lxc_freebsd_linuxulator() {
 			_as_root mkdir -p "${_jroot}/etc/default"
 			printf 'LANG=C.UTF-8\nLC_CTYPE=C.UTF-8\nLC_ALL=C.UTF-8\n' | _as_root tee "${_jroot}/etc/default/locale" > "/dev/null"
 			grep -q "${_target}" "${_jroot}/etc/hosts" 2> "/dev/null" || printf '127.0.0.1\tlocalhost %s\n' "${_target}" | _as_root tee -a "${_jroot}/etc/hosts" > "/dev/null"
+			local _lxc_ok=0
+			trap 'if [ "${_lxc_ok:-0}" -eq 0 ]; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; fi; trap - INT TERM' INT TERM
 			_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
-			_hyp_lxc_jail_start "${_target}" "${_jroot}" || return 1
+			if ! _hyp_lxc_jail_start "${_target}" "${_jroot}"; then _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
 			_hyp_lxc_openrc_boot "linuxulator" "${_target}"
-			_hyp_container_maybe_share "linuxulator" "${_target}" || return 1
+			if ! _hyp_container_maybe_share "linuxulator" "${_target}"; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
+			_lxc_ok=1
+			trap - INT TERM
 			_hyp_container_finish_create "linuxulator" "${_target}" \
 				"Modo virgin: Linux Jail '${_target}' (Devuan + OpenRC) criada sem alterações adicionais." \
 				"Linux Jail '${_target}' (Devuan ${_suite} + OpenRC) pronta!" "devuan" "${_ct_user}"
@@ -1284,9 +1303,10 @@ _hyp_lxc_freebsd_linuxulator() {
 			printf '%s\n' "${_lxc_ip}"
 			;;
 		--console|console|shell|"")
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && { _ct_name="${_hyp_entry_name}"; _jroot="/compat/linux-jails/${_ct_name}"; }
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if ! _hyp_jail_running "${_ct_name}"; then
@@ -1313,9 +1333,10 @@ _hyp_lxc_freebsd_linuxulator() {
 			_hyp_container_exec_as "linuxulator" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		--pwd|-C)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && { _ct_name="${_hyp_entry_name}"; _jroot="/compat/linux-jails/${_ct_name}"; }
 			_hyp_container_require_or_prompt "linuxulator" "lxc" "Linux Jail" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			if ! _hyp_jail_running "${_ct_name}"; then
@@ -1435,18 +1456,20 @@ _hyp_lxc_illumos_lxzone() {
 			_hyp_ct_copy_op "lxzone" "${_ct_name}" "${_action}" "$@"
 			;;
 		--console|console|shell|"")
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _ct_name="${_hyp_entry_name}"
 			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
 			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		exec)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _ct_name="${_hyp_entry_name}"
 			if [ "$#" -eq 0 ]; then
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1
@@ -1457,9 +1480,10 @@ _hyp_lxc_illumos_lxzone() {
 			_hyp_container_exec_as "lxzone" "lxc" "${_ct_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		--pwd|-C)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _ct_name="${_hyp_entry_name}"
 			_hyp_container_require_or_prompt "lxzone" "lxc" "LX Zone" "${_ct_name}" || return 1
 			_ct_name="${_hyp_container_target}"
 			local _cd="$(_hyp_container_pwd_cd "lxzone" "${_ct_name}")"
@@ -1640,9 +1664,10 @@ linux-container() {
 			printf '%s\n' "${_ct_ip}"
 			;;
 		--console|console|shell|"")
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _container_name="${_hyp_entry_name}"
 			_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "${_container_name}" || return 1
 			_container_name="${_hyp_container_target}"
 			_hyp_incus_ensure_up "${_container_name}"
@@ -1665,9 +1690,10 @@ linux-container() {
 			_hyp_container_exec_as "incus" "lxc" "${_container_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		--pwd|-C)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _container_name="${_hyp_entry_name}"
 			_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "${_container_name}" || return 1
 			_container_name="${_hyp_container_target}"
 			_hyp_incus_ensure_up "${_container_name}"
@@ -1801,18 +1827,20 @@ illumos-container() {
 			_hyp_ct_copy_op "zone" "${_zone_name}" "${_action}" "$@"
 			;;
 		--console|console|shell|"")
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _zone_name="${_hyp_entry_name}"
 			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		exec)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0 _cd=""
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _zone_name="${_hyp_entry_name}"
 			if [ "$#" -eq 0 ]; then
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1
@@ -1823,9 +1851,10 @@ illumos-container() {
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		--pwd|-C)
-			local _hyp_entry_user="" _hyp_entry_pwd=0 _hyp_entry_shift=0
+			local _hyp_entry_user="" _hyp_entry_name="" _hyp_entry_pwd=0 _hyp_entry_shift=0
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
+			[ -n "${_hyp_entry_name}" ] && _zone_name="${_hyp_entry_name}"
 			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			local _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"

@@ -5,6 +5,10 @@ on:
         branches: [main, master]
     pull_request:
         branches: [main, master]
+    workflow_dispatch:
+
+permissions:
+    contents: read
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
@@ -17,6 +21,7 @@ jobs:
     linux:
         name: 🐧 Linux (Ubuntu)
         runs-on: ubuntu-latest
+        timeout-minutes: 25
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
@@ -28,11 +33,20 @@ jobs:
                   sudo apt update
                   sudo apt install -y zsh fish
                   if ! command -v nu >/dev/null 2>&1; then
-                      _nu_url="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" https://api.github.com/repos/nushell/nushell/releases/latest | python3 -c "import json,sys; assets=json.load(sys.stdin).get('assets',[]); print(next((a['browser_download_url'] for a in assets if a['name'].endswith('x86_64-unknown-linux-gnu.tar.gz')), ''))" 2>/dev/null || true)"
-                      if [ -n "${_nu_url}" ]; then
-                          curl -fsSL "${_nu_url}" | tar -xz -C /tmp
-                          _nu_bin="$(find /tmp -maxdepth 3 -type f -name nu | head -n 1)"
+                      _nu_meta="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" https://api.github.com/repos/nushell/nushell/releases/latest)"
+                      _nu_url="$(printf '%s' "${_nu_meta}" | python3 -c "import json,sys; assets=json.load(sys.stdin).get('assets',[]); print(next((a['browser_download_url'] for a in assets if a['name'].endswith('x86_64-unknown-linux-gnu.tar.gz')), ''))" 2>/dev/null || true)"
+                      _nu_sha="$(printf '%s' "${_nu_meta}" | python3 -c "import json,sys; assets=json.load(sys.stdin).get('assets',[]); a=next((x for x in assets if x['name'].endswith('x86_64-unknown-linux-gnu.tar.gz')), {}); d=a.get('digest') or ''; print(d.split(':',1)[1] if d.startswith('sha256:') else '')" 2>/dev/null || true)"
+                      if [ -n "${_nu_url}" ] && [ -n "${_nu_sha}" ]; then
+                          _nu_tmp="$(mktemp -d)"
+                          curl -fsSL "${_nu_url}" -o "${_nu_tmp}/nu.tar.gz"
+                          printf '%s  %s\n' "${_nu_sha}" "${_nu_tmp}/nu.tar.gz" | sha256sum -c -
+                          tar -xzf "${_nu_tmp}/nu.tar.gz" -C "${_nu_tmp}"
+                          _nu_bin="$(find "${_nu_tmp}" -maxdepth 3 -type f -name nu | head -n 1)"
                           [ -n "${_nu_bin}" ] && sudo install -m 0755 "${_nu_bin}" /usr/local/bin/nu
+                          rm -rf "${_nu_tmp}"
+                      elif [ -n "${_nu_url}" ]; then
+                          echo "::error::Missing SHA256 digest for Nushell tarball"
+                          exit 1
                       fi
                   fi
 
@@ -94,6 +108,7 @@ jobs:
     freebsd:
         name: 😈 FreeBSD
         runs-on: ubuntu-latest
+        timeout-minutes: 25
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
@@ -197,6 +212,7 @@ jobs:
     openbsd:
         name: 🐡 OpenBSD
         runs-on: ubuntu-latest
+        timeout-minutes: 25
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
@@ -274,6 +290,7 @@ jobs:
     netbsd:
         name: 🚩 NetBSD
         runs-on: ubuntu-latest
+        timeout-minutes: 25
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
@@ -397,6 +414,7 @@ jobs:
     illumos:
         name: ☀️ illumos (OmniOS)
         runs-on: ubuntu-latest
+        timeout-minutes: 25
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
@@ -447,6 +465,7 @@ jobs:
     macos:
         name: 🍎 macOS (Darwin)
         runs-on: macos-latest
+        timeout-minutes: 25
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7
@@ -502,8 +521,9 @@ jobs:
                   ./benchmark.sh --gate
 
     windows:
-        name: 🪟 Windows (MSYS2)
+        name: 🪟 Windows
         runs-on: windows-latest
+        timeout-minutes: 25
         steps:
             - name: Checkout Code
               uses: actions/checkout@v7

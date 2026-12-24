@@ -29,13 +29,12 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 DEVUAN_SUITE_MIRRORS = (
-    "http://deb.devuan.org/merged",
+    "https://deb.devuan.org/merged",
     "https://pkgmaster.devuan.org/merged",
 )
 DEVUAN_MIRRORS = (
-    "http://deb.devuan.org/merged",
+    "https://deb.devuan.org/merged",
     "https://pkgmaster.devuan.org/merged",
-    "http://pkgmaster.devuan.org/merged",
 )
 DEBIAN_STABLE_RELEASE_URL = (
     "https://deb.debian.org/debian/dists/stable/Release"

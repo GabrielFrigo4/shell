@@ -526,10 +526,12 @@ update-system() {
 	fi
 
 	_usys_rc=0
-	if [ "${_usys_os}" = "freebsd" ] && [ "${_usys_mgr}" = "pkg" ]; then
-		if [ "${_ZFS_CP_DONE_SYSTEM:-0}" -eq 0 ] && command -v zfs-checkpoint > "/dev/null" 2>&1; then
-			zfs-checkpoint system || true
+	if [ "${_ZFS_CP_DONE_SYSTEM:-0}" -eq 0 ] && command -v restore-point > "/dev/null" 2>&1; then
+		if [ -n "$(restore-point backend 2> "/dev/null" | grep -v '^none$' || true)" ]; then
+			restore-point system || true
 		fi
+	elif [ "${_ZFS_CP_DONE_SYSTEM:-0}" -eq 0 ] && command -v zfs-checkpoint > "/dev/null" 2>&1; then
+		zfs-checkpoint system || true
 	fi
 
 	"update-${_usys_mgr}" "$@" || _usys_rc=$?

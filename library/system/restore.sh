@@ -128,7 +128,7 @@ _rp_detect_backend() {
 		linux)
 			_rpd_root_zfs="$(_rp_root_zfs || true)"
 			if [ -z "${_rpd_root_zfs}" ]; then
-				if command -v snapper > "/dev/null" 2>&1 && _rp_elev snapper -c root get-config > "/dev/null" 2>&1; then
+				if command -v snapper > "/dev/null" 2>&1 && [ -r "/etc/snapper/configs/root" -o -f "/etc/snapper/configs/root" ]; then
 					_rpd_snapper=1
 				elif command -v btrfs > "/dev/null" 2>&1 && _rp_is_btrfs_root; then
 					_rpd_btrfs=1
