@@ -33,9 +33,14 @@ function Update-Choco {
 		return
 	}
 	_ui_step "Atualizando pacotes via Chocolatey..."
-	$process = Start-Process -FilePath "choco" -ArgumentList "upgrade all -y" -Verb RunAs -PassThru -WindowStyle Normal
-	Wait-Process -InputObject $process
-	_ui_ok "Chocolatey atualizado com sucesso!"
+	try {
+		$process = Start-Process -FilePath "choco" -ArgumentList "upgrade","all","-y" -Verb RunAs -PassThru -WindowStyle Normal -ErrorAction Stop
+		if ($null -eq $process) { _ui_warn "Atualização Chocolatey cancelada."; return }
+		Wait-Process -InputObject $process
+		if ($process.ExitCode -eq 0) { _ui_ok "Chocolatey atualizado com sucesso!" } else { _ui_err "Chocolatey retornou codigo $($process.ExitCode)." }
+	} catch {
+		_ui_warn "Elevação UAC cancelada ou falhou no Chocolatey: $($_.Exception.Message)"
+	}
 }
 
 function Update-Windows {
@@ -79,9 +84,14 @@ function Update-Windows {
 		return
 	}
 	_ui_step "Executando Windows Update..."
-	$process = Start-Process -FilePath $pw -ArgumentList "-Command $cmd" -Verb RunAs -PassThru -WindowStyle Normal
-	Wait-Process -InputObject $process
-	if ($process.ExitCode -eq 0) { _ui_ok "Windows Update finalizado!" } else { _ui_err "Windows Update retornou codigo $($process.ExitCode)." }
+	try {
+		$process = Start-Process -FilePath $pw -ArgumentList "-NoProfile -Command $cmd" -Verb RunAs -PassThru -WindowStyle Normal -ErrorAction Stop
+		if ($null -eq $process) { _ui_warn "Windows Update cancelado."; return }
+		Wait-Process -InputObject $process
+		if ($process.ExitCode -eq 0) { _ui_ok "Windows Update finalizado!" } else { _ui_err "Windows Update retornou codigo $($process.ExitCode)." }
+	} catch {
+		_ui_warn "Elevação UAC cancelada ou falhou no Windows Update: $($_.Exception.Message)"
+	}
 }
 
 function _Test-ProdRepo([string]$RepoPath) {

@@ -87,25 +87,20 @@ foreach ($candidate in $vaultCandidates) {
 	}
 }
 
+$script:_VaultDir = $vaultDir
+$script:_VaultLoaded = $false
+function _Ensure-VaultLoaded {
+	if ($script:_VaultLoaded -or -not $script:_VaultDir) { return $script:_VaultLoaded }
+	$vScript = [System.IO.Path]::Combine($script:_VaultDir, 'vault.ps1')
+	if (-not [System.IO.File]::Exists($vScript)) { return $false }
+	$script:_VaultLoaded = $true
+	. $vScript
+	return $true
+}
 if ($vaultDir) {
-	. ([System.IO.Path]::Combine($vaultDir, 'vault.ps1'))
-	$sshKeysDir = [System.IO.Path]::Combine($vaultDir, 'keys\ssh')
-	if (-not [System.IO.Directory]::Exists($sshKeysDir)) {
-		$sshKeysDir = [System.IO.Path]::Combine($vaultDir, 'keys')
-	}
-	if ([System.IO.Directory]::Exists($sshKeysDir) -and (Get-Command "vault-keys" -ErrorAction SilentlyContinue)) {
-		$cacheRoot = if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell') } else { [System.IO.Path]::Combine($HOME, '.cache', 'shell') }
-		$sigFile = [System.IO.Path]::Combine($cacheRoot, 'ssh_keys_sig')
-		$sigParts = Get-ChildItem -Path $sshKeysDir -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { "$($_.Name)|$($_.Length)" }
-		$sshSig = ($sigParts -join ';')
-		$prevSig = if ([System.IO.File]::Exists($sigFile)) { [System.IO.File]::ReadAllText($sigFile).Trim() } else { "" }
-		if ($sshSig -ne $prevSig) {
-			vault-keys -Quiet *>$null
-			if (-not [System.IO.Directory]::Exists($cacheRoot)) {
-				$null = [System.IO.Directory]::CreateDirectory($cacheRoot)
-			}
-			$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-			[System.IO.File]::WriteAllText($sigFile, $sshSig, $utf8NoBom)
+	foreach ($vFn in @('vault', 'vault-keys', 'vault-lock', 'vault-unlock', 'personal-server', 'venture-server')) {
+		if (-not (Test-Path -LiteralPath "Function:\$vFn")) {
+			Set-Item -Path "Function:\global:$vFn" -Value ([scriptblock]::Create("if (_Ensure-VaultLoaded) { & '$vFn' @args }"))
 		}
 	}
 }
@@ -250,29 +245,40 @@ function Start-Admin {
 		[parameter(Mandatory=$false)][switch] $PassThru
 	)
 
+	$sp = @{ FilePath = $Name; PassThru = [bool]$PassThru; ErrorAction = "Stop" }
+	if ($Args -and $Args.Count -gt 0) { $sp.ArgumentList = $Args }
 	$elevated = Test-IsAdmin
 	if ($NoNewWindow -and $elevated) {
-		$process = Start-Process -FilePath $Name -ArgumentList $Args -NoNewWindow:$NoNewWindow -PassThru:$PassThru
+		$sp.NoNewWindow = $true
+	} elseif ($elevated) {
+		$sp.WindowStyle = $WindowStyle
+	} else {
+		$sp.Verb = "RunAs"
+		$sp.WindowStyle = $WindowStyle
 	}
-	elseif ($elevated) {
-		$process = Start-Process -FilePath $Name -ArgumentList $Args -WindowStyle $WindowStyle -PassThru:$PassThru
+	try {
+		return (Start-Process @sp)
+	} catch {
+		Write-Warning "Elevação UAC cancelada ou falhou para '$Name': $($_.Exception.Message)"
+		return $null
 	}
-	else {
-		$process = Start-Process -FilePath $Name -ArgumentList $Args -Verb runAs -WindowStyle $WindowStyle -PassThru:$PassThru
-	}
-	return $process
+}
+
+function _Quote-AdminArg([string]$Val) {
+	if ($Val -match '[\s"]') { return '"' + ($Val -replace '"', '\"') + '"' }
+	return $Val
 }
 
 function Start-Windows-Terminal-Admin {
 	param([parameter(Mandatory=$true, Position=0)][string] $Name, [parameter(ValueFromRemainingArguments=$true)][string[]] $Args)
-	$Args = $Name + " " + $Args
-	Start-Admin -Name "wt.exe" -Args $Args
+	$quoted = @(_Quote-AdminArg $Name) + @($Args | ForEach-Object { _Quote-AdminArg $_ })
+	Start-Admin -Name "wt.exe" -Args ($quoted -join " ")
 }
 
 function Start-Console-Host-Admin {
 	param([parameter(Mandatory=$true, Position=0)][string] $Name, [parameter(ValueFromRemainingArguments=$true)][string[]] $Args)
-	$Args = $Name + " " + $Args
-	Start-Admin -Name "conhost.exe" -Args $Args
+	$quoted = @(_Quote-AdminArg $Name) + @($Args | ForEach-Object { _Quote-AdminArg $_ })
+	Start-Admin -Name "conhost.exe" -Args ($quoted -join " ")
 }
 
 ### ================================
@@ -1260,7 +1266,32 @@ function _Find-PathCommands([string[]]$Names) {
 	return $resolved
 }
 
-$script:ModernToolPaths = _Find-PathCommands @('rg', 'eza', 'bat', 'fd', 'dust', 'procs', 'btm', 'delta', 'git-delta', 'zoxide')
+$_toolNames = @('rg', 'eza', 'bat', 'fd', 'dust', 'procs', 'btm', 'delta', 'git-delta', 'zoxide', 'carapace', 'gh', 'winget')
+$_toolCacheRoot = if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell') } else { [System.IO.Path]::Combine($HOME, '.cache', 'shell') }
+$_toolCacheFile = [System.IO.Path]::Combine($_toolCacheRoot, 'path_tools_cache.txt')
+$_sha256 = [System.Security.Cryptography.SHA256]::Create()
+$_pathHash = [System.BitConverter]::ToString($_sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes([string]$env:PATH))).Replace('-', '')
+$_sha256.Dispose()
+$script:ModernToolPaths = $null
+if ([System.IO.File]::Exists($_toolCacheFile)) {
+	$_lines = [System.IO.File]::ReadAllLines($_toolCacheFile)
+	if ($_lines.Count -ge 1 -and $_lines[0] -eq $_pathHash) {
+		$_map = @{}
+		for ($_i = 1; $_i -lt $_lines.Count; $_i++) {
+			$_kv = $_lines[$_i] -split '=', 2
+			if ($_kv.Count -eq 2 -and $_kv[0]) { $_map[$_kv[0]] = $_kv[1] }
+		}
+		$script:ModernToolPaths = $_map
+	}
+}
+if ($null -eq $script:ModernToolPaths) {
+	$script:ModernToolPaths = _Find-PathCommands $_toolNames
+	try {
+		if (-not [System.IO.Directory]::Exists($_toolCacheRoot)) { $null = [System.IO.Directory]::CreateDirectory($_toolCacheRoot) }
+		$_out = @($_pathHash) + @($script:ModernToolPaths.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
+		[System.IO.File]::WriteAllLines($_toolCacheFile, $_out, [System.Text.UTF8Encoding]::new($false))
+	} catch {}
+}
 
 if ($script:ModernToolPaths.ContainsKey('rg')) {
 	function Invoke-RipgrepSmart {
@@ -1888,10 +1919,9 @@ Set-Alias -Name rp -Value restore-point -Force -Option AllScope
 if (Test-Path Alias:checkpoint) { Remove-Item Alias:checkpoint -Force }
 function checkpoint { if ($args.Count -eq 0) { restore-point "manual" } else { restore-point @args } }
 
-$carapaceCmd = Get-Command "carapace" -ErrorAction SilentlyContinue
-if ($carapaceCmd) {
+$carBin = if ($script:ModernToolPaths.ContainsKey('carapace')) { $script:ModernToolPaths['carapace'] } else { "" }
+if ($carBin) {
 	$env:CARAPACE_BRIDGES = "zsh,fish,bash,inshellisense"
-	$carBin = $carapaceCmd.Source
 	$carCacheRoot = if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell') } else { [System.IO.Path]::Combine($HOME, '.cache', 'shell') }
 	$carCache = [System.IO.Path]::Combine($carCacheRoot, 'carapace_init.ps1')
 	$carStamp = "$carCache.stamp"
@@ -1908,8 +1938,8 @@ if ($carapaceCmd) {
 	}
 	if ([System.IO.File]::Exists($carCache)) { . $carCache }
 } else {
-	$ghCmd = Get-Command "gh" -ErrorAction SilentlyContinue
-	if ($ghCmd) {
+	$ghBin = if ($script:ModernToolPaths.ContainsKey('gh')) { $script:ModernToolPaths['gh'] } else { "" }
+	if ($ghBin) {
 		$compCacheDir = Join-Path $(if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { $env:TEMP }) "shell\completions"
 		$ghCompFile = Join-Path $compCacheDir "gh.ps1"
 		try {
@@ -1917,7 +1947,7 @@ if ($carapaceCmd) {
 				if (-not [System.IO.Directory]::Exists($compCacheDir)) {
 					[System.IO.Directory]::CreateDirectory($compCacheDir) | Out-Null
 				}
-				$ghScript = (& $ghCmd.Source completion -s powershell 2>$null | Out-String)
+				$ghScript = (& $ghBin completion -s powershell 2>$null | Out-String)
 				if (-not [string]::IsNullOrWhiteSpace($ghScript)) {
 					[System.IO.File]::WriteAllText($ghCompFile, $ghScript, [System.Text.UTF8Encoding]::new($false))
 				}
@@ -1928,7 +1958,7 @@ if ($carapaceCmd) {
 		} catch {
 		}
 	}
-	if (Get-Command "winget" -ErrorAction SilentlyContinue) {
+	if ($script:ModernToolPaths.ContainsKey('winget')) {
 		Register-ArgumentCompleter -Native -CommandName "winget" -ScriptBlock {
 			param($wordToComplete, $commandAst, $cursorPosition)
 			[Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = [System.Text.UTF8Encoding]::new()
