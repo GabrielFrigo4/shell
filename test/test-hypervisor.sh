@@ -591,7 +591,7 @@ _onda1_tests() (
 	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu sse4_2" _hyp_warn_x86_64_v3 "Rocky Linux" > "${_p_out}" 2> "${_p_err}"
 	[ ! -s "${_p_out}" ] || { printf 'FAIL: _hyp_warn_x86_64_v3 leaked to stdout\n' >&2; exit 1; }
 	grep -q 'x86-64-v3' "${_p_err}" || { printf 'FAIL: _hyp_warn_x86_64_v3 missing hint\n' >&2; exit 1; }
-	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu avx2 bmi1 bmi2 fma movbe f16c" _hyp_cpu_supports_x86_64_v3 || { printf 'FAIL: valid v3 rejected\n' >&2; exit 1; }
+	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="fpu sse3 lahf_lm cx16 popcnt sse4_1 sse4_2 ssse3 avx avx2 bmi1 bmi2 f16c fma lzcnt movbe osxsave" _hyp_cpu_supports_x86_64_v3 || { printf 'FAIL: valid v3 rejected\n' >&2; exit 1; }
 	HYP_CPU_ARCH_OVERRIDE=aarch64 HYP_CPU_FLAGS_OVERRIDE="" _hyp_cpu_supports_x86_64_v3 || { printf 'FAIL: aarch64 rejected\n' >&2; exit 1; }
 	HYP_CPU_ARCH_OVERRIDE=x86_64 HYP_CPU_FLAGS_OVERRIDE="" _hyp_cpu_supports_x86_64_v3 || { printf 'FAIL: unknown flags must default safe\n' >&2; exit 1; }
 
@@ -616,7 +616,7 @@ _onda1_tests() (
 	if [ -n "${_SETUP_DIR}" ] && [ -x "${_SETUP_DIR}/common/cli/python-runtime.sh" ]; then
 		sh "${_SETUP_DIR}/common/cli/python-runtime.sh" > "${_p_out}" 2> "${_p_err}"
 		grep -q 'python3' "${_p_out}" || { printf 'FAIL: python-runtime.sh unexpected output\n' >&2; exit 1; }
-		sh -c 'set -eu; . "$1/core/ui.sh"; . "$1/core/virt.sh"; ! SETUP_CPU_ARCH_OVERRIDE=x86_64 SETUP_CPU_FLAGS_OVERRIDE="sse4_2" _setup_cpu_supports_x86_64_v3; SETUP_CPU_ARCH_OVERRIDE=x86_64 SETUP_CPU_FLAGS_OVERRIDE="avx2 bmi1 bmi2 fma movbe f16c" _setup_cpu_supports_x86_64_v3' sh "${_SETUP_DIR}"
+		sh -c 'set -eu; . "$1/core/ui.sh"; . "$1/core/virt.sh"; ! SETUP_CPU_ARCH_OVERRIDE=x86_64 SETUP_CPU_FLAGS_OVERRIDE="sse4_2" _setup_cpu_supports_x86_64_v3; SETUP_CPU_ARCH_OVERRIDE=x86_64 SETUP_CPU_FLAGS_OVERRIDE="sse3 lahf_lm cx16 popcnt sse4_1 sse4_2 ssse3 avx avx2 bmi1 bmi2 f16c fma lzcnt movbe osxsave" _setup_cpu_supports_x86_64_v3' sh "${_SETUP_DIR}"
 	fi
 )
 _onda1_tests || exit 1
