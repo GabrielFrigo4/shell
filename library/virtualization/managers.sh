@@ -91,7 +91,7 @@ lx() { linux "$@"; }
 freebsd()    { _hyp_vm_entry "fb" "freebsd" "FreeBSD" "FreeBSD" "$@"; }
 openbsd()    { _hyp_vm_entry "ob" "openbsd" "OpenBSD" "OpenBSD" "$@"; }
 netbsd()     { _hyp_vm_entry "nb" "netbsd" "NetBSD" "NetBSD" "$@"; }
-illumos()    { _hyp_vm_entry "ix" "illumos" "illumos UNIX (OmniOS)" "OmniOS" "$@"; }
+illumos()    { _hyp_vm_entry "ix" "illumos" "illumos UNIX (OmniOS)" "illumos" "$@"; }
 windows-vm() { _hyp_vm_entry "wn" "windows-vm" "Windows" "Windows" "$@"; }
 
 unalias fb ob nb ix wn > "/dev/null" 2>&1 || true

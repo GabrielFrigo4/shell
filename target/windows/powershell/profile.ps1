@@ -1737,7 +1737,16 @@ function _Resolve-HyperVScript {
 }
 
 function _Resolve-PosixHypervisor {
-	$sh = @("C:\msys64\usr\bin\sh.exe", (Get-Msys2Shell), (Get-Command sh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+	$sh = @(
+		"C:\msys64\usr\bin\zsh.exe",
+		"C:\msys64\usr\bin\bash.exe",
+		"C:\Program Files\Git\bin\bash.exe",
+		(Get-Command zsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
+		(Get-Command bash -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
+		(Get-Msys2Shell),
+		"C:\msys64\usr\bin\sh.exe",
+		(Get-Command sh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+	) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 	if (-not $sh) { return $null }
 	$repoCands = @(
 		$env:SHELL_REPO_DIR,

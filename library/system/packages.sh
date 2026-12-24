@@ -141,7 +141,7 @@ _flatpak_prune_scope() {
 	if [ "${_fpkp_scope}" = "--system" ]; then
 		_flatpak_system_exec --system uninstall --unused --assumeyes --noninteractive > "/dev/null" 2>&1 || true
 	else
-		command flatpak --user uninstall --unused --assumeyes --noninteractive > "/dev/null" 2>&1 || true
+		command flatpak --user uninstall --unused --assumeyes --noninteractive < "/dev/null" > "/dev/null" 2>&1 || true
 	fi
 	unset _fpkp_scope
 }

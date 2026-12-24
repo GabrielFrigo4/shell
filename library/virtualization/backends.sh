@@ -563,7 +563,7 @@ _hyp_illumos_bhyve_dispatch() {
 			if [ -n "${_tool}" ]; then
 				sh "${_tool}" snapshot "${_vm_name}" "$@"
 			else
-				_ui_err "Backend OmniOS bhyve não encontrado no Setup."
+				_ui_err "Backend illumos bhyve não encontrado no Setup."
 				return 1
 			fi
 			;;
@@ -573,17 +573,17 @@ _hyp_illumos_bhyve_dispatch() {
 			;;
 		--start|-s|start|up)
 			_hyp_vm_ensure_exists "illumos" "${_guest_id}" "${_label}" || return 1
-			_ui_step "Iniciando VM ${_label} no OmniOS bhyve (${_vm_name})..."
+			_ui_step "Iniciando VM ${_label} no illumos bhyve (${_vm_name})..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm start "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" boot; fi
 			;;
 		--stop|--close|-c|-k|stop|down|poweroff)
 			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			_ui_step "Desligando VM ${_label} no OmniOS bhyve (${_vm_name})..."
+			_ui_step "Desligando VM ${_label} no illumos bhyve (${_vm_name})..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm stop "${_vm_name}" || _as_root zadm poweroff "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" shutdown || _as_root zoneadm -z "${_vm_name}" halt; fi
 			;;
 		--restart|-r|restart|reboot)
 			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			_ui_step "Reiniciando VM ${_label} no OmniOS bhyve (${_vm_name})..."
+			_ui_step "Reiniciando VM ${_label} no illumos bhyve (${_vm_name})..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm reboot "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" reboot; fi
 			;;
 		--list|-l|list|ps|-ps|--ps)

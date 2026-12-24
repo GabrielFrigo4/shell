@@ -161,11 +161,11 @@ EOF
 					else
 						if command flatpak list --system --columns=ref 2> "/dev/null" | grep -q .; then
 							_csys_xdg="$(_sys_append_colon_path "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" "/var/lib/flatpak/exports/share")"
-							_as_root env "XDG_DATA_DIRS=${_csys_xdg}" flatpak --system uninstall --unused --assumeyes --noninteractive > "/dev/null" 2>&1 || true
+							_as_root env "XDG_DATA_DIRS=${_csys_xdg}" flatpak --system uninstall --unused --assumeyes --noninteractive < "/dev/null" > "/dev/null" 2>&1 || true
 							unset _csys_xdg
 						fi
 						if command flatpak list --user --columns=ref 2> "/dev/null" | grep -q .; then
-							command flatpak --user uninstall --unused --assumeyes --noninteractive > "/dev/null" 2>&1 || true
+							command flatpak --user uninstall --unused --assumeyes --noninteractive < "/dev/null" > "/dev/null" 2>&1 || true
 						fi
 					fi
 					;;

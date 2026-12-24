@@ -757,7 +757,7 @@
 					],
 					[
 						"devuan",
-						"Devuan + OpenRC (FreeBSD/OmniOS padrão)"
+						"Devuan + OpenRC (FreeBSD/illumos padrão)"
 					],
 					[
 						"alpine",

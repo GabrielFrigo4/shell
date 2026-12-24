@@ -414,8 +414,9 @@ def --wrapped setup [...args] { _u_posix "setup" ...$args }
 def --wrapped update-setup [...args] { _u_posix "update-setup" ...$args }
 def --wrapped upstp [...args] { _u_posix "upstp" ...$args }
 def --wrapped upsetup [...args] { _u_posix "upsetup" ...$args }
-def --wrapped vault [...args] { _u_posix "vault" ...$args }
-def --wrapped vlt [...args] { _u_posix "vlt" ...$args }
+def --wrapped vault-run [...args] { _u_posix "vault-run" ...$args }
+alias vault = vault-run
+alias vlt = vault-run
 def --wrapped update-vault [...args] { _u_posix "update-vault" ...$args }
 def --wrapped upvt [...args] { _u_posix "upvt" ...$args }
 def --wrapped vault-status [...args] { _u_posix "vault-status" ...$args }
@@ -425,6 +426,8 @@ def --wrapped vault-perms [...args] { _u_posix "vault-perms" ...$args }
 def --wrapped vault-keys [...args] { _u_posix "vault-keys" ...$args }
 def --wrapped vault-ssh-config [...args] { _u_posix "vault-ssh-config" ...$args }
 def --wrapped vault-audit [...args] { _u_posix "vault-audit" ...$args }
+def --wrapped personal-server [...args] { _u_posix "personal-server" ...$args }
+def --wrapped venture-server [...args] { _u_posix "venture-server" ...$args }
 def --wrapped vault-backup [...args] { _u_posix "vault-backup" ...$args }
 def --wrapped update-profile [...args] { _u_posix "update-profile" ...$args }
 def --wrapped uprc [...args] { _u_posix "uprc" ...$args }

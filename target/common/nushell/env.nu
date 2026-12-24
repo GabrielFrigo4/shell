@@ -324,18 +324,24 @@ def create_left_prompt [] {
 
 	mut branch_name = ""
 	mut is_dirty = false
-	let branch = (do { ^git symbolic-ref --short HEAD } | complete)
-	if $branch.exit_code == 0 and ($branch.stdout | str trim | is-not-empty) {
-		$branch_name = ($branch.stdout | str trim)
-	} else {
-		let sha = (do { ^git rev-parse --short HEAD } | complete)
-		if $sha.exit_code == 0 and ($sha.stdout | str trim | is-not-empty) {
-			$branch_name = $"HEAD@($sha.stdout | str trim)"
+	let git_stat = (do { ^git status --porcelain=v2 --branch -uno --ignore-submodules=dirty } | complete)
+	if $git_stat.exit_code == 0 {
+		mut oid = ""
+		for line in ($git_stat.stdout | lines) {
+			if ($line | str starts-with "# branch.oid ") {
+				$oid = ($line | str substring 13.. | str trim)
+			} else if ($line | str starts-with "# branch.head ") {
+				$branch_name = ($line | str substring 14.. | str trim)
+			} else if not ($line | str starts-with "#") and ($line | str trim | is-not-empty) {
+				$is_dirty = true
+			}
 		}
-	}
-	if ($branch_name | is-not-empty) {
-		let dirty_check = (do { ^git status --porcelain=v1 -uno --ignore-submodules=dirty } | complete)
-		$is_dirty = ($dirty_check.stdout | str trim | is-not-empty)
+		if $branch_name == "(detached)" and ($oid | is-not-empty) and $oid != "(initial)" {
+			let short_oid = ($oid | str substring 0..6)
+			$branch_name = $"HEAD@($short_oid)"
+		} else if $branch_name == "(detached)" {
+			$branch_name = ""
+		}
 	}
 	let indicator = (if $is_dirty { $"($yellow)*" } else { "" })
 

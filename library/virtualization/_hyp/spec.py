@@ -24,7 +24,7 @@ VM_DISTROS: tuple[tuple[str, str], ...] = (
 CONTAINER_DISTROS: tuple[tuple[str, str], ...] = (
     ("debian", "Debian (Incus padrão)"),
     ("rocky", "Rocky Linux (Incus)"),
-    ("devuan", "Devuan + OpenRC (FreeBSD/OmniOS padrão)"),
+    ("devuan", "Devuan + OpenRC (FreeBSD/illumos padrão)"),
     ("alpine", "Alpine Linux + OpenRC"),
 )
 

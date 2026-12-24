@@ -1404,10 +1404,10 @@ _hyp_lxc_illumos_lxzone() {
 			local _img="${_hyp_pos_2:-${_lx_distro}}"
 			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_lx_distro}")}}"
 			_hyp_prov_prompt "${_target}"
-			_ui_step "Provisionando LX-branded Zone '${_target}' (${_lx_distro} + OpenRC out-of-the-box) no OmniOS..."
+			_ui_step "Provisionando LX-branded Zone '${_target}' (${_lx_distro} + OpenRC out-of-the-box) no illumos..."
 			if ! command -v zadm > "/dev/null" 2>&1; then
 				_ui_sub "zadm ausente: instalando automaticamente via pkg..."
-				_as_root pkg install zadm || { _ui_err "Falha ao instalar zadm no OmniOS."; return 1; }
+				_as_root pkg install zadm || { _ui_err "Falha ao instalar zadm no illumos."; return 1; }
 			fi
 			_as_root zadm create -b lx -i "${_img}" "${_target}" || return 1
 			_hyp_container_maybe_share "lxzone" "${_target}" || return 1
@@ -1513,7 +1513,7 @@ linux-container() {
 		illumos) _hyp_lxc_illumos_lxzone "$@"; return $? ;;
 		linux)   ;;
 		*)
-			_ui_err "lxc está disponível no Linux (Incus), FreeBSD (Linuxulator) e OmniOS/illumos (LX Zone) (SO atual: '${_host_os}')."
+			_ui_err "lxc está disponível no Linux (Incus), FreeBSD (Linuxulator) e illumos (LX Zone) (SO atual: '${_host_os}')."
 			return 1
 			;;
 	esac
@@ -1734,7 +1734,7 @@ illumos-container() {
 
 	local _host_os="$(_hyp_get_os)"
 	if [ "${_host_os}" != "illumos" ]; then
-		_ui_err "ixc (illumos Zones) é exclusivo de OmniOS/illumos (SO atual: '${_host_os}')."
+		_ui_err "ixc (illumos Zones) é exclusivo de illumos (SO atual: '${_host_os}')."
 		return 1
 	fi
 	_hyp_require_not_container "ixc" || return 1
@@ -1764,7 +1764,7 @@ illumos-container() {
 			local _target="${_hyp_pos_1:-${_zone_name}}"
 			local _brand="${_hyp_pos_2:-sparse}"
 			_hyp_prov_prompt "${_target}"
-			_ui_step "Provisionando OmniOS Zone '${_target}' (brand=${_brand})..."
+			_ui_step "Provisionando illumos Zone '${_target}' (brand=${_brand})..."
 			if ! command -v zadm > "/dev/null" 2>&1 && command -v pkg > "/dev/null" 2>&1; then
 				_ui_sub "zadm ausente: instalando automaticamente via pkg..."
 				_as_root pkg install zadm > "/dev/null" 2>&1 || true
@@ -1788,19 +1788,19 @@ illumos-container() {
 				"Zone '${_target}' pronta!" "omnios" "${_ct_user}"
 			;;
 		bootstrap)
-			_hyp_container_run_bootstrap "zone" "ixc" "OmniOS Zone" "${_zone_name}" "" "$@"
+			_hyp_container_run_bootstrap "zone" "ixc" "illumos Zone" "${_zone_name}" "" "$@"
 			;;
 		destroy|rm|delete)
 			local _hyp_destroy_target="" _rc=0
-			_hyp_container_confirm_destroy "zone" "ixc" "OmniOS Zone" "${_zone_name}" "$@" || { _rc=$?; [ "${_rc}" -eq 2 ] && return 0; return "${_rc}"; }
+			_hyp_container_confirm_destroy "zone" "ixc" "illumos Zone" "${_zone_name}" "$@" || { _rc=$?; [ "${_rc}" -eq 2 ] && return 0; return "${_rc}"; }
 			local _target="${_hyp_destroy_target}"
-			_ui_step "Removendo container OmniOS Zone '${_target}'..."
+			_ui_step "Removendo container illumos Zone '${_target}'..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm delete -f "${_target}"; else _as_root zoneadm -z "${_target}" halt 2> "/dev/null" || true; _as_root zoneadm -z "${_target}" uninstall -F; _as_root zonecfg -z "${_target}" delete -F; fi
 			_hyp_container_clear_meta "zone" "${_target}"
-			_ui_ok "Container OmniOS Zone '${_target}' removido sem vestígios!"
+			_ui_ok "Container illumos Zone '${_target}' removido sem vestígios!"
 			;;
 		--start|-s|start|up)
-			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			if [ "$(zoneadm -z "${_zone_name}" list -p 2> "/dev/null" | _hyp_py listing zone-state || true)" = "running" ]; then
 				_ui_info "Zone '${_zone_name}' já está em execução."
@@ -1810,19 +1810,19 @@ illumos-container() {
 			fi
 			;;
 		--stop|--close|-c|-k|stop|down|poweroff)
-			_hyp_container_require_existing "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
+			_hyp_container_require_existing "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_ui_step "Parando Zone (${_zone_name})..."
 			_as_root zoneadm -z "${_zone_name}" shutdown || _as_root zoneadm -z "${_zone_name}" halt
 			;;
 		--restart|-r|restart|reboot)
-			_hyp_container_require_existing "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
+			_hyp_container_require_existing "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_ui_step "Reiniciando Zone (${_zone_name})..."
 			_as_root zoneadm -z "${_zone_name}" reboot
 			;;
 		--list|-l|list|ps|-ps|--ps) _hyp_list_containers_table "illumos" "ixc" ;;
 		--status|status|info) if [ "${_hyp_ct_scoped}" -eq 1 ]; then zoneadm -z "${_zone_name}" list -v; else zoneadm list -cv; fi ;;
 		push|pull|cp)
-			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			_hyp_ct_copy_op "zone" "${_zone_name}" "${_action}" "$@"
 			;;
@@ -1831,7 +1831,7 @@ illumos-container() {
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			[ -n "${_hyp_entry_name}" ] && _zone_name="${_hyp_entry_name}"
-			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
@@ -1845,7 +1845,7 @@ illumos-container() {
 				_ui_err "Subcomando 'exec' exige um comando."
 				return 1
 			fi
-			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			[ "${_hyp_entry_pwd}" -eq 1 ] && _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
@@ -1855,13 +1855,13 @@ illumos-container() {
 			_hyp_container_consume_entry_flags "$@" || return 1
 			[ "${_hyp_entry_shift}" -gt 0 ] && shift "${_hyp_entry_shift}"
 			[ -n "${_hyp_entry_name}" ] && _zone_name="${_hyp_entry_name}"
-			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			local _cd="$(_hyp_container_pwd_cd "zone" "${_zone_name}")"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_entry_user}" "${_cd}" "$@"
 			;;
 		*)
-			_hyp_container_require_or_prompt "zone" "ixc" "OmniOS Zone" "${_zone_name}" || return 1
+			_hyp_container_require_or_prompt "zone" "ixc" "illumos Zone" "${_zone_name}" || return 1
 			_zone_name="${_hyp_container_target}"
 			_hyp_container_exec_as "zone" "ixc" "${_zone_name}" "${_hyp_custom_user}" "" "${_action}" "$@"
 			;;
@@ -1895,7 +1895,7 @@ container() {
 		freebsd) freebsd-container "$@" ;;
 		illumos) illumos-container "$@" ;;
 		*)
-			_ui_err "Containers de sistema (fbc/lxc/ixc) estão disponíveis no FreeBSD, Linux e OmniOS/illumos."
+			_ui_err "Containers de sistema (fbc/lxc/ixc) estão disponíveis no FreeBSD, Linux e illumos."
 			return 1
 			;;
 	esac
