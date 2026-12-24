@@ -317,9 +317,10 @@ class TestDefaults(unittest.TestCase):
 
             bin_dir = root / "bin"
             bin_dir.mkdir()
-            fake_pwsh = bin_dir / "pwsh"
-            fake_pwsh.write_text("#!/bin/sh\n", encoding="utf-8")
-            fake_pwsh.chmod(0o755)
+            fake_pwsh = bin_dir / ("pwsh.cmd" if os.name == "nt" else "pwsh")
+            fake_pwsh.write_text("@echo off\r\n" if os.name == "nt" else "#!/bin/sh\n", encoding="utf-8")
+            if os.name != "nt":
+                fake_pwsh.chmod(0o755)
 
             env = {
                 "HOME": str(root / "empty_home"),
@@ -932,7 +933,8 @@ class TestOnda2E(unittest.TestCase):
             self.assertEqual(defaults.resolve_container_user("incus", "rocky-lab", "", env), "rocky")
 
             sf = defaults.container_state_save("incus", "web", "alice", "debian", "server", env)
-            self.assertEqual(stat.S_IMODE(sf.stat().st_mode), 0o644)
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(sf.stat().st_mode), 0o644)
             self.assertEqual(defaults.container_state_read("incus", "web", "CT_USER", env), "alice")
             self.assertEqual(defaults.container_state_read("incus", "web", "CT_DISTRO", env), "debian")
             self.assertEqual(defaults.container_state_read("incus", "web", "CT_SERVER", env), "1")

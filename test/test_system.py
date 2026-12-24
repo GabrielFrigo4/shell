@@ -280,7 +280,8 @@ class TestNetworkModule(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             sys_net = Path(tmp) / "net"
             usb_dev = Path(tmp) / "devices" / "pci0" / "usb1" / "1-1"
-            pci_dev = Path(tmp) / "devices" / "pci0" / "0000:02:00.0"
+            pci_name = "0000-02-00.0" if os.name == "nt" else "0000:02:00.0"
+            pci_dev = Path(tmp) / "devices" / "pci0" / pci_name
             usb_dev.mkdir(parents=True)
             pci_dev.mkdir(parents=True)
             for name in ("lo", "enp2s0", "enp3s0", "wlp4s0", "enx001122"):
