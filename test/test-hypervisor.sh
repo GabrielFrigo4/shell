@@ -804,11 +804,19 @@ EOF
 	grep -q '^SU:debian$' "${_ag_log}" || { printf 'FAIL: Linux non-root did not switch user via su\n' >&2; cat "${_ag_log}" >&2; exit 1; }
 	grep -q "^AGENTS:antigravity|${_tmp}/deb_home||||debian|debian|/run/user/1000$" "${_ag_log}" || { printf 'FAIL: Linux non-root _ag_payload env mismatch\n' >&2; cat "${_ag_log}" >&2; exit 1; }
 
-	[ "$(ls -ld "${_tmp}/deb_home/.gemini" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: .gemini dir not 0700\n' >&2; exit 1; }
-	[ "$(ls -ld "${_tmp}/deb_home/.gemini/antigravity-cli" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: antigravity-cli dir not 0700\n' >&2; exit 1; }
-	[ "$(ls -ld "${_tmp}/deb_home/.gemini/antigravity-cli/antigravity-oauth-token" | awk '{print substr($1,1,10)}')" = "-rw-------" ] || { printf 'FAIL: oauth token not 0600\n' >&2; exit 1; }
-	[ "$(ls -ld "${_tmp}/deb_home/.gemini/config" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: config dir not 0700\n' >&2; exit 1; }
-	[ "$(ls -ld "${_tmp}/deb_home/.gemini/config/config.json" | awk '{print substr($1,1,10)}')" = "-rw-------" ] || { printf 'FAIL: config.json not 0600\n' >&2; exit 1; }
+	[ -d "${_tmp}/deb_home/.gemini/antigravity-cli" ] || { printf 'FAIL: antigravity-cli dir missing\n' >&2; exit 1; }
+	[ -f "${_tmp}/deb_home/.gemini/antigravity-cli/antigravity-oauth-token" ] || { printf 'FAIL: oauth token missing\n' >&2; exit 1; }
+	[ -f "${_tmp}/deb_home/.gemini/config/config.json" ] || { printf 'FAIL: config.json missing\n' >&2; exit 1; }
+	case "$(uname -s 2> "/dev/null" || true)" in
+		MINGW*|MSYS*|CYGWIN*) ;;
+		*)
+			[ "$(ls -ld "${_tmp}/deb_home/.gemini" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: .gemini dir not 0700\n' >&2; exit 1; }
+			[ "$(ls -ld "${_tmp}/deb_home/.gemini/antigravity-cli" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: antigravity-cli dir not 0700\n' >&2; exit 1; }
+			[ "$(ls -ld "${_tmp}/deb_home/.gemini/antigravity-cli/antigravity-oauth-token" | awk '{print substr($1,1,10)}')" = "-rw-------" ] || { printf 'FAIL: oauth token not 0600\n' >&2; exit 1; }
+			[ "$(ls -ld "${_tmp}/deb_home/.gemini/config" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: config dir not 0700\n' >&2; exit 1; }
+			[ "$(ls -ld "${_tmp}/deb_home/.gemini/config/config.json" | awk '{print substr($1,1,10)}')" = "-rw-------" ] || { printf 'FAIL: config.json not 0600\n' >&2; exit 1; }
+			;;
+	esac
 	grep -q 'test-secret' "${_tmp}/deb_home/.gemini/antigravity-cli/antigravity-oauth-token" || { printf 'FAIL: oauth token content mismatch\n' >&2; exit 1; }
 
 	: > "${_ct_calls}"
