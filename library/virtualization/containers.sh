@@ -655,7 +655,7 @@ _hyp_lxc_openrc_stop() {
 }
 
 _hyp_container_apply() {
-	local _engine="$1" _target="$2" _preset="$3"
+	local _engine="$1" _target="$2" _p_ed="$3"
 	local _p_sh="$4" _p_pr="$5" _p_sc="$6" _p_sr="$7" _p_va="$8"
 	local _ct_user="${9:-root}"
 	if [ "${_p_sh}" -eq 0 ] && [ "${_p_pr}" -eq 0 ] && [ "${_p_sc}" -eq 0 ] && [ "${_p_va}" -eq 0 ] && { [ -z "${_hyp_prov_agents:-}" ] || [ "${_hyp_prov_agents}" = "none" ]; }; then
