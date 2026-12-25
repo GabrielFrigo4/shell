@@ -658,7 +658,7 @@ _hyp_container_apply() {
 	local _engine="$1" _target="$2" _preset="$3"
 	local _p_sh="$4" _p_pr="$5" _p_sc="$6" _p_sr="$7" _p_va="$8"
 	local _ct_user="${9:-root}"
-	if [ "${_p_sh}" -eq 0 ] && [ "${_p_pr}" -eq 0 ] && [ "${_p_sc}" -eq 0 ] && [ "${_p_va}" -eq 0 ]; then
+	if [ "${_p_sh}" -eq 0 ] && [ "${_p_pr}" -eq 0 ] && [ "${_p_sc}" -eq 0 ] && [ "${_p_va}" -eq 0 ] && { [ -z "${_hyp_prov_agents:-}" ] || [ "${_hyp_prov_agents}" = "none" ]; }; then
 		_ui_info "Modo virgin: nenhuma camada selecionada para '${_target}'."
 		return 0
 	fi
@@ -859,7 +859,7 @@ _hyp_container_finish_create() {
 	local _ct_user="${6:-${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_distro}")}}}"
 	local _is_server="$(_hyp_container_is_server)"
 	_hyp_container_setup_user "${_engine}" "${_target}" "${_distro}" "${_ct_user}" "${_is_server}" || return 1
-	if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ -z "${_hyp_prov_editors:-}" ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
+	if [ "${_hyp_prov_shell}" -eq 0 ] && [ "${_hyp_prov_profile}" -eq 0 ] && [ "${_hyp_prov_setup_clone}" -eq 0 ] && [ -z "${_hyp_prov_editors:-}" ] && [ -z "${_hyp_prov_agents:-}" ] && [ "${_hyp_prov_vault}" -eq 0 ]; then
 		_ui_info "${_virgin_msg}"
 	else
 		_hyp_container_apply "${_engine}" "${_target}" "${_hyp_prov_editors:-none}" "${_hyp_prov_shell}" "${_hyp_prov_profile}" "${_hyp_prov_setup_clone}" "${_hyp_prov_setup_run:-none}" "${_hyp_prov_vault}" "${_ct_user}" || return 1
@@ -871,7 +871,7 @@ _hyp_container_run_bootstrap() {
 	local _engine="$1" _cmd="$2" _label="$3" _default_target="$4" _ensure_fn="$5"
 	shift 5
 	local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-	local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+	local _hyp_prov_editors="" _hyp_prov_agents="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 	_hyp_prov_parse_args "$@" || return 1
 	local _target="${_hyp_pos_1:-${_default_target}}" _hyp_ct_explicit=0
 	if [ -n "${_hyp_pos_1}" ] || [ -n "${_hyp_custom_name:-}" ]; then
@@ -937,7 +937,7 @@ freebsd-container() {
 	case "${_action}" in
 		create|init|--dry-run)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
+			local _hyp_prov_editors="" _hyp_prov_agents="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
 			[ "${_action}" = "--dry-run" ] && set -- --dry-run "$@"
 			_hyp_prov_parse_args "$@" || return 1
 			local _target_jail="${_hyp_pos_1:-${_jail_name}}"
@@ -1129,7 +1129,7 @@ _hyp_lxc_freebsd_linuxulator() {
 	case "${_action}" in
 		create|init|--dry-run)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
+			local _hyp_prov_editors="" _hyp_prov_agents="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
 			[ "${_action}" = "--dry-run" ] && set -- --dry-run "$@"
 			_hyp_prov_parse_args "$@" || return 1
 			local _lxc_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
@@ -1412,7 +1412,7 @@ _hyp_lxc_illumos_lxzone() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_agents="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _lx_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
 			case "${_lx_distro}" in
@@ -1588,7 +1588,7 @@ linux-container() {
 	case "${_action}" in
 		create|init|--dry-run)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
+			local _hyp_prov_editors="" _hyp_prov_agents="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user="" _hyp_prov_dry_run=0
 			[ "${_action}" = "--dry-run" ] && set -- --dry-run "$@"
 			_hyp_prov_parse_args "$@" || return 1
 			local _incus_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-debian}}"
@@ -1781,7 +1781,7 @@ illumos-container() {
 	case "${_action}" in
 		create|init)
 			local _hyp_pos_1="" _hyp_pos_2="" _hyp_pos_3=""
-			local _hyp_prov_editors="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
+			local _hyp_prov_editors="" _hyp_prov_agents="" _hyp_prov_explicit=0 _hyp_prov_shell=0 _hyp_prov_profile=0 _hyp_prov_setup_clone=0 _hyp_prov_setup_run="" _hyp_prov_vault=0 _hyp_prov_distro="" _hyp_prov_share=0 _hyp_prov_share_mode="rw" _hyp_prov_share_dir="" _hyp_prov_user=""
 			_hyp_prov_parse_args "$@" || return 1
 			local _target="${_hyp_pos_1:-${_zone_name}}"
 			local _brand="${_hyp_pos_2:-sparse}"

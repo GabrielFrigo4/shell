@@ -488,7 +488,87 @@ class TestProfile(unittest.TestCase):
         emitted = profile.profile_assignments(prof, include_all=True, positionals=pos)
         self.assertIn("_hyp_prov_setup_run=dev", emitted)
         self.assertIn("_hyp_prov_editors=neovim,vim", emitted)
+        self.assertIn("_hyp_prov_agents=''", emitted)
         self.assertIn("_hyp_pos_1=box1", emitted)
+
+    def test_agents_flags_and_assignments(self) -> None:
+        """Verify `--agents`, `--agents=all`, `--no-agents`, `--with agents*`, and `_hyp_prov_agents`."""
+        prof_default, _ = profile.parse_args(["--agents"], {"HOME": "/u/demo"})
+        self.assertEqual((prof_default.agents, prof_default.explicit), ("antigravity", 1))
+        self.assertIn(
+            "_hyp_prov_agents=antigravity",
+            profile.profile_assignments(prof_default),
+        )
+
+        prof_all, _ = profile.parse_args(["--agents=all"], {"HOME": "/u/demo"})
+        self.assertEqual((prof_all.agents, prof_all.explicit), ("all", 1))
+        self.assertIn("_hyp_prov_agents=all", profile.profile_assignments(prof_all))
+
+        prof_two_arg, _ = profile.parse_args(["--agents", "all"], {"HOME": "/u/demo"})
+        self.assertEqual(prof_two_arg.agents, "all")
+
+        prof_empty_eq, _ = profile.parse_args(["--agents="], {"HOME": "/u/demo"})
+        self.assertEqual(prof_empty_eq.agents, "antigravity")
+
+        prof_none_agents, _ = profile.parse_args(
+            ["--none", "--agents"], {"HOME": "/u/demo"}
+        )
+        self.assertEqual(
+            (
+                prof_none_agents.shell,
+                prof_none_agents.profile,
+                prof_none_agents.setup_clone,
+                prof_none_agents.editors,
+                prof_none_agents.vault,
+                prof_none_agents.agents,
+                prof_none_agents.explicit,
+            ),
+            (0, 0, 0, "", 0, "antigravity", 1),
+        )
+        emitted_none_agents = profile.profile_assignments(prof_none_agents)
+        self.assertIn("_hyp_prov_shell=0", emitted_none_agents)
+        self.assertIn("_hyp_prov_agents=antigravity", emitted_none_agents)
+
+        prof_no, _ = profile.parse_args(
+            ["--agents=all", "--no-agents"], {"HOME": "/u/demo"}
+        )
+        self.assertEqual((prof_no.agents, prof_no.explicit), ("", 1))
+        self.assertIn("_hyp_prov_agents=''", profile.profile_assignments(prof_no))
+
+        prof_with, _ = profile.parse_args(
+            ["--with", "shell,editors:vim,agents:antigravity"], {"HOME": "/u/demo"}
+        )
+        self.assertEqual(
+            (prof_with.shell, prof_with.profile, prof_with.editors, prof_with.agents),
+            (1, 0, "vim", "antigravity"),
+        )
+        self.assertIn(
+            "_hyp_prov_agents=antigravity",
+            profile.profile_assignments(prof_with, include_all=True),
+        )
+
+        prof_with_default, _ = profile.parse_args(
+            ["--with=agents"], {"HOME": "/u/demo"}
+        )
+        self.assertEqual(
+            (prof_with_default.shell, prof_with_default.agents),
+            (0, "all"),
+        )
+
+        prof_mut = profile.ProvisionProfile()
+        profile.apply_with(prof_mut, "agents:")
+        self.assertEqual(prof_mut.agents, "all")
+        profile.apply_with(prof_mut, "all")
+        self.assertEqual(prof_mut.agents, "")
+        profile.apply_with(prof_mut, "agents:antigravity")
+        self.assertEqual(prof_mut.agents, "antigravity")
+        profile.apply_with(prof_mut, "none")
+        self.assertEqual(prof_mut.agents, "")
+
+        code, out, err = _run_cli(["profile", "parse", "--", "--none", "--agents"])
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("_hyp_prov_agents=antigravity", out)
+        self.assertIn("_hyp_prov_shell=0", out)
 
 
 class TestOps(unittest.TestCase):
