@@ -176,9 +176,9 @@ _git_pull_resilient() {
 
 	_git_revert_mode_only "${_dir}" "${_ran_as_root}" "${_escalator}"
 
-	local _has_stash=0
+	local _has_stash=0 _stale_subs=""
 	local _status
-	_status="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" status --porcelain 2> "/dev/null" || true)"
+	_status="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" status --porcelain --ignore-submodules=all 2> "/dev/null" || true)"
 	if [ -n "${_status}" ]; then
 		local _stash_before _stash_after
 		_stash_before="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" rev-parse -q --verify refs/stash 2> "/dev/null" || true)"
@@ -188,6 +188,12 @@ _git_pull_resilient() {
 		_stash_after="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" rev-parse -q --verify refs/stash 2> "/dev/null" || true)"
 		if [ -n "${_stash_after}" ] && [ "${_stash_before}" != "${_stash_after}" ]; then
 			_has_stash=1
+		fi
+	fi
+	if [ -f "${_dir}/.gitmodules" ]; then
+		_stale_subs="$(_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" diff --raw --ignore-submodules=dirty 2> "/dev/null" | awk -F '\t' '$1 ~ /^:160000 160000 / { out = out (out ? ", " : "") $2 } END { print out }' || true)"
+		if [ -n "${_stale_subs}" ]; then
+			_ui_warn "Ponteiros de submódulo desatualizados em ${_dir} (${_stale_subs}): faça commit/push no superprojeto."
 		fi
 	fi
 
@@ -248,7 +254,7 @@ _git_pull_resilient() {
 			chmod "${_hook_mode}" "${_dir}/.githooks/"* 2> "/dev/null" || true
 		fi
 
-		if [ -f "${_dir}/.gitmodules" ]; then
+		if [ -f "${_dir}/.gitmodules" ] && [ -z "${_stale_subs}" ]; then
 			_git_pull_exec "${_dir}" "${_ran_as_root}" "${_escalator}" submodule update --init --recursive > "/dev/null" 2>&1 || true
 		fi
 		_git_pull_heal_perms "${_dir}" "${_is_windows}" "${_cur_uid}" "${_ran_as_root}" "${_real_u}" "${_real_g}" "${_git_dir}" "${_is_vault}" "${_chmod_spec}"

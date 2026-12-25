@@ -14,7 +14,7 @@ function _git_pull_resilient --argument-names dir mode
     end
 
     set -l has_stash 0
-    set -l st (command git -C "$dir" status --porcelain 2>/dev/null | string collect)
+    set -l st (command git -C "$dir" status --porcelain --ignore-submodules=all 2>/dev/null | string collect)
     if test -n "$st"
         set -l stash_before (command git -C "$dir" rev-parse -q --verify refs/stash 2>/dev/null)
         _ui_warn "Alterações locais ou arquivos novos detectados em $dir."
@@ -23,6 +23,21 @@ function _git_pull_resilient --argument-names dir mode
         set -l stash_after (command git -C "$dir" rev-parse -q --verify refs/stash 2>/dev/null)
         if test -n "$stash_after"; and test "$stash_before" != "$stash_after"
             set has_stash 1
+        end
+    end
+    if test -f "$dir/.gitmodules"
+        set -l stale_subs
+        for line in (command git -C "$dir" diff --raw --ignore-submodules=dirty 2>/dev/null)
+            if string match -qr '^:160000 160000 ' -- "$line"
+                set -l parts (string split \t -- "$line")
+                if test (count $parts) -ge 2; and test -n "$parts[2]"
+                    set -a stale_subs "$parts[2]"
+                end
+            end
+        end
+        if test (count $stale_subs) -gt 0
+            set -l joined (string join ", " -- $stale_subs)
+            _ui_warn "Ponteiros de submódulo desatualizados em $dir ($joined): faça commit/push no superprojeto."
         end
     end
 

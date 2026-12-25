@@ -64,7 +64,7 @@ local function git_pull_resilient(dir_path, clean_prod)
 		num_pipe:close()
 	end
 	local has_stash = false
-	local st_pipe = io.popen([[git -C "]] .. dir_path .. [[" status --porcelain 2>nul]])
+	local st_pipe = io.popen([[git -C "]] .. dir_path .. [[" status --porcelain --ignore-submodules=all 2>nul]])
 	local st_out = st_pipe and st_pipe:read("*a") or ""
 	if st_pipe then st_pipe:close() end
 	if st_out:match("%S") then
@@ -79,6 +79,24 @@ local function git_pull_resilient(dir_path, clean_prod)
 		if a_pipe then a_pipe:close() end
 		if stash_after ~= "" and stash_after ~= stash_before then
 			has_stash = true
+		end
+	end
+	local gm = io.open(dir_path .. "/.gitmodules", "r")
+	if gm then
+		gm:close()
+		local stale_subs = {}
+		local sm_pipe = io.popen([[git -C "]] .. dir_path .. [[" diff --raw --ignore-submodules=dirty 2>nul]])
+		if sm_pipe then
+			for line in sm_pipe:lines() do
+				local path = line:match("^:160000 160000 %S+ %S+ %S+\t(.+)$")
+				if path and path ~= "" then
+					table.insert(stale_subs, path)
+				end
+			end
+			sm_pipe:close()
+		end
+		if #stale_subs > 0 then
+			_ui_warn("Ponteiros de submódulo desatualizados em " .. dir_path .. " (" .. table.concat(stale_subs, ", ") .. "): faça commit/push no superprojeto.")
 		end
 	end
 	local br_pipe = io.popen([[git -C "]] .. dir_path .. [[" branch --show-current 2>nul]])

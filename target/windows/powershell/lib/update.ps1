@@ -143,7 +143,7 @@ function _Invoke-GitPullResilient {
 		}
 	}
 	$hasStash = $false
-	$st = git -C $RepoPath status --porcelain 2>$null
+	$st = git -C $RepoPath status --porcelain --ignore-submodules=all 2>$null
 	if ($st) {
 		$stashBefore = git -C $RepoPath rev-parse -q --verify refs/stash 2>$null
 		_ui_warn "Alterações locais ou arquivos novos detectados em $RepoPath."
@@ -153,6 +153,19 @@ function _Invoke-GitPullResilient {
 		$stashAfter = git -C $RepoPath rev-parse -q --verify refs/stash 2>$null
 		if ($stashAfter -and ($stashBefore -ne $stashAfter)) {
 			$hasStash = $true
+		}
+	}
+	if (Test-Path (Join-Path $RepoPath ".gitmodules")) {
+		$staleSubs = @()
+		$rawDiff = git -C $RepoPath diff --raw --ignore-submodules=dirty 2>$null
+		foreach ($line in $rawDiff) {
+			if ($line -match '^:160000 160000 \S+ \S+ \S+\t(.+)$') {
+				$staleSubs += $Matches[1]
+			}
+		}
+		if ($staleSubs.Count -gt 0) {
+			$joined = $staleSubs -join ", "
+			_ui_warn "Ponteiros de submódulo desatualizados em $RepoPath ($joined): faça commit/push no superprojeto."
 		}
 	}
 	$pullOk = $false

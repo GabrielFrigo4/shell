@@ -1430,7 +1430,7 @@ def _git_pull_resilient [repo: string, --clean-prod] {
 		}
 	}
 	mut has_stash = false
-	let st = ((do { ^$git_bin -C $repo status --porcelain } | complete).stdout | str trim)
+	let st = ((do { ^$git_bin -C $repo status --porcelain --ignore-submodules=all } | complete).stdout | str trim)
 	if ($st | is-not-empty) {
 		let stash_before = ((do { ^$git_bin -C $repo rev-parse -q --verify refs/stash } | complete).stdout | str trim)
 		_ui_warn $"Alterações locais ou arquivos novos detectados em ($repo)."
@@ -1440,6 +1440,19 @@ def _git_pull_resilient [repo: string, --clean-prod] {
 		let stash_after = ((do { ^$git_bin -C $repo rev-parse -q --verify refs/stash } | complete).stdout | str trim)
 		if ($stash_after | is-not-empty) and ($stash_before != $stash_after) {
 			$has_stash = true
+		}
+	}
+	if ([$repo, ".gitmodules"] | path join | path exists) {
+		let stale_subs = (
+			(do { ^$git_bin -C $repo diff --raw --ignore-submodules=dirty } | complete).stdout
+			| lines
+			| where ($it | str starts-with ":160000 160000 ")
+			| each { |line| let parts = ($line | split row "\t"); if ($parts | length) >= 2 { $parts | get 1 } else { "" } }
+			| where ($it | is-not-empty)
+		)
+		if ($stale_subs | is-not-empty) {
+			let joined = ($stale_subs | str join ", ")
+			_ui_warn $"Ponteiros de submódulo desatualizados em ($repo) \(($joined)\): faça commit/push no superprojeto."
 		}
 	}
 	let sync_res = (with-env { GIT_TERMINAL_PROMPT: "0" } {
@@ -2307,7 +2320,7 @@ def upvt [
 				do { ^$git_bin -C $target checkout -- ($cols | get 2) } | complete | ignore
 			}
 		}
-		let st = ((do { ^$git_bin -C $target status --porcelain } | complete).stdout | str trim)
+		let st = ((do { ^$git_bin -C $target status --porcelain --ignore-submodules=all } | complete).stdout | str trim)
 		if ($st | is-not-empty) {
 			let stash_before = ((do { ^$git_bin -C $target rev-parse -q --verify refs/stash } | complete).stdout | str trim)
 			_ui_warn $"Alterações locais ou arquivos novos detectados em ($target)."
@@ -2317,6 +2330,19 @@ def upvt [
 			let stash_after = ((do { ^$git_bin -C $target rev-parse -q --verify refs/stash } | complete).stdout | str trim)
 			if ($stash_after | is-not-empty) and ($stash_before != $stash_after) {
 				_ui_warn "Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado)."
+			}
+		}
+		if ([$target, ".gitmodules"] | path join | path exists) {
+			let stale_subs = (
+				(do { ^$git_bin -C $target diff --raw --ignore-submodules=dirty } | complete).stdout
+				| lines
+				| where ($it | str starts-with ":160000 160000 ")
+				| each { |line| let parts = ($line | split row "\t"); if ($parts | length) >= 2 { $parts | get 1 } else { "" } }
+				| where ($it | is-not-empty)
+			)
+			if ($stale_subs | is-not-empty) {
+				let joined = ($stale_subs | str join ", ")
+				_ui_warn $"Ponteiros de submódulo desatualizados em ($target) \(($joined)\): faça commit/push no superprojeto."
 			}
 		}
 

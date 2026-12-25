@@ -109,6 +109,112 @@ if command -v git > "/dev/null" 2>&1; then
 		fi
 	)
 
+	(
+		. "${_ROOT}/core/detect.sh"
+		. "${_ROOT}/core/ui.sh"
+		. "${_ROOT}/core/elevate.sh"
+		. "${_ROOT}/library/functions/git.sh"
+
+		_real_bare="${_tmp}/real_bare.git"
+		_real_work="${_tmp}/real_work"
+		_real_other="${_tmp}/real_other"
+		git init -q --bare -b main "${_real_bare}"
+		git clone -q "${_real_bare}" "${_real_work}" 2> "/dev/null"
+		git -C "${_real_work}" config user.name "Test"
+		git -C "${_real_work}" config user.email "test@example.local"
+		printf 'base\n' > "${_real_work}/file.txt"
+		git -C "${_real_work}" add file.txt
+		git -C "${_real_work}" commit -q -m "init"
+		git -C "${_real_work}" push -q -u origin main
+
+		git clone -q "${_real_bare}" "${_real_other}" 2> "/dev/null"
+		git -C "${_real_other}" config user.name "Test"
+		git -C "${_real_other}" config user.email "test@example.local"
+		printf 'remote\n' > "${_real_other}/remote.txt"
+		git -C "${_real_other}" add remote.txt
+		git -C "${_real_other}" commit -q -m "remote-update"
+		git -C "${_real_other}" push -q origin main
+
+		printf 'local-mod\n' >> "${_real_work}/file.txt"
+		printf 'untracked\n' > "${_real_work}/new.txt"
+		_out_real="$(_git_pull_resilient "${_real_work}" 2>&1)"
+		printf '%s\n' "${_out_real}" | grep -qF 'Criando auto-stash defensivo' || {
+			printf 'FAIL: expected auto-stash warning for real local changes\n%s\n' "${_out_real}" >&2
+			exit 1
+		}
+		grep -qF 'remote' "${_real_work}/remote.txt" || {
+			printf 'FAIL: remote commit not pulled\n' >&2
+			exit 1
+		}
+		grep -qF 'local-mod' "${_real_work}/file.txt" || {
+			printf 'FAIL: tracked local modification lost after auto-stash pop\n' >&2
+			exit 1
+		}
+		grep -qF 'untracked' "${_real_work}/new.txt" || {
+			printf 'FAIL: untracked file lost after auto-stash pop\n' >&2
+			exit 1
+		}
+
+		printf 'prod-mod\n' >> "${_real_work}/file.txt"
+		_out_prod="$(_git_pull_resilient "${_real_work}" --clean-prod 2>&1)"
+		[ -n "$(git -C "${_real_work}" rev-parse -q --verify refs/stash 2> "/dev/null" || true)" ] || {
+			printf 'FAIL: expected stash entry under --clean-prod\n%s\n' "${_out_prod}" >&2
+			exit 1
+		}
+		if grep -qF 'prod-mod' "${_real_work}/file.txt"; then
+			printf 'FAIL: --clean-prod should leave working tree clean\n' >&2
+			exit 1
+		fi
+
+		_sub_bare="${_tmp}/sub_bare.git"
+		_sub_seed="${_tmp}/sub_seed"
+		_sup_bare="${_tmp}/sup_bare.git"
+		_sup_work="${_tmp}/sup_work"
+		git init -q --bare -b main "${_sub_bare}"
+		git clone -q "${_sub_bare}" "${_sub_seed}" 2> "/dev/null"
+		git -C "${_sub_seed}" config user.name "Test"
+		git -C "${_sub_seed}" config user.email "test@example.local"
+		printf 'v1\n' > "${_sub_seed}/sub.txt"
+		git -C "${_sub_seed}" add sub.txt
+		git -C "${_sub_seed}" commit -q -m "sub-v1"
+		git -C "${_sub_seed}" push -q -u origin main
+
+		git init -q --bare -b main "${_sup_bare}"
+		git clone -q "${_sup_bare}" "${_sup_work}" 2> "/dev/null"
+		git -C "${_sup_work}" config user.name "Test"
+		git -C "${_sup_work}" config user.email "test@example.local"
+		git -C "${_sup_work}" -c protocol.file.allow=always submodule add -q "${_sub_bare}" "mods/demo"
+		git -C "${_sup_work}" commit -q -m "add-submodule"
+		git -C "${_sup_work}" push -q -u origin main
+
+		printf 'v2\n' > "${_sup_work}/mods/demo/sub.txt"
+		git -C "${_sup_work}/mods/demo" add sub.txt
+		git -C "${_sup_work}/mods/demo" commit -q -m "sub-v2"
+		_sub_head="$(git -C "${_sup_work}/mods/demo" rev-parse HEAD)"
+
+		_out_sub="$(_git_pull_resilient "${_sup_work}" 2>&1)"
+		if [ -n "$(git -C "${_sup_work}" rev-parse -q --verify refs/stash 2> "/dev/null" || true)" ]; then
+			printf 'FAIL: stale submodule pointer must not create stash\n%s\n' "${_out_sub}" >&2
+			exit 1
+		fi
+		if printf '%s\n' "${_out_sub}" | grep -qF 'Criando auto-stash defensivo'; then
+			printf 'FAIL: stale submodule pointer triggered auto-stash message\n%s\n' "${_out_sub}" >&2
+			exit 1
+		fi
+		printf '%s\n' "${_out_sub}" | grep -qF 'Ponteiros de submódulo desatualizados' || {
+			printf 'FAIL: missing stale submodule pointer warning\n%s\n' "${_out_sub}" >&2
+			exit 1
+		}
+		printf '%s\n' "${_out_sub}" | grep -qF 'mods/demo' || {
+			printf 'FAIL: stale submodule pointer warning missing submodule path\n%s\n' "${_out_sub}" >&2
+			exit 1
+		}
+		[ "$(git -C "${_sup_work}/mods/demo" rev-parse HEAD)" = "${_sub_head}" ] || {
+			printf 'FAIL: stale submodule HEAD was unexpectedly reverted\n' >&2
+			exit 1
+		}
+	)
+
 fi
 
 printf 'OK: test-git.sh\n'
