@@ -387,21 +387,26 @@ _hyp_bhyve_cd_prefix() {
 
 _hyp_ssh_bin() {
 	if [ -n "${USERPROFILE:-}" ] && [ -x "/c/Windows/System32/OpenSSH/ssh.exe" ]; then
-		printf '%s' "/c/Windows/System32/OpenSSH/ssh.exe"
-	else
-		printf '%s' "ssh"
+		local _path_ssh=""
+		_path_ssh="$(command -v ssh 2> "/dev/null" || true)"
+		case "${_path_ssh}" in
+			""|"/usr/bin/ssh"|"/usr/bin/ssh.exe"|"/bin/ssh"|"/bin/ssh.exe"|"/ucrt64/bin/ssh"*|"/mingw64/bin/ssh"*|"/c/Windows/System32/OpenSSH/ssh.exe")
+				printf '%s' "/c/Windows/System32/OpenSSH/ssh.exe"
+				return 0
+				;;
+		esac
 	fi
+	printf '%s' "ssh"
 }
 
 _hyp_ssh_id_opt() {
 	[ -n "${USERPROFILE:-}" ] || return 0
+	[ "$(_hyp_ssh_bin)" = "/c/Windows/System32/OpenSSH/ssh.exe" ] || return 0
 	local _hwp="$(cygpath -u "${USERPROFILE}" 2> "/dev/null" || printf '%s' "${USERPROFILE}")"
-	if [ -x "/c/Windows/System32/OpenSSH/ssh.exe" ]; then
-		local _hwk="" _hwwk=""
-		for _hwk in "${_hwp}/.ssh/id_ed25519" "${_hwp}/.ssh/id_ecdsa" "${_hwp}/.ssh/id_rsa"; do
-			[ -f "${_hwk}" ] && { _hwwk="$(cygpath -m "${_hwk}" 2> "/dev/null" || printf '%s' "${_hwk}")"; printf '%s' "-i ${_hwwk} -o IdentitiesOnly=yes"; return 0; }
-		done
-	fi
+	local _hwk="" _hwwk=""
+	for _hwk in "${_hwp}/.ssh/id_ed25519" "${_hwp}/.ssh/id_ecdsa" "${_hwp}/.ssh/id_rsa"; do
+		[ -f "${_hwk}" ] && { _hwwk="$(cygpath -m "${_hwk}" 2> "/dev/null" || printf '%s' "${_hwk}")"; printf '%s' "-i ${_hwwk} -o IdentitiesOnly=yes"; return 0; }
+	done
 }
 
 _hyp_ssh_connect() {
