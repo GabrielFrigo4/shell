@@ -842,11 +842,11 @@ EOF
 
 	_expected="${_utmp}/expected.log"
 	printf 'COMP:setup\nCOMP:shell\nMID_RC\nCOMP:vault\nCOMP:editors\nCOMP:profile\nRC_RELOADED\n' >| "${_expected}"
-	cmp -s "${_expected}" "${_order}" || {
+	[ "$(cat "${_expected}")" = "$(cat "${_order}")" ] || {
 		printf 'FAIL: update-environment order/reload mismatch\n' >&2
-		printf '--- expected ---\n' >&2
+		printf '%s\n' '--- expected ---' >&2
 		cat "${_expected}" >&2
-		printf '--- got ---\n' >&2
+		printf '%s\n' '--- got ---' >&2
 		cat "${_order}" >&2
 		exit 1
 	}
