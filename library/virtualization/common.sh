@@ -589,7 +589,7 @@ _hyp_vm_exists() {
 		linux)
 			command -v virsh > "/dev/null" 2>&1 && _hyp_virsh_cmd dominfo "${_vm_name}" > "/dev/null" 2>&1
 			;;
-		macos|netbsd)
+		macos|netbsd|windows)
 			if [ "${_host_os}" = "macos" ] && [ "${_guest_id}" = "mx" ]; then
 				if command -v lume > "/dev/null" 2>&1; then
 					lume get "${_vm_name}" > "/dev/null" 2>&1
@@ -608,14 +608,6 @@ _hyp_vm_exists() {
 				return 0
 			fi
 			grep -q "^vm \"${_vm_name}\"" /etc/vm.conf 2> "/dev/null"
-			;;
-		windows)
-			_ps_exe="$(_hyp_find_pwsh || true)"
-			_ps_script="$(_hyp_find_setup_vm_tool "backend-hyperv.ps1" || true)"
-			[ -n "${_ps_exe}" ] && [ -n "${_ps_script}" ] || return 1
-			_win_script="${_ps_script}"
-			command -v cygpath > "/dev/null" 2>&1 && _win_script="$(cygpath -w "${_ps_script}" 2> "/dev/null" || echo "${_ps_script}")"
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}" > "/dev/null" 2>&1
 			;;
 		*)
 			return 1
@@ -1020,7 +1012,7 @@ _hyp_list_vms_rows() {
 				_as_root vmctl status 2> "/dev/null" | _hyp_py listing format-vms -- openbsd "${_filter}" openbsd
 			fi
 			;;
-		macos|netbsd)
+		macos|netbsd|windows)
 			_vms_root="${XDG_DATA_HOME:-${HOME}/.local/share}/vms"
 			_hyp_py listing qemu-dirs -- "${_vms_root}" | while IFS= read -r _name; do
 				[ -n "${_name}" ] || continue
@@ -1028,8 +1020,11 @@ _hyp_list_vms_rows() {
 				[ "${_filter}" != "all" ] && [ "${_type}" != "${_filter}" ] && continue
 				_d="${_vms_root}/${_name}"
 				_state="stopped"
-				if [ -f "${_d}/qemu.pid" ] && kill -0 "$(cat "${_d}/qemu.pid" 2> "/dev/null" || echo 0)" 2> "/dev/null"; then
-					_state="running"
+				if [ -f "${_d}/qemu.pid" ]; then
+					_qpid="$(cat "${_d}/qemu.pid" 2> "/dev/null" || echo 0)"
+					if kill -0 "${_qpid}" 2> "/dev/null" || { [ "${_host_os}" = "windows" ] && command -v tasklist.exe > "/dev/null" 2>&1 && MSYS2_ARG_CONV_EXCL="*" tasklist.exe /FI "PID eq ${_qpid}" /NH 2> "/dev/null" | grep -Eq "(^|[[:space:]])${_qpid}([[:space:]]|$)"; }; then
+						_state="running"
+					fi
 				fi
 				if [ -n "${_iflag}" ]; then
 					_hyp_py listing format-row -- --icons "${_name}" "${_type}" "qemu" "${_state}" "127.0.0.1" "userland"
@@ -1037,19 +1032,6 @@ _hyp_list_vms_rows() {
 					_hyp_py listing format-row -- "${_name}" "${_type}" "qemu" "${_state}" "127.0.0.1" "userland"
 				fi
 			done
-			;;
-		windows)
-			local _ps_exe="" _ps_script=""
-			_ps_exe="$(_hyp_find_pwsh || true)"
-			_ps_script="$(_hyp_find_setup_vm_tool "backend-hyperv.ps1" || true)"
-			[ -n "${_ps_exe}" ] && [ -n "${_ps_script}" ] || return 0
-			if [ -n "${_iflag}" ]; then
-				"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -Command "Get-VM | ForEach-Object { \$_.Name + '|' + \$_.State }" 2> "/dev/null" \
-					| _hyp_py listing format-vms -- --icons windows "${_filter}" windows
-			else
-				"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -Command "Get-VM | ForEach-Object { \$_.Name + '|' + \$_.State }" 2> "/dev/null" \
-					| _hyp_py listing format-vms -- windows "${_filter}" windows
-			fi
 			;;
 	esac
 }
