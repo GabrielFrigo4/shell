@@ -647,7 +647,7 @@ _onda2e_tests() (
 
 	_ct_log="${_tmp}/ct.log"
 	_hyp_ct_sh_exec() { printf 'EXEC:%s|%s|%s|%s|%s\nSCRIPT:%s\n' "$1" "$2" "${4:-}" "${5:-}" "${7:-}" "$3" >> "${_ct_log}"; }
-	_hyp_prov_editors=""; _hyp_prov_shell=0; _hyp_prov_profile=0; _hyp_prov_setup_clone=0; _hyp_prov_setup_run=""; _hyp_prov_vault=0; _hyp_prov_user=""; _hyp_custom_user=""; _hyp_custom_distro=""
+	_hyp_prov_editors=""; _hyp_prov_agents=""; _hyp_prov_shell=0; _hyp_prov_profile=0; _hyp_prov_setup_clone=0; _hyp_prov_setup_run=""; _hyp_prov_vault=0; _hyp_prov_user=""; _hyp_custom_user=""; _hyp_custom_distro=""
 	_hyp_container_finish_create "incus" "deb1" "v" "ok" "debian" "debian" > "/dev/null" 2>&1
 	[ "$(_hyp_container_state_read incus deb1 CT_USER)" = "debian" ] || { printf 'FAIL: virgin container did not save CT_USER\n' >&2; exit 1; }
 	[ "$(_hyp_container_state_read incus deb1 CT_SERVER)" = "0" ] || { printf 'FAIL: virgin container CT_SERVER != 0\n' >&2; exit 1; }
@@ -716,5 +716,138 @@ _onda2e_tests() (
 	! grep -q 'jexec -l' "${_as_log}" || { printf 'FAIL: linuxulator must never use jexec -l\n' >&2; cat "${_as_log}" >&2; exit 1; }
 )
 _onda2e_tests || exit 1
+
+_agents_container_tests() (
+	_tmp="$(mktemp -d)"
+	trap 'rm -rf "${_tmp}"' EXIT INT TERM
+	export XDG_STATE_HOME="${_tmp}/state"
+	export HOME="${_tmp}/host_home"
+	unset XDG_RUNTIME_DIR LOGNAME
+	mkdir -p "${HOME}/.gemini/antigravity-cli" "${HOME}/.gemini/config" "${_tmp}/deb_home/.local/share/setup/common/ai" "${_tmp}/bsd_home/.local/share/setup/common/ai" "${_tmp}/root_home/.local/share/setup/common/ai" "${_tmp}/bin_linux" "${_tmp}/bin_freebsd"
+	printf '{"token":"test-secret"}\n' > "${HOME}/.gemini/antigravity-cli/antigravity-oauth-token"
+	printf '{"userSettings":{"cliRemoteControlHostname":"Host"}}\n' > "${HOME}/.gemini/config/config.json"
+
+	_ag_log="${_tmp}/agents.log"
+	for _hd in "${_tmp}/deb_home" "${_tmp}/bsd_home" "${_tmp}/root_home"; do
+		: > "${_hd}/.local/share/setup/setup.sh"
+		cat << EOF > "${_hd}/.local/share/setup/common/ai/agents.sh"
+#!/usr/bin/env sh
+printf 'AGENTS:%s|%s|%s|%s|%s|%s|%s|%s\n' "\$1" "\${HOME:-}" "\${ANTIGRAVITY_REMOTE_USER:-}" "\${ANTIGRAVITY_REMOTE_HOME:-}" "\${SUDO_USER:-}" "\${USER:-}" "\${LOGNAME:-}" "\${XDG_RUNTIME_DIR:-}" >> "${_ag_log}"
+EOF
+		chmod 0755 "${_hd}/.local/share/setup/common/ai/agents.sh"
+	done
+
+	cat << 'EOF' > "${_tmp}/bin_linux/uname"
+#!/usr/bin/env sh
+printf 'Linux\n'
+EOF
+	cat << 'EOF' > "${_tmp}/bin_linux/id"
+#!/usr/bin/env sh
+if [ "${1:-}" = "-u" ]; then printf '1000\n'; else printf 'uid=1000\n'; fi
+EOF
+	cat << EOF > "${_tmp}/bin_linux/su"
+#!/usr/bin/env sh
+_u="\$1"; shift 1
+[ "\${1:-}" = "-c" ] && shift 1
+printf 'SU:%s\n' "\${_u}" >> "${_ag_log}"
+sh -c "\$1"
+EOF
+	cat << 'EOF' > "${_tmp}/bin_freebsd/uname"
+#!/usr/bin/env sh
+printf 'FreeBSD\n'
+EOF
+	chmod 0755 "${_tmp}/bin_linux/uname" "${_tmp}/bin_linux/id" "${_tmp}/bin_linux/su" "${_tmp}/bin_freebsd/uname"
+
+	_hyp_container_setup_user() { :; }
+	_hyp_container_passwd_entry() {
+		case "$2:$3" in
+			deb1:debian) printf '1000|1000|%s|/bin/sh\n' "${_tmp}/deb_home" ;;
+			fb1:freebsd) printf '1001|1001|%s|/bin/sh\n' "${_tmp}/bsd_home" ;;
+			*) printf '' ;;
+		esac
+	}
+
+	_ct_calls="${_tmp}/ct_calls.log"
+	_test_bin=""
+	_hyp_ct_sh_exec() {
+		_e="$1"; _t="$2"; _script="$3"; shift 3
+		case "${_script}" in
+			*'ANTIGRAVITY_REMOTE_USER'*)
+				_m_cu="$1"; _m_ag="$2"; _m_h="$3"
+				printf 'AG_EXEC:%s|%s|%s|%s\n' "${_e}" "${_m_cu}" "${_m_ag}" "${_m_h}" >> "${_ct_calls}"
+				if [ "${_m_h}" = "/root" ]; then
+					_orig_stp="${_tmp}/root_home/.local/share/setup"
+					_patched_script="$(printf '%s' "${_script}" | sed "s|/usr/local/share/setup|${_tmp}/no_global_setup|g; s|\\\${_h}/.local/share/setup|${_orig_stp}|g")"
+					PATH="${_test_bin}:${PATH}" sh -c "${_patched_script}" _ "${_m_cu}" "${_m_ag}" "${_m_h}"
+				else
+					_patched_script="$(printf '%s' "${_script}" | sed "s|/usr/local/share/setup|${_tmp}/no_global_setup|g")"
+					PATH="${_test_bin}:${PATH}" sh -c "${_patched_script}" _ "${_m_cu}" "${_m_ag}" "${_m_h}"
+				fi
+				;;
+			*'.gemini/antigravity-cli'*|*'.gemini/config'*)
+				_m_h="$1"; _m_cu="$2"
+				[ "${_m_h}" = "/root" ] && _m_h="${_tmp}/root_home"
+				sh -c "${_script}" _ "${_m_h}" "${_m_cu}"
+				;;
+			*)
+				printf 'BASE_PAYLOAD:%s|%s\n' "${_e}" "${_t}" >> "${_ct_calls}"
+				;;
+		esac
+	}
+
+	_test_bin="${_tmp}/bin_linux"
+	_hyp_prov_editors=""; _hyp_prov_agents=""; _hyp_prov_explicit=0; _hyp_prov_shell=0; _hyp_prov_profile=0; _hyp_prov_setup_clone=0; _hyp_prov_setup_run=""; _hyp_prov_vault=0; _hyp_prov_user=""; _hyp_custom_user=""; _hyp_custom_distro=""
+	_hyp_prov_parse_args --none --agents
+	_out="$(_hyp_container_finish_create "incus" "deb1" "VIRGIN_SKIP" "READY_OK" "debian" "debian" 2>&1)"
+	! printf '%s\n' "${_out}" | grep -q 'VIRGIN_SKIP' || { printf 'FAIL: --none --agents hit virgin skip guard\n' >&2; exit 1; }
+	grep -q '^BASE_PAYLOAD:incus|deb1$' "${_ct_calls}" || { printf 'FAIL: --none --agents did not invoke _hyp_container_apply\n' >&2; exit 1; }
+	grep -q '^SU:debian$' "${_ag_log}" || { printf 'FAIL: Linux non-root did not switch user via su\n' >&2; cat "${_ag_log}" >&2; exit 1; }
+	grep -q "^AGENTS:antigravity|${_tmp}/deb_home||||debian|debian|/run/user/1000$" "${_ag_log}" || { printf 'FAIL: Linux non-root _ag_payload env mismatch\n' >&2; cat "${_ag_log}" >&2; exit 1; }
+
+	[ "$(ls -ld "${_tmp}/deb_home/.gemini" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: .gemini dir not 0700\n' >&2; exit 1; }
+	[ "$(ls -ld "${_tmp}/deb_home/.gemini/antigravity-cli" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: antigravity-cli dir not 0700\n' >&2; exit 1; }
+	[ "$(ls -ld "${_tmp}/deb_home/.gemini/antigravity-cli/antigravity-oauth-token" | awk '{print substr($1,1,10)}')" = "-rw-------" ] || { printf 'FAIL: oauth token not 0600\n' >&2; exit 1; }
+	[ "$(ls -ld "${_tmp}/deb_home/.gemini/config" | awk '{print substr($1,1,10)}')" = "drwx------" ] || { printf 'FAIL: config dir not 0700\n' >&2; exit 1; }
+	[ "$(ls -ld "${_tmp}/deb_home/.gemini/config/config.json" | awk '{print substr($1,1,10)}')" = "-rw-------" ] || { printf 'FAIL: config.json not 0600\n' >&2; exit 1; }
+	grep -q 'test-secret' "${_tmp}/deb_home/.gemini/antigravity-cli/antigravity-oauth-token" || { printf 'FAIL: oauth token content mismatch\n' >&2; exit 1; }
+
+	: > "${_ct_calls}"
+	: > "${_ag_log}"
+	_hyp_prov_parse_args --none
+	[ -z "${_hyp_prov_agents}" ] || { printf 'FAIL: consecutive --none leaked _hyp_prov_agents=%s\n' "${_hyp_prov_agents}" >&2; exit 1; }
+	_out="$(_hyp_container_finish_create "incus" "deb1" "VIRGIN_SKIP" "READY_OK" "debian" "debian" 2>&1)"
+	printf '%s\n' "${_out}" | grep -q 'VIRGIN_SKIP' || { printf 'FAIL: consecutive --none did not hit virgin skip guard\n' >&2; exit 1; }
+	[ ! -s "${_ct_calls}" ] || { printf 'FAIL: consecutive --none invoked _hyp_container_apply\n' >&2; exit 1; }
+
+	_hyp_container_pick_target() { _hyp_picked_ct="deb1"; }
+	_hyp_container_require_or_prompt() { _hyp_container_target="deb1"; }
+	_hyp_container_maybe_share() { :; }
+	_hyp_resolve_container_distro() { printf 'debian\n'; }
+	_hyp_resolve_container_user() { printf 'debian\n'; }
+	_hyp_prov_agents="antigravity"
+	_hyp_container_run_bootstrap "incus" "lxc" "Linux Incus" "deb1" "" --none > "/dev/null" 2>&1
+	[ "${_hyp_prov_agents}" = "antigravity" ] || { printf 'FAIL: _hyp_container_run_bootstrap mutated outer _hyp_prov_agents\n' >&2; exit 1; }
+	[ ! -s "${_ct_calls}" ] || { printf 'FAIL: _hyp_container_run_bootstrap --none leaked outer _hyp_prov_agents\n' >&2; exit 1; }
+
+	: > "${_ct_calls}"
+	: > "${_ag_log}"
+	_test_bin="${_tmp}/bin_freebsd"
+	_hyp_prov_editors=""; _hyp_prov_agents=""; _hyp_prov_explicit=0; _hyp_prov_shell=0; _hyp_prov_profile=0; _hyp_prov_setup_clone=0; _hyp_prov_setup_run=""; _hyp_prov_vault=0; _hyp_prov_user=""; _hyp_custom_user=""; _hyp_custom_distro=""
+	_hyp_prov_parse_args --none --agents=all
+	_hyp_container_finish_create "bastille" "fb1" "VIRGIN_SKIP" "READY_OK" "freebsd" "freebsd" > "/dev/null" 2>&1
+	grep -q "^AG_EXEC:bastille|freebsd|all|${_tmp}/bsd_home$" "${_ct_calls}" || { printf 'FAIL: FreeBSD non-root _ag_payload args mismatch\n' >&2; exit 1; }
+	grep -q "^AGENTS:all|${_tmp}/bsd_home|freebsd|${_tmp}/bsd_home|freebsd|freebsd|.*|$" "${_ag_log}" || { printf 'FAIL: FreeBSD non-root _ag_payload env mismatch\n' >&2; cat "${_ag_log}" >&2; exit 1; }
+
+	: > "${_ct_calls}"
+	: > "${_ag_log}"
+	_test_bin="${_tmp}/bin_linux"
+	_hyp_prov_editors=""; _hyp_prov_agents=""; _hyp_prov_explicit=0; _hyp_prov_shell=0; _hyp_prov_profile=0; _hyp_prov_setup_clone=0; _hyp_prov_setup_run=""; _hyp_prov_vault=0; _hyp_prov_user=""; _hyp_custom_user=""; _hyp_custom_distro=""
+	_hyp_prov_parse_args --none --agents
+	_hyp_container_finish_create "incus" "deb1" "VIRGIN_SKIP" "READY_OK" "debian" "root" > "/dev/null" 2>&1
+	grep -q '^AG_EXEC:incus|root|antigravity|/root$' "${_ct_calls}" || { printf 'FAIL: root _ag_payload args mismatch\n' >&2; exit 1; }
+	grep -q '^AGENTS:antigravity|/root|root|/root|root|root|.*|$' "${_ag_log}" || { printf 'FAIL: root _ag_payload env mismatch\n' >&2; cat "${_ag_log}" >&2; exit 1; }
+	! grep -q '^SU:' "${_ag_log}" || { printf 'FAIL: root path must not invoke su\n' >&2; exit 1; }
+)
+_agents_container_tests || exit 1
 
 printf 'OK: test-hypervisor.sh\n'
