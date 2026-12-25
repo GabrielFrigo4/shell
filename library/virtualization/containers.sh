@@ -828,6 +828,28 @@ _hyp_container_apply() {
 		'
 		_hyp_ct_sh_exec "${_engine}" "${_target}" "${_ed_payload}" "${_ct_user}" "${_p_ed}" || return 1
 	fi
+	if [ -n "${_hyp_prov_agents:-}" ] && [ "${_hyp_prov_agents}" != "none" ]; then
+		local _ag_tok="${HOME}/.gemini/antigravity-cli/antigravity-oauth-token"
+		local _ag_cfg="${HOME}/.gemini/config/config.json"
+		local _ag_home="/root"
+		if [ "${_ct_user}" != "root" ]; then
+			local _apw=""
+			_apw="$(_hyp_container_passwd_entry "${_engine}" "${_target}" "${_ct_user}")"
+			if [ -n "${_apw}" ]; then _apw="${_apw#*'|'*'|'}"; _ag_home="${_apw%%'|'*}"
+			elif [ "${_engine}" = "zone" ]; then _ag_home="/export/home/${_ct_user}"
+			else _ag_home="/home/${_ct_user}"; fi
+		fi
+		if [ -f "${_ag_tok}" ]; then
+			local _tok_payload='set -eu; umask 077; _d="$1/.gemini/antigravity-cli"; mkdir -p "${_d}"; chmod 0700 "$1/.gemini" "${_d}"; cat > "${_d}/antigravity-oauth-token"; chmod 0600 "${_d}/antigravity-oauth-token"; [ "$2" != "root" ] && chown -R "$2" "$1/.gemini" 2> "/dev/null" || true'
+			_hyp_ct_sh_exec "${_engine}" "${_target}" "${_tok_payload}" "${_ag_home}" "${_ct_user}" < "${_ag_tok}" || return 1
+		fi
+		if [ -f "${_ag_cfg}" ]; then
+			local _cfg_payload='set -eu; umask 077; _d="$1/.gemini/config"; mkdir -p "${_d}"; chmod 0700 "$1/.gemini" "${_d}"; [ -f "${_d}/config.json" ] || { cat > "${_d}/config.json"; chmod 0600 "${_d}/config.json"; }; [ "$2" != "root" ] && chown -R "$2" "$1/.gemini" 2> "/dev/null" || true'
+			_hyp_ct_sh_exec "${_engine}" "${_target}" "${_cfg_payload}" "${_ag_home}" "${_ct_user}" < "${_ag_cfg}" || return 1
+		fi
+		local _ag_payload='set -eu; _cu="$1"; _ag="$2"; _h="$3"; _stp=""; [ -f "/usr/local/share/setup/setup.sh" ] && _stp="/usr/local/share/setup" || { [ -f "${_h}/.local/share/setup/setup.sh" ] && _stp="${_h}/.local/share/setup"; }; [ -n "${_stp}" ] && [ -f "${_stp}/common/ai/agents.sh" ] && HOME="${_h}" sh "${_stp}/common/ai/agents.sh" "${_ag}" || true'
+		_hyp_ct_sh_exec "${_engine}" "${_target}" "${_ag_payload}" "${_ct_user}" "${_hyp_prov_agents}" "${_ag_home}" || return 1
+	fi
 	return 0
 }
 

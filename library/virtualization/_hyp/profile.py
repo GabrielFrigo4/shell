@@ -116,6 +116,7 @@ class ProvisionProfile:
     setup_clone: int = 1
     setup_run: str = ""
     editors: str = ""
+    agents: str = ""
     vault: int = 0
     distro: str = ""
     share: int = 0
@@ -146,6 +147,7 @@ def clear_layers(target: ProvisionProfile) -> ProvisionProfile:
     target.setup_clone = 0
     target.setup_run = ""
     target.editors = ""
+    target.agents = ""
     target.vault = 0
     return target
 
@@ -184,6 +186,10 @@ def apply_with(target: ProvisionProfile, spec: str) -> ProvisionProfile:
             target.editors = "all"
         elif token.startswith("editors:"):
             target.editors = normalize_editors(token[8:])
+        elif token == "agents":
+            target.agents = "all"
+        elif token.startswith("agents:"):
+            target.agents = token[7:] or "all"
         elif token == "vault":
             target.vault = 1
         elif token in ("nfs", "share"):
@@ -294,6 +300,22 @@ def parse_args(
             idx += 1
         elif arg == "--no-editors":
             prof.editors = ""
+            prof.explicit = 1
+            idx += 1
+        elif arg == "--agents":
+            if _next_is_value(idx):
+                prof.agents = args[idx + 1]
+                idx += 2
+            else:
+                prof.agents = "antigravity"
+                idx += 1
+            prof.explicit = 1
+        elif arg.startswith("--agents="):
+            prof.agents = arg.split("=", 1)[1] or "antigravity"
+            prof.explicit = 1
+            idx += 1
+        elif arg == "--no-agents":
+            prof.agents = ""
             prof.explicit = 1
             idx += 1
         elif arg == "--with":
@@ -562,6 +584,7 @@ def profile_assignments(
         "_hyp_prov_setup_clone": prof.setup_clone,
         "_hyp_prov_setup_run": prof.setup_run,
         "_hyp_prov_editors": prof.editors,
+        "_hyp_prov_agents": prof.agents,
     }
     if include_vault or include_all:
         data["_hyp_prov_vault"] = prof.vault

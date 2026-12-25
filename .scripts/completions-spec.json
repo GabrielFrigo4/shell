@@ -354,6 +354,14 @@
 					"Desabilita instalação de editores"
 				],
 				[
+					"--agents",
+					"Habilita agentes remotos opt-in (all|antigravity; padrão: não)"
+				],
+				[
+					"--no-agents",
+					"Desabilita agentes remotos"
+				],
+				[
 					"--vault",
 					"Inclui Vault privado (padrão: não)"
 				],
@@ -683,6 +691,14 @@
 				[
 					"--no-editors",
 					"Desabilita instalação de editores"
+				],
+				[
+					"--agents",
+					"Habilita agentes remotos opt-in (all|antigravity; padrão: não)"
+				],
+				[
+					"--no-agents",
+					"Desabilita agentes remotos"
 				],
 				[
 					"--vault",

@@ -60,11 +60,11 @@ _ushell_bash_vm_manager() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --agents --no-agents --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot push pull cp forward ports clone resize gui vnc prune clean ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console ip snapshot push pull cp forward ports clone resize gui vnc prune clean ssh -n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --agents --no-agents --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --pwd -C --login --start --stop --restart --status --list --console --name --ram --cpus --disk --root -u --user --ip --gui -g --cli --engine --version --fs --no-verify --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --agents --no-agents --vault --no-vault --none --vanilla --with --share --share-ro --no-share --keep-image --force --dry-run --all --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_vm_manager linux lx freebsd fb openbsd ob netbsd nb illumos ix windows-vm wn macos-vm mx android ad virt
@@ -123,11 +123,11 @@ _ushell_bash_container_manager() {
     esac
   done
   if [[ "${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --dry-run --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --agents --no-agents --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --dry-run --help -h --distro --info -i" -- "${cur}") )
   elif [[ ${_has_sub} -eq 0 ]]; then
-    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console shell exec ip ssh -n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --dry-run --help -h --distro --info -i" -- "${cur}") )
+    COMPREPLY=( $(compgen -W "create init bootstrap destroy start stop restart status ps list console shell exec ip ssh -n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --agents --no-agents --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --dry-run --help -h --distro --info -i" -- "${cur}") )
   else
-    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --dry-run --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
+    COMPREPLY=( $(compgen -W "-n --name --pwd -C --root -u --user --start --stop --restart --status --list --console --shell --no-shell --setup --no-setup --profile --no-profile --editors --no-editors --agents --no-agents --vault --no-vault --none --vanilla --with --share --share-ro --no-share --force --dry-run --help -h --distro --info -i" -- "${cur}") $(compgen -f -- "${cur}") )
   fi
 }
 complete -o default -F _ushell_bash_container_manager freebsd-container fbc linux-container lxc illumos-container ixc container cntr
