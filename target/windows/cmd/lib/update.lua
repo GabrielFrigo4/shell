@@ -187,10 +187,13 @@ local function cmd_upgit(args)
 		return
 	end
 
+	local seen = {}
 	local repos = {}
 	for line in pipe:lines() do
 		local repo_path = trim(line)
-		if repo_path ~= "" and is_git_repo(repo_path) then
+		local lower_path = repo_path:lower()
+		if repo_path ~= "" and not lower_path:find([[\.git\]], 1, true) and not seen[lower_path] and is_git_repo(repo_path) then
+			seen[lower_path] = true
 			table.insert(repos, repo_path)
 		end
 	end
@@ -280,10 +283,13 @@ local function cmd_psgit(args)
 		return
 	end
 
+	local seen = {}
 	local repos = {}
 	for line in pipe:lines() do
 		local repo_path = trim(line)
-		if repo_path ~= "" and is_git_repo(repo_path) then
+		local lower_path = repo_path:lower()
+		if repo_path ~= "" and not lower_path:find([[\.git\]], 1, true) and not seen[lower_path] and is_git_repo(repo_path) then
+			seen[lower_path] = true
 			table.insert(repos, repo_path)
 		end
 	end

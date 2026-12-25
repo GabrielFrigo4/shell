@@ -282,8 +282,24 @@ update-environment() {
 	_uenv_list="$(_sys_py lifecycle env-components -- "${HOME:-}" "${XDG_CONFIG_HOME:-}" "1" 2> "/dev/null" || true)"
 	_uenv_count=0
 	_uenv_fails=0
+	_uenv_prev_defer="${_SHELL_DEFER_RELOAD:-0}"
+	_SHELL_DEFER_RELOAD=1
+	_SHELL_RELOAD_PENDING=0
 	if [ -n "${_uenv_list}" ]; then
-		while IFS= read -r _uenv_comp <&3; do
+		_uenv_nl="$(printf '\n_')"
+		_uenv_nl="${_uenv_nl%_}"
+		_uenv_rest="${_uenv_list}"
+		while [ -n "${_uenv_rest}" ]; do
+			case "${_uenv_rest}" in
+				*"${_uenv_nl}"*)
+					_uenv_comp="${_uenv_rest%%"${_uenv_nl}"*}"
+					_uenv_rest="${_uenv_rest#*"${_uenv_nl}"}"
+					;;
+				*)
+					_uenv_comp="${_uenv_rest}"
+					_uenv_rest=""
+					;;
+			esac
 			[ -n "${_uenv_comp}" ] || continue
 			_uenv_count=$((_uenv_count + 1))
 			if command -v "update-${_uenv_comp}" > "/dev/null" 2>&1; then
@@ -292,9 +308,8 @@ update-environment() {
 				_ui_warn "Comando 'update-${_uenv_comp}' indisponível."
 				_uenv_fails=$((_uenv_fails + 1))
 			fi
-		done 3<< EOF
-${_uenv_list}
-EOF
+		done
+		unset _uenv_nl _uenv_rest
 	fi
 	unset _uenv_list _uenv_comp
 
@@ -302,12 +317,35 @@ EOF
 		_ui_info "Nenhum componente residente do Universal Environment detectado."
 	elif [ "${_uenv_fails}" -gt 0 ]; then
 		_ui_warn "update-environment concluído com ${_uenv_fails} falha(s) em ${_uenv_count} componente(s)."
-		unset _uenv_count _uenv_fails
-		return 1
 	else
 		_ui_ok "Componentes do ecossistema (${_uenv_count}) sincronizados com sucesso!"
 	fi
-	unset _uenv_count _uenv_fails
+
+	_SHELL_DEFER_RELOAD="${_uenv_prev_defer}"
+	if [ "${_SHELL_RELOAD_PENDING:-0}" = "1" ] && [ "${_SHELL_DEFER_RELOAD:-0}" != "1" ]; then
+		unset _SHELL_RELOAD_PENDING
+		_ui_info "Recarregando ambiente do shell..."
+		_uenv_rc=""
+		if [ -n "${ZSH_VERSION:-}" ]; then
+			_uenv_rc="zsh"
+		elif [ -n "${BASH_VERSION:-}" ]; then
+			_uenv_rc="bash"
+		elif [ -n "${KSH_VERSION:-}" ]; then
+			_uenv_rc="ksh"
+		else
+			_uenv_rc="$(_detect_shell 2> "/dev/null" || echo "sh")"
+		fi
+		[ -f "${HOME}/.${_uenv_rc}rc" ] && . "${HOME}/.${_uenv_rc}rc" 2> "/dev/null" || true
+		unset _uenv_rc
+	elif [ "${_SHELL_DEFER_RELOAD:-0}" != "1" ]; then
+		unset _SHELL_RELOAD_PENDING
+	fi
+
+	if [ "${_uenv_fails}" -gt 0 ]; then
+		unset _uenv_count _uenv_fails _uenv_prev_defer
+		return 1
+	fi
+	unset _uenv_count _uenv_fails _uenv_prev_defer
 	return 0
 }
 

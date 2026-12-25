@@ -799,4 +799,57 @@ EOF
 	grep -q "Ruby gems atualizadas!" "${_gout}" || { printf 'FAIL: update-gem clean success message missing\n' >&2; exit 1; }
 )
 
+# Test: update-environment without FD 3 and with deferred rc reload
+(
+	_utmp="$(mktemp -d)"
+	trap 'rm -rf -- "${_utmp}"' EXIT INT TERM
+	mkdir -p "${_utmp}/home"
+	_stub_ui
+	export SHELL_REPO_DIR="${_ROOT}"
+	. "${_ROOT}/library/system/lifecycle.sh"
+
+	_detect_shell() { printf 'sh\n'; }
+	_sys_py() {
+		if [ "${1:-}" = "lifecycle" ] && [ "${2:-}" = "env-components" ]; then
+			printf 'setup\nshell\nvault\neditors\nprofile\n'
+			return 0
+		fi
+		return 1
+	}
+
+	_order="${_utmp}/order.log"
+	: >| "${_order}"
+	printf 'printf "MID_RC\\n" >> "%s"\n' "${_order}" >| "${_utmp}/mid.rc"
+	for _rcf in .shrc .bashrc .zshrc .kshrc; do
+		printf 'printf "RC_RELOADED\\n" >> "%s"\n' "${_order}" >| "${_utmp}/home/${_rcf}"
+	done
+
+	for _c in setup vault editors profile; do
+		eval "update-${_c}() { [ \"\${_SHELL_DEFER_RELOAD:-0}\" = \"1\" ] || return 1; printf 'COMP:${_c}\\n' >> '${_order}'; }"
+	done
+	update-shell() {
+		[ "${_SHELL_DEFER_RELOAD:-0}" = "1" ] || return 1
+		printf 'COMP:shell\n' >> "${_order}"
+		exec 3<&-
+		. "${_utmp}/mid.rc"
+		_SHELL_RELOAD_PENDING=1
+	}
+
+	unset _SHELL_DEFER_RELOAD _SHELL_RELOAD_PENDING
+	HOME="${_utmp}/home" update-environment
+	[ -z "${_SHELL_RELOAD_PENDING+x}" ] || _fail "update-environment did not unset _SHELL_RELOAD_PENDING"
+	[ "${_SHELL_DEFER_RELOAD:-}" = "0" ] || _fail "update-environment did not restore _SHELL_DEFER_RELOAD"
+
+	_expected="${_utmp}/expected.log"
+	printf 'COMP:setup\nCOMP:shell\nMID_RC\nCOMP:vault\nCOMP:editors\nCOMP:profile\nRC_RELOADED\n' >| "${_expected}"
+	cmp -s "${_expected}" "${_order}" || {
+		printf 'FAIL: update-environment order/reload mismatch\n' >&2
+		printf '--- expected ---\n' >&2
+		cat "${_expected}" >&2
+		printf '--- got ---\n' >&2
+		cat "${_order}" >&2
+		exit 1
+	}
+)
+
 printf 'OK: test-system.sh\n'

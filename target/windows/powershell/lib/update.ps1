@@ -236,6 +236,22 @@ function _Invoke-GitPullResilient {
 	return $false
 }
 
+function _Find-GitRepos {
+	param(
+		[Parameter(Mandatory = $true)][string]$RootPath,
+		[switch]$Descending
+	)
+	$seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+	$repos = @(Get-ChildItem -Path $RootPath -Recurse -Depth 3 -Force -Filter ".git" -ErrorAction SilentlyContinue |
+		Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } |
+		ForEach-Object { [System.IO.Path]::GetDirectoryName($_.FullName) } |
+		Where-Object { $_ -and $seen.Add($_) })
+	if ($Descending) {
+		return @($repos | Sort-Object { $_.Split([IO.Path]::DirectorySeparatorChar).Count } -Descending)
+	}
+	return @($repos | Sort-Object { $_.Split([IO.Path]::DirectorySeparatorChar).Count })
+}
+
 function Update-Git {
 	param(
 		[parameter(Position=0, Mandatory=$false)][string] $Path = ".",
@@ -267,15 +283,13 @@ Parâmetros:
 	_ui_step "$actionName repositórios Git em: $targetPath"
 	Write-Host ""
 
-	$gitDirs = Get-ChildItem -Path $targetPath -Directory -Recurse -Depth 3 -Force -Filter ".git" -ErrorAction SilentlyContinue |
-		Sort-Object { $_.FullName.Split([IO.Path]::DirectorySeparatorChar).Count }
-	if (-not $gitDirs) {
+	$repos = _Find-GitRepos -RootPath $targetPath
+	if (-not $repos) {
 		_ui_info "Nenhum repositório Git encontrado em $targetPath (profundidade máxima: 3)."
 		return
 	}
 
-	foreach ($gitDir in $gitDirs) {
-		$repoDir = $gitDir.Parent.FullName
+	foreach ($repoDir in $repos) {
 		$branch = git -C $repoDir branch --show-current 2>$null
 		if (-not $branch) { $branch = "detached" }
 
@@ -331,15 +345,13 @@ Parâmetros:
 	_ui_step "$actionName repositórios Git em: $targetPath"
 	Write-Host ""
 
-	$gitDirs = Get-ChildItem -Path $targetPath -Directory -Recurse -Depth 3 -Force -Filter ".git" -ErrorAction SilentlyContinue |
-		Sort-Object { $_.FullName.Split([IO.Path]::DirectorySeparatorChar).Count } -Descending
-	if (-not $gitDirs) {
+	$repos = _Find-GitRepos -RootPath $targetPath -Descending
+	if (-not $repos) {
 		_ui_info "Nenhum repositório Git encontrado em $targetPath (profundidade máxima: 3)."
 		return
 	}
 
-	foreach ($gitDir in $gitDirs) {
-		$repoDir = $gitDir.Parent.FullName
+	foreach ($repoDir in $repos) {
 		$unpushed = git -C $repoDir cherry -v 2>$null
 		$branch = git -C $repoDir branch --show-current 2>$null
 		if (-not $branch) { $branch = "detached" }

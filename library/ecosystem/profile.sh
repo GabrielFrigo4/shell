@@ -70,18 +70,22 @@ update-profile() {
 		_ui_info "Nenhum repositório Profile encontrado em ~/.local/share/profile, ~/.config/profile ou \$PROFILE_DIR."
 	fi
 
-	_ui_info "Recarregando ambiente do shell..."
-	_rc_name=""
-	if [ -n "${ZSH_VERSION:-}" ]; then
-		_rc_name="zsh"
-	elif [ -n "${BASH_VERSION:-}" ]; then
-		_rc_name="bash"
-	elif [ -n "${KSH_VERSION:-}" ]; then
-		_rc_name="ksh"
+	if [ "${_SHELL_DEFER_RELOAD:-0}" = "1" ]; then
+		_SHELL_RELOAD_PENDING=1
 	else
-		_rc_name="$(_detect_shell 2> "/dev/null" || echo "sh")"
+		_ui_info "Recarregando ambiente do shell..."
+		_rc_name=""
+		if [ -n "${ZSH_VERSION:-}" ]; then
+			_rc_name="zsh"
+		elif [ -n "${BASH_VERSION:-}" ]; then
+			_rc_name="bash"
+		elif [ -n "${KSH_VERSION:-}" ]; then
+			_rc_name="ksh"
+		else
+			_rc_name="$(_detect_shell 2> "/dev/null" || echo "sh")"
+		fi
+		[ -f "${HOME}/.${_rc_name}rc" ] && . "${HOME}/.${_rc_name}rc" 2> "/dev/null" || true
 	fi
-	[ -f "${HOME}/.${_rc_name}rc" ] && . "${HOME}/.${_rc_name}rc" 2> "/dev/null" || true
 	unset _target _is_dry _is_status _arg _rc_name
 }
 
