@@ -24,7 +24,7 @@ VM_DISTROS: tuple[tuple[str, str], ...] = (
 CONTAINER_DISTROS: tuple[tuple[str, str], ...] = (
     ("debian", "Debian (Incus padrão)"),
     ("rocky", "Rocky Linux (Incus)"),
-    ("devuan", "Devuan + OpenRC (FreeBSD/illumos padrão)"),
+    ("devuan", "Devuan + OpenRC (FreeBSD/OmniOS padrão)"),
     ("alpine", "Alpine Linux + OpenRC"),
 )
 
@@ -119,7 +119,7 @@ def build_cli_spec() -> dict[str, dict[str, Any]]:
                 ["ports", "Alias de forward"],
                 ["clone", "Clona a VM (CoW ZFS no FreeBSD)"],
                 ["resize", "Redimensiona --ram, --cpus ou --disk da VM"],
-                ["gui", "Abre viewer gráfico (VNC/SPICE/Hyper-V)"],
+                ["gui", "Abre viewer gráfico (VNC/SPICE/QEMU (WHPX))"],
                 ["vnc", "Alias de gui"],
                 ["prune", "Limpa cache de imagens e estados órfãos"],
                 ["clean", "Alias de prune"],
@@ -257,7 +257,7 @@ def build_cli_spec() -> dict[str, dict[str, Any]]:
                 ["--share-ro", "Anexa diretório do host em RO"],
                 ["--no-share", "Desabilita compartilhamento do host"],
                 ["--force", "Força remoção sem confirmação (com destroy)"],
-                ["--dry-run", "Simula criação sem modificar o host"],
+                ["--dry-run", "Simula criação e exibe comando sem alterar o host"],
                 ["--help", "Exibe ajuda"],
                 ["-h", "Exibe ajuda"],
                 ["--distro", f"Distro Linux do container ({ct_distro_list})"],
@@ -297,22 +297,22 @@ INFO_META: Mapping[str, Mapping[str, Mapping[str, str]]] = _compat.frozen_mappin
             "lx": {
                 "title": "Linux (Debian | Rocky Linux | Alpine Linux)",
                 "category": "Hypervisor / VM",
-                "summary": "VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)",
+                "summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)",
             },
             "linux": {
                 "title": "Linux (Debian | Rocky Linux | Alpine Linux)",
                 "category": "Hypervisor / VM",
-                "summary": "VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)",
+                "summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)",
             },
             "fb": {
                 "title": "FreeBSD",
                 "category": "Hypervisor / VM",
-                "summary": "VM FreeBSD (Bhyve/KVM/Hyper-V/QEMU/vmm)",
+                "summary": "VM FreeBSD (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)",
             },
             "freebsd": {
                 "title": "FreeBSD",
                 "category": "Hypervisor / VM",
-                "summary": "VM FreeBSD (Bhyve/KVM/Hyper-V/QEMU/vmm)",
+                "summary": "VM FreeBSD (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)",
             },
             "ob": {
                 "title": "OpenBSD",
@@ -337,12 +337,12 @@ INFO_META: Mapping[str, Mapping[str, Mapping[str, str]]] = _compat.frozen_mappin
             "ix": {
                 "title": "illumos UNIX (OmniOS)",
                 "category": "Hypervisor / VM",
-                "summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/Hyper-V/QEMU)",
+                "summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/QEMU (WHPX)/QEMU)",
             },
             "illumos": {
                 "title": "illumos UNIX (OmniOS)",
                 "category": "Hypervisor / VM",
-                "summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/Hyper-V/QEMU)",
+                "summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/QEMU (WHPX)/QEMU)",
             },
             "wn": {
                 "title": "Windows",

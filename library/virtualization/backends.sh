@@ -449,78 +449,6 @@ _hyp_vmm_dispatch() {
 ### ================================
 ### BACKEND WINDOWS HYPER-V
 ### ================================
-_hyp_hyperv_dispatch() {
-	local _guest_id="$1" _label="$2" _vm_name="$3" _vm_user="$4" _vm_ip="$5" _action="${6:-}"
-	[ "$#" -ge 6 ] && shift 6
-
-	if [ "${_action}" = "create" ] || [ "${_action}" = "init" ]; then
-		_hyp_vm_run_create_resolved "${_guest_id}" "${_vm_name}" "$@"
-		return $?
-	fi
-
-	local _ps_exe="" _ps_script="" _win_script="" _target_ip="${_vm_ip}"
-	_ps_exe="$(_hyp_find_pwsh || true)"
-	_ps_script="$(_hyp_find_setup_vm_tool "backend-hyperv.ps1" || true)"
-	if [ -z "${_ps_exe}" ] || [ -z "${_ps_script}" ]; then
-		_ui_err "PowerShell ou 'common/vm/backend-hyperv.ps1' não encontrado."
-		return 1
-	fi
-	_win_script="${_ps_script}"
-	command -v cygpath > "/dev/null" 2>&1 && _win_script="$(cygpath -w "${_ps_script}" 2> "/dev/null" || echo "${_ps_script}")"
-
-	case "${_action}" in
-		--start|-s|start|up)
-			_hyp_vm_ensure_exists "windows" "${_guest_id}" "${_label}" || return 1
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" start "${_vm_name}"
-			;;
-		--stop|--close|-c|-k|stop|down|poweroff)
-			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" stop "${_vm_name}"
-			;;
-		--restart|-r|restart|reboot)
-			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" restart "${_vm_name}"
-			;;
-		--list|-l|list|ps|-ps|--ps)
-			_hyp_vm_list_action "windows" "${_guest_id}" "${1:-}"
-			;;
-		--status|status|info)
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" status "${_vm_name}"
-			;;
-		--console|console)
-			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" console "${_vm_name}"
-			;;
-		destroy|rm|delete)
-			case "${1:-}" in
-				""|-*) ;;
-				*) _vm_name="$1"; shift 1 ;;
-			esac
-			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" destroy "${_vm_name}" "$@"
-			;;
-		snapshot|snap)
-			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" snapshot "${_vm_name}" "$@"
-			;;
-		ip)
-			_hyp_vm_require_existing "windows" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}"
-			;;
-		*)
-			_hyp_vm_ensure_exists "windows" "${_guest_id}" "${_label}" || return 1
-			"${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ensure "${_vm_name}" > "/dev/null" 2>&1 || true
-			_target_ip="$("${_ps_exe}" -NoProfile -ExecutionPolicy Bypass -File "${_win_script}" ip "${_vm_name}" 2> "/dev/null" | tr -d '\r' | head -n 1 || true)"
-			[ -z "${_target_ip}" ] && _target_ip="${_vm_ip}"
-			[ -n "${_target_ip}" ] || { _ui_err "${_label}: IP não resolvido no Hyper-V."; return 1; }
-			if [ "${_action}" = "bootstrap" ]; then
-				_hyp_vm_run_bootstrap "${_guest_id}" "${_vm_user}" "${_target_ip}" "$@"
-			else
-				_hyp_vm_connect_action "${_vm_user}" "${_target_ip}" "${_action}" "$@"
-			fi
-			;;
-	esac
-}
 
 ### ================================
 ### BACKEND ILLUMOS OMNIOS BHYVE
@@ -563,7 +491,7 @@ _hyp_illumos_bhyve_dispatch() {
 			if [ -n "${_tool}" ]; then
 				sh "${_tool}" snapshot "${_vm_name}" "$@"
 			else
-				_ui_err "Backend illumos bhyve não encontrado no Setup."
+				_ui_err "Backend OmniOS bhyve não encontrado no Setup."
 				return 1
 			fi
 			;;
@@ -573,17 +501,17 @@ _hyp_illumos_bhyve_dispatch() {
 			;;
 		--start|-s|start|up)
 			_hyp_vm_ensure_exists "illumos" "${_guest_id}" "${_label}" || return 1
-			_ui_step "Iniciando VM ${_label} no illumos bhyve (${_vm_name})..."
+			_ui_step "Iniciando VM ${_label} no OmniOS bhyve (${_vm_name})..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm start "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" boot; fi
 			;;
 		--stop|--close|-c|-k|stop|down|poweroff)
 			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			_ui_step "Desligando VM ${_label} no illumos bhyve (${_vm_name})..."
+			_ui_step "Desligando VM ${_label} no OmniOS bhyve (${_vm_name})..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm stop "${_vm_name}" || _as_root zadm poweroff "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" shutdown || _as_root zoneadm -z "${_vm_name}" halt; fi
 			;;
 		--restart|-r|restart|reboot)
 			_hyp_vm_require_existing "illumos" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
-			_ui_step "Reiniciando VM ${_label} no illumos bhyve (${_vm_name})..."
+			_ui_step "Reiniciando VM ${_label} no OmniOS bhyve (${_vm_name})..."
 			if command -v zadm > "/dev/null" 2>&1; then _as_root zadm reboot "${_vm_name}"; else _as_root zoneadm -z "${_vm_name}" reboot; fi
 			;;
 		--list|-l|list|ps|-ps|--ps)
@@ -771,7 +699,7 @@ _hyp_vm_dispatch() {
 			elif [ "${_host_os}" = "macos" ] && [ "${_guest_id}" = "mx" ]; then
 				local _mtool="$(_hyp_find_setup_vm_tool "backend-macos-vz.sh" || true)"
 				[ -n "${_mtool}" ] && _tip="$(sh "${_mtool}" ip "${_vm_name}" 2> "/dev/null" || true)"
-			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ]; then
+			elif [ "${_host_os}" = "macos" ] || [ "${_host_os}" = "netbsd" ] || [ "${_host_os}" = "windows" ]; then
 				local _qtool="$(_hyp_find_setup_vm_tool "backend-qemu.sh" || true)"
 				_tip="127.0.0.1"
 				[ -n "${_qtool}" ] && _tport="$(sh "${_qtool}" port "${_vm_name}" "${_guest_id}" 2> "/dev/null" || echo 22)"
@@ -797,7 +725,7 @@ _hyp_vm_dispatch() {
 			;;
 		netbsd)  _hyp_qemu_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		openbsd) _hyp_vmm_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
-		windows) _hyp_hyperv_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
+		windows) _hyp_qemu_dispatch "${_guest_id}" "${_label}" "${_vm_name}" "${_vm_user}" "${_vm_ip}" "$@" ;;
 		*)
 			_ui_err "Gerenciamento de VM '${_guest_id}' não suportado no sistema '${_host_os}'."
 			return 1

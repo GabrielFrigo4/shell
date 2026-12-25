@@ -87,94 +87,25 @@ foreach ($candidate in $vaultCandidates) {
 	}
 }
 
-$script:_VaultDir = $vaultDir
-$script:_VaultLoaded = $false
-$script:_VaultEnvLoaded = $false
-function _Load-VaultEnv([string]$Root) {
-	if (-not $Root -or -not [System.IO.Directory]::Exists($Root)) { return $false }
-	$env:VAULT_DIR = $Root
-	$homeDir = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { "~" }
-	$files = try {
-		[System.IO.Directory]::EnumerateFiles($Root, '*.env', [System.IO.SearchOption]::AllDirectories)
-	} catch {
-		return $false
-	}
-	foreach ($file in $files) {
-		$name = [System.IO.Path]::GetFileName($file)
-		if ($name -match '(?i)template|example') { continue }
-		$isCrypt = $false
-		try {
-			$fs = [System.IO.File]::OpenRead($file)
-			try {
-				$buf = New-Object byte[] 10
-				$read = $fs.Read($buf, 0, 10)
-				if ($read -ge 8) {
-					$header = [System.Text.Encoding]::ASCII.GetString($buf, 0, $read)
-					if ($header.Contains('GITCRYPT')) { $isCrypt = $true }
-				}
-			} finally {
-				$fs.Dispose()
-			}
-		} catch {
-			continue
-		}
-		if ($isCrypt) { continue }
-		foreach ($rawLine in [System.IO.File]::ReadLines($file)) {
-			$line = $rawLine.Trim()
-			if (-not $line -or $line.StartsWith('#') -or -not $line.Contains('=')) { continue }
-			$parts = $line.Split('=', 2)
-			$key = ($parts[0].Trim() -replace '^export\s+', '').Trim()
-			if (-not $key) { continue }
-			$val = $parts[1].Trim()
-			if (($val.Length -ge 2) -and (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'")))) {
-				$val = $val.Substring(1, $val.Length - 2)
-			}
-			if ($val.Contains('$')) {
-				$val = $val.Replace('${HOME}', $homeDir).Replace('$HOME', $homeDir)
-				$val = [System.Text.RegularExpressions.Regex]::Replace($val, '\$\{VAULT_DIR:-[^\}]+\}', $Root)
-				$val = $val.Replace('${VAULT_DIR}', $Root).Replace('$VAULT_DIR', $Root)
-			}
-			[System.Environment]::SetEnvironmentVariable($key, $val, [System.EnvironmentVariableTarget]::Process)
-		}
-	}
-	$script:_VaultEnvLoaded = $true
-	return $true
-}
-function _Ensure-VaultLoaded {
-	if ($script:_VaultLoaded -or -not $script:_VaultDir) { return $script:_VaultLoaded }
-	$vScript = [System.IO.Path]::Combine($script:_VaultDir, 'vault.ps1')
-	if (-not [System.IO.File]::Exists($vScript)) { return $false }
-	$script:_VaultLoaded = $true
-	$before = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
-	foreach ($fn in (Get-ChildItem -Path 'Function:\')) {
-		$before[$fn.Name] = $fn.ScriptBlock
-	}
-	. $vScript
-	foreach ($fn in (Get-ChildItem -Path 'Function:\')) {
-		if (-not $before.ContainsKey($fn.Name) -or -not [object]::ReferenceEquals($before[$fn.Name], $fn.ScriptBlock)) {
-			Set-Item -Path "Function:\global:$($fn.Name)" -Value $fn.ScriptBlock
-		}
-	}
-	return $true
-}
 if ($vaultDir) {
-	[void](_Load-VaultEnv $vaultDir)
-	$vaultLazyCommands = @(
-		'vault-status',
-		'vault-keys',
-		'vault-lock',
-		'vault-unlock',
-		'vault-perms',
-		'vault-ssh-config',
-		'vault-audit',
-		'vault-backup',
-		'vault-age-keygen',
-		'vault-age-encrypt',
-		'vault-age-decrypt'
-	)
-	foreach ($vFn in $vaultLazyCommands) {
-		if (-not (Test-Path -LiteralPath "Function:\$vFn")) {
-			Set-Item -Path "Function:\global:$vFn" -Value ([scriptblock]::Create("if (_Ensure-VaultLoaded) { `$cmd = Get-Command -Name '$vFn' -CommandType Function -ErrorAction SilentlyContinue; if (`$cmd -and `$cmd.ScriptBlock.ToString() -notmatch '_Ensure-VaultLoaded') { & `$cmd @args } }"))
+	. ([System.IO.Path]::Combine($vaultDir, 'vault.ps1'))
+	$sshKeysDir = [System.IO.Path]::Combine($vaultDir, 'keys\ssh')
+	if (-not [System.IO.Directory]::Exists($sshKeysDir)) {
+		$sshKeysDir = [System.IO.Path]::Combine($vaultDir, 'keys')
+	}
+	if ([System.IO.Directory]::Exists($sshKeysDir) -and (Get-Command "vault-keys" -ErrorAction SilentlyContinue)) {
+		$cacheRoot = if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell') } else { [System.IO.Path]::Combine($HOME, '.cache', 'shell') }
+		$sigFile = [System.IO.Path]::Combine($cacheRoot, 'ssh_keys_sig')
+		$sigParts = Get-ChildItem -Path $sshKeysDir -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { "$($_.Name)|$($_.Length)" }
+		$sshSig = ($sigParts -join ';')
+		$prevSig = if ([System.IO.File]::Exists($sigFile)) { [System.IO.File]::ReadAllText($sigFile).Trim() } else { "" }
+		if ($sshSig -ne $prevSig) {
+			vault-keys -Quiet *>$null
+			if (-not [System.IO.Directory]::Exists($cacheRoot)) {
+				$null = [System.IO.Directory]::CreateDirectory($cacheRoot)
+			}
+			$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+			[System.IO.File]::WriteAllText($sigFile, $sshSig, $utf8NoBom)
 		}
 	}
 }
@@ -265,8 +196,7 @@ function Edit-Profile-Logic {
 		[System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($PROFILE), 'profile.ps1')
 	} else {
 		$cands = @("${Home}\Documents\PowerShell\profile.ps1", "${Home}\OneDrive\Documents\PowerShell\profile.ps1", "${Home}\OneDrive\Documentos\PowerShell\profile.ps1")
-		$found = $cands | Where-Object { Test-Path $_ } | Select-Object -First 1
-		if ($found) { $found } else { $cands[0] }
+		($cands | Where-Object { Test-Path $_ } | Select-Object -First 1) ?? $cands[0]
 	}
 	_Open-ProfileEditor $target
 }
@@ -275,8 +205,7 @@ function Edit-Profile-Visual {
 		[System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($PROFILE), 'Microsoft.PowerShell_profile.ps1')
 	} else {
 		$cands = @("${Home}\Documents\PowerShell\Microsoft.PowerShell_profile.ps1", "${Home}\OneDrive\Documents\PowerShell\Microsoft.PowerShell_profile.ps1", "${Home}\OneDrive\Documentos\PowerShell\Microsoft.PowerShell_profile.ps1")
-		$found = $cands | Where-Object { Test-Path $_ } | Select-Object -First 1
-		if ($found) { $found } else { $cands[0] }
+		($cands | Where-Object { Test-Path $_ } | Select-Object -First 1) ?? $cands[0]
 	}
 	_Open-ProfileEditor $target
 }
@@ -319,40 +248,29 @@ function Start-Admin {
 		[parameter(Mandatory=$false)][switch] $PassThru
 	)
 
-	$sp = @{ FilePath = $Name; PassThru = [bool]$PassThru; ErrorAction = "Stop" }
-	if ($Args -and $Args.Count -gt 0) { $sp.ArgumentList = $Args }
 	$elevated = Test-IsAdmin
 	if ($NoNewWindow -and $elevated) {
-		$sp.NoNewWindow = $true
-	} elseif ($elevated) {
-		$sp.WindowStyle = $WindowStyle
-	} else {
-		$sp.Verb = "RunAs"
-		$sp.WindowStyle = $WindowStyle
+		$process = Start-Process -FilePath $Name -ArgumentList $Args -NoNewWindow:$NoNewWindow -PassThru:$PassThru
 	}
-	try {
-		return (Start-Process @sp)
-	} catch {
-		Write-Warning "Elevação UAC cancelada ou falhou para '$Name': $($_.Exception.Message)"
-		return $null
+	elseif ($elevated) {
+		$process = Start-Process -FilePath $Name -ArgumentList $Args -WindowStyle $WindowStyle -PassThru:$PassThru
 	}
-}
-
-function _Quote-AdminArg([string]$Val) {
-	if ($Val -match '[\s"]') { return '"' + ($Val -replace '"', '\"') + '"' }
-	return $Val
+	else {
+		$process = Start-Process -FilePath $Name -ArgumentList $Args -Verb runAs -WindowStyle $WindowStyle -PassThru:$PassThru
+	}
+	return $process
 }
 
 function Start-Windows-Terminal-Admin {
 	param([parameter(Mandatory=$true, Position=0)][string] $Name, [parameter(ValueFromRemainingArguments=$true)][string[]] $Args)
-	$quoted = @(_Quote-AdminArg $Name) + @($Args | ForEach-Object { _Quote-AdminArg $_ })
-	Start-Admin -Name "wt.exe" -Args ($quoted -join " ")
+	$Args = $Name + " " + $Args
+	Start-Admin -Name "wt.exe" -Args $Args
 }
 
 function Start-Console-Host-Admin {
 	param([parameter(Mandatory=$true, Position=0)][string] $Name, [parameter(ValueFromRemainingArguments=$true)][string[]] $Args)
-	$quoted = @(_Quote-AdminArg $Name) + @($Args | ForEach-Object { _Quote-AdminArg $_ })
-	Start-Admin -Name "conhost.exe" -Args ($quoted -join " ")
+	$Args = $Name + " " + $Args
+	Start-Admin -Name "conhost.exe" -Args $Args
 }
 
 ### ================================
@@ -616,16 +534,16 @@ function vault {
 			if (Get-Command Show-ShellCmdInfo -ErrorAction SilentlyContinue) { Show-ShellCmdInfo "vault" }
 			return
 		}
-		"status"     { [void](_Ensure-VaultLoaded); vault-status @Rest; return }
-		"lock"       { [void](_Ensure-VaultLoaded); vault-lock @Rest; return }
-		"unlock"     { [void](_Ensure-VaultLoaded); vault-unlock @Rest; return }
-		"perms"      { [void](_Ensure-VaultLoaded); vault-perms @Rest; return }
-		"keys"       { [void](_Ensure-VaultLoaded); vault-keys @Rest; return }
-		"ssh-config" { [void](_Ensure-VaultLoaded); vault-ssh-config @Rest; return }
-		"audit"      { [void](_Ensure-VaultLoaded); vault-audit @Rest; return }
-		"backup"     { [void](_Ensure-VaultLoaded); vault-backup @Rest; return }
+		"status"     { vault-status @Rest; return }
+		"lock"       { vault-lock @Rest; return }
+		"unlock"     { vault-unlock @Rest; return }
+		"perms"      { vault-perms @Rest; return }
+		"keys"       { vault-keys @Rest; return }
+		"ssh-config" { vault-ssh-config @Rest; return }
+		"audit"      { vault-audit @Rest; return }
+		"backup"     { vault-backup @Rest; return }
 		"update"     { Update-Vault @Rest; return }
-		default      { [void](_Ensure-VaultLoaded); vault-status $Action @Rest; return }
+		default      { vault-status $Action @Rest; return }
 	}
 }
 Set-Alias "vlt" "vault" -Force -Option AllScope
@@ -734,9 +652,6 @@ function Resolve-VaultSshKey([string]$explicitKey, [string]$keyName) {
 
 function personal-server {
 	$ip = $env:PERSONAL_SERVER_IP
-	if (-not $ip -and (_Ensure-VaultLoaded)) {
-		$ip = $env:PERSONAL_SERVER_IP
-	}
 	if (-not $ip) {
 		_ui_err "PERSONAL_SERVER_IP não definida (configure no Vault ou variável de ambiente)."
 		return
@@ -753,9 +668,6 @@ function personal-server {
 
 function venture-server {
 	$ip = $env:VENTURE_SERVER_IP
-	if (-not $ip -and (_Ensure-VaultLoaded)) {
-		$ip = $env:VENTURE_SERVER_IP
-	}
 	if (-not $ip) {
 		_ui_err "VENTURE_SERVER_IP não definida (configure no Vault ou variável de ambiente)."
 		return
@@ -1346,32 +1258,7 @@ function _Find-PathCommands([string[]]$Names) {
 	return $resolved
 }
 
-$_toolNames = @('rg', 'eza', 'bat', 'fd', 'dust', 'procs', 'btm', 'delta', 'git-delta', 'zoxide', 'carapace', 'gh', 'winget')
-$_toolCacheRoot = if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell') } else { [System.IO.Path]::Combine($HOME, '.cache', 'shell') }
-$_toolCacheFile = [System.IO.Path]::Combine($_toolCacheRoot, 'path_tools_cache.txt')
-$_sha256 = [System.Security.Cryptography.SHA256]::Create()
-$_pathHash = [System.BitConverter]::ToString($_sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes([string]$env:PATH))).Replace('-', '')
-$_sha256.Dispose()
-$script:ModernToolPaths = $null
-if ([System.IO.File]::Exists($_toolCacheFile)) {
-	$_lines = [System.IO.File]::ReadAllLines($_toolCacheFile)
-	if ($_lines.Count -ge 1 -and $_lines[0] -eq $_pathHash) {
-		$_map = @{}
-		for ($_i = 1; $_i -lt $_lines.Count; $_i++) {
-			$_kv = $_lines[$_i] -split '=', 2
-			if ($_kv.Count -eq 2 -and $_kv[0]) { $_map[$_kv[0]] = $_kv[1] }
-		}
-		$script:ModernToolPaths = $_map
-	}
-}
-if ($null -eq $script:ModernToolPaths) {
-	$script:ModernToolPaths = _Find-PathCommands $_toolNames
-	try {
-		if (-not [System.IO.Directory]::Exists($_toolCacheRoot)) { $null = [System.IO.Directory]::CreateDirectory($_toolCacheRoot) }
-		$_out = @($_pathHash) + @($script:ModernToolPaths.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
-		[System.IO.File]::WriteAllLines($_toolCacheFile, $_out, [System.Text.UTF8Encoding]::new($false))
-	} catch {}
-}
+$script:ModernToolPaths = _Find-PathCommands @('rg', 'eza', 'bat', 'fd', 'dust', 'procs', 'btm', 'delta', 'git-delta', 'zoxide')
 
 if ($script:ModernToolPaths.ContainsKey('rg')) {
 	function Invoke-RipgrepSmart {
@@ -1737,16 +1624,7 @@ function _Resolve-HyperVScript {
 }
 
 function _Resolve-PosixHypervisor {
-	$sh = @(
-		"C:\msys64\usr\bin\zsh.exe",
-		"C:\msys64\usr\bin\bash.exe",
-		"C:\Program Files\Git\bin\bash.exe",
-		(Get-Command zsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
-		(Get-Command bash -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
-		(Get-Msys2Shell),
-		"C:\msys64\usr\bin\sh.exe",
-		(Get-Command sh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
-	) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+	$sh = @("C:\msys64\usr\bin\sh.exe", (Get-Msys2Shell), (Get-Command sh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 	if (-not $sh) { return $null }
 	$repoCands = @(
 		$env:SHELL_REPO_DIR,
@@ -1784,7 +1662,7 @@ function Invoke-GuestVm {
 		return
 	}
 	if ($action -in @("-h", "--help", "help")) {
-		Write-Output "Uso: $GuestId [create|bootstrap|destroy|start|stop|restart|status|console|ip|snapshot|ssh|<cmd...>] (Windows Hyper-V, bare-metal)"
+		Write-Output "Uso: $GuestId [create|bootstrap|destroy|start|stop|restart|status|console|ip|snapshot|ssh|<cmd...>] (Windows QEMU+WHPX, bare-metal)"
 		return
 	}
 	$virtEnv = _Get-VirtEnv
@@ -1805,29 +1683,22 @@ function Invoke-GuestVm {
 	if (-not $meta) { _ui_err "Guest desconhecido: $GuestId"; return }
 	$extra = if ($Rest -and $Rest.Count -gt 1) { @($Rest[1..($Rest.Count - 1)]) } else { @() }
 
-	if ($action -eq "create" -or $action -eq "init") {
-		$vmDir = Split-Path -Path (_Resolve-HyperVScript) -Parent
-		$pyExe = (Get-Command python -ErrorAction SilentlyContinue).Source
-		if (-not $pyExe) { $pyExe = (Get-Command python3 -ErrorAction SilentlyContinue).Source }
-		if (-not $pyExe -or -not $vmDir) { _ui_err "Python 3.11+ ou Setup\common\vm indisponível para $action."; $global:LASTEXITCODE = 1; return }
-		$prevPp = $env:PYTHONPATH; $env:PYTHONPATH = $vmDir
-		try {
-			& $pyExe -B -m _vm.cli create $GuestId --name $meta.Name @extra
-			$global:LASTEXITCODE = $LASTEXITCODE
-		} finally { $env:PYTHONPATH = $prevPp }
-		return
-	}
-	if ($action -eq "bootstrap") {
+	if ($action -eq "create" -or $action -eq "init" -or $action -eq "bootstrap") {
 		$sh = Get-Msys2Shell
 		if (-not $sh) { _ui_err "MSYS2/POSIX shell necessário para $action."; $global:LASTEXITCODE = 1; return }
+		$setupScript = if ($action -eq "bootstrap") { "bootstrap.sh" } else { "vm-create.sh" }
 		$argStr = ($extra | ForEach-Object { "'$($_ -replace "'", "'\''")'" }) -join " "
-		$ipVal = if ($meta.Ip) { $meta.Ip } else { "" }
-		& $sh -lc "SETUP_DIR='${env:SETUP_DIR}'; [ -z `"`$SETUP_DIR`" ] && SETUP_DIR=`"`$HOME/.local/share/setup`"; sh `"`$SETUP_DIR/common/vm/bootstrap.sh`" '$GuestId' '$($meta.User)' '$ipVal' $argStr"
+		if ($action -eq "bootstrap") {
+			$ipVal = if ($meta.Ip) { $meta.Ip } else { "" }
+			& $sh -lc "SETUP_DIR='${env:SETUP_DIR}'; [ -z `"`$SETUP_DIR`" ] && SETUP_DIR=`"`$HOME/.local/share/setup`"; sh `"`$SETUP_DIR/common/vm/$setupScript`" '$GuestId' '$($meta.User)' '$ipVal' $argStr"
+		} else {
+			& $sh -lc "SETUP_DIR='${env:SETUP_DIR}'; [ -z `"`$SETUP_DIR`" ] && SETUP_DIR=`"`$HOME/.local/share/setup`"; sh `"`$SETUP_DIR/common/vm/$setupScript`" '$GuestId' --name '$($meta.Name)' $argStr"
+		}
 		return
 	}
 
 	$hvScript = _Resolve-HyperVScript
-	if (-not $hvScript) { _ui_err "Script Setup\common\vm\backend-hyperv.ps1 não encontrado."; $global:LASTEXITCODE = 1; return }
+	if (-not $hvScript) { _ui_err "MSYS2/POSIX shell necessário para gerenciar VMs via QEMU+WHPX."; $global:LASTEXITCODE = 1; return }
 
 	switch ($action) {
 		{ $_ -in @("--start", "-s", "start", "up") }      { & $hvScript start $meta.Name; return }
@@ -2008,9 +1879,10 @@ Set-Alias -Name rp -Value restore-point -Force -Option AllScope
 if (Test-Path Alias:checkpoint) { Remove-Item Alias:checkpoint -Force }
 function checkpoint { if ($args.Count -eq 0) { restore-point "manual" } else { restore-point @args } }
 
-$carBin = if ($script:ModernToolPaths.ContainsKey('carapace')) { $script:ModernToolPaths['carapace'] } else { "" }
-if ($carBin) {
+$carapaceCmd = Get-Command "carapace" -ErrorAction SilentlyContinue
+if ($carapaceCmd) {
 	$env:CARAPACE_BRIDGES = "zsh,fish,bash,inshellisense"
+	$carBin = $carapaceCmd.Source
 	$carCacheRoot = if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'shell') } else { [System.IO.Path]::Combine($HOME, '.cache', 'shell') }
 	$carCache = [System.IO.Path]::Combine($carCacheRoot, 'carapace_init.ps1')
 	$carStamp = "$carCache.stamp"
@@ -2027,8 +1899,8 @@ if ($carBin) {
 	}
 	if ([System.IO.File]::Exists($carCache)) { . $carCache }
 } else {
-	$ghBin = if ($script:ModernToolPaths.ContainsKey('gh')) { $script:ModernToolPaths['gh'] } else { "" }
-	if ($ghBin) {
+	$ghCmd = Get-Command "gh" -ErrorAction SilentlyContinue
+	if ($ghCmd) {
 		$compCacheDir = Join-Path $(if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { $env:TEMP }) "shell\completions"
 		$ghCompFile = Join-Path $compCacheDir "gh.ps1"
 		try {
@@ -2036,7 +1908,7 @@ if ($carBin) {
 				if (-not [System.IO.Directory]::Exists($compCacheDir)) {
 					[System.IO.Directory]::CreateDirectory($compCacheDir) | Out-Null
 				}
-				$ghScript = (& $ghBin completion -s powershell 2>$null | Out-String)
+				$ghScript = (& $ghCmd.Source completion -s powershell 2>$null | Out-String)
 				if (-not [string]::IsNullOrWhiteSpace($ghScript)) {
 					[System.IO.File]::WriteAllText($ghCompFile, $ghScript, [System.Text.UTF8Encoding]::new($false))
 				}
@@ -2047,7 +1919,7 @@ if ($carBin) {
 		} catch {
 		}
 	}
-	if ($script:ModernToolPaths.ContainsKey('winget')) {
+	if (Get-Command "winget" -ErrorAction SilentlyContinue) {
 		Register-ArgumentCompleter -Native -CommandName "winget" -ScriptBlock {
 			param($wordToComplete, $commandAst, $cursorPosition)
 			[Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = [System.Text.UTF8Encoding]::new()

@@ -385,6 +385,25 @@ _hyp_bhyve_cd_prefix() {
 	_hyp_py defaults bhyve-cd-prefix -- "${PWD}"
 }
 
+_hyp_ssh_bin() {
+	if [ -n "${USERPROFILE:-}" ] && [ -x "/c/Windows/System32/OpenSSH/ssh.exe" ]; then
+		printf '%s' "/c/Windows/System32/OpenSSH/ssh.exe"
+	else
+		printf '%s' "ssh"
+	fi
+}
+
+_hyp_ssh_id_opt() {
+	[ -n "${USERPROFILE:-}" ] || return 0
+	local _hwp="$(cygpath -u "${USERPROFILE}" 2> "/dev/null" || printf '%s' "${USERPROFILE}")"
+	if [ -x "/c/Windows/System32/OpenSSH/ssh.exe" ]; then
+		local _hwk="" _hwwk=""
+		for _hwk in "${_hwp}/.ssh/id_ed25519" "${_hwp}/.ssh/id_ecdsa" "${_hwp}/.ssh/id_rsa"; do
+			[ -f "${_hwk}" ] && { _hwwk="$(cygpath -m "${_hwk}" 2> "/dev/null" || printf '%s' "${_hwk}")"; printf '%s' "-i ${_hwwk} -o IdentitiesOnly=yes"; return 0; }
+		done
+	fi
+}
+
 _hyp_ssh_connect() {
 	[ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS SH_WORD_SPLIT 2> "/dev/null" || true
 	local _user="$1" _host="$2"
@@ -394,7 +413,8 @@ _hyp_ssh_connect() {
 	local _host_os_name="$(_hyp_get_os)"
 	[ "${_host_os_name}" = "unknown" ] && _host_os_name="$(uname -s 2> "/dev/null" || echo "unix")"
 	local _tty_env="export HOST_OS=\"${_host_os_name}\"; "
-	local _ssh_opts="-x -p ${_ssh_port} -o ForwardX11=no -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
+	local _ssh_bin="$(_hyp_ssh_bin)" _ssh_id="$(_hyp_ssh_id_opt)"
+	local _ssh_opts="-x -p ${_ssh_port} ${_ssh_id} -o ForwardX11=no -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
 	local _is_raw=0
 	case "${RAW_TTY:-}${LC_RAW_TTY:-}${UNIVERSAL_RAW_TTY:-}" in
 		*1*|*true*|*yes*) _is_raw=1 ;;
@@ -433,9 +453,9 @@ _hyp_ssh_connect() {
 	local _cd_prefix=""
 	[ "${_want_pwd}" = "1" ] && _cd_prefix="$(_hyp_bhyve_cd_prefix)"
 	if [ "$#" -gt 0 ]; then
-		ssh ${_ssh_opts} ${_tty} "${_user}@${_host}" "${_tty_env}${_cd_prefix}$*"
+		MSYS2_ARG_CONV_EXCL="*" "${_ssh_bin}" ${_ssh_opts} ${_tty} "${_user}@${_host}" "${_tty_env}${_cd_prefix}$*"
 	else
-		ssh ${_ssh_opts} -t "${_user}@${_host}" "${_tty_env}${_cd_prefix}exec \${SHELL:-sh} -l"
+		MSYS2_ARG_CONV_EXCL="*" "${_ssh_bin}" ${_ssh_opts} -t "${_user}@${_host}" "${_tty_env}${_cd_prefix}exec \${SHELL:-sh} -l"
 	fi
 }
 
@@ -446,7 +466,8 @@ _hyp_ssh_port_ready() {
 	local _user="$1" _ip="$2"
 	command -v nc > "/dev/null" 2>&1 || return 1
 	nc -z -w 1 "${_ip}" 22 > "/dev/null" 2>&1 || return 1
-	ssh -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_user}@${_ip}" true > "/dev/null" 2>&1
+	local _pbin="$(_hyp_ssh_bin)" _pid="$(_hyp_ssh_id_opt)"
+	MSYS2_ARG_CONV_EXCL="*" "${_pbin}" -x ${_pid} -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_user}@${_ip}" true > "/dev/null" 2>&1
 }
 
 _hyp_bhyve_ensure_up() {

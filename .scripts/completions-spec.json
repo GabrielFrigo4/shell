@@ -201,7 +201,7 @@
 				],
 				[
 					"gui",
-					"Abre viewer gráfico (VNC/SPICE/Hyper-V)"
+					"Abre viewer gráfico (VNC/SPICE/QEMU (WHPX))"
 				],
 				[
 					"vnc",
@@ -722,7 +722,7 @@
 				],
 				[
 					"--dry-run",
-					"Simula criação sem modificar o host"
+					"Simula criação e exibe comando sem alterar o host"
 				],
 				[
 					"--help",
@@ -757,7 +757,7 @@
 					],
 					[
 						"devuan",
-						"Devuan + OpenRC (FreeBSD/illumos padrão)"
+						"Devuan + OpenRC (FreeBSD/OmniOS padrão)"
 					],
 					[
 						"alpine",
@@ -2004,22 +2004,22 @@
 			"lx": {
 				"title": "Linux (Debian | Rocky Linux | Alpine Linux)",
 				"category": "Hypervisor / VM",
-				"summary": "VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)"
+				"summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)"
 			},
 			"linux": {
 				"title": "Linux (Debian | Rocky Linux | Alpine Linux)",
 				"category": "Hypervisor / VM",
-				"summary": "VM Linux (Bhyve/KVM/Hyper-V/QEMU/vmm)"
+				"summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)"
 			},
 			"fb": {
 				"title": "FreeBSD",
 				"category": "Hypervisor / VM",
-				"summary": "VM FreeBSD (Bhyve/KVM/Hyper-V/QEMU/vmm)"
+				"summary": "VM FreeBSD (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)"
 			},
 			"freebsd": {
 				"title": "FreeBSD",
 				"category": "Hypervisor / VM",
-				"summary": "VM FreeBSD (Bhyve/KVM/Hyper-V/QEMU/vmm)"
+				"summary": "VM FreeBSD (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)"
 			},
 			"ob": {
 				"title": "OpenBSD",
@@ -2044,12 +2044,12 @@
 			"ix": {
 				"title": "illumos UNIX (OmniOS)",
 				"category": "Hypervisor / VM",
-				"summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/Hyper-V/QEMU)"
+				"summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/QEMU (WHPX)/QEMU)"
 			},
 			"illumos": {
 				"title": "illumos UNIX (OmniOS)",
 				"category": "Hypervisor / VM",
-				"summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/Hyper-V/QEMU)"
+				"summary": "VM OmniOS/illumos UNIX (Bhyve/KVM/QEMU (WHPX)/QEMU)"
 			},
 			"wn": {
 				"title": "Windows",

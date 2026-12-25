@@ -60,7 +60,7 @@ _hyp_vm_snapshot_op() {
 				delete|rm)        _hyp_virsh_cmd snapshot-delete "${_vm}" "${_snap}" ;;
 			esac
 			;;
-		macos|netbsd)
+		macos|netbsd|windows)
 			local _q="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm}/disk0.qcow2"
 			case "${_sub}" in
 				list|ls|l)        qemu-img snapshot -l "${_q}" ;;
@@ -90,7 +90,8 @@ _hyp_vm_forward_op() {
 	local _user="$1" _ip="$2" _port="${3:-22}" _spec="${4:-}" _lp="" _rp=""
 	_hyp_py_eval ops parse-forward -- "${_spec}" || return 1
 	_ui_step "Túnel SSH ativo 127.0.0.1:${_lp} -> ${_ip}:${_rp} (Ctrl+C para encerrar)..."
-	ssh -N -L "127.0.0.1:${_lp}:127.0.0.1:${_rp}" -p "${_port}" -o ExitOnForwardFailure=yes "${_user}@${_ip}"
+	local _fbin="$(_hyp_ssh_bin)" _fid="$(_hyp_ssh_id_opt)"
+	MSYS2_ARG_CONV_EXCL="*" "${_fbin}" ${_fid} -N -L "127.0.0.1:${_lp}:127.0.0.1:${_rp}" -p "${_port}" -o ExitOnForwardFailure=yes "${_user}@${_ip}"
 }
 
 _hyp_vm_clone_op() {
@@ -108,7 +109,7 @@ _hyp_vm_clone_op() {
 		linux)
 			_as_root virt-clone --connect "${LIBVIRT_DEFAULT_URI:-qemu:///system}" --original "${_vm}" --name "${_new}" --auto-clone
 			;;
-		macos|netbsd)
+		macos|netbsd|windows)
 			local _base="${XDG_DATA_HOME:-${HOME}/.local/share}/vms"
 			[ ! -d "${_base}/${_new}" ] || { _ui_err "Destino '${_new}' já existe."; return 1; }
 			cp -R "${_base}/${_vm}" "${_base}/${_new}" && rm -f "${_base}/${_new}/qemu.pid"
@@ -139,7 +140,7 @@ _hyp_vm_resize_op() {
 			[ -n "${_ram}" ] && _hyp_virsh_cmd setmem "${_vm}" "${_ram}" --config || true
 			[ -n "${_disk}" ] && _as_root qemu-img resize "/var/lib/libvirt/images/${_vm}.qcow2" "${_disk}"
 			;;
-		macos|netbsd)
+		macos|netbsd|windows)
 			local _vdir="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm}"
 			_hyp_py ops update-env-file -- "${_vdir}/vm.env" "VM_RAM=${_ram}" "VM_CPUS=${_cpus}" || true
 			[ -n "${_disk}" ] && qemu-img resize "${_vdir}/disk0.qcow2" "${_disk}"
@@ -166,7 +167,7 @@ _hyp_vm_gui_open() {
 			if command -v virt-viewer > "/dev/null" 2>&1; then virt-viewer --connect "${LIBVIRT_DEFAULT_URI:-qemu:///system}" "${_vm}" &
 			else _ui_info "Instale 'virt-viewer' ou conecte via SPICE/VNC em '${_vm}'."; fi
 			;;
-		windows) command -v vmconnect.exe > "/dev/null" 2>&1 && vmconnect.exe localhost "${_vm}" || _ui_info "Abra o Gerenciador do Hyper-V para '${_vm}'." ;;
+		windows) _ui_info "Inicie a VM com '--gui' no QEMU (WHPX) para habilitar o framebuffer." ;;
 		macos)
 			if [ "${_gid}" = "mx" ]; then
 				local _tool="$(_hyp_find_setup_vm_tool "backend-macos-vz.sh" || true)"
