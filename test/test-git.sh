@@ -188,6 +188,8 @@ if command -v git > "/dev/null" 2>&1; then
 		git -C "${_sup_work}" push -q -u origin main
 
 		printf 'v2\n' > "${_sup_work}/mods/demo/sub.txt"
+		git -C "${_sup_work}/mods/demo" config user.name "Test"
+		git -C "${_sup_work}/mods/demo" config user.email "test@example.local"
 		git -C "${_sup_work}/mods/demo" add sub.txt
 		git -C "${_sup_work}/mods/demo" commit -q -m "sub-v2"
 		_sub_head="$(git -C "${_sup_work}/mods/demo" rev-parse HEAD)"
