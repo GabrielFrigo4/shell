@@ -827,13 +827,13 @@ EOF
 	for _c in setup vault editors profile; do
 		eval "update-${_c}() { [ \"\${_SHELL_DEFER_RELOAD:-0}\" = \"1\" ] || return 1; printf 'COMP:${_c}\\n' >> '${_order}'; }"
 	done
-	update-shell() {
-		[ "${_SHELL_DEFER_RELOAD:-0}" = "1" ] || return 1
-		printf 'COMP:shell\n' >> "${_order}"
+	eval "update-shell() {
+		[ \"\${_SHELL_DEFER_RELOAD:-0}\" = \"1\" ] || return 1
+		printf 'COMP:shell\\n' >> '${_order}'
 		exec 3<&-
-		. "${_utmp}/mid.rc"
+		. '${_utmp}/mid.rc'
 		_SHELL_RELOAD_PENDING=1
-	}
+	}"
 
 	unset _SHELL_DEFER_RELOAD _SHELL_RELOAD_PENDING
 	HOME="${_utmp}/home" update-environment
