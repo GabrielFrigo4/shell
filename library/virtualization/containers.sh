@@ -662,7 +662,7 @@ _hyp_container_apply() {
 		_ui_info "Modo virgin: nenhuma camada selecionada para '${_target}'."
 		return 0
 	fi
-	_ui_step "Aplicando perfil '${_preset}' em '${_target}' (${_engine}, usuário=${_ct_user})..."
+	_ui_step "Aplicando perfil '${_p_ed}' em '${_target}' (${_engine}, usuário=${_ct_user})..."
 	local _payload='
 		set -eu
 		_eng="$1"; _sh="$2"; _pr="$3"; _sc="$4"; _sr="$5"; _va="$6"; _cu="${7:-root}"; _ed="${8:-none}"
