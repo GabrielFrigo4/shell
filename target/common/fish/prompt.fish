@@ -89,9 +89,11 @@ function _fish_prompt_init_os
                 case 'alma' 'almalinux'; set os_icon ""
                 case 'centos'; set os_icon ""
                 case 'rhel'; set os_icon ""
-                case 'ol' 'oracle'; set os_icon "󰌷"
+                case 'ol' 'oracle' 'oraclelinux'; set os_icon "󰌷"
                 case 'azurelinux' 'mariner'; set os_icon "󰠅"
-                case 'amzn' 'amazon'; set os_icon ""
+                case 'amzn' 'amazon' 'amazonlinux'; set os_icon ""
+                case 'flatcar'; set os_icon ""
+                case 'talos'; set os_icon "󱃾"
                 case 'qubes'; set os_icon ""
                 case 'guix'; set os_icon ""
                 case 'openwrt'; set os_icon ""
@@ -122,7 +124,7 @@ function _fish_prompt_init_os
                     if test -z "$ver_id"; and test -r /etc/devuan_version
                         set os_name (head -n 1 /etc/devuan_version 2>/dev/null | string trim)
                     end
-                case 'rhel' 'centos' 'rocky' 'almalinux' 'alma' 'ol'
+                case 'rhel' 'centos' 'rocky' 'almalinux' 'alma' 'ol' 'oracle' 'oraclelinux'
                     if test -n "$ver_id"; and not string match -q '*.*' -- "$ver_id"; and string match -rq '^[0-9]+$' -- "$ver_id"
                         for rf in /etc/oracle-release /etc/centos-release /etc/redhat-release
                             if test -r "$rf"

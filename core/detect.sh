@@ -545,7 +545,9 @@ _detect_distro_family() {
 	case "${_distro_id}" in
 		arch|manjaro|endeavouros|garuda|cachyos|artix)          _DETECTED_DISTRO_FAMILY="arch" ;;
 		debian|devuan|ubuntu|kubuntu|xubuntu|lubuntu|linuxmint|pop|raspbian|kali|parrot|tails|mx|zorin|elementary|neon) _DETECTED_DISTRO_FAMILY="debian" ;;
-		fedora|rhel|centos|rocky|alma*|nobara|ol|amzn|azurelinux|mariner|qubes) _DETECTED_DISTRO_FAMILY="fedora" ;;
+		fedora|rhel|centos|rocky|alma*|nobara|ol|oracle|oraclelinux|amzn|amazon|amazonlinux|azurelinux|mariner|qubes) _DETECTED_DISTRO_FAMILY="fedora" ;;
+		flatcar)                              _DETECTED_DISTRO_FAMILY="flatcar" ;;
+		talos)                                _DETECTED_DISTRO_FAMILY="talos" ;;
 		opensuse*|sles)                       _DETECTED_DISTRO_FAMILY="suse" ;;
 		void)                                 _DETECTED_DISTRO_FAMILY="void" ;;
 		alpine)                               _DETECTED_DISTRO_FAMILY="alpine" ;;
@@ -558,7 +560,7 @@ _detect_distro_family() {
 		freebsd|ghostbsd|nomadbsd|openbsd|netbsd)          _DETECTED_DISTRO_FAMILY="bsd" ;;
 		omnios|smartos|openindiana|illumos)                _DETECTED_DISTRO_FAMILY="illumos" ;;
 		macos)                                             _DETECTED_DISTRO_FAMILY="darwin" ;;
-		windows)                                           _DETECTED_DISTRO_FAMILY="windows" ;;
+		windows|windows10|win10|windows11|win11|win)       _DETECTED_DISTRO_FAMILY="windows" ;;
 		*)
 			case "${_distro_like}" in
 				*arch*)            _DETECTED_DISTRO_FAMILY="arch" ;;
@@ -1075,7 +1077,7 @@ _detect_distro_version() {
 						_ver="${_ver%% *}"
 					fi
 					;;
-				rhel|centos|rocky|almalinux|alma|ol)
+				rhel|centos|rocky|almalinux|alma|ol|oracle|oraclelinux)
 					case "${_ver_id}" in
 						"") ;;
 						*.*) _ver="${_ver_id}" ;;

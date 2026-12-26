@@ -86,6 +86,50 @@ if [ "$(_ui_os_icon debian | cat)" != "" ]; then
 	printf 'FAIL: _ui_os_icon must emit empty string on pipe\n' >&2
 	exit 1
 fi
+# Parity test: all 19 PolyCTF OSes + canonical aliases
+for _pair in \
+	"windows:windows" \
+	"win10:windows" \
+	"win11:windows" \
+	"ubuntu:debian" \
+	"debian:debian" \
+	"devuan:debian" \
+	"alpine:alpine" \
+	"rocky:fedora" \
+	"almalinux:fedora" \
+	"alma:fedora" \
+	"arch:arch" \
+	"artix:arch" \
+	"freebsd:bsd" \
+	"openbsd:bsd" \
+	"netbsd:bsd" \
+	"omnios:illumos" \
+	"illumos:illumos" \
+	"kali:debian" \
+	"amazonlinux:fedora" \
+	"amzn:fedora" \
+	"amazon:fedora" \
+	"oraclelinux:fedora" \
+	"ol:fedora" \
+	"oracle:fedora" \
+	"azurelinux:fedora" \
+	"mariner:fedora" \
+	"flatcar:flatcar" \
+	"talos:talos"
+do
+	_id="${_pair%%:*}"
+	_exp_fam="${_pair#*:}"
+	_got_icon="$(_ui_os_icon --raw "${_id}")"
+	if [ -z "${_got_icon}" ] || [ "${_got_icon}" = " " ]; then
+		printf 'FAIL: _ui_os_icon --raw %s returned empty or generic fallback: %s\n' "${_id}" "${_got_icon}" >&2
+		exit 1
+	fi
+	_got_fam="$(sh -c 'set -eu; _SHELL_CACHE_DISABLE=1; _SHELL_CACHE_DIR="$1"; . "$2"; unset _DETECTED_DISTRO_FAMILY; _DETECTED_DISTRO="$3"; _detect_distro_family' _ "${_tmp}/fam_${_id}" "${_ROOT}/core/detect.sh" "${_id}")"
+	if [ "${_got_fam}" != "${_exp_fam}" ]; then
+		printf 'FAIL: _detect_distro_family(%s) expected %s, got %s\n' "${_id}" "${_exp_fam}" "${_got_fam}" >&2
+		exit 1
+	fi
+done
 sh -c 'set -eu; _SHELL_CACHE_DIR="$1"; . "$2"; . "$3"; unset _DETECTED_DISTRO_ICON; _DETECTED_DISTRO="debian"; _DETECTED_OS="linux"; [ "$(_detect_distro_icon)" = " " ]' _ "${_tmp}/c1" "${_ROOT}/core/detect.sh" "${_ROOT}/core/ui.sh"
 sh -c 'set -eu; _SHELL_CACHE_DIR="$1"; . "$2"; unset _DETECTED_DISTRO_ICON; _DETECTED_DISTRO="android"; _DETECTED_OS="linux"; [ "$(_detect_distro_icon)" = " " ]' _ "${_tmp}/c2" "${_ROOT}/core/detect.sh"
 if [ ! -f "${_tmp}/c1/cache.env" ] || [ ! -f "${_tmp}/c2/cache.env" ]; then

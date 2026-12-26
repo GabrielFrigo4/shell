@@ -105,7 +105,7 @@ def _resolve_row_icon(name: str, kind: str, info: str = "") -> str:
     """
     lower_name = name.lower()
     lower_info = info.lower()
-    for token in ("debian", "devuan", "rocky", "alpine", "fedora", "ubuntu", "arch", "void"):
+    for token in ("debian", "devuan", "rocky", "alpine", "fedora", "ubuntu", "arch", "artix", "void"):
         if token in lower_name or token in lower_info:
             return _ui.os_icon(token, fallback_os="linux", raw=True)
     os_key = _KIND_TO_OS.get(kind.lower(), "")
@@ -634,16 +634,20 @@ def _read_os_release_id(jail_dir: Path) -> str:
 
 
 def read_linux_jail_distro(jail_dir: str) -> str:
-    """Return `"alpine-openrc"` or `"devuan-openrc"` for a Linuxulator jail.
+    """Return `"alpine-openrc"`, `"artix-openrc"`, or `"devuan-openrc"` for a Linuxulator jail.
 
     Args:
         jail_dir: Root directory of the Linuxulator jail.
 
     Returns:
-        `"alpine-openrc"` when `ID=alpine`, otherwise `"devuan-openrc"`.
+        `"alpine-openrc"` when `ID=alpine`, `"artix-openrc"` when `ID=artix`,
+        otherwise `"devuan-openrc"`.
     """
-    if _read_os_release_id(Path(jail_dir)) == "alpine":
+    os_id = _read_os_release_id(Path(jail_dir))
+    if os_id == "alpine":
         return "alpine-openrc"
+    if os_id == "artix":
+        return "artix-openrc"
     return "devuan-openrc"
 
 

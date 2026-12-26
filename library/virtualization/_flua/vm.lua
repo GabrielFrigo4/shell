@@ -80,8 +80,11 @@ return function(common)
 			common.write_error("Uso: freebsd.lua linux-jail-distro <diretorio>")
 			return 2
 		end
-		if common.read_os_release_id(jail_dir) == "alpine" then
+		local os_id = common.read_os_release_id(jail_dir)
+		if os_id == "alpine" then
 			io.write("alpine-openrc\n")
+		elseif os_id == "artix" then
+			io.write("artix-openrc\n")
 		else
 			io.write("devuan-openrc\n")
 		end

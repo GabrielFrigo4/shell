@@ -32,7 +32,7 @@ _ushell_bash_vm_manager() {
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
   case "${prev}" in
     --distro)
-      COMPREPLY=( $(compgen -W "debian rocky alpine" -- "${cur}") )
+      COMPREPLY=( $(compgen -W "debian rocky alpine arch artix" -- "${cur}") )
       return 0
       ;;
     --setup)
@@ -95,7 +95,7 @@ _ushell_bash_container_manager() {
   local prev="${COMP_WORDS[COMP_CWORD-1]}"
   case "${prev}" in
     --distro)
-      COMPREPLY=( $(compgen -W "debian rocky devuan alpine" -- "${cur}") )
+      COMPREPLY=( $(compgen -W "debian rocky devuan alpine arch artix" -- "${cur}") )
       return 0
       ;;
     --setup)

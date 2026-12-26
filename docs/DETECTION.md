@@ -15,13 +15,15 @@ Os módulos `core/detect.sh` (SO, shell, distro, cache, Raw TTY e binários CLI 
 ### 2. Distribuições, Derivados & Família de Gerenciadores
 
 - **`_detect_distro`**: Mapeia distribuições e derivados nativos sem acoplamento a um único SO:
-    - **Linux:** `fedora`, `arch`, `debian`, `ubuntu` (com detecção de sabores `kubuntu`, `xubuntu`, `lubuntu`), `devuan`, `opensuse`, `void`, `alpine`, `gentoo`, `nixos`, `solus`, `slackware`, `guix`, `openwrt`, `ol` (Oracle), `azurelinux`, `qubes`, etc.
+    - **Linux:** `fedora`, `arch`, `artix`, `debian`, `devuan`, `ubuntu` (com detecção de sabores `kubuntu`, `xubuntu`, `lubuntu`), `kali`, `rocky`, `almalinux` (`alma`), `opensuse`, `void`, `alpine`, `gentoo`, `nixos`, `solus`, `slackware`, `guix`, `openwrt`, `ol` (`oracle`/`oraclelinux`), `amzn` (`amazon`/`amazonlinux`), `azurelinux` (`mariner`), `flatcar`, `talos`, `qubes`, etc.
     - **BSD:** `freebsd`, `ghostbsd`, `nomadbsd`, `openbsd`, `netbsd`.
     - **illumos:** `omnios`, `smartos`, `openindiana`, `illumos`.
 - **`_detect_distro_family`**: Agrupa os sistemas por sua raiz arquitetural de pacotes e ferramentas de base:
     - `arch` ➔ Gerenciador `pacman` (com detecção de helpers AUR `paru`/`yay`)
     - `debian` ➔ Gerenciador `apt`
-    - `fedora` ➔ Gerenciadores `dnf` ou `tdnf` (Azure Linux / Photon)
+    - `fedora` ➔ Gerenciadores `dnf` ou `tdnf` (Azure Linux / Photon); inclui `ol`/`oracle`/`oraclelinux`, `amzn`/`amazon`/`amazonlinux` e `azurelinux`/`mariner`
+    - `flatcar` ➔ Flatcar Container Linux (imutável, sem gerenciador tradicional)
+    - `talos` ➔ Talos Linux (imutável orientado a Kubernetes, sem gerenciador tradicional)
     - `suse` ➔ Gerenciador `zypper`
     - `void` ➔ Gerenciador `xbps`
     - `alpine` ➔ Gerenciador `apk`

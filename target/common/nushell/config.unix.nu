@@ -82,7 +82,9 @@ if $_os_id == "linux" {
 		"devuan" => "", "ubuntu" => "", "linuxmint" | "mint" => "", "pop" => "",
 		"kali" => "", "alpine" => "", "void" => "", "gentoo" => "",
 		"nixos" => "", "rocky" => "", "alma" | "almalinux" => "",
-		"centos" => "", "rhel" => "",
+		"centos" => "", "rhel" => "", "ol" | "oracle" | "oraclelinux" => "󰌷",
+		"azurelinux" | "mariner" => "󰠅", "amzn" | "amazon" | "amazonlinux" => "",
+		"flatcar" => "", "talos" => "󱃾", "omnios" | "illumos" => "",
 		"opensuse-tumbleweed" | "opensuse-leap" | "opensuse" | "sles" => "",
 		_ => ""
 	}

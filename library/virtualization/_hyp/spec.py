@@ -19,6 +19,8 @@ VM_DISTROS: tuple[tuple[str, str], ...] = (
     ("debian", "Debian + systemd (padrão)"),
     ("rocky", "Rocky Linux + systemd"),
     ("alpine", "Alpine Linux + OpenRC"),
+    ("arch", "Arch Linux + systemd"),
+    ("artix", "Artix Linux + OpenRC"),
 )
 
 CONTAINER_DISTROS: tuple[tuple[str, str], ...] = (
@@ -26,9 +28,11 @@ CONTAINER_DISTROS: tuple[tuple[str, str], ...] = (
     ("rocky", "Rocky Linux (Incus)"),
     ("devuan", "Devuan + OpenRC (FreeBSD/OmniOS padrão)"),
     ("alpine", "Alpine Linux + OpenRC"),
+    ("arch", "Arch Linux + systemd (Incus)"),
+    ("artix", "Artix Linux + OpenRC (FreeBSD/OmniOS/Incus)"),
 )
 
-CONTAINER_OPENRC_DISTROS: tuple[str, ...] = ("devuan", "alpine")
+CONTAINER_OPENRC_DISTROS: tuple[str, ...] = ("devuan", "alpine", "artix")
 
 ALIAS_FLAGS: frozenset[str] = frozenset(
     {"--bare", "--sbc", "--preset", "--mode", "--nfs", "--no-nfs", "-f"}
@@ -299,12 +303,12 @@ INFO_META: Mapping[str, Mapping[str, Mapping[str, str]]] = _compat.frozen_mappin
         },
         "commands": {
             "lx": {
-                "title": "Linux (Debian | Rocky Linux | Alpine Linux)",
+                "title": "Linux (Debian | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
                 "category": "Hypervisor / VM",
                 "summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)",
             },
             "linux": {
-                "title": "Linux (Debian | Rocky Linux | Alpine Linux)",
+                "title": "Linux (Debian | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
                 "category": "Hypervisor / VM",
                 "summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)",
             },
@@ -396,12 +400,12 @@ INFO_META: Mapping[str, Mapping[str, Mapping[str, str]]] = _compat.frozen_mappin
             "lxc": {
                 "title": "Linux Containers (Incus | Linuxulator | LX Zone)",
                 "category": "Container",
-                "summary": "Containers Linux cross-OS (Devuan/Alpine OpenRC ou Incus)",
+                "summary": "Containers Linux cross-OS (Devuan/Alpine/Artix OpenRC ou Incus)",
             },
             "linux-container": {
                 "title": "Linux Containers (Incus | Linuxulator | LX Zone)",
                 "category": "Container",
-                "summary": "Containers Linux cross-OS (Devuan/Alpine OpenRC ou Incus)",
+                "summary": "Containers Linux cross-OS (Devuan/Alpine/Artix OpenRC ou Incus)",
             },
             "ixc": {
                 "title": "illumos UNIX Zones (OmniOS)",

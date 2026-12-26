@@ -100,9 +100,9 @@ _STATIC_HELP: Mapping[str, str] = _compat.frozen_mapping({
         "Uso: lxc [-n <nome>] [--distro <d>] [subcomando] [argumentos...] (alias: linux-container)\n"
         "\n"
         "Orquestrador cross-OS de containers Linux (out-of-the-box):\n"
-        "  - Linux:   Incus (debian [padrão], rocky ou alpine - dinâmico)\n"
-        "  - FreeBSD: Linux Jail via Linuxulator (devuan [padrão] ou alpine + OpenRC, zero systemd)\n"
-        "  - OmniOS:  LX-branded Zone (brand=lx, devuan [padrão] ou alpine + OpenRC, zero systemd)\n"
+        "  - Linux:   Incus (debian [padrão], rocky, alpine, arch ou artix - dinâmico)\n"
+        "  - FreeBSD: Linux Jail via Linuxulator (devuan [padrão], alpine ou artix + OpenRC, zero systemd)\n"
+        "  - OmniOS:  LX-branded Zone (brand=lx, devuan [padrão], alpine ou artix + OpenRC, zero systemd)\n"
         "\n"
         "Subcomandos:\n"
         "  create [nome] [imagem] [opções]  Cria container Linux\n"
@@ -297,7 +297,7 @@ def _decorate_help(text: str, icon_key: str) -> str:
             continue
         if "--distro <" in line and icon_key in ("lx", "lxc"):
             distro_notes: list[str] = []
-            for dname in ("debian", "devuan", "rocky", "alpine"):
+            for dname in ("debian", "devuan", "rocky", "alpine", "arch", "artix"):
                 if dname in line:
                     dc = _isa.check_compat(dname, host_isa)
                     if dc.status != "OK":

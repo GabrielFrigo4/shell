@@ -166,9 +166,11 @@ _ui_os_glyph_match() {
 		alma|almalinux)                          _UI_OS_GLYPH="" ;;
 		centos)                                  _UI_OS_GLYPH="" ;;
 		rhel)                                    _UI_OS_GLYPH="" ;;
-		ol|oracle)                               _UI_OS_GLYPH="󰌷" ;;
+		ol|oracle|oraclelinux)                   _UI_OS_GLYPH="󰌷" ;;
 		azurelinux|mariner)                      _UI_OS_GLYPH="󰠅" ;;
-		amzn|amazon)                             _UI_OS_GLYPH="" ;;
+		amzn|amazon|amazonlinux)                 _UI_OS_GLYPH="" ;;
+		flatcar)                                 _UI_OS_GLYPH="" ;;
+		talos)                                   _UI_OS_GLYPH="󱃾" ;;
 		qubes)                                   _UI_OS_GLYPH="" ;;
 		guix)                                    _UI_OS_GLYPH="" ;;
 		openwrt)                                 _UI_OS_GLYPH="" ;;

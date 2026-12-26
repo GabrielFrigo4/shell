@@ -652,6 +652,8 @@ _hyp_vm_dispatch() {
 			case "${_hyp_custom_distro:-}" in
 				rocky)  _vm_user="${ROCKY_HOST_USER:-rocky}" ;;
 				alpine) _vm_user="${ALPINE_HOST_USER:-alpine}" ;;
+				arch)   _vm_user="${ARCH_HOST_USER:-arch}" ;;
+				artix)  _vm_user="${ARTIX_HOST_USER:-artix}" ;;
 			esac
 		fi
 		_vm_ip="$(_hyp_resolve_vm_ip "${_guest_id}" "${_vm_name}")"

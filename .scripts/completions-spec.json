@@ -419,7 +419,7 @@
 				],
 				[
 					"--distro",
-					"Distro Linux da VM (debian|rocky|alpine)"
+					"Distro Linux da VM (debian|rocky|alpine|arch|artix)"
 				],
 				[
 					"--info",
@@ -443,6 +443,14 @@
 					[
 						"alpine",
 						"Alpine Linux + OpenRC"
+					],
+					[
+						"arch",
+						"Arch Linux + systemd"
+					],
+					[
+						"artix",
+						"Artix Linux + OpenRC"
 					]
 				],
 				"--setup": [
@@ -750,7 +758,7 @@
 				],
 				[
 					"--distro",
-					"Distro Linux do container (debian|rocky|devuan|alpine)"
+					"Distro Linux do container (debian|rocky|devuan|alpine|arch|artix)"
 				],
 				[
 					"--info",
@@ -778,6 +786,14 @@
 					[
 						"alpine",
 						"Alpine Linux + OpenRC"
+					],
+					[
+						"arch",
+						"Arch Linux + systemd (Incus)"
+					],
+					[
+						"artix",
+						"Artix Linux + OpenRC (FreeBSD/OmniOS/Incus)"
 					]
 				],
 				"--setup": [
@@ -2018,12 +2034,12 @@
 				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
 			},
 			"lx": {
-				"title": "Linux (Debian | Rocky Linux | Alpine Linux)",
+				"title": "Linux (Debian | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
 				"category": "Hypervisor / VM",
 				"summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)"
 			},
 			"linux": {
-				"title": "Linux (Debian | Rocky Linux | Alpine Linux)",
+				"title": "Linux (Debian | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
 				"category": "Hypervisor / VM",
 				"summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)"
 			},
@@ -2115,12 +2131,12 @@
 			"lxc": {
 				"title": "Linux Containers (Incus | Linuxulator | LX Zone)",
 				"category": "Container",
-				"summary": "Containers Linux cross-OS (Devuan/Alpine OpenRC ou Incus)"
+				"summary": "Containers Linux cross-OS (Devuan/Alpine/Artix OpenRC ou Incus)"
 			},
 			"linux-container": {
 				"title": "Linux Containers (Incus | Linuxulator | LX Zone)",
 				"category": "Container",
-				"summary": "Containers Linux cross-OS (Devuan/Alpine OpenRC ou Incus)"
+				"summary": "Containers Linux cross-OS (Devuan/Alpine/Artix OpenRC ou Incus)"
 			},
 			"ixc": {
 				"title": "illumos UNIX Zones (OmniOS)",

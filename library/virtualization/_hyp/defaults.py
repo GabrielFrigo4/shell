@@ -45,6 +45,8 @@ _CONTAINER_USER_DEFAULTS: Mapping[str, tuple[tuple[str, ...], str]] = _compat.fr
     "alpine": (("ALPINE_CONTAINER_USER", "LINUX_CONTAINER_USER"), "alpine"),
     "debian": (("DEBIAN_CONTAINER_USER", "LINUX_CONTAINER_USER"), "debian"),
     "rocky": (("ROCKY_CONTAINER_USER", "LINUX_CONTAINER_USER"), "rocky"),
+    "arch": (("ARCH_CONTAINER_USER", "LINUX_CONTAINER_USER"), "arch"),
+    "artix": (("ARTIX_CONTAINER_USER", "LINUX_CONTAINER_USER"), "artix"),
     "omnios": (
         (
             "ILLUMOS_ZONE_USER",
@@ -306,6 +308,12 @@ def resolve_vm_user(
         alpine_name = mapping.get("ALPINE_VM_NAME", "") or "alpine"
         if vm_name == alpine_name:
             return mapping.get("ALPINE_HOST_USER", "") or "alpine"
+        arch_name = mapping.get("ARCH_VM_NAME", "") or "arch"
+        if vm_name == arch_name:
+            return mapping.get("ARCH_HOST_USER", "") or "arch"
+        artix_name = mapping.get("ARTIX_VM_NAME", "") or "artix"
+        if vm_name == artix_name:
+            return mapping.get("ARTIX_HOST_USER", "") or "artix"
     return default_vm_user(guest, mapping)
 
 
@@ -352,14 +360,22 @@ def _infer_container_distro(
     lower = target.strip().lower()
     alpine_name = (env.get("ALPINE_CONTAINER_NAME", "") or "alpine").lower()
     rocky_name = (env.get("ROCKY_CONTAINER_NAME", "") or "rocky").lower()
+    arch_name = (env.get("ARCH_CONTAINER_NAME", "") or "arch").lower()
+    artix_name = (env.get("ARTIX_CONTAINER_NAME", "") or "artix").lower()
     if eng in ("linuxulator", "lxzone"):
         if lower == alpine_name or lower.startswith("alpine"):
             return "alpine"
+        if lower == artix_name or lower.startswith("artix"):
+            return "artix"
         return "devuan"
     if lower == alpine_name or lower.startswith("alpine"):
         return "alpine"
     if lower == rocky_name or lower.startswith("rocky"):
         return "rocky"
+    if lower == artix_name or lower.startswith("artix"):
+        return "artix"
+    if lower == arch_name or lower.startswith("arch"):
+        return "arch"
     return "debian"
 
 
@@ -538,9 +554,9 @@ def resolve_lx_target(
     """
     mapping = _env_or_os(env)
     distro_key = custom_distro.strip().lower()
-    if distro_key and distro_key not in ("debian", "rocky", "alpine"):
+    if distro_key and distro_key not in ("debian", "rocky", "alpine", "arch", "artix"):
         raise ValueError(
-            f"Distro inválida: '{custom_distro}' (use debian, rocky ou alpine)."
+            f"Distro inválida: '{custom_distro}' (use debian, rocky, alpine, arch ou artix)."
         )
     if custom_name:
         vm_name = custom_name
@@ -548,6 +564,10 @@ def resolve_lx_target(
         vm_name = mapping.get("ROCKY_VM_NAME", "") or "rocky"
     elif distro_key == "alpine":
         vm_name = mapping.get("ALPINE_VM_NAME", "") or "alpine"
+    elif distro_key == "arch":
+        vm_name = mapping.get("ARCH_VM_NAME", "") or "arch"
+    elif distro_key == "artix":
+        vm_name = mapping.get("ARTIX_VM_NAME", "") or "artix"
     else:
         vm_name = default_vm_name("lx", mapping)
     vm_user = resolve_vm_user("lx", vm_name, mapping)
@@ -555,6 +575,10 @@ def resolve_lx_target(
         vm_user = mapping.get("ROCKY_HOST_USER", "") or "rocky"
     elif distro_key == "alpine" and vm_user == "debian":
         vm_user = mapping.get("ALPINE_HOST_USER", "") or "alpine"
+    elif distro_key == "arch" and vm_user == "debian":
+        vm_user = mapping.get("ARCH_HOST_USER", "") or "arch"
+    elif distro_key == "artix" and vm_user == "debian":
+        vm_user = mapping.get("ARTIX_HOST_USER", "") or "artix"
     vm_ip = resolve_vm_ip("lx", vm_name, host_os, mapping)
     return vm_name, vm_user, vm_ip
 

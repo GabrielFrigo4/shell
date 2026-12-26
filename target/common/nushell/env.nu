@@ -237,6 +237,12 @@ if $_is_win {
 			"alma" | "almalinux" => ""
 			"centos" => ""
 			"rhel" => ""
+			"ol" | "oracle" | "oraclelinux" => "󰌷"
+			"azurelinux" | "mariner" => "󰠅"
+			"amzn" | "amazon" | "amazonlinux" => ""
+			"flatcar" => ""
+			"talos" => "󱃾"
+			"omnios" | "illumos" => ""
 			"opensuse-tumbleweed" | "opensuse-leap" | "opensuse" | "sles" => ""
 			_ => ""
 		}

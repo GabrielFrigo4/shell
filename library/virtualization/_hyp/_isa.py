@@ -34,6 +34,8 @@ _RV_23_CORE: frozenset[str] = frozenset({"zfhmin", "zvbb"})
 TARGET_ISA_FLOOR: dict[str, dict[str, str | None]] = {
     "debian": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
     "devuan": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
+    "arch": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
+    "artix": {"x86_64": "x86-64-v1", "arm64": None, "riscv64": None},
     "alpine": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
     "rocky": {"x86_64": "x86-64-v3", "arm64": "armv8.0-a", "riscv64": "rva20"},
     "freebsd": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},

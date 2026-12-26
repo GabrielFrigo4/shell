@@ -615,6 +615,10 @@ def _handle_images(cmd: str, args: list[str]) -> int:
         return _emit_line(images.resolve_debian_stable_image())
     if cmd == "rocky-stable":
         return _emit_line(images.resolve_rocky_stable_image())
+    if cmd == "arch-image":
+        return _emit_line(images.resolve_arch_image())
+    if cmd == "artix-image":
+        return _emit_line(images.resolve_artix_image())
     if cmd == "alpine-minirootfs":
         base, tgz = images.resolve_alpine_minirootfs(_arg(args, 0))
         return _emit_line(

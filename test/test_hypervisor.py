@@ -982,7 +982,7 @@ class TestOnda2E(unittest.TestCase):
 
     def test_container_user_defaults_and_state(self) -> None:
         """Verify container user resolution, env overrides, and `.env` CRUD."""
-        for distro in ("freebsd", "devuan", "alpine", "debian", "rocky", "omnios"):
+        for distro in ("freebsd", "devuan", "alpine", "debian", "rocky", "arch", "artix", "omnios"):
             self.assertEqual(defaults.default_container_user(distro, {}), distro)
         self.assertEqual(
             defaults.default_container_user("freebsd", {"FREEBSD_JAIL_USER": "bsddev"}),
@@ -1009,6 +1009,9 @@ class TestOnda2E(unittest.TestCase):
             self.assertEqual(defaults.resolve_container_distro("zone", "z1", "", env), "omnios")
             self.assertEqual(defaults.resolve_container_distro("linuxulator", "mini", "", env), "alpine")
             self.assertEqual(defaults.resolve_container_distro("lxzone", "box", "", env), "devuan")
+            self.assertEqual(defaults.resolve_container_distro("lxzone", "artix", "", env), "artix")
+            self.assertEqual(defaults.resolve_container_distro("incus", "arch", "", env), "arch")
+            self.assertEqual(defaults.resolve_container_distro("incus", "artix", "", env), "artix")
             self.assertEqual(defaults.resolve_container_distro("incus", "rocky-lab", "", env), "rocky")
             self.assertEqual(defaults.resolve_container_user("incus", "rocky-lab", "", env), "rocky")
 

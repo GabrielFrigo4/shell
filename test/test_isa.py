@@ -33,12 +33,20 @@ class TestIsaMatrix(unittest.TestCase):
     def test_separate_debian_and_devuan_entries(self) -> None:
         self.assertIn("debian", _isa.TARGET_ISA_FLOOR)
         self.assertIn("devuan", _isa.TARGET_ISA_FLOOR)
+        self.assertIn("arch", _isa.TARGET_ISA_FLOOR)
+        self.assertIn("artix", _isa.TARGET_ISA_FLOOR)
         self.assertIsNot(
             _isa.TARGET_ISA_FLOOR["debian"], _isa.TARGET_ISA_FLOOR["devuan"]
+        )
+        self.assertIsNot(
+            _isa.TARGET_ISA_FLOOR["arch"], _isa.TARGET_ISA_FLOOR["artix"]
         )
         self.assertEqual(_isa.TARGET_ISA_FLOOR["rocky"]["riscv64"], "rva20")
         self.assertEqual(_isa.TARGET_ISA_FLOOR["netbsd"]["riscv64"], "rva20")
         self.assertIsNone(_isa.TARGET_ISA_FLOOR["devuan"]["riscv64"])
+        self.assertIsNone(_isa.TARGET_ISA_FLOOR["arch"]["riscv64"])
+        self.assertIsNone(_isa.TARGET_ISA_FLOOR["artix"]["arm64"])
+        self.assertIsNone(_isa.TARGET_ISA_FLOOR["artix"]["riscv64"])
 
     def test_x86_64_levels(self) -> None:
         v1 = _isa.HostISA("x86_64", "x86-64-v1", frozenset())
@@ -47,6 +55,8 @@ class TestIsaMatrix(unittest.TestCase):
         v4 = _isa.HostISA("x86_64", "x86-64-v4", frozenset(_V4_FLAGS.split()))
         self.assertEqual(_isa.check_compat("debian", v1).status, "OK")
         self.assertEqual(_isa.check_compat("devuan", v1).status, "OK")
+        self.assertEqual(_isa.check_compat("arch", v1).status, "OK")
+        self.assertEqual(_isa.check_compat("artix", v1).status, "OK")
         self.assertEqual(_isa.check_compat("windows", v1).status, "INSUFFICIENT_ISA")
         self.assertEqual(_isa.check_compat("windows", v2).status, "OK")
         self.assertEqual(_isa.check_compat("rocky", v2).status, "INSUFFICIENT_ISA")

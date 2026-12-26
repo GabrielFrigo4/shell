@@ -743,6 +743,8 @@ _hyp_distro_title() {
 		rocky)  printf 'Rocky' ;;
 		alpine) printf 'Alpine' ;;
 		devuan) printf 'Devuan' ;;
+		arch)   printf 'Arch' ;;
+		artix)  printf 'Artix' ;;
 		*)      printf '%s' "${1:-}" ;;
 	esac
 }
@@ -769,7 +771,7 @@ _hyp_vm_require_or_prompt() {
 		if _ui_confirm "${_confirm_msg}"; then
 			if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ "${_explicit}" -eq 0 ]; then
 				local _d_ans=""
-				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 debian)debian(padrão) 2:$(_ui_os_icon --fd 2 rocky)rocky 3:$(_ui_os_icon --fd 2 alpine)alpine]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 debian)debian(padrão) 2:$(_ui_os_icon --fd 2 rocky)rocky 3:$(_ui_os_icon --fd 2 alpine)alpine 4:$(_ui_os_icon --fd 2 arch)arch 5:$(_ui_os_icon --fd 2 artix)artix]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|rocky)
 						_hyp_custom_distro="rocky"
@@ -778,6 +780,14 @@ _hyp_vm_require_or_prompt() {
 					3|alpine)
 						_hyp_custom_distro="alpine"
 						_vm_name="${ALPINE_VM_NAME:-alpine}"
+						;;
+					4|arch)
+						_hyp_custom_distro="arch"
+						_vm_name="${ARCH_VM_NAME:-arch}"
+						;;
+					5|artix)
+						_hyp_custom_distro="artix"
+						_vm_name="${ARTIX_VM_NAME:-artix}"
 						;;
 					*)
 						_hyp_custom_distro="debian"

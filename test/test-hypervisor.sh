@@ -150,7 +150,7 @@ _vm_distro_prompt="$(
 	export HYP_FORCE_INTERACTIVE=1
 	printf 's\n2\n' | _hyp_vm_require_or_prompt "linux" "lx" "Linux" "debian" 2>&1
 )"
-printf '%s\n' "${_vm_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky 3:alpine\]:" || { printf 'FAIL: lx distro prompt should be flat without nested parens\n' >&2; exit 1; }
+printf '%s\n' "${_vm_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky 3:alpine 4:arch 5:artix\]:" || { printf 'FAIL: lx distro prompt should be flat without nested parens\n' >&2; exit 1; }
 _vm_distro_alpine="$(
 	_hyp_vm_exists() { return 1; }
 	_hyp_vm_run_create() { printf 'CREATED:%s\n' "$*"; return 0; }
@@ -166,7 +166,7 @@ _ct_distro_prompt="$(
 	export HYP_FORCE_INTERACTIVE=1
 	printf 's\n3\n' | _hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "debian" 2>&1
 )"
-printf '%s\n' "${_ct_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky 3:alpine\]:" || { printf 'FAIL: lxc distro prompt should be flat without nested parens\n' >&2; exit 1; }
+printf '%s\n' "${_ct_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky 3:alpine 4:arch 5:artix\]:" || { printf 'FAIL: lxc distro prompt should be flat without nested parens\n' >&2; exit 1; }
 printf '%s\n' "${_ct_distro_prompt}" | grep -Eq 'Distro \(' && { printf 'FAIL: lxc distro prompt still has nested parens\n' >&2; exit 1; }
 
 _pick_out="$(

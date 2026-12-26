@@ -321,6 +321,22 @@ def resolve_rocky_stable_image(
     return f"images:rockylinux/{latest}"
 
 
+def resolve_arch_image(
+    env: Mapping[str, str] | None = None,
+) -> str:
+    """Resolve the Arch Linux Incus image reference (`images:archlinux`)."""
+    mapping = os.environ if env is None else env
+    return mapping.get("ARCH_CONTAINER_IMAGE", "") or "images:archlinux"
+
+
+def resolve_artix_image(
+    env: Mapping[str, str] | None = None,
+) -> str:
+    """Resolve the Artix Linux OpenRC Incus image reference (`images:artixlinux/openrc`)."""
+    mapping = os.environ if env is None else env
+    return mapping.get("ARTIX_CONTAINER_IMAGE", "") or "images:artixlinux/openrc"
+
+
 def alpine_arch(machine: str = "") -> str:
     """Map a host `uname -m` string to an Alpine release architecture.
 

@@ -509,16 +509,19 @@ _hyp_container_require_or_prompt() {
 		if [ "${_cmd}" = "lxc" ] && [ -z "${_chosen_distro}" ] && [ "${_explicit}" -eq 0 ] && [ -z "${_hyp_pos_1:-}" ]; then
 			local _d_ans=""
 			if [ "${_engine}" = "incus" ]; then
-				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 debian)debian(padrão) 2:$(_ui_os_icon --fd 2 rocky)rocky 3:$(_ui_os_icon --fd 2 alpine)alpine]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 debian)debian(padrão) 2:$(_ui_os_icon --fd 2 rocky)rocky 3:$(_ui_os_icon --fd 2 alpine)alpine 4:$(_ui_os_icon --fd 2 arch)arch 5:$(_ui_os_icon --fd 2 artix)artix]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|rocky)  _chosen_distro="rocky"; _target="${ROCKY_CONTAINER_NAME:-rocky}" ;;
 					3|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+					4|arch)   _chosen_distro="arch"; _target="${ARCH_CONTAINER_NAME:-arch}" ;;
+					5|artix)  _chosen_distro="artix"; _target="${ARTIX_CONTAINER_NAME:-artix}" ;;
 					*)        _chosen_distro="debian"; _target="${LINUX_CONTAINER_NAME:-debian}" ;;
 				esac
 			else
-				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 devuan)devuan(padrão) 2:$(_ui_os_icon --fd 2 alpine)alpine]: " "1" || _d_ans="1"
+				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 devuan)devuan(padrão) 2:$(_ui_os_icon --fd 2 alpine)alpine 3:$(_ui_os_icon --fd 2 artix)artix]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
 					2|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+					3|artix)  _chosen_distro="artix"; _target="${ARTIX_CONTAINER_NAME:-artix}" ;;
 					*)        _chosen_distro="devuan"; _target="${LINUX_CONTAINER_NAME:-devuan}" ;;
 				esac
 			fi
@@ -563,6 +566,8 @@ _hyp_container_require_existing() {
 _hyp_lxc_devuan_suite()       { _hyp_py_val images devuan-suite; }
 _hyp_lxc_debian_stable_image(){ _hyp_py_val images debian-stable; }
 _hyp_lxc_rocky_stable_image() { _hyp_py_val images rocky-stable; }
+_hyp_lxc_arch_image()         { _hyp_py_val images arch-image; }
+_hyp_lxc_artix_image()        { _hyp_py_val images artix-image; }
 
 _hyp_incus_get_ip() {
 	LC_ALL=C incus list "$1" -c 4 --format csv 2> "/dev/null" | _hyp_py listing incus-ip || true
@@ -1100,17 +1105,17 @@ _hyp_lxc_freebsd_linuxulator() {
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	if [ -n "${_hyp_custom_distro}" ]; then
 		case "${_hyp_custom_distro}" in
-			devuan|alpine) ;;
-			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan ou alpine)."; return 1 ;;
+			devuan|alpine|artix) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan, alpine ou artix)."; return 1 ;;
 		esac
 	fi
 	local _ct_name="${_hyp_custom_name:-}"
 	if [ -z "${_ct_name}" ]; then
-		if [ "${_hyp_custom_distro}" = "alpine" ]; then
-			_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
-		else
-			_ct_name="${LINUX_CONTAINER_NAME:-devuan}"
-		fi
+		case "${_hyp_custom_distro}" in
+			alpine) _ct_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+			artix)  _ct_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
+			*)      _ct_name="${LINUX_CONTAINER_NAME:-devuan}" ;;
+		esac
 	fi
 	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
 	[ -n "${_hyp_custom_name:-}" ] && _hyp_ct_explicit=1
@@ -1141,12 +1146,14 @@ _hyp_lxc_freebsd_linuxulator() {
 				return $?
 			fi
 			case "${_lxc_distro}" in
-				devuan|alpine) ;;
-				*) _ui_err "Distro inválida: '${_lxc_distro}' (use devuan ou alpine)."; return 1 ;;
+				devuan|alpine|artix) ;;
+				*) _ui_err "Distro inválida: '${_lxc_distro}' (use devuan, alpine ou artix)."; return 1 ;;
 			esac
 			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_lxc_distro}")}}"
 			if [ "${_lxc_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
 				_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
+			elif [ "${_lxc_distro}" = "artix" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
+				_ct_name="${ARTIX_CONTAINER_NAME:-artix}"
 			fi
 			local _target="${_hyp_pos_1:-${_ct_name}}"
 			_jroot="/compat/linux-jails/${_target}"
@@ -1384,17 +1391,17 @@ _hyp_lxc_illumos_lxzone() {
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	if [ -n "${_hyp_custom_distro}" ]; then
 		case "${_hyp_custom_distro}" in
-			devuan|alpine) ;;
-			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan ou alpine)."; return 1 ;;
+			devuan|alpine|artix) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan, alpine ou artix)."; return 1 ;;
 		esac
 	fi
 	local _ct_name="${_hyp_custom_name:-}"
 	if [ -z "${_ct_name}" ]; then
-		if [ "${_hyp_custom_distro}" = "alpine" ]; then
-			_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
-		else
-			_ct_name="${LINUX_CONTAINER_NAME:-devuan}"
-		fi
+		case "${_hyp_custom_distro}" in
+			alpine) _ct_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+			artix)  _ct_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
+			*)      _ct_name="${LINUX_CONTAINER_NAME:-devuan}" ;;
+		esac
 	fi
 	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
 	[ -n "${_hyp_custom_name:-}" ] && _hyp_ct_explicit=1
@@ -1416,11 +1423,13 @@ _hyp_lxc_illumos_lxzone() {
 			_hyp_prov_parse_args "$@" || return 1
 			local _lx_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
 			case "${_lx_distro}" in
-				devuan|alpine) ;;
-				*) _ui_err "Distro inválida: '${_lx_distro}' (use devuan ou alpine)."; return 1 ;;
+				devuan|alpine|artix) ;;
+				*) _ui_err "Distro inválida: '${_lx_distro}' (use devuan, alpine ou artix)."; return 1 ;;
 			esac
 			if [ "${_lx_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
 				_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
+			elif [ "${_lx_distro}" = "artix" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
+				_ct_name="${ARTIX_CONTAINER_NAME:-artix}"
 			fi
 			local _target="${_hyp_pos_1:-${_ct_name}}"
 			local _img="${_hyp_pos_2:-${_lx_distro}}"
@@ -1560,8 +1569,8 @@ linux-container() {
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	if [ -n "${_hyp_custom_distro}" ]; then
 		case "${_hyp_custom_distro}" in
-			debian|rocky|alpine) ;;
-			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use debian, rocky ou alpine)."; return 1 ;;
+			debian|rocky|alpine|arch|artix) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use debian, rocky, alpine, arch ou artix)."; return 1 ;;
 		esac
 	fi
 	local _container_name="${_hyp_custom_name:-}"
@@ -1569,6 +1578,8 @@ linux-container() {
 		case "${_hyp_custom_distro}" in
 			alpine) _container_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
 			rocky)  _container_name="${ROCKY_CONTAINER_NAME:-rocky}" ;;
+			arch)   _container_name="${ARCH_CONTAINER_NAME:-arch}" ;;
+			artix)  _container_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
 			*)      _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
 		esac
 	fi
@@ -1597,13 +1608,15 @@ linux-container() {
 				return $?
 			fi
 			case "${_incus_distro}" in
-				debian|rocky|alpine) ;;
-				*) _ui_err "Distro inválida: '${_incus_distro}' (use debian, rocky ou alpine)."; return 1 ;;
+				debian|rocky|alpine|arch|artix) ;;
+				*) _ui_err "Distro inválida: '${_incus_distro}' (use debian, rocky, alpine, arch ou artix)."; return 1 ;;
 			esac
 			if [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
 				case "${_incus_distro}" in
 					alpine) _container_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
 					rocky)  _container_name="${ROCKY_CONTAINER_NAME:-rocky}" ;;
+					arch)   _container_name="${ARCH_CONTAINER_NAME:-arch}" ;;
+					artix)  _container_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
 					*)      _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
 				esac
 			fi
@@ -1613,6 +1626,8 @@ linux-container() {
 				case "${_incus_distro}" in
 					alpine) _image="images:alpine/edge" ;;
 					rocky)  _image="$(_hyp_lxc_rocky_stable_image)" || return 1 ;;
+					arch)   _image="$(_hyp_lxc_arch_image)" || return 1 ;;
+					artix)  _image="$(_hyp_lxc_artix_image)" || return 1 ;;
 					*)      _image="$(_hyp_lxc_debian_stable_image)" || return 1 ;;
 				esac
 			fi
