@@ -385,28 +385,90 @@ _hyp_bhyve_cd_prefix() {
 	_hyp_py defaults bhyve-cd-prefix -- "${PWD}"
 }
 
-_hyp_ssh_bin() {
-	if [ -n "${USERPROFILE:-}" ] && [ -x "/c/Windows/System32/OpenSSH/ssh.exe" ]; then
-		local _path_ssh=""
-		_path_ssh="$(command -v ssh 2> "/dev/null" || true)"
-		case "${_path_ssh}" in
-			""|"/usr/bin/ssh"|"/usr/bin/ssh.exe"|"/bin/ssh"|"/bin/ssh.exe"|"/ucrt64/bin/ssh"*|"/mingw64/bin/ssh"*|"/c/Windows/System32/OpenSSH/ssh.exe")
-				printf '%s' "/c/Windows/System32/OpenSSH/ssh.exe"
-				return 0
-				;;
-		esac
+_hyp_qemu_img_bin() {
+	if [ -n "${USERPROFILE:-}" ] || [ -n "${MSYSTEM:-}" ]; then
+		local _qib_found=""
+		_qib_found="$(command -v qemu-img.exe 2> "/dev/null" || true)"
+		[ -n "${_qib_found}" ] && { printf '%s' "${_qib_found}"; return 0; }
+		_qib_found="$(command -v qemu-img 2> "/dev/null" || true)"
+		[ -n "${_qib_found}" ] && { printf '%s' "${_qib_found}"; return 0; }
+		local _qib_pf=""
+		if [ -n "${ProgramFiles:-}" ] && command -v cygpath > "/dev/null" 2>&1; then
+			_qib_pf="$(cygpath -u "${ProgramFiles}" 2> "/dev/null" || true)/qemu"
+		fi
+		local _qib_dir=""
+		for _qib_dir in "/c/Program Files/qemu" "/ucrt64/bin" "/mingw64/bin" "/clang64/bin" "${_qib_pf}"; do
+			[ -n "${_qib_dir}" ] && [ -x "${_qib_dir}/qemu-img.exe" ] && { printf '%s' "${_qib_dir}/qemu-img.exe"; return 0; }
+		done
+		printf '%s' "qemu-img.exe"
+		return 0
 	fi
-	printf '%s' "ssh"
+	printf '%s' "qemu-img"
+}
+
+_hyp_win_openssh_tool() {
+	local _wot_name="$1"
+	if [ -n "${USERPROFILE:-}" ]; then
+		local _wot_sr="" _wot_cand="" _wot_win_exe=""
+		if [ -n "${SYSTEMROOT:-}" ] && command -v cygpath > "/dev/null" 2>&1; then
+			_wot_sr="$(cygpath -u "${SYSTEMROOT}" 2> "/dev/null" || true)/System32/OpenSSH/${_wot_name}.exe"
+		fi
+		for _wot_cand in "/c/Windows/System32/OpenSSH/${_wot_name}.exe" "${_wot_sr}"; do
+			if [ -n "${_wot_cand}" ] && [ -x "${_wot_cand}" ]; then
+				_wot_win_exe="${_wot_cand}"
+				break
+			fi
+		done
+		if [ -n "${_wot_win_exe}" ]; then
+			local _path_tool=""
+			_path_tool="$(command -v "${_wot_name}" 2> "/dev/null" || true)"
+			case "${_path_tool}" in
+				""|"/usr/bin/${_wot_name}"|"/usr/bin/${_wot_name}.exe"|"/bin/${_wot_name}"|"/bin/${_wot_name}.exe"|"/ucrt64/bin/${_wot_name}"*|"/mingw64/bin/${_wot_name}"*|"/c/Windows/System32/OpenSSH/${_wot_name}.exe")
+					printf '%s' "${_wot_win_exe}"
+					return 0
+					;;
+			esac
+		fi
+	fi
+	printf '%s' "${_wot_name}"
+}
+
+_hyp_ssh_bin() {
+	_hyp_win_openssh_tool "ssh"
+}
+
+_hyp_scp_bin() {
+	_hyp_win_openssh_tool "scp"
+}
+
+_hyp_ssh_key_path() {
+	[ -n "${USERPROFILE:-}" ] || return 0
+	case "$(_hyp_ssh_bin)" in
+		*OpenSSH/ssh.exe) ;;
+		*) return 0 ;;
+	esac
+	local _hwp="" _hwk=""
+	if command -v cygpath > "/dev/null" 2>&1; then
+		_hwp="$(cygpath -u "${USERPROFILE}" 2> "/dev/null" || printf '%s' "${USERPROFILE}")"
+	else
+		_hwp="${USERPROFILE}"
+	fi
+	for _hwk in "${_hwp}/.ssh/id_ed25519" "${_hwp}/.ssh/id_ecdsa" "${_hwp}/.ssh/id_rsa"; do
+		if [ -f "${_hwk}" ]; then
+			if command -v cygpath > "/dev/null" 2>&1; then
+				cygpath -m "${_hwk}" 2> "/dev/null" || printf '%s' "${_hwk}"
+			else
+				printf '%s' "${_hwk}"
+			fi
+			return 0
+		fi
+	done
 }
 
 _hyp_ssh_id_opt() {
-	[ -n "${USERPROFILE:-}" ] || return 0
-	[ "$(_hyp_ssh_bin)" = "/c/Windows/System32/OpenSSH/ssh.exe" ] || return 0
-	local _hwp="$(cygpath -u "${USERPROFILE}" 2> "/dev/null" || printf '%s' "${USERPROFILE}")"
-	local _hwk="" _hwwk=""
-	for _hwk in "${_hwp}/.ssh/id_ed25519" "${_hwp}/.ssh/id_ecdsa" "${_hwp}/.ssh/id_rsa"; do
-		[ -f "${_hwk}" ] && { _hwwk="$(cygpath -m "${_hwk}" 2> "/dev/null" || printf '%s' "${_hwk}")"; printf '%s' "-i ${_hwwk} -o IdentitiesOnly=yes"; return 0; }
-	done
+	local _hsi_key=""
+	_hsi_key="$(_hyp_ssh_key_path)"
+	[ -n "${_hsi_key}" ] && printf '%s' "-i ${_hsi_key} -o IdentitiesOnly=yes" || true
 }
 
 _hyp_ssh_connect() {
@@ -418,8 +480,8 @@ _hyp_ssh_connect() {
 	local _host_os_name="$(_hyp_get_os)"
 	[ "${_host_os_name}" = "unknown" ] && _host_os_name="$(uname -s 2> "/dev/null" || echo "unix")"
 	local _tty_env="export HOST_OS=\"${_host_os_name}\"; "
-	local _ssh_bin="$(_hyp_ssh_bin)" _ssh_id="$(_hyp_ssh_id_opt)"
-	local _ssh_opts="-x -p ${_ssh_port} ${_ssh_id} -o ForwardX11=no -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
+	local _ssh_bin="$(_hyp_ssh_bin)" _ssh_key="$(_hyp_ssh_key_path)"
+	local _ssh_opts="-x -p ${_ssh_port} -o ForwardX11=no -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
 	local _is_raw=0
 	case "${RAW_TTY:-}${LC_RAW_TTY:-}${UNIVERSAL_RAW_TTY:-}" in
 		*1*|*true*|*yes*) _is_raw=1 ;;
@@ -457,11 +519,17 @@ _hyp_ssh_connect() {
 	done
 	local _cd_prefix=""
 	[ "${_want_pwd}" = "1" ] && _cd_prefix="$(_hyp_bhyve_cd_prefix)"
+	local _remote_cmd=""
 	if [ "$#" -gt 0 ]; then
-		MSYS2_ARG_CONV_EXCL="*" "${_ssh_bin}" ${_ssh_opts} ${_tty} "${_user}@${_host}" "${_tty_env}${_cd_prefix}$*"
+		_remote_cmd="${_tty_env}${_cd_prefix}$*"
 	else
-		MSYS2_ARG_CONV_EXCL="*" "${_ssh_bin}" ${_ssh_opts} -t "${_user}@${_host}" "${_tty_env}${_cd_prefix}exec \${SHELL:-sh} -l"
+		_tty="-t"
+		_remote_cmd="${_tty_env}${_cd_prefix}exec \${SHELL:-sh} -l"
 	fi
+	set -- ${_ssh_opts}
+	[ -n "${_ssh_key}" ] && set -- "$@" -i "${_ssh_key}" -o IdentitiesOnly=yes
+	[ -n "${_tty}" ] && set -- "$@" "${_tty}"
+	MSYS2_ARG_CONV_EXCL="*" "${_ssh_bin}" "$@" "${_user}@${_host}" "${_remote_cmd}"
 }
 
 ### ================================
@@ -471,8 +539,10 @@ _hyp_ssh_port_ready() {
 	local _user="$1" _ip="$2"
 	command -v nc > "/dev/null" 2>&1 || return 1
 	nc -z -w 1 "${_ip}" 22 > "/dev/null" 2>&1 || return 1
-	local _pbin="$(_hyp_ssh_bin)" _pid="$(_hyp_ssh_id_opt)"
-	MSYS2_ARG_CONV_EXCL="*" "${_pbin}" -x ${_pid} -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_user}@${_ip}" true > "/dev/null" 2>&1
+	local _pbin="$(_hyp_ssh_bin)" _pkey="$(_hyp_ssh_key_path)"
+	set -- -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new
+	[ -n "${_pkey}" ] && set -- "$@" -i "${_pkey}" -o IdentitiesOnly=yes
+	MSYS2_ARG_CONV_EXCL="*" "${_pbin}" "$@" "${_user}@${_ip}" true > "/dev/null" 2>&1
 }
 
 _hyp_bhyve_ensure_up() {

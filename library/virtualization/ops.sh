@@ -9,9 +9,12 @@ _hyp_vm_copy_op() {
 	local _mode="$1" _user="$2" _ip="$3" _port="${4:-22}" _src="${5:-}" _dst="${6:-}"
 	_hyp_py_eval ops resolve-vm-copy -- "${_mode}" "${_src}" "${_dst}" || return 1
 	[ -n "${_ip}" ] || { _ui_err "IP da VM não resolvido para transferência."; return 1; }
+	local _cbin="$(_hyp_scp_bin)" _ckey="$(_hyp_ssh_key_path)"
+	set -- -r -P "${_port}" -o StrictHostKeyChecking=accept-new
+	[ -n "${_ckey}" ] && set -- "$@" -i "${_ckey}" -o IdentitiesOnly=yes
 	case "${_mode}" in
-		push) scp -r -P "${_port}" -o StrictHostKeyChecking=accept-new "${_src}" "${_user}@${_ip}:${_dst}" ;;
-		pull) scp -r -P "${_port}" -o StrictHostKeyChecking=accept-new "${_user}@${_ip}:${_src}" "${_dst}" ;;
+		push) MSYS2_ARG_CONV_EXCL="*" "${_cbin}" "$@" "${_src}" "${_user}@${_ip}:${_dst}" ;;
+		pull) MSYS2_ARG_CONV_EXCL="*" "${_cbin}" "$@" "${_user}@${_ip}:${_src}" "${_dst}" ;;
 	esac
 }
 
@@ -62,11 +65,12 @@ _hyp_vm_snapshot_op() {
 			;;
 		macos|netbsd|windows)
 			local _q="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm}/disk0.qcow2"
+			local _qimg="$(_hyp_qemu_img_bin)"
 			case "${_sub}" in
-				list|ls|l)        qemu-img snapshot -l "${_q}" ;;
-				create)           qemu-img snapshot -c "${_snap}" "${_q}" ;;
-				restore|rollback) qemu-img snapshot -a "${_snap}" "${_q}" ;;
-				delete|rm)        qemu-img snapshot -d "${_snap}" "${_q}" ;;
+				list|ls|l)        "${_qimg}" snapshot -l "${_q}" ;;
+				create)           "${_qimg}" snapshot -c "${_snap}" "${_q}" ;;
+				restore|rollback) "${_qimg}" snapshot -a "${_snap}" "${_q}" ;;
+				delete|rm)        "${_qimg}" snapshot -d "${_snap}" "${_q}" ;;
 			esac
 			;;
 		illumos)
@@ -90,8 +94,10 @@ _hyp_vm_forward_op() {
 	local _user="$1" _ip="$2" _port="${3:-22}" _spec="${4:-}" _lp="" _rp=""
 	_hyp_py_eval ops parse-forward -- "${_spec}" || return 1
 	_ui_step "Túnel SSH ativo 127.0.0.1:${_lp} -> ${_ip}:${_rp} (Ctrl+C para encerrar)..."
-	local _fbin="$(_hyp_ssh_bin)" _fid="$(_hyp_ssh_id_opt)"
-	MSYS2_ARG_CONV_EXCL="*" "${_fbin}" ${_fid} -N -L "127.0.0.1:${_lp}:127.0.0.1:${_rp}" -p "${_port}" -o ExitOnForwardFailure=yes "${_user}@${_ip}"
+	local _fbin="$(_hyp_ssh_bin)" _fkey="$(_hyp_ssh_key_path)"
+	set -- -N -L "127.0.0.1:${_lp}:127.0.0.1:${_rp}" -p "${_port}" -o ExitOnForwardFailure=yes
+	[ -n "${_fkey}" ] && set -- "$@" -i "${_fkey}" -o IdentitiesOnly=yes
+	MSYS2_ARG_CONV_EXCL="*" "${_fbin}" "$@" "${_user}@${_ip}"
 }
 
 _hyp_vm_clone_op() {
@@ -142,8 +148,9 @@ _hyp_vm_resize_op() {
 			;;
 		macos|netbsd|windows)
 			local _vdir="${XDG_DATA_HOME:-${HOME}/.local/share}/vms/${_vm}"
+			local _qimg="$(_hyp_qemu_img_bin)"
 			_hyp_py ops update-env-file -- "${_vdir}/vm.env" "VM_RAM=${_ram}" "VM_CPUS=${_cpus}" || true
-			[ -n "${_disk}" ] && qemu-img resize "${_vdir}/disk0.qcow2" "${_disk}"
+			[ -n "${_disk}" ] && "${_qimg}" resize "${_vdir}/disk0.qcow2" "${_disk}"
 			;;
 		*) _ui_err "Resize não suportado em '${_hos}'."; return 1 ;;
 	esac

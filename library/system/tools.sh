@@ -554,9 +554,11 @@ update-gem() {
 	fi
 	_ui_step "Atualizando Ruby gems..."
 	_utd_rc=0
-	_utd_log="$(mktemp "${TMPDIR:-/tmp}/ushell-gem.XXXXXX" 2> "/dev/null" || true)"
+	_utd_tmp_base="${TMPDIR:-${TEMP:-${TMP:-/tmp}}}"
+	[ -d "${_utd_tmp_base}" ] || _utd_tmp_base="/tmp"
+	_utd_log="$(mktemp "${_utd_tmp_base%/}/ushell-gem.XXXXXX" 2> "/dev/null" || mktemp 2> "/dev/null" || true)"
 	_utd_failed=""
-	if [ -n "${_utd_log}" ]; then
+	if [ -n "${_utd_log}" ] && [ -f "${_utd_log}" ]; then
 		_ut_exec "${_utd_root}" env RUBYOPT="${RUBYOPT:+${RUBYOPT} }-W0" gem update --no-document >| "${_utd_log}" 2>&1 || _utd_rc=$?
 		cat "${_utd_log}"
 		if [ "${_utd_rc}" -eq 0 ]; then

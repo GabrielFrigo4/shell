@@ -1799,7 +1799,7 @@ function Invoke-GuestVm {
 		return
 	}
 	$vmMap = @{
-		"lx" = @{ Name = $(if ($env:LINUX_VM_NAME) { $env:LINUX_VM_NAME } else { "debian" }); User = $(if ($env:LINUX_HOST_USER) { $env:LINUX_HOST_USER } else { $env:USERNAME }); Ip = $env:LINUX_HOST_IP }
+		"lx" = @{ Name = $(if ($env:LINUX_VM_NAME) { $env:LINUX_VM_NAME } else { "debian" }); User = $(if ($env:LINUX_HOST_USER) { $env:LINUX_HOST_USER } else { "debian" }); Ip = $env:LINUX_HOST_IP }
 		"fb" = @{ Name = $(if ($env:FREEBSD_VM_NAME) { $env:FREEBSD_VM_NAME } else { "freebsd" }); User = $(if ($env:FREEBSD_HOST_USER) { $env:FREEBSD_HOST_USER } else { "freebsd" }); Ip = $env:FREEBSD_HOST_IP }
 		"ob" = @{ Name = $(if ($env:OPENBSD_VM_NAME) { $env:OPENBSD_VM_NAME } else { "openbsd" }); User = $(if ($env:OPENBSD_HOST_USER) { $env:OPENBSD_HOST_USER } else { "openbsd" }); Ip = $env:OPENBSD_HOST_IP }
 		"nb" = @{ Name = $(if ($env:NETBSD_VM_NAME) { $env:NETBSD_VM_NAME } else { "netbsd" }); User = $(if ($env:NETBSD_HOST_USER) { $env:NETBSD_HOST_USER } else { "netbsd" }); Ip = $env:NETBSD_HOST_IP }

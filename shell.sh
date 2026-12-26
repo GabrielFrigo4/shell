@@ -223,6 +223,30 @@ _shell_doctor() {
 		fi
 	done
 	unset _tool
+	case "$(uname -s 2> "/dev/null" || true)" in
+		MINGW*|MSYS*|CYGWIN*|Windows_NT)
+			echo "🔍 [Shell] Diagnóstico de ambiente Windows:"
+			[ -e "/c/Windows/System32/WinHvPlatform.dll" ] && printf "  ✅ %-12s %s\n" "WHPX" "WinHvPlatform.dll presente" || printf "  ⚠ %-12s %s\n" "WHPX" "WinHvPlatform.dll ausente"
+			_d_qemu="$(command -v qemu-system-x86_64 2> "/dev/null" || command -v qemu-system-x86_64.exe 2> "/dev/null" || true)"
+			[ -n "${_d_qemu}" ] && printf "  ✅ %-12s %s\n" "QEMU" "${_d_qemu}" || printf "  ⚠ %-12s %s\n" "QEMU" "ausente"
+			_d_ssh="$(command -v ssh 2> "/dev/null" || true)"
+			printf "  ✅ %-12s ativo=%s (nativo=%s)\n" "OpenSSH" "${_d_ssh:-ausente}" "$([ -x "/c/Windows/System32/OpenSSH/ssh.exe" ] && echo "presente" || echo "ausente")"
+			printf "  ✅ %-12s MSYSTEM=%s root=%s\n" "MSYS2" "${MSYSTEM:-none}" "${MSYS2_ROOT:-C:\\msys64}"
+			_d_py="$(command -v python3 2> "/dev/null" || command -v python 2> "/dev/null" || true)"
+			printf "  ✅ %-12s %s\n" "Python" "${_d_py:-ausente}"
+			_d_sh=""
+			for _ws in pwsh nu zsh bash sh fish; do
+				command -v "${_ws}" > "/dev/null" 2>&1 && _d_sh="${_d_sh:+${_d_sh}, }${_ws}"
+			done
+			_d_clink="sem Clink"
+			if command -v clink > "/dev/null" 2>&1 || [ -d "/c/Program Files (x86)/clink" ] || [ -d "/c/Program Files/clink" ] || { [ -n "${LOCALAPPDATA:-}" ] && [ -d "${LOCALAPPDATA}/clink" ]; }; then
+				_d_clink="com Clink"
+			fi
+			command -v cmd.exe > "/dev/null" 2>&1 && _d_sh="${_d_sh:+${_d_sh}, }cmd (${_d_clink})"
+			printf "  ✅ %-12s %s\n" "Shells" "${_d_sh:-nenhum}"
+			unset _d_qemu _d_ssh _d_py _d_sh _ws _d_clink
+			;;
+	esac
 }
 
 _shell_install() {

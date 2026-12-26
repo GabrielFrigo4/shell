@@ -50,9 +50,15 @@ with-env { SHELL_REPO_DIR: $repo_root } {
 	if (_resolve_unix_vm_ctx) != null {
 		assert-true (ob --help | str contains "Orquestrador multiplataforma") "ob --help must use unified hypervisor help"
 		assert-true (ob --info | str contains "OpenBSD") "ob --info must return OpenBSD info"
+		assert-true (lx --info | str contains "Linux") "lx --info must return Linux info"
+		assert-true (fb --info | str contains "FreeBSD") "fb --info must return FreeBSD info"
+		assert-true (nb --info | str contains "NetBSD") "nb --info must return NetBSD info"
 	} else {
 		assert-true (ob --help | str contains "Uso: ob") "ob --help fallback must return usage"
 		assert-true (ob --info | str contains "OpenBSD") "ob --info fallback must return OpenBSD"
+		assert-true (lx --help | str contains "Uso: lx") "lx --help fallback must return usage"
+		assert-true (fb --help | str contains "Uso: fb") "fb --help fallback must return usage"
+		assert-true (nb --help | str contains "Uso: nb") "nb --help fallback must return usage"
 	}
 }
 

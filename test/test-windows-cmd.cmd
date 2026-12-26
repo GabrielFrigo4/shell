@@ -17,6 +17,14 @@ if not defined EMACS_SERVER_FILE (
 	exit /b 1
 )
 
+for %%G in (ob lx fb nb) do (
+	findstr /C:"[\"%%G\"] =" "%SHELL_REPO_DIR%\target\windows\cmd\profile.lua" >nul 2>&1
+	if errorlevel 1 (
+		echo FAIL: profile.lua missing VM rewrite command %%G 1>&2
+		exit /b 1
+	)
+)
+
 where pwsh >nul 2>&1
 if %ERRORLEVEL% equ 0 (
 	set "_PS_BIN=pwsh"

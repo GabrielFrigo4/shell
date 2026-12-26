@@ -136,8 +136,11 @@ update-wifi() {
 		_ui_info "FreeBSD/wpa_supplicant detectado. Sincronizando perfis..."
 		(
 			umask 077
-			_nwf_tmp="$(command mktemp)" || exit 1
-			trap 'command rm -f "${_nwf_tmp}"' EXIT INT TERM
+			_nwf_tmp_base="${TMPDIR:-${TEMP:-${TMP:-/tmp}}}"
+			[ -d "${_nwf_tmp_base}" ] || _nwf_tmp_base="/tmp"
+			_nwf_tmp="$(command mktemp "${_nwf_tmp_base%/}/ushell-wpa.XXXXXX" 2> "/dev/null" || command mktemp 2> "/dev/null" || true)"
+			[ -n "${_nwf_tmp}" ] && [ -f "${_nwf_tmp}" ] || exit 1
+			trap '[ -n "${_nwf_tmp:-}" ] && command rm -f -- "${_nwf_tmp}"' EXIT INT TERM
 			chmod 0600 "${_nwf_tmp}" 2> "/dev/null" || true
 
 			_nwf_msgs=""
@@ -191,8 +194,11 @@ update-wifi() {
 		_ui_info "Windows Network Shell (netsh) detectado. Sincronizando perfis..."
 		(
 			umask 077
-			_nwf_dir="$(command mktemp -d)" || exit 1
-			trap 'command rm -rf "${_nwf_dir}"' EXIT INT TERM
+			_nwf_tmp_base="${TMPDIR:-${TEMP:-${TMP:-/tmp}}}"
+			[ -d "${_nwf_tmp_base}" ] || _nwf_tmp_base="/tmp"
+			_nwf_dir="$(command mktemp -d "${_nwf_tmp_base%/}/ushell-netsh.XXXXXX" 2> "/dev/null" || command mktemp -d 2> "/dev/null" || true)"
+			[ -n "${_nwf_dir}" ] && [ -d "${_nwf_dir}" ] || exit 1
+			trap '[ -n "${_nwf_dir:-}" ] && command rm -rf -- "${_nwf_dir}"' EXIT INT TERM
 			chmod 0700 "${_nwf_dir}" 2> "/dev/null" || true
 			_nwf_plan=""
 			_nwf_prc=0

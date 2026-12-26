@@ -65,7 +65,7 @@ if defined XDG_CACHE_HOME (
 
 if not defined SHELL_REPO_DIR (
 	if exist "%~dp0..\..\..\shell.sh" (
-		set "SHELL_REPO_DIR=%~dp0..\..\.."
+		for %%I in ("%~dp0..\..\..") do set "SHELL_REPO_DIR=%%~fI"
 	) else if exist "%USERPROFILE%\.local\share\shell\shell.sh" (
 		set "SHELL_REPO_DIR=%USERPROFILE%\.local\share\shell"
 	) else if exist "%USERPROFILE%\.config\shell\shell.sh" (
@@ -97,7 +97,10 @@ if "%_skip_doskey%"=="0" (
 		set "_skip_doskey=1"
 	) else (
 		endlocal
+		chcp 65001 >nul 2>&1
 	)
+) else (
+	chcp 65001 >nul 2>&1
 )
 if not defined PWSH_EXE (
 	if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" (

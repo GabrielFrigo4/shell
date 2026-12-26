@@ -1075,6 +1075,17 @@ class TestOnda2E(unittest.TestCase):
         self.assertIn("_hyp_custom_user=ops", out)
         self.assertIn("_hyp_custom_distro=alpine", out)
 
+    def test_windows_qemu_and_ssh_helpers_contracts(self) -> None:
+        """Verify Windows QEMU `.exe` and OpenSSH helpers in `virtualization/`."""
+        virt_dir = Path(_HYP_PARENT)
+        common_src = (virt_dir / "common.sh").read_text(encoding="utf-8")
+        ops_src = (virt_dir / "ops.sh").read_text(encoding="utf-8")
+        self.assertIn("_hyp_qemu_img_bin()", common_src)
+        self.assertIn("_hyp_scp_bin()", common_src)
+        self.assertIn("_hyp_ssh_key_path()", common_src)
+        self.assertIn("$(_hyp_qemu_img_bin)", ops_src)
+        self.assertIn("$(_hyp_scp_bin)", ops_src)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,23 @@ path-front "/usr/bin"
 [ -n "${MINGW_PREFIX:-}" ] && path-front "${MINGW_PREFIX}/bin"
 path-front "${HOME}/.cargo/bin"
 path-front "${HOME}/.local/bin"
+case ":${PATH}:" in
+	*":/c/msys64:"*|*":/c/msys64/:"*)
+		_clean_path="" _rem_p="${PATH}"
+		while [ -n "${_rem_p}" ]; do
+			case "${_rem_p}" in
+				*:*) _seg_p="${_rem_p%%:*}"; _rem_p="${_rem_p#*:}" ;;
+				*)   _seg_p="${_rem_p}"; _rem_p="" ;;
+			esac
+			case "${_seg_p}" in
+				/c/msys64|/c/msys64/|C:\\msys64|C:\\msys64\\|"") continue ;;
+			esac
+			_clean_path="${_clean_path:+${_clean_path}:}${_seg_p}"
+		done
+		export PATH="${_clean_path}"
+		unset _clean_path _rem_p _seg_p
+		;;
+esac
 _win_posix=""
 if [ -n "${LOCALAPPDATA:-}" ]; then
 	_win_lad="${LOCALAPPDATA}"
@@ -113,10 +130,12 @@ update-wsl() {
 	fi
 
 	_ui_step "Atualizando WSL (${_wsl_bin} --update)..."
-	local _wsl_out="" _wsl_tmp="${TMPDIR:-/tmp}/.upwsl_$$.log" _winget_bin="" _wg_ret=0
+	local _wsl_out="" _wsl_tmp_base="${TMPDIR:-${TEMP:-${TMP:-/tmp}}}" _wsl_tmp="" _winget_bin="" _wg_ret=0
+	[ -d "${_wsl_tmp_base}" ] || _wsl_tmp_base="/tmp"
+	_wsl_tmp="$(command mktemp "${_wsl_tmp_base%/}/.upwsl.XXXXXX" 2> "/dev/null" || command mktemp 2> "/dev/null" || printf '%s/.upwsl_%s.log' "${_wsl_tmp_base%/}" "$$")"
 	WSL_UTF8=1 "${_wsl_bin}" --update >| "${_wsl_tmp}" 2>&1 || _ret=$?
 	_wsl_out="$(tr -d '\000\r' < "${_wsl_tmp}" 2> "/dev/null" || true)"
-	rm -f "${_wsl_tmp}" 2> "/dev/null" || true
+	rm -f -- "${_wsl_tmp}" 2> "/dev/null" || true
 	[ -n "${_wsl_out}" ] && printf '%s\n' "${_wsl_out}"
 	if [ "${_ret}" -eq 0 ]; then
 		_ui_ok "WSL atualizado com sucesso!"
