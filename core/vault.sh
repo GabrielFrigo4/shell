@@ -99,6 +99,7 @@ unset _ssh_cache_dir _ssh_sig_file _ssh_keys_dir _ssh_sig _ssh_prev _ssh_changed
 ### UPDATE VAULT
 ### --------------------------------
 update-vault() {
+	local _arg _target _v_mode _v_pull_rc _rc_name
 	for _arg in "$@"; do
 		case "${_arg}" in
 			--help|-h)
@@ -197,6 +198,5 @@ update-vault() {
 		fi
 		[ -f "${HOME}/.${_rc_name}rc" ] && . "${HOME}/.${_rc_name}rc" 2> "/dev/null" || true
 	fi
-	unset _target _v_mode _arg _rc_name
 }
 alias upvt="update-vault"

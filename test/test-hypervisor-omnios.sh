@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env sh
 # ----------------------------------------------------------------
 # Test: OmniOS/illumos VM/Zones, Cross-OS LXC, Host Share & Vault
 # ----------------------------------------------------------------
