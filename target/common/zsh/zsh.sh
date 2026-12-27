@@ -32,8 +32,8 @@ bindkey -e
 zmodload -i zsh/terminfo 2> "/dev/null" || true
 
 if (( ${+terminfo[smkx]} )) && (( ${+terminfo[rmkx]} )); then
-	_zle_line_init() { echoti smkx 2> "/dev/null" || true }
-	_zle_line_finish() { echoti rmkx 2> "/dev/null" || true }
+	_zle_line_init() { echoti smkx 2> "/dev/null" || true; }
+	_zle_line_finish() { echoti rmkx 2> "/dev/null" || true; }
 	zle -N zle-line-init _zle_line_init 2> "/dev/null" || true
 	zle -N zle-line-finish _zle_line_finish 2> "/dev/null" || true
 fi
