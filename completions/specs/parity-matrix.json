@@ -1,12 +1,6 @@
 {
 	"version": 1,
-	"shells": [
-		"posix",
-		"fish",
-		"nu",
-		"pwsh",
-		"cmd"
-	],
+	"shells": ["posix", "fish", "nu", "pwsh", "cmd"],
 	"coverage": {
 		"posix": {
 			"present": 252,
@@ -45,22 +39,10 @@
 				"cmd": 3
 			},
 			"missing_by_shell": {
-				"fish": [
-					"be-save",
-					"zfs-checkpoint"
-				],
-				"nu": [
-					"be-save",
-					"zfs-checkpoint"
-				],
-				"pwsh": [
-					"be-save",
-					"zfs-checkpoint"
-				],
-				"cmd": [
-					"be-save",
-					"zfs-checkpoint"
-				]
+				"fish": ["be-save", "zfs-checkpoint"],
+				"nu": ["be-save", "zfs-checkpoint"],
+				"pwsh": ["be-save", "zfs-checkpoint"],
+				"cmd": ["be-save", "zfs-checkpoint"]
 			}
 		},
 		"vm_manager": {
@@ -128,12 +110,8 @@
 				"cmd": 0
 			},
 			"missing_by_shell": {
-				"pwsh": [
-					"userland"
-				],
-				"cmd": [
-					"userland"
-				]
+				"pwsh": ["userland"],
+				"cmd": ["userland"]
 			}
 		},
 		"runtime": {
@@ -168,21 +146,10 @@
 				"cmd": 5
 			},
 			"missing_by_shell": {
-				"posix": [
-					"Invoke-Setup",
-					"Update-Setup"
-				],
-				"fish": [
-					"Invoke-Setup",
-					"Update-Setup"
-				],
-				"nu": [
-					"Invoke-Setup",
-					"Update-Setup"
-				],
-				"cmd": [
-					"Invoke-Setup"
-				]
+				"posix": ["Invoke-Setup", "Update-Setup"],
+				"fish": ["Invoke-Setup", "Update-Setup"],
+				"nu": ["Invoke-Setup", "Update-Setup"],
+				"cmd": ["Invoke-Setup"]
 			}
 		},
 		"vault_ecosystem": {
@@ -195,15 +162,9 @@
 				"cmd": 13
 			},
 			"missing_by_shell": {
-				"posix": [
-					"Update-Vault"
-				],
-				"fish": [
-					"Update-Vault"
-				],
-				"nu": [
-					"Update-Vault"
-				]
+				"posix": ["Update-Vault"],
+				"fish": ["Update-Vault"],
+				"nu": ["Update-Vault"]
 			}
 		},
 		"profile_ecosystem": {
@@ -216,18 +177,9 @@
 				"cmd": 9
 			},
 			"missing_by_shell": {
-				"posix": [
-					"Update-Profile",
-					"Sync-Extensions"
-				],
-				"fish": [
-					"Update-Profile",
-					"Sync-Extensions"
-				],
-				"nu": [
-					"Update-Profile",
-					"Sync-Extensions"
-				]
+				"posix": ["Update-Profile", "Sync-Extensions"],
+				"fish": ["Update-Profile", "Sync-Extensions"],
+				"nu": ["Update-Profile", "Sync-Extensions"]
 			}
 		},
 		"system_updates": {
@@ -411,14 +363,7 @@
 				"cmd": 14
 			},
 			"missing_by_shell": {
-				"cmd": [
-					"agy-compat",
-					"agy-cp",
-					"agy-bhyve",
-					"agy-lx",
-					"agy-kvm",
-					"agy-vz"
-				]
+				"cmd": ["agy-compat", "agy-cp", "agy-bhyve", "agy-lx", "agy-kvm", "agy-vz"]
 			}
 		},
 		"firewall_and_net": {
@@ -431,34 +376,10 @@
 				"cmd": 5
 			},
 			"missing_by_shell": {
-				"fish": [
-					"pf-status",
-					"pf-open",
-					"pf-close",
-					"pf-log",
-					"pf-unban"
-				],
-				"nu": [
-					"pf-status",
-					"pf-open",
-					"pf-close",
-					"pf-log",
-					"pf-unban"
-				],
-				"pwsh": [
-					"pf-status",
-					"pf-open",
-					"pf-close",
-					"pf-log",
-					"pf-unban"
-				],
-				"cmd": [
-					"pf-status",
-					"pf-open",
-					"pf-close",
-					"pf-log",
-					"pf-unban"
-				]
+				"fish": ["pf-status", "pf-open", "pf-close", "pf-log", "pf-unban"],
+				"nu": ["pf-status", "pf-open", "pf-close", "pf-log", "pf-unban"],
+				"pwsh": ["pf-status", "pf-open", "pf-close", "pf-log", "pf-unban"],
+				"cmd": ["pf-status", "pf-open", "pf-close", "pf-log", "pf-unban"]
 			}
 		},
 		"display_and_editors": {
@@ -609,18 +530,9 @@
 				"cmd": 27
 			},
 			"missing_by_shell": {
-				"posix": [
-					"Update-Git",
-					"Push-Git"
-				],
-				"fish": [
-					"Update-Git",
-					"Push-Git"
-				],
-				"nu": [
-					"Update-Git",
-					"Push-Git"
-				]
+				"posix": ["Update-Git", "Push-Git"],
+				"fish": ["Update-Git", "Push-Git"],
+				"nu": ["Update-Git", "Push-Git"]
 			}
 		}
 	}

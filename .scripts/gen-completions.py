@@ -10,6 +10,8 @@ import argparse
 import copy
 import importlib.util
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from collections.abc import Mapping
@@ -1030,6 +1032,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     for path, obj in json_targets.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(obj, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    prettier_bin = shutil.which("prettier")
+    spec_json_paths = [str(path) for path in json_targets if path != SPEC_PATH]
+    if prettier_bin and spec_json_paths:
+        subprocess.run([prettier_bin, "--write", "--log-level", "error", *spec_json_paths], check=False)
     for path, content in targets.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         newline = "\r\n" if path.suffix == ".ps1" else "\n"
