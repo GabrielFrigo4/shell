@@ -1,4 +1,4 @@
-<#
+﻿<#
 # ----------------------------------------------------------------
 # Module: PowerShell Interactive Environment Profile
 # ----------------------------------------------------------------
@@ -1526,8 +1526,19 @@ if ($script:ModernToolPaths.ContainsKey('zoxide')) {
 		$zoxideScript = (& $zoxideBin init powershell | Out-String)
 		if ($zoxideScript) {
 			$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-			[System.IO.File]::WriteAllText($zoxideCache, $zoxideScript, $utf8NoBom)
-			[System.IO.File]::WriteAllText($zoxideStamp, $expectedStamp, $utf8NoBom)
+			$tmpCache = "$zoxideCache.$PID.tmp"
+			$tmpStamp = "$zoxideStamp.$PID.tmp"
+			try {
+				[System.IO.File]::WriteAllText($tmpCache, $zoxideScript, $utf8NoBom)
+				Move-Item -LiteralPath $tmpCache -Destination $zoxideCache -Force -ErrorAction Stop
+				[System.IO.File]::WriteAllText($tmpStamp, $expectedStamp, $utf8NoBom)
+				Move-Item -LiteralPath $tmpStamp -Destination $zoxideStamp -Force -ErrorAction Stop
+			} catch [System.IO.IOException], [System.UnauthorizedAccessException] {
+				# Another concurrent pwsh process won the cache update race.
+			} finally {
+				if ([System.IO.File]::Exists($tmpCache)) { [System.IO.File]::Delete($tmpCache) }
+				if ([System.IO.File]::Exists($tmpStamp)) { [System.IO.File]::Delete($tmpStamp) }
+			}
 		}
 	}
 	if ([System.IO.File]::Exists($zoxideCache)) {
