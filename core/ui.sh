@@ -178,7 +178,7 @@ _ui_os_meta() {
 		alma|almalinux)                          _ui_os_set "" "almalinux"     "alma"         "Alma Linux" ;;
 		centos)                                  _ui_os_set "" "centos"        "centos"       "CentOS" ;;
 		rhel)                                    _ui_os_set "" "rhel"          "rhel"         "Red Hat" ;;
-		ol|oracle|oraclelinux)                   _ui_os_set "󰆼" "ol"   "oracle"       "Oracle Linux" ;;
+		ol|oracle|oraclelinux)                   _ui_os_set "󰌷" "ol"   "oracle"       "Oracle Linux" ;;
 		azure|azurelinux|mariner)                _ui_os_set "󰠅" "azurelinux"    "azure"        "Azure Linux" ;;
 		amzn|amazon|amazonlinux)                 _ui_os_set "" "amzn"          "amazon"       "Amazon Linux" ;;
 		coreos|fedora-coreos|fcos)               _ui_os_set "" "fedora-coreos" "coreos"       "Fedora CoreOS" ;;
@@ -200,7 +200,7 @@ _ui_os_meta() {
 		freebsd|ghostbsd|nomadbsd)               _ui_os_set "" "freebsd"       "freebsd"      "FreeBSD" ;;
 		openbsd)                                 _ui_os_set "" "openbsd"       "openbsd"      "OpenBSD" ;;
 		netbsd)                                  _ui_os_set "" "netbsd"        "netbsd"       "NetBSD" ;;
-		dragonfly|dragonflybsd)                  _ui_os_set "" "dragonfly"     "dragonflybsd" "DragonFly BSD" ;;
+		dragonfly|dragonflybsd)                  _ui_os_set "" "dragonfly"     "dragonflybsd" "DragonFly BSD" ;;
 		solaris|sunos)                           _ui_os_set "󰖨" "solaris"       "solaris"      "Solaris" ;;
 		omnios|smartos|openindiana|illumos)      _ui_os_set "" "omnios"        "omnios"       "OmniOS" ;;
 		macos|darwin)                            _ui_os_set "" "darwin"        "macos"        "macOS" ;;
