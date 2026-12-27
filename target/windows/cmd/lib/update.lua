@@ -138,6 +138,16 @@ local function git_pull_resilient(dir_path, clean_prod)
 				_ui_info("Sua versão local foi preservada com segurança em 'git stash list'.")
 			end
 		end
+		local gm_f = io.open(dir_path .. [[\.gitmodules]], "r")
+		if gm_f then
+			gm_f:close()
+			local stale_p = io.popen([[git -C "]] .. dir_path .. [[" diff --raw --ignore-submodules=dirty 2>nul]])
+			local stale_out = stale_p and stale_p:read("*a") or ""
+			if stale_p then stale_p:close() end
+			if not stale_out:match(":160000 160000 ") then
+				os.execute([[git -C "]] .. dir_path .. [[" submodule update --init --recursive >nul 2>nul]])
+			end
+		end
 		return true
 	end
 	_ui_err("Falha na sincronização Git de " .. dir_path .. ".")
@@ -213,6 +223,7 @@ local function cmd_upgit(args)
 		return
 	end
 
+	local git_fails = 0
 	for _, repo_path in ipairs(repos) do
 		local branch_pipe = io.popen([[git -C "]] .. repo_path .. [[" branch --show-current 2>nul]])
 		local branch = branch_pipe and branch_pipe:read("*l") or ""
@@ -243,11 +254,17 @@ local function cmd_upgit(args)
 			_ui_sub("[DRY-RUN PULL] " .. repo_path .. " [" .. branch_label .. "]")
 		else
 			_ui_sub("Atualizando " .. repo_path .. "...")
-			git_pull_resilient(repo_path, is_prod_repo(repo_path))
+			if not git_pull_resilient(repo_path, is_prod_repo(repo_path)) then
+				git_fails = git_fails + 1
+			end
 		end
 	end
 	print("")
-	_ui_ok("Operação Git concluída!")
+	if git_fails > 0 then
+		_ui_err("Operação Git concluída com " .. git_fails .. " falha(s)!")
+	else
+		_ui_ok("Operação Git concluída!")
+	end
 end
 
 local function cmd_psgit(args)
@@ -309,6 +326,7 @@ local function cmd_psgit(args)
 		return
 	end
 
+	local git_fails = 0
 	for _, repo_path in ipairs(repos) do
 		local check_pipe = io.popen([[git -C "]] .. repo_path .. [[" cherry -v 2>nul]])
 		local unpushed = check_pipe and check_pipe:read("*a") or ""
@@ -785,11 +803,11 @@ local function cmd_upsh(args)
 			.. ";function s($src,$dst){if(-not(Test-Path $src)){return};if($src -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $src -EA SilentlyContinue};if(Test-Path $dst){$i=Get-Item $dst -Force -EA SilentlyContinue;if($i -and($i.LinkType -or $i.FullName -eq(Get-Item $src -Force).FullName)){if($dst -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $dst -EA SilentlyContinue};return}};$p=Split-Path $dst;if($p -and -not(Test-Path $p)){New-Item -ItemType Directory -Path $p -Force -EA SilentlyContinue|Out-Null};Copy-Item $src $dst -Force -EA SilentlyContinue;if($dst -match '\\.ps(1|m1|d1)$'){Unblock-File -LiteralPath $dst -EA SilentlyContinue}}"
 			.. ";$h=if($env:USERPROFILE){$env:USERPROFILE}else{$HOME}"
 			.. ";$cmdSrc=Join-Path $r 'target\\windows\\cmd'"
-			.. ";if($env:LOCALAPPDATA){$cl=Join-Path $env:LOCALAPPDATA 'clink';if(Test-Path $cl){s(Join-Path $cmdSrc 'profile.lua')(Join-Path $cl 'profile.lua');s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $cl 'profile.cmd');s(Join-Path $cmdSrc 'lib\\update.lua')(Join-Path $cl 'lib\\update.lua');s(Join-Path $r 'completions\\cmd\\universal-shell.lua')(Join-Path $cl 'universal-shell.lua')}}"
+			.. ";if($env:LOCALAPPDATA){$cl=Join-Path $env:LOCALAPPDATA 'clink';if(Test-Path $cl){s(Join-Path $cmdSrc 'profile.lua')(Join-Path $cl 'profile.lua');s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $cl 'profile.cmd');Get-ChildItem (Join-Path $cmdSrc 'lib') -Filter '*.lua' -ErrorAction SilentlyContinue | ForEach-Object { s $_.FullName (Join-Path $cl ('lib\\' + $_.Name)) };s(Join-Path $r 'completions\\cmd\\universal-shell.lua')(Join-Path $cl 'universal-shell.lua')}}"
 			.. ";if($h){s(Join-Path $cmdSrc 'profile.cmd')(Join-Path $h 'profile.cmd');s(Join-Path $cmdSrc 'autorun.cmd')(Join-Path $h 'autorun.cmd')}"
 			.. ";if($env:APPDATA){$nu=Join-Path $env:APPDATA 'nushell';$nuSrc=Join-Path $r 'target\\common\\nushell';if(Test-Path $nu){s(Join-Path $nuSrc 'config.nu')(Join-Path $nu 'config.nu');s(Join-Path $nuSrc 'env.nu')(Join-Path $nu 'env.nu')}}"
 			.. ";$psSrc=Join-Path $r 'target\\windows\\powershell'"
-			.. ";foreach($d in @((Join-Path $h 'OneDrive\\Documentos'),(Join-Path $h 'OneDrive\\Documents'),(Join-Path $h 'Documentos'),(Join-Path $h 'Documents'))){foreach($sub in @('PowerShell')){$pd=Join-Path $d $sub;if(Test-Path $pd){s(Join-Path $psSrc 'profile.ps1')(Join-Path $pd 'profile.ps1');s(Join-Path $psSrc 'Microsoft.PowerShell_profile.ps1')(Join-Path $pd 'Microsoft.PowerShell_profile.ps1')}}}"
+			.. ";foreach($d in @((Join-Path $h 'OneDrive\\Documentos'),(Join-Path $h 'OneDrive\\Documents'),(Join-Path $h 'Documentos'),(Join-Path $h 'Documents'))){foreach($sub in @('PowerShell')){$pd=Join-Path $d $sub;if(Test-Path $pd){s(Join-Path $psSrc 'profile.ps1')(Join-Path $pd 'profile.ps1');s(Join-Path $psSrc 'Microsoft.PowerShell_profile.ps1')(Join-Path $pd 'Microsoft.PowerShell_profile.ps1');Get-ChildItem (Join-Path $psSrc 'lib') -Filter '*.ps1' -ErrorAction SilentlyContinue | ForEach-Object { s $_.FullName (Join-Path $pd ('lib\\' + $_.Name)) }}}}"
 		os.execute(get_pwsh_exe() .. [[ -NoProfile -NonInteractive -Command "& { ]] .. sync_script .. [[ }" >nul 2>nul]])
 		if clink and clink.reload then
 			clink.reload()
@@ -1177,14 +1195,28 @@ local function cmd_upall(args)
 		or is_git_repo(home_dir .. [[\.config\setup]])
 		or is_git_repo(home_dir .. [[\.setup]])
 		or (MSYS_HOME and is_git_repo(MSYS_HOME .. [[\.local\share\setup]]))
+	local profile_cand = os.getenv("PROFILE_DIR")
+	local has_profile = (profile_cand and is_git_repo(profile_cand))
+		or is_git_repo(home_dir .. [[\.local\share\profile]])
+		or is_git_repo(home_dir .. [[\.config\profile]])
+		or is_git_repo(home_dir .. [[\.profile_repo]])
+	local vault_cand = os.getenv("VAULT_DIR")
+	local has_vault = (vault_cand and is_git_repo(vault_cand))
+		or is_git_repo(home_dir .. [[\.local\share\vault]])
+		or is_git_repo(home_dir .. [[\.config\vault]])
+		or is_git_repo(home_dir .. [[\.vault]])
+	local has_editors = is_git_repo(home_dir .. [[\.config\nvim]])
+		or is_git_repo(home_dir .. [[\.config\emacs]])
+		or (os.getenv("APPDATA") and is_git_repo(os.getenv("APPDATA") .. [[\.emacs.d]]))
+		or (os.getenv("LOCALAPPDATA") and is_git_repo(os.getenv("LOCALAPPDATA") .. [[\nvim]]))
 
 	if is_status then
 		_ui_banner("Status Global do Ecossistema")
 		if has_setup then cmd_upstp(args) end
-		cmd_uprc(args)
-		cmd_upvt(args)
+		if has_profile then cmd_uprc(args) end
+		if has_vault then cmd_upvt(args) end
 		cmd_upsh(args)
-		cmd_uped(args)
+		if has_editors then cmd_uped(args) end
 		cmd_uptls(args)
 		if has_agy then cmd_upagy(args) end
 		if has_wsl then cmd_upwsl(args) end
@@ -1194,10 +1226,10 @@ local function cmd_upall(args)
 	if is_dry then
 		_ui_banner("Simulação Global do Ecossistema (Dry-Run)")
 		if has_setup then cmd_upstp(args) end
-		cmd_uprc(args)
-		cmd_upvt(args)
+		if has_profile then cmd_uprc(args) end
+		if has_vault then cmd_upvt(args) end
 		cmd_upsh(args)
-		cmd_uped(args)
+		if has_editors then cmd_uped(args) end
 		cmd_uptls(args)
 		if has_agy then cmd_upagy(args) end
 		if has_wsl then cmd_upwsl(args) end
@@ -1207,10 +1239,10 @@ local function cmd_upall(args)
 	_ui_banner("Atualização Global do Ecossistema e Sistema")
 	cmd_upsys()
 	if has_setup then cmd_upstp() end
-	cmd_uprc()
-	cmd_upvt()
+	if has_profile then cmd_uprc() end
+	if has_vault then cmd_upvt() end
 	cmd_upsh()
-	cmd_uped()
+	if has_editors then cmd_uped() end
 	cmd_uptls()
 	if has_agy then cmd_upagy() end
 	if has_wsl then cmd_upwsl() end

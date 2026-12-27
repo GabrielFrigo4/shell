@@ -155,6 +155,7 @@ function _Invoke-GitPullResilient {
 			$hasStash = $true
 		}
 	}
+	$hasStaleSubs = $false
 	if (Test-Path (Join-Path $RepoPath ".gitmodules")) {
 		$staleSubs = @()
 		$rawDiff = git -C $RepoPath diff --raw --ignore-submodules=dirty 2>$null
@@ -164,6 +165,7 @@ function _Invoke-GitPullResilient {
 			}
 		}
 		if ($staleSubs.Count -gt 0) {
+			$hasStaleSubs = $true
 			$joined = $staleSubs -join ", "
 			_ui_warn "Ponteiros de submódulo desatualizados em $RepoPath ($joined): faça commit/push no superprojeto."
 		}
@@ -224,6 +226,9 @@ function _Invoke-GitPullResilient {
 					_ui_info "Sua versão local foi preservada com segurança em 'git stash list'."
 				}
 			}
+		}
+		if ((Test-Path (Join-Path $RepoPath ".gitmodules")) -and -not $hasStaleSubs) {
+			git -C $RepoPath submodule update --init --recursive *>$null
 		}
 		return $true
 	}
@@ -1778,8 +1783,28 @@ function update-uv       { param([alias("s")][switch]$Status,[alias("n")][switch
 function update-pipx     { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name pipx -Bin pipx -StatusArgs @("--version") -UpdateArgs @("upgrade-all") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName uppipx }
 function update-rustup   { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name rustup -Bin rustup -StatusArgs @("--version") -UpdateArgs @("update") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName uprust }
 function update-cargo    { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name cargo -Bin cargo -StatusArgs @("--version") -UpdateArgs @("install-update","-a") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upcargo }
-function update-go       { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name go -Bin go -StatusArgs @("version") -UpdateArgs @("version") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upgo }
-function update-zig      { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name zig -Bin zig -StatusArgs @("version") -UpdateArgs @("version") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upzig }
+function _Invoke-ManagedLangUpdate {
+	param([string]$Name, [string]$Bin, [string]$WingetId, [string]$ScoopPkg, [string]$AliasName, [switch]$Status, [switch]$DryRun, [switch]$Help, [switch]$Info)
+	if ($Info) { _Show-UpdateCmdInfo $AliasName; return }
+	if ($Help) { Write-Host "Uso: $AliasName [-Status] [-DryRun] [-Help]"; return }
+	if (-not (Get-Command $Bin -CommandType Application -ErrorAction SilentlyContinue)) { _ui_info "$Name não instalado."; return }
+	if ($Status) { & $Bin version; return }
+	if (Get-Command scoop -CommandType Application -ErrorAction SilentlyContinue) {
+		$hasScoop = (& scoop list $ScoopPkg 2>$null | Out-String) -match $ScoopPkg
+		if ($hasScoop) {
+			if ($DryRun) { _ui_sub "[DRY-RUN] scoop update $ScoopPkg" } else { & scoop update $ScoopPkg }
+			return
+		}
+	}
+	if (Get-Command winget -CommandType Application -ErrorAction SilentlyContinue) {
+		if ($DryRun) { _ui_sub "[DRY-RUN] winget upgrade --id $WingetId --exact --accept-source-agreements --accept-package-agreements" }
+		else { & winget upgrade --id $WingetId --exact --accept-source-agreements --accept-package-agreements }
+		return
+	}
+	_ui_info "Atualize $Name via gerenciador de pacotes do sistema."
+}
+function update-go       { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ManagedLangUpdate -Name go -Bin go -WingetId GoLang.Go -ScoopPkg go -AliasName upgo -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info }
+function update-zig      { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ManagedLangUpdate -Name zig -Bin zig -WingetId zig.zig -ScoopPkg zig -AliasName upzig -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info }
 function update-gem      { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name gem -Bin gem -StatusArgs @("--version") -UpdateArgs @("update","--user-install") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upgem }
 function update-composer { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name composer -Bin composer -StatusArgs @("--version") -UpdateArgs @("global","update") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upcomposer }
 function update-mise     { param([alias("s")][switch]$Status,[alias("n")][switch]$DryRun,[alias("h")][switch]$Help,[alias("i")][switch]$Info) _Invoke-ToolUpdate -Name mise -Bin mise -StatusArgs @("--version") -UpdateArgs @("upgrade") -Status:$Status -DryRun:$DryRun -Help:$Help -Info:$Info -AliasName upmise }
@@ -1908,11 +1933,14 @@ function Update-Environment {
 	$setupCandidates = @($env:SETUP_DIR, (Join-Path $HOME ".local\share\setup"), (Join-Path $HOME ".config\setup"), (Join-Path $HOME ".setup"))
 	if ($MsysHome) { $setupCandidates += (Join-Path $MsysHome ".local\share\setup") }
 	$hasSetup = [bool]($setupCandidates | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
+	$hasProfile = [bool](@($env:PROFILE_DIR, (Join-Path $HOME ".local\share\profile"), (Join-Path $HOME ".config\profile"), (Join-Path $HOME ".profile_repo")) | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
+	$hasVault = [bool](@($env:VAULT_DIR, (Join-Path $HOME ".local\share\vault"), (Join-Path $HOME ".config\vault"), (Join-Path $HOME ".vault")) | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
+	$hasEditors = [bool](@((Join-Path $HOME ".config\nvim"), (Join-Path $HOME ".config\emacs"), (Join-Path $env:APPDATA ".emacs.d"), (Join-Path $env:LOCALAPPDATA "nvim")) | Where-Object { $_ -and (Test-Path (Join-Path $_ ".git")) } | Select-Object -First 1)
 	if ($hasSetup) { Update-Setup -Status:$Status -DryRun:$DryRun }
-	Update-Profile -Status:$Status -DryRun:$DryRun
-	Update-Vault -Status:$Status -DryRun:$DryRun
+	if ($hasProfile) { Update-Profile -Status:$Status -DryRun:$DryRun }
+	if ($hasVault) { Update-Vault -Status:$Status -DryRun:$DryRun }
 	Update-Shell -Status:$Status -DryRun:$DryRun
-	Update-Editors -Status:$Status -DryRun:$DryRun
+	if ($hasEditors) { Update-Editors -Status:$Status -DryRun:$DryRun }
 }
 
 function Update-All {

@@ -2320,73 +2320,13 @@ def upvt [
 				do { ^$git_bin -C $target checkout -- ($cols | get 2) } | complete | ignore
 			}
 		}
-		let st = ((do { ^$git_bin -C $target status --porcelain --ignore-submodules=all } | complete).stdout | str trim)
-		if ($st | is-not-empty) {
-			let stash_before = ((do { ^$git_bin -C $target rev-parse -q --verify refs/stash } | complete).stdout | str trim)
-			_ui_warn $"Alterações locais ou arquivos novos detectados em ($target)."
-			_ui_sub "Criando auto-stash defensivo antes da sincronização..."
-			let ts = (date now | format date "%s")
-			do { ^$git_bin -C $target stash push -u -m $"autostash-before-update-($ts)" } | complete | ignore
-			let stash_after = ((do { ^$git_bin -C $target rev-parse -q --verify refs/stash } | complete).stdout | str trim)
-			if ($stash_after | is-not-empty) and ($stash_before != $stash_after) {
-				_ui_warn "Alterações anômalas em produção isoladas em 'git stash list' (Zero-Dirty preservado)."
-			}
-		}
-		if ([$target, ".gitmodules"] | path join | path exists) {
-			let stale_subs = (
-				(do { ^$git_bin -C $target diff --raw --ignore-submodules=dirty } | complete).stdout
-				| lines
-				| where ($it | str starts-with ":160000 160000 ")
-				| each { |line| let parts = ($line | split row "\t"); if ($parts | length) >= 2 { $parts | get 1 } else { "" } }
-				| where ($it | is-not-empty)
-			)
-			if ($stale_subs | is-not-empty) {
-				let joined = ($stale_subs | str join ", ")
-				_ui_warn $"Ponteiros de submódulo desatualizados em ($target) \(($joined)\): faça commit/push no superprojeto."
-			}
-		}
-
-		let pull_res = (do { ^$git_bin -C $target pull --ff-only } | complete)
-		if $pull_res.exit_code == 0 {
-			if ($pull_res.stdout | str trim | is-not-empty) { print ($pull_res.stdout | str trim) }
+		if (_git_pull_resilient $target --clean-prod) {
 			vault-perms $target
 			vault-keys --quiet
 			_ui_ok "Universal Vault atualizado com sucesso!"
 			return
 		}
 
-		let token = if ($gh_bin | is-not-empty) {
-			(try { do { ^$gh_bin auth token } | complete | get stdout | str trim } catch { "" })
-		} else {
-			(try { do { ^gh auth token } | complete | get stdout | str trim } catch { "" })
-		}
-
-		if ($token | is-not-empty) {
-			let header_arg = $"http.https://github.com/.extraheader=AUTHORIZATION: bearer ($token)"
-			let token_res = (do { ^$git_bin -C $target -c $header_arg pull --ff-only } | complete)
-			if $token_res.exit_code == 0 {
-				if ($token_res.stdout | str trim | is-not-empty) { print ($token_res.stdout | str trim) }
-				vault-perms $target
-				vault-keys --quiet
-				_ui_ok "Universal Vault atualizado com sucesso via GitHub CLI Token!"
-				return
-			}
-		}
-
-		if ($gh_bin | is-not-empty) {
-			let gh_posix = ($gh_bin | str replace -a '\' '/')
-			let helper_arg = $"credential.https://github.com.helper=!\"($gh_posix)\" auth git-credential"
-			let helper_res = (do { ^$git_bin -C $target -c $helper_arg pull --ff-only } | complete)
-			if $helper_res.exit_code == 0 {
-				if ($helper_res.stdout | str trim | is-not-empty) { print ($helper_res.stdout | str trim) }
-				vault-perms $target
-				vault-keys --quiet
-				_ui_ok "Universal Vault atualizado com sucesso!"
-				return
-			}
-		}
-
-		if ($pull_res.stderr | str trim | is-not-empty) { print ($pull_res.stderr | str trim) }
 		_ui_err $"Falha ao atualizar o Universal Vault em: ($target)"
 	} else {
 		_ui_info "Repositório do Vault não encontrado."
@@ -3232,7 +3172,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 	let hv_script = ([$setup_dir, "common", "vm", "backend-qemu.sh"] | path join)
 	let hv_fwd = ($hv_script | str replace -a "\\" "/")
 	let hv_posix = (if ($hv_fwd | str contains ":") {
-		let drive = ($hv_fwd | str substring 0..0 | str downcase)
+		let drive = ($hv_fwd | str substring 0..0 | str lowercase)
 		$"/($drive)($hv_fwd | str substring 2..)"
 	} else {
 		$hv_fwd
@@ -3242,7 +3182,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 			let ip_val = (^$sh_exe $hv_posix "ip" $vm_name | str trim)
 			let boot_fwd = (([$setup_dir, "common", "vm", "bootstrap.sh"] | path join) | str replace -a "\\" "/")
 			let boot_posix = (if ($boot_fwd | str contains ":") {
-				let drive = ($boot_fwd | str substring 0..0 | str downcase)
+				let drive = ($boot_fwd | str substring 0..0 | str lowercase)
 				$"/($drive)($boot_fwd | str substring 2..)"
 			} else {
 				$boot_fwd
@@ -3251,7 +3191,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 		} else {
 			let create_fwd = (([$setup_dir, "common", "vm", "vm-create.sh"] | path join) | str replace -a "\\" "/")
 			let create_posix = (if ($create_fwd | str contains ":") {
-				let drive = ($create_fwd | str substring 0..0 | str downcase)
+				let drive = ($create_fwd | str substring 0..0 | str lowercase)
 				$"/($drive)($create_fwd | str substring 2..)"
 			} else {
 				$create_fwd
