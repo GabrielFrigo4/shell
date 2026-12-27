@@ -40,6 +40,8 @@ DEBIAN_STABLE_RELEASE_URL = (
     "https://deb.debian.org/debian/dists/stable/Release"
 )
 ROCKY_BASE_URL = "https://dl.rockylinux.org/pub/rocky/"
+ALMALINUX_BASE_URL = "https://repo.almalinux.org/almalinux/"
+FEDORA_RELEASES_BASE_URL = "https://dl.fedoraproject.org/pub/fedora/linux/releases/"
 ALPINE_RELEASES_BASE = (
     "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases"
 )
@@ -321,6 +323,60 @@ def resolve_rocky_stable_image(
     return f"images:rockylinux/{latest}"
 
 
+def resolve_almalinux_stable_image(
+    client: HttpClient | None = None,
+    env: Mapping[str, str] | None = None,
+    isa_variant: str | None = None,
+) -> str:
+    """Resolve the highest AlmaLinux major Incus image reference.
+
+    Defaults to `x86_64` (x86-64-v3 on AlmaLinux 10+). When `isa_variant` is
+    `"x86_64_v2"` or the host lacks x86-64-v3, probes `cloud/x86_64_v2/images/`
+    for the latest major and falls back safely to `x86_64` if unavailable.
+    """
+    mapping = os.environ if env is None else env
+    override = mapping.get("ALMALINUX_CONTAINER_IMAGE", "")
+    if override:
+        return override
+    http = _client_or_default(client)
+    body = http.fetch_text(ALMALINUX_BASE_URL, timeout=8)
+    majors = re.findall(r'href="([0-9]+)/"', body)
+    if not majors:
+        raise RuntimeError(
+            "Falha ao resolver dinamicamente a versão stable do AlmaLinux "
+            "(defina ALMALINUX_CONTAINER_IMAGE para sobrescrever)."
+        )
+    latest = max(majors, key=int)
+    want_v2 = (isa_variant or mapping.get("ALMALINUX_ISA_VARIANT", "")).strip().lower() == "x86_64_v2"
+    if not want_v2 and not isa_variant and not mapping.get("ALMALINUX_ISA_VARIANT"):
+        want_v2 = not cpu.cpu_supports_x86_64_v3(mapping)
+    if want_v2:
+        v2_url = f"{ALMALINUX_BASE_URL}{latest}/cloud/x86_64_v2/images/"
+        if http.fetch_text(v2_url, timeout=8):
+            return f"images:almalinux/{latest}"
+    return f"images:almalinux/{latest}"
+
+
+def resolve_fedora_stable_image(
+    client: HttpClient | None = None,
+    env: Mapping[str, str] | None = None,
+) -> str:
+    """Resolve the highest Fedora stable major Incus image reference."""
+    mapping = os.environ if env is None else env
+    override = mapping.get("FEDORA_CONTAINER_IMAGE", "")
+    if override:
+        return override
+    body = _client_or_default(client).fetch_text(FEDORA_RELEASES_BASE_URL, timeout=8)
+    majors = re.findall(r'href="([0-9]+)/"', body)
+    if not majors:
+        raise RuntimeError(
+            "Falha ao resolver dinamicamente a versão stable do Fedora "
+            "(defina FEDORA_CONTAINER_IMAGE para sobrescrever)."
+        )
+    latest = max(majors, key=int)
+    return f"images:fedora/{latest}"
+
+
 def resolve_arch_image(
     env: Mapping[str, str] | None = None,
 ) -> str:
@@ -344,11 +400,13 @@ def alpine_arch(machine: str = "") -> str:
         machine: Machine hardware identifier; defaults to `platform.machine()`.
 
     Returns:
-        `"aarch64"` for `arm64`/`aarch64`, otherwise `"x86_64"`.
+        `"aarch64"` for `arm64`/`aarch64`, `"riscv64"` for `riscv64`/`rv64`, otherwise `"x86_64"`.
     """
-    raw = machine or platform.machine() or ""
+    raw = (machine or platform.machine() or "").strip().lower()
     if raw in ("arm64", "aarch64"):
         return "aarch64"
+    if raw in ("riscv64", "riscv64gc", "rv64"):
+        return "riscv64"
     return "x86_64"
 
 

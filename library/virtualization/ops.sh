@@ -9,8 +9,11 @@ _hyp_vm_copy_op() {
 	local _mode="$1" _user="$2" _ip="$3" _port="${4:-22}" _src="${5:-}" _dst="${6:-}"
 	_hyp_py_eval ops resolve-vm-copy -- "${_mode}" "${_src}" "${_dst}" || return 1
 	[ -n "${_ip}" ] || { _ui_err "IP da VM não resolvido para transferência."; return 1; }
-	local _cbin="$(_hyp_scp_bin)" _ckey="$(_hyp_ssh_key_path)"
-	set -- -r -P "${_port}" -o StrictHostKeyChecking=accept-new
+	local _cbin="$(_hyp_scp_bin)" _ckey="$(_hyp_ssh_key_path)" _ckh="/dev/null"
+	case "${_cbin}" in
+		*.exe|*.EXE) _ckh="NUL" ;;
+	esac
+	set -- -r -P "${_port}" -o StrictHostKeyChecking=no -o "UserKnownHostsFile=${_ckh}" -o "GlobalKnownHostsFile=${_ckh}" -o LogLevel=ERROR
 	[ -n "${_ckey}" ] && set -- "$@" -i "${_ckey}" -o IdentitiesOnly=yes
 	case "${_mode}" in
 		push) MSYS2_ARG_CONV_EXCL="*" "${_cbin}" "$@" "${_src}" "${_user}@${_ip}:${_dst}" ;;
@@ -94,8 +97,11 @@ _hyp_vm_forward_op() {
 	local _user="$1" _ip="$2" _port="${3:-22}" _spec="${4:-}" _lp="" _rp=""
 	_hyp_py_eval ops parse-forward -- "${_spec}" || return 1
 	_ui_step "Túnel SSH ativo 127.0.0.1:${_lp} -> ${_ip}:${_rp} (Ctrl+C para encerrar)..."
-	local _fbin="$(_hyp_ssh_bin)" _fkey="$(_hyp_ssh_key_path)"
-	set -- -N -L "127.0.0.1:${_lp}:127.0.0.1:${_rp}" -p "${_port}" -o ExitOnForwardFailure=yes
+	local _fbin="$(_hyp_ssh_bin)" _fkey="$(_hyp_ssh_key_path)" _fkh="/dev/null"
+	case "${_fbin}" in
+		*.exe|*.EXE) _fkh="NUL" ;;
+	esac
+	set -- -N -L "127.0.0.1:${_lp}:127.0.0.1:${_rp}" -p "${_port}" -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=no -o "UserKnownHostsFile=${_fkh}" -o "GlobalKnownHostsFile=${_fkh}" -o LogLevel=ERROR
 	[ -n "${_fkey}" ] && set -- "$@" -i "${_fkey}" -o IdentitiesOnly=yes
 	MSYS2_ARG_CONV_EXCL="*" "${_fbin}" "$@" "${_user}@${_ip}"
 }

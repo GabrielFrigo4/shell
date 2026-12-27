@@ -206,7 +206,7 @@ class TestDefaults(unittest.TestCase):
         )
         self.assertIn("alpine", help_text._VM_EXTRA_OPTS["lx"])
         with self.assertRaises(ValueError):
-            defaults.resolve_lx_target("", "gentoo", "linux", {})
+            defaults.resolve_lx_target("", "nonexistent-distro", "linux", {})
 
         self.assertEqual(defaults.guess_vm_type("my-Ubuntu-box", {}), "lx")
         self.assertEqual(defaults.guess_vm_type("lx-dev", {}), "lx")

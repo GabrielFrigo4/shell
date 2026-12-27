@@ -17,8 +17,14 @@ if TYPE_CHECKING:
 
 VM_DISTROS: tuple[tuple[str, str], ...] = (
     ("debian", "Debian + systemd (padrão)"),
+    ("devuan", "Devuan + OpenRC"),
     ("rocky", "Rocky Linux + systemd"),
+    ("almalinux", "AlmaLinux + systemd"),
+    ("fedora", "Fedora Linux + systemd"),
     ("alpine", "Alpine Linux + OpenRC"),
+    ("chimera", "Chimera Linux + dinit"),
+    ("gentoo", "Gentoo Linux + OpenRC"),
+    ("void", "Void Linux + runit"),
     ("arch", "Arch Linux + systemd"),
     ("artix", "Artix Linux + OpenRC"),
 )
@@ -26,8 +32,13 @@ VM_DISTROS: tuple[tuple[str, str], ...] = (
 CONTAINER_DISTROS: tuple[tuple[str, str], ...] = (
     ("debian", "Debian (Incus padrão)"),
     ("rocky", "Rocky Linux (Incus)"),
+    ("almalinux", "AlmaLinux (Incus)"),
+    ("fedora", "Fedora Linux (Incus)"),
     ("devuan", "Devuan + OpenRC (FreeBSD/OmniOS padrão)"),
     ("alpine", "Alpine Linux + OpenRC"),
+    ("chimera", "Chimera Linux + dinit"),
+    ("gentoo", "Gentoo Linux + OpenRC"),
+    ("void", "Void Linux + runit"),
     ("arch", "Arch Linux + systemd (Incus)"),
     ("artix", "Artix Linux + OpenRC (FreeBSD/OmniOS/Incus)"),
 )
@@ -303,12 +314,12 @@ INFO_META: Mapping[str, Mapping[str, Mapping[str, str]]] = _compat.frozen_mappin
         },
         "commands": {
             "lx": {
-                "title": "Linux (Debian | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
+                "title": "Linux (Debian | Devuan | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
                 "category": "Hypervisor / VM",
                 "summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)",
             },
             "linux": {
-                "title": "Linux (Debian | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
+                "title": "Linux (Debian | Devuan | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
                 "category": "Hypervisor / VM",
                 "summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)",
             },

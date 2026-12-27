@@ -419,7 +419,7 @@
 				],
 				[
 					"--distro",
-					"Distro Linux da VM (debian|rocky|alpine|arch|artix)"
+					"Distro Linux da VM (debian|devuan|rocky|almalinux|fedora|alpine|chimera|gentoo|void|arch|artix)"
 				],
 				[
 					"--info",
@@ -437,12 +437,36 @@
 						"Debian + systemd (padrão)"
 					],
 					[
+						"devuan",
+						"Devuan + OpenRC"
+					],
+					[
 						"rocky",
 						"Rocky Linux + systemd"
 					],
 					[
+						"almalinux",
+						"AlmaLinux + systemd"
+					],
+					[
+						"fedora",
+						"Fedora Linux + systemd"
+					],
+					[
 						"alpine",
 						"Alpine Linux + OpenRC"
+					],
+					[
+						"chimera",
+						"Chimera Linux + dinit"
+					],
+					[
+						"gentoo",
+						"Gentoo Linux + OpenRC"
+					],
+					[
+						"void",
+						"Void Linux + runit"
 					],
 					[
 						"arch",
@@ -758,7 +782,7 @@
 				],
 				[
 					"--distro",
-					"Distro Linux do container (debian|rocky|devuan|alpine|arch|artix)"
+					"Distro Linux do container (debian|rocky|almalinux|fedora|devuan|alpine|chimera|gentoo|void|arch|artix)"
 				],
 				[
 					"--info",
@@ -780,12 +804,32 @@
 						"Rocky Linux (Incus)"
 					],
 					[
+						"almalinux",
+						"AlmaLinux (Incus)"
+					],
+					[
+						"fedora",
+						"Fedora Linux (Incus)"
+					],
+					[
 						"devuan",
 						"Devuan + OpenRC (FreeBSD/OmniOS padrão)"
 					],
 					[
 						"alpine",
 						"Alpine Linux + OpenRC"
+					],
+					[
+						"chimera",
+						"Chimera Linux + dinit"
+					],
+					[
+						"gentoo",
+						"Gentoo Linux + OpenRC"
+					],
+					[
+						"void",
+						"Void Linux + runit"
 					],
 					[
 						"arch",
@@ -2034,12 +2078,12 @@
 				"summary": "Compacta projetos ignorando .gitignore (-I para incluir exceções)"
 			},
 			"lx": {
-				"title": "Linux (Debian | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
+				"title": "Linux (Debian | Devuan | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
 				"category": "Hypervisor / VM",
 				"summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)"
 			},
 			"linux": {
-				"title": "Linux (Debian | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
+				"title": "Linux (Debian | Devuan | Rocky Linux | Alpine Linux | Arch Linux | Artix Linux)",
 				"category": "Hypervisor / VM",
 				"summary": "VM Linux (Bhyve/KVM/QEMU (WHPX)/QEMU/vmm)"
 			},

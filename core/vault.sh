@@ -164,15 +164,20 @@ update-vault() {
 
 	_ui_step "Atualizando Universal Vault em ${_target}..."
 	_ui_sub "Sincronizando com o upstream com autoproteção..."
+	_v_pull_rc=0
 	if command -v _git_pull_resilient > "/dev/null" 2>&1; then
-		_git_pull_resilient "${_target}" --clean-prod || _ui_warn "Falha ao sincronizar ${_target}"
+		_git_pull_resilient "${_target}" --clean-prod || _v_pull_rc=$?
 	else
-		git -C "${_target}" pull || _ui_warn "Falha ao sincronizar ${_target}"
+		git -C "${_target}" pull || _v_pull_rc=$?
+	fi
+	if [ "${_v_pull_rc}" -ne 0 ]; then
+		_ui_err "Falha ao sincronizar ${_target} (exit ${_v_pull_rc})"
+		return "${_v_pull_rc}"
 	fi
 
 	rm -f "${_SHELL_CACHE_DIR:-${XDG_RUNTIME_DIR:-/tmp}/.universal_shell_cache_${USER:-user}}/ssh_keys_sig" 2> "/dev/null" || true
-	command -v vault-perms > "/dev/null" 2>&1 && vault-perms > "/dev/null" 2>&1 || true
-	command -v vault-keys > "/dev/null" 2>&1 && vault-keys > "/dev/null" 2>&1 || true
+	command -v vault-perms > "/dev/null" 2>&1 && { vault-perms || _ui_warn "vault-perms retornou aviso"; }
+	command -v vault-keys > "/dev/null" 2>&1 && { vault-keys || _ui_warn "vault-keys retornou aviso"; }
 
 	_ui_ok "Universal Vault atualizado com sucesso!"
 	unset _VAULT_RUNTIME_LOADED

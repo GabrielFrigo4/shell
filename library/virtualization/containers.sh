@@ -509,20 +509,31 @@ _hyp_container_require_or_prompt() {
 		if [ "${_cmd}" = "lxc" ] && [ -z "${_chosen_distro}" ] && [ "${_explicit}" -eq 0 ] && [ -z "${_hyp_pos_1:-}" ]; then
 			local _d_ans=""
 			if [ "${_engine}" = "incus" ]; then
-				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 debian)debian(padrão) 2:$(_ui_os_icon --fd 2 rocky)rocky 3:$(_ui_os_icon --fd 2 alpine)alpine 4:$(_ui_os_icon --fd 2 arch)arch 5:$(_ui_os_icon --fd 2 artix)artix]: " "1" || _d_ans="1"
+				_hyp_distro_menu_render "full" 2 >&2
+				_ui_prompt _d_ans "Distro [1-11, padrão=1]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
-					2|rocky)  _chosen_distro="rocky"; _target="${ROCKY_CONTAINER_NAME:-rocky}" ;;
-					3|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
-					4|arch)   _chosen_distro="arch"; _target="${ARCH_CONTAINER_NAME:-arch}" ;;
-					5|artix)  _chosen_distro="artix"; _target="${ARTIX_CONTAINER_NAME:-artix}" ;;
-					*)        _chosen_distro="debian"; _target="${LINUX_CONTAINER_NAME:-debian}" ;;
+					2|devuan)         _chosen_distro="devuan";    _target="${DEVUAN_CONTAINER_NAME:-devuan}" ;;
+					3|rocky)          _chosen_distro="rocky";     _target="${ROCKY_CONTAINER_NAME:-rocky}" ;;
+					4|alma|almalinux) _chosen_distro="almalinux"; _target="${ALMALINUX_CONTAINER_NAME:-almalinux}" ;;
+					5|fedora)         _chosen_distro="fedora";    _target="${FEDORA_CONTAINER_NAME:-fedora}" ;;
+					6|arch)           _chosen_distro="arch";      _target="${ARCH_CONTAINER_NAME:-arch}" ;;
+					7|artix)          _chosen_distro="artix";     _target="${ARTIX_CONTAINER_NAME:-artix}" ;;
+					8|alpine)         _chosen_distro="alpine";    _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+					9|chimera)        _chosen_distro="chimera";   _target="${CHIMERA_CONTAINER_NAME:-chimera}" ;;
+					10|gentoo)        _chosen_distro="gentoo";    _target="${GENTOO_CONTAINER_NAME:-gentoo}" ;;
+					11|void)          _chosen_distro="void";      _target="${VOID_CONTAINER_NAME:-void}" ;;
+					*)                _chosen_distro="debian";    _target="${LINUX_CONTAINER_NAME:-debian}" ;;
 				esac
 			else
-				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 devuan)devuan(padrão) 2:$(_ui_os_icon --fd 2 alpine)alpine 3:$(_ui_os_icon --fd 2 artix)artix]: " "1" || _d_ans="1"
+				_hyp_distro_menu_render "nosystemd" 2 >&2
+				_ui_prompt _d_ans "Distro [1-6, padrão=1]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
-					2|alpine) _chosen_distro="alpine"; _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
-					3|artix)  _chosen_distro="artix"; _target="${ARTIX_CONTAINER_NAME:-artix}" ;;
-					*)        _chosen_distro="devuan"; _target="${LINUX_CONTAINER_NAME:-devuan}" ;;
+					2|artix)   _chosen_distro="artix";   _target="${ARTIX_CONTAINER_NAME:-artix}" ;;
+					3|alpine)  _chosen_distro="alpine";  _target="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+					4|chimera) _chosen_distro="chimera"; _target="${CHIMERA_CONTAINER_NAME:-chimera}" ;;
+					5|gentoo)  _chosen_distro="gentoo";  _target="${GENTOO_CONTAINER_NAME:-gentoo}" ;;
+					6|void)    _chosen_distro="void";    _target="${VOID_CONTAINER_NAME:-void}" ;;
+					*)         _chosen_distro="devuan";  _target="${LINUX_CONTAINER_NAME:-devuan}" ;;
 				esac
 			fi
 		fi
@@ -564,8 +575,37 @@ _hyp_container_require_existing() {
 }
 
 _hyp_lxc_devuan_suite()       { _hyp_py_val images devuan-suite; }
+_hyp_lxc_devuan_image() {
+	if [ -n "${DEVUAN_CONTAINER_IMAGE:-}" ]; then
+		printf '%s\n' "${DEVUAN_CONTAINER_IMAGE}"
+		return 0
+	fi
+	local _suite=""
+	_suite="$(_hyp_lxc_devuan_suite)" || return 1
+	printf 'images:devuan/%s\n' "${_suite}"
+}
 _hyp_lxc_debian_stable_image(){ _hyp_py_val images debian-stable; }
 _hyp_lxc_rocky_stable_image() { _hyp_py_val images rocky-stable; }
+_hyp_lxc_almalinux_stable_image() {
+	if [ -n "${ALMALINUX_CONTAINER_IMAGE:-}" ]; then
+		printf '%s\n' "${ALMALINUX_CONTAINER_IMAGE}"
+		return 0
+	fi
+	local _maj=""
+	_maj="$(curl -fsSL "https://repo.almalinux.org/almalinux/" 2> "/dev/null" | grep -oE 'href="[0-9]+/"' | grep -oE '[0-9]+' | sort -n | tail -n 1 || true)"
+	[ -n "${_maj}" ] || { _ui_err "Falha ao resolver dinamicamente AlmaLinux (defina ALMALINUX_CONTAINER_IMAGE)."; return 1; }
+	printf 'images:almalinux/%s\n' "${_maj}"
+}
+_hyp_lxc_fedora_stable_image() {
+	if [ -n "${FEDORA_CONTAINER_IMAGE:-}" ]; then
+		printf '%s\n' "${FEDORA_CONTAINER_IMAGE}"
+		return 0
+	fi
+	local _maj=""
+	_maj="$(curl -fsSL "https://dl.fedoraproject.org/pub/fedora/linux/releases/" 2> "/dev/null" | grep -oE 'href="[0-9]+/"' | grep -oE '[0-9]+' | sort -n | tail -n 1 || true)"
+	[ -n "${_maj}" ] || { _ui_err "Falha ao resolver dinamicamente Fedora (defina FEDORA_CONTAINER_IMAGE)."; return 1; }
+	printf 'images:fedora/%s\n' "${_maj}"
+}
 _hyp_lxc_arch_image()         { _hyp_py_val images arch-image; }
 _hyp_lxc_artix_image()        { _hyp_py_val images artix-image; }
 
@@ -1105,16 +1145,19 @@ _hyp_lxc_freebsd_linuxulator() {
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	if [ -n "${_hyp_custom_distro}" ]; then
 		case "${_hyp_custom_distro}" in
-			devuan|alpine|artix) ;;
-			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan, alpine ou artix)."; return 1 ;;
+			devuan|alpine|artix|gentoo|void|chimera) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan, alpine, artix, gentoo, void ou chimera)."; return 1 ;;
 		esac
 	fi
 	local _ct_name="${_hyp_custom_name:-}"
 	if [ -z "${_ct_name}" ]; then
 		case "${_hyp_custom_distro}" in
-			alpine) _ct_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
-			artix)  _ct_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
-			*)      _ct_name="${LINUX_CONTAINER_NAME:-devuan}" ;;
+			alpine)  _ct_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+			artix)   _ct_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
+			chimera) _ct_name="${CHIMERA_CONTAINER_NAME:-chimera}" ;;
+			gentoo)  _ct_name="${GENTOO_CONTAINER_NAME:-gentoo}" ;;
+			void)    _ct_name="${VOID_CONTAINER_NAME:-void}" ;;
+			*)       _ct_name="${LINUX_CONTAINER_NAME:-devuan}" ;;
 		esac
 	fi
 	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
@@ -1146,8 +1189,8 @@ _hyp_lxc_freebsd_linuxulator() {
 				return $?
 			fi
 			case "${_lxc_distro}" in
-				devuan|alpine|artix) ;;
-				*) _ui_err "Distro inválida: '${_lxc_distro}' (use devuan, alpine ou artix)."; return 1 ;;
+				devuan|alpine|artix|gentoo|void|chimera) ;;
+				*) _ui_err "Distro inválida: '${_lxc_distro}' (use devuan, alpine, artix, gentoo, void ou chimera)."; return 1 ;;
 			esac
 			local _ct_user="${_hyp_prov_user:-${_hyp_custom_user:-$(_hyp_default_container_user "${_lxc_distro}")}}"
 			if [ "${_lxc_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
@@ -1200,66 +1243,222 @@ _hyp_lxc_freebsd_linuxulator() {
 					"Modo virgin: Linux Jail '${_target}' (Alpine + OpenRC) criada sem alterações adicionais." \
 					"Linux Jail '${_target}' (Alpine + OpenRC) pronta!" "alpine" "${_ct_user}"
 				return $?
-			fi
-			local _suite="${_hyp_pos_2:-}"
-			if [ -z "${_suite}" ]; then
-				_suite="$(_hyp_lxc_devuan_suite)" || return 1
-			fi
-			_hyp_prov_prompt "${_target}"
-			_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Devuan ${_suite} + OpenRC out-of-the-box)..."
-			if ! command -v debootstrap > "/dev/null" 2>&1; then
-				_ui_sub "debootstrap ausente: instalando automaticamente via pkg..."
-				_as_root env ASSUME_ALWAYS_YES=yes pkg install -y debootstrap || return 1
-			fi
-			_hyp_lxc_ensure_kmods
-			_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
-			_as_root service linux start > "/dev/null" 2>&1 || true
-			if [ -d "${_jroot}" ] && [ ! -f "${_jroot}/.lxc-ip" ]; then
-				_ui_sub "Limpando tentativa anterior incompleta em '${_jroot}'..."
-				_hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"
-				_as_root rm -rf "${_jroot}"
-			fi
-			_as_root mkdir -p "${_jroot}"
-			local _db_script="" _devuan_mirror="" _devuan_keyring=""
-			_db_script="$(_hyp_py defaults find-debootstrap-script -- "${_suite}" || true)"
-			_devuan_mirror="$(_hyp_py images devuan-mirror -- "${_suite}" || true)"
-			[ -n "${_devuan_mirror}" ] || _devuan_mirror="https://deb.devuan.org/merged"
-			for _kr_cand in "${DEVUAN_KEYRING:-}" "/usr/local/share/keyrings/devuan-archive-keyring.gpg" "/usr/share/keyrings/devuan-archive-keyring.gpg"; do
-				if [ -n "${_kr_cand}" ] && [ -r "${_kr_cand}" ]; then _devuan_keyring="${_kr_cand}"; break; fi
-			done
-			if [ -z "${_devuan_keyring}" ]; then
-				_ui_err "Keyring oficial do Devuan ausente (defina DEVUAN_KEYRING ou instale devuan-archive-keyring.gpg); abortando bootstrap fail-closed."
+			elif [ "${_lxc_distro}" = "artix" ]; then
+				_hyp_prov_prompt "${_target}"
+				_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Artix Linux + OpenRC out-of-the-box)..."
+				_hyp_lxc_ensure_kmods
+				_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
+				_as_root service linux start > "/dev/null" 2>&1 || true
+				if [ -d "${_jroot}" ] && [ ! -f "${_jroot}/.lxc-ip" ]; then
+					_ui_sub "Limpando tentativa anterior incompleta em '${_jroot}'..."
+					_hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"
+					_as_root rm -rf "${_jroot}"
+				fi
+				_as_root mkdir -p "${_jroot}"
+				local _atx_tmp=""
+				_atx_tmp="$(mktemp -d)" || return 1
+				if [ -n "${ARTIX_ROOTFS_URL:-}" ]; then
+					curl -fsSL "${ARTIX_ROOTFS_URL}" -o "${_atx_tmp}/artix-rootfs.tar" || { rm -rf "${_atx_tmp}"; return 1; }
+					_as_root tar -xf "${_atx_tmp}/artix-rootfs.tar" -C "${_jroot}" || { rm -rf "${_atx_tmp}"; return 1; }
+				else
+					local _atx_layers=""
+					_atx_layers="$(python3 - "${_atx_tmp}" << 'PYEOF'
+import json, sys, urllib.request
+from pathlib import Path
+
+out_dir = Path(sys.argv[1])
+repo = "artixlinux/artixlinux"
+tag = "base"
+
+def get_json(url, headers=None):
+    req = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+tok_data = get_json(f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull")
+token = tok_data["token"]
+headers = {
+    "Authorization": f"Bearer {token}",
+    "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json",
+}
+manifest = get_json(f"https://registry-1.docker.io/v2/{repo}/manifests/{tag}", headers)
+if "manifests" in manifest:
+    selected = next(
+        (m for m in manifest["manifests"] if m.get("platform", {}).get("architecture") == "amd64" and m.get("platform", {}).get("os") == "linux"),
+        None,
+    )
+    if not selected:
+        raise SystemExit("Manifest amd64/linux não encontrado para artixlinux/artixlinux:base")
+    manifest = get_json(f"https://registry-1.docker.io/v2/{repo}/manifests/{selected['digest']}", headers)
+
+layers = manifest.get("layers", [])
+if not layers:
+    raise SystemExit("Nenhuma camada OCI encontrada para artixlinux/artixlinux:base")
+
+for idx, layer in enumerate(layers):
+    digest = layer["digest"]
+    dest = out_dir / f"layer-{idx:03d}.tar"
+    req = urllib.request.Request(
+        f"https://registry-1.docker.io/v2/{repo}/blobs/{digest}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    with urllib.request.urlopen(req, timeout=300) as resp, dest.open("wb") as fh:
+        while chunk := resp.read(1024 * 1024):
+            fh.write(chunk)
+    print(dest)
+PYEOF
+)" || { rm -rf "${_atx_tmp}"; _ui_err "Falha ao baixar camadas OCI oficiais do Artix Linux (OpenRC)."; return 1; }
+					local _layer=""
+					for _layer in ${_atx_layers}; do
+						_as_root tar --no-same-owner -xf "${_layer}" -C "${_jroot}" || { rm -rf "${_atx_tmp}"; return 1; }
+					done
+				fi
+				rm -rf "${_atx_tmp}"
+				if ! grep -q '^ID=artix' "${_jroot}/etc/os-release" 2> "/dev/null" && ! grep -q '^ID="artix"' "${_jroot}/etc/os-release" 2> "/dev/null"; then
+					_ui_err "Bootstrap do Artix Linux falhou: /etc/os-release não identifica ID=artix em '${_jroot}'."
+					return 1
+				fi
+				_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
+				if [ ! -s "${_jroot}/etc/resolv.conf" ] || grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
+					printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' | _as_root tee "${_jroot}/etc/resolv.conf" > "/dev/null"
+				fi
+				_as_root mkdir -p "${_jroot}/etc/pacman.d"
+				if [ ! -s "${_jroot}/etc/pacman.d/mirrorlist" ]; then
+					printf 'Server = https://mirrors.kernel.org/artixlinux/$repo/os/$arch\nServer = https://mirror1.artixlinux.org/repos/$repo/os/$arch\n' | _as_root tee "${_jroot}/etc/pacman.d/mirrorlist" > "/dev/null"
+				fi
+				if [ -f "${_jroot}/etc/pacman.conf" ]; then
+					_as_root sed -i 's/^[[:space:]]*CheckSpace/#CheckSpace/' "${_jroot}/etc/pacman.conf" 2> "/dev/null" || true
+					_as_root sed -i 's/^[[:space:]]*SandboxUser/#SandboxUser/' "${_jroot}/etc/pacman.conf" 2> "/dev/null" || true
+				fi
+				local _lxc_ip="host"
+				if ifconfig bastille0 > "/dev/null" 2>&1; then _lxc_ip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target}")}"; fi
+				printf '%s\n' "${_lxc_ip}" | _as_root tee "${_jroot}/.lxc-ip" > "/dev/null"
+				grep -q '^rc_sys=' "${_jroot}/etc/rc.conf" 2> "/dev/null" || printf 'rc_sys="lxc"\nrc_provide="loopback net localmount"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
+				_hyp_lxc_openrc_harden_runlevels "${_jroot}"
+				grep -q "${_target}" "${_jroot}/etc/hosts" 2> "/dev/null" || printf '127.0.0.1\tlocalhost %s\n' "${_target}" | _as_root tee -a "${_jroot}/etc/hosts" > "/dev/null"
+				local _lxc_ok=0
+				trap 'if [ "${_lxc_ok:-0}" -eq 0 ]; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; fi; trap - INT TERM' INT TERM
+				_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
+				if ! _hyp_lxc_jail_start "${_target}" "${_jroot}"; then _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
+				_hyp_lxc_openrc_boot "linuxulator" "${_target}"
+				if ! _hyp_container_maybe_share "linuxulator" "${_target}"; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
+				_lxc_ok=1
+				trap - INT TERM
+				_hyp_container_finish_create "linuxulator" "${_target}" \
+					"Modo virgin: Linux Jail '${_target}' (Artix Linux + OpenRC) criada sem alterações adicionais." \
+					"Linux Jail '${_target}' (Artix Linux + OpenRC) pronta!" "artix" "${_ct_user}"
+				return $?
+			elif [ "${_lxc_distro}" = "gentoo" ]; then
+				local _gt_tmp _gt_arch _gt_base _gt_rel
+				_gt_arch="$(uname -m)"
+				case "${_gt_arch}" in
+					arm64|aarch64) _gt_arch="arm64" ;;
+					riscv64|riscv64gc) _gt_arch="riscv" ;;
+					*) _gt_arch="amd64" ;;
+				esac
+				_gt_base="https://distfiles.gentoo.org/releases/${_gt_arch}/autobuilds"
+				_gt_rel="$(curl -fsSL "${_gt_base}/latest-stage3-${_gt_arch}-openrc.txt" | awk '!/^#/ && /\.tar\.xz/{print $1; exit}')"
+				[ -n "${_gt_rel}" ] || { _ui_err "Não foi possível resolver stage3 OpenRC oficial do Gentoo."; return 1; }
+				_gt_tmp="$(mktemp -d)" || return 1
+				curl -fsSL "${_gt_base}/${_gt_rel}" -o "${_gt_tmp}/stage3.tar.xz" || { rm -rf "${_gt_tmp}"; return 1; }
+				_as_root tar -xpf "${_gt_tmp}/stage3.tar.xz" --xattrs-include='*.*' --numeric-owner -C "${_jroot}" || { rm -rf "${_gt_tmp}"; return 1; }
+				rm -rf "${_gt_tmp}"
+				_hyp_container_finish_create "linuxulator" "${_target}" \
+					"Linux Jail '${_target}' (Gentoo OpenRC) pronta!" "gentoo" "${_ct_user}"
+			elif [ "${_lxc_distro}" = "void" ]; then
+				local _vd_tmp _vd_arch _vd_base _vd_tar
+				_vd_arch="$(uname -m)"
+				[ "${_vd_arch}" = "arm64" ] || [ "${_vd_arch}" = "aarch64" ] && _vd_arch="aarch64" || _vd_arch="x86_64"
+				_vd_base="https://repo-default.voidlinux.org/live/current"
+				_vd_tar="$(curl -fsSL "${_vd_base}/" | grep -oE "void-${_vd_arch}-musl-ROOTFS-[0-9]+\.tar\.xz" | sort -V | tail -n 1)"
+				[ -n "${_vd_tar}" ] || { _ui_err "Não foi possível resolver ROOTFS musl oficial do Void Linux."; return 1; }
+				_vd_tmp="$(mktemp -d)" || return 1
+				curl -fsSL "${_vd_base}/${_vd_tar}" -o "${_vd_tmp}/void.tar.xz" || { rm -rf "${_vd_tmp}"; return 1; }
+				_as_root tar -xpf "${_vd_tmp}/void.tar.xz" -C "${_jroot}" || { rm -rf "${_vd_tmp}"; return 1; }
+				rm -rf "${_vd_tmp}"
+				_hyp_container_finish_create "linuxulator" "${_target}" \
+					"Linux Jail '${_target}' (Void Linux musl + runit) pronta!" "void" "${_ct_user}"
+			elif [ "${_lxc_distro}" = "chimera" ]; then
+				local _ch_tmp _ch_arch _ch_base _ch_tar
+				_ch_arch="$(uname -m)"
+				case "${_ch_arch}" in
+					arm64|aarch64) _ch_arch="aarch64" ;;
+					riscv64|riscv64gc) _ch_arch="riscv64" ;;
+					*) _ch_arch="x86_64" ;;
+				esac
+				_ch_base="https://repo.chimera-linux.org/live/latest"
+				_ch_tar="$(curl -fsSL "${_ch_base}/" | grep -oE "chimera-linux-${_ch_arch}-ROOTFS-[0-9]+-bootstrap\.tar\.gz" | sort -V | tail -n 1)"
+				[ -n "${_ch_tar}" ] || { _ui_err "Não foi possível resolver ROOTFS oficial do Chimera Linux."; return 1; }
+				_ch_tmp="$(mktemp -d)" || return 1
+				curl -fsSL "${_ch_base}/${_ch_tar}" -o "${_ch_tmp}/chimera.tar.gz" || { rm -rf "${_ch_tmp}"; return 1; }
+				_as_root tar -xzpf "${_ch_tmp}/chimera.tar.gz" -C "${_jroot}" || { rm -rf "${_ch_tmp}"; return 1; }
+				rm -rf "${_ch_tmp}"
+				_hyp_container_finish_create "linuxulator" "${_target}" \
+					"Linux Jail '${_target}' (Chimera Linux musl + dinit) pronta!" "chimera" "${_ct_user}"
+			elif [ "${_lxc_distro}" = "devuan" ]; then
+				local _suite="${_hyp_pos_2:-}"
+				if [ -z "${_suite}" ]; then
+					_suite="$(_hyp_lxc_devuan_suite)" || return 1
+				fi
+				_hyp_prov_prompt "${_target}"
+				_ui_step "Provisionando Linux Jail (Linuxulator) '${_target}' (Devuan ${_suite} + OpenRC out-of-the-box)..."
+				if ! command -v debootstrap > "/dev/null" 2>&1; then
+					_ui_sub "debootstrap ausente: instalando automaticamente via pkg..."
+					_as_root env ASSUME_ALWAYS_YES=yes pkg install -y debootstrap || return 1
+				fi
+				_hyp_lxc_ensure_kmods
+				_as_root sysrc linux_enable="YES" > "/dev/null" 2>&1 || true
+				_as_root service linux start > "/dev/null" 2>&1 || true
+				if [ -d "${_jroot}" ] && [ ! -f "${_jroot}/.lxc-ip" ]; then
+					_ui_sub "Limpando tentativa anterior incompleta em '${_jroot}'..."
+					_hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"
+					_as_root rm -rf "${_jroot}"
+				fi
+				_as_root mkdir -p "${_jroot}"
+				local _db_script="" _devuan_mirror="" _devuan_keyring=""
+				_db_script="$(_hyp_py defaults find-debootstrap-script -- "${_suite}" || true)"
+				_devuan_mirror="$(_hyp_py images devuan-mirror -- "${_suite}" || true)"
+				[ -n "${_devuan_mirror}" ] || _devuan_mirror="https://deb.devuan.org/merged"
+				for _kr_cand in "${DEVUAN_KEYRING:-}" "/usr/local/share/keyrings/devuan-archive-keyring.gpg" "/usr/share/keyrings/devuan-archive-keyring.gpg"; do
+					if [ -n "${_kr_cand}" ] && [ -r "${_kr_cand}" ]; then _devuan_keyring="${_kr_cand}"; break; fi
+				done
+				if [ -z "${_devuan_keyring}" ]; then
+					_ui_err "Keyring oficial do Devuan ausente (defina DEVUAN_KEYRING ou instale devuan-archive-keyring.gpg); abortando bootstrap fail-closed."
+					return 1
+				fi
+				_as_root debootstrap --keyring="${_devuan_keyring}" --variant=minbase --include=openrc,ca-certificates,gnupg,devuan-keyring --exclude=systemd,systemd-sysv,sysvinit-core,sysv-rc,bootlogd "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script:+"${_db_script}"} || return 1
+				_as_root mkdir -p "${_jroot}/etc/apt/preferences.d"
+				_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
+				if [ ! -s "${_jroot}/etc/resolv.conf" ] || grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
+					printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' | _as_root tee "${_jroot}/etc/resolv.conf" > "/dev/null"
+				fi
+				local _lxc_ip="host"
+				if ifconfig bastille0 > "/dev/null" 2>&1; then
+					_lxc_ip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target}")}"
+				fi
+				printf '%s\n' "${_lxc_ip}" | _as_root tee "${_jroot}/.lxc-ip" > "/dev/null"
+				printf 'deb %s %s main contrib non-free non-free-firmware\ndeb %s %s-updates main contrib non-free non-free-firmware\ndeb %s %s-security main contrib non-free non-free-firmware\n' "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" | _as_root tee "${_jroot}/etc/apt/sources.list" > "/dev/null"
+				printf 'Package: systemd systemd-sysv systemd-timesyncd systemd-resolved libpam-systemd\nPin: release *\nPin-Priority: -1\n' | _as_root tee "${_jroot}/etc/apt/preferences.d/no-systemd" > "/dev/null"
+				grep -q '^rc_sys=' "${_jroot}/etc/rc.conf" 2> "/dev/null" || printf 'rc_sys="lxc"\nrc_provide="loopback net localmount"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
+				_hyp_lxc_openrc_harden_runlevels "${_jroot}"
+				_as_root mkdir -p "${_jroot}/etc/default"
+				printf 'LANG=C.UTF-8\nLC_CTYPE=C.UTF-8\nLC_ALL=C.UTF-8\n' | _as_root tee "${_jroot}/etc/default/locale" > "/dev/null"
+				grep -q "${_target}" "${_jroot}/etc/hosts" 2> "/dev/null" || printf '127.0.0.1\tlocalhost %s\n' "${_target}" | _as_root tee -a "${_jroot}/etc/hosts" > "/dev/null"
+				local _lxc_ok=0
+				trap 'if [ "${_lxc_ok:-0}" -eq 0 ]; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; fi; trap - INT TERM' INT TERM
+				_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
+				if ! _hyp_lxc_jail_start "${_target}" "${_jroot}"; then _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
+				_hyp_lxc_openrc_boot "linuxulator" "${_target}"
+				if ! _hyp_container_maybe_share "linuxulator" "${_target}"; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
+				_lxc_ok=1
+				trap - INT TERM
+				_hyp_container_finish_create "linuxulator" "${_target}" \
+					"Modo virgin: Linux Jail '${_target}' (Devuan + OpenRC) criada sem alterações adicionais." \
+					"Linux Jail '${_target}' (Devuan ${_suite} + OpenRC) pronta!" "devuan" "${_ct_user}"
+			else
+				_ui_err "Bootstrap Linuxulator não implementado para distro '${_lxc_distro}' (use devuan, alpine, artix, gentoo, void ou chimera)."
 				return 1
 			fi
-			_as_root debootstrap --keyring="${_devuan_keyring}" --variant=minbase --include=openrc,ca-certificates,gnupg,devuan-keyring --exclude=systemd,systemd-sysv,sysvinit-core,sysv-rc,bootlogd "${_suite}" "${_jroot}" "${_devuan_mirror}" ${_db_script:+"${_db_script}"} || return 1
-			_as_root mkdir -p "${_jroot}/etc/apt/preferences.d"
-			_as_root cp /etc/resolv.conf "${_jroot}/etc/resolv.conf" 2> "/dev/null" || true
-			if [ ! -s "${_jroot}/etc/resolv.conf" ] || grep -qE 'nameserver[[:space:]]+(127\.|::1)' "${_jroot}/etc/resolv.conf" 2> "/dev/null"; then
-				printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' | _as_root tee "${_jroot}/etc/resolv.conf" > "/dev/null"
-			fi
-			local _lxc_ip="host"
-			if ifconfig bastille0 > "/dev/null" 2>&1; then
-				_lxc_ip="${_hyp_pos_3:-$(_hyp_alloc_jail_ip "${_target}")}"
-			fi
-			printf '%s\n' "${_lxc_ip}" | _as_root tee "${_jroot}/.lxc-ip" > "/dev/null"
-			printf 'deb %s %s main contrib non-free non-free-firmware\ndeb %s %s-updates main contrib non-free non-free-firmware\ndeb %s %s-security main contrib non-free non-free-firmware\n' "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" "${_devuan_mirror}" "${_suite}" | _as_root tee "${_jroot}/etc/apt/sources.list" > "/dev/null"
-			printf 'Package: systemd systemd-sysv systemd-timesyncd systemd-resolved libpam-systemd\nPin: release *\nPin-Priority: -1\n' | _as_root tee "${_jroot}/etc/apt/preferences.d/no-systemd" > "/dev/null"
-			grep -q '^rc_sys=' "${_jroot}/etc/rc.conf" 2> "/dev/null" || printf 'rc_sys="lxc"\nrc_provide="loopback net localmount"\nrc_logger="NO"\n' | _as_root tee -a "${_jroot}/etc/rc.conf" > "/dev/null"
-			_hyp_lxc_openrc_harden_runlevels "${_jroot}"
-			_as_root mkdir -p "${_jroot}/etc/default"
-			printf 'LANG=C.UTF-8\nLC_CTYPE=C.UTF-8\nLC_ALL=C.UTF-8\n' | _as_root tee "${_jroot}/etc/default/locale" > "/dev/null"
-			grep -q "${_target}" "${_jroot}/etc/hosts" 2> "/dev/null" || printf '127.0.0.1\tlocalhost %s\n' "${_target}" | _as_root tee -a "${_jroot}/etc/hosts" > "/dev/null"
-			local _lxc_ok=0
-			trap 'if [ "${_lxc_ok:-0}" -eq 0 ]; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; fi; trap - INT TERM' INT TERM
-			_hyp_lxc_linuxulator_mount_fs "${_target}" "${_jroot}"
-			if ! _hyp_lxc_jail_start "${_target}" "${_jroot}"; then _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
-			_hyp_lxc_openrc_boot "linuxulator" "${_target}"
-			if ! _hyp_container_maybe_share "linuxulator" "${_target}"; then _as_root jail -r "${_target}" 2> "/dev/null" || true; _hyp_lxc_linuxulator_umount_fs "${_target}" "${_jroot}"; trap - INT TERM; return 1; fi
-			_lxc_ok=1
-			trap - INT TERM
-			_hyp_container_finish_create "linuxulator" "${_target}" \
-				"Modo virgin: Linux Jail '${_target}' (Devuan + OpenRC) criada sem alterações adicionais." \
-				"Linux Jail '${_target}' (Devuan ${_suite} + OpenRC) pronta!" "devuan" "${_ct_user}"
 			;;
 		bootstrap)
 			_hyp_container_run_bootstrap "linuxulator" "lxc" "Linux Jail" "${_ct_name}" "" "$@"
@@ -1391,16 +1590,19 @@ _hyp_lxc_illumos_lxzone() {
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	if [ -n "${_hyp_custom_distro}" ]; then
 		case "${_hyp_custom_distro}" in
-			devuan|alpine|artix) ;;
-			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan, alpine ou artix)."; return 1 ;;
+			devuan|alpine|artix|gentoo|void|chimera) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use devuan, alpine, artix, gentoo, void ou chimera)."; return 1 ;;
 		esac
 	fi
 	local _ct_name="${_hyp_custom_name:-}"
 	if [ -z "${_ct_name}" ]; then
 		case "${_hyp_custom_distro}" in
-			alpine) _ct_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
-			artix)  _ct_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
-			*)      _ct_name="${LINUX_CONTAINER_NAME:-devuan}" ;;
+			alpine)  _ct_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+			artix)   _ct_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
+			chimera) _ct_name="${CHIMERA_CONTAINER_NAME:-chimera}" ;;
+			gentoo)  _ct_name="${GENTOO_CONTAINER_NAME:-gentoo}" ;;
+			void)    _ct_name="${VOID_CONTAINER_NAME:-void}" ;;
+			*)       _ct_name="${LINUX_CONTAINER_NAME:-devuan}" ;;
 		esac
 	fi
 	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
@@ -1423,8 +1625,8 @@ _hyp_lxc_illumos_lxzone() {
 			_hyp_prov_parse_args "$@" || return 1
 			local _lx_distro="${_hyp_prov_distro:-${_hyp_custom_distro:-devuan}}"
 			case "${_lx_distro}" in
-				devuan|alpine|artix) ;;
-				*) _ui_err "Distro inválida: '${_lx_distro}' (use devuan, alpine ou artix)."; return 1 ;;
+				devuan|alpine|artix|gentoo|void|chimera) ;;
+				*) _ui_err "Distro inválida: '${_lx_distro}' (use devuan, alpine, artix, gentoo, void ou chimera)."; return 1 ;;
 			esac
 			if [ "${_lx_distro}" = "alpine" ] && [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
 				_ct_name="${ALPINE_CONTAINER_NAME:-alpine}"
@@ -1569,18 +1771,24 @@ linux-container() {
 	[ "${_hyp_lead_shift}" -gt 0 ] && shift "${_hyp_lead_shift}"
 	if [ -n "${_hyp_custom_distro}" ]; then
 		case "${_hyp_custom_distro}" in
-			debian|rocky|alpine|arch|artix) ;;
-			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use debian, rocky, alpine, arch ou artix)."; return 1 ;;
+			debian|devuan|rocky|almalinux|fedora|alpine|arch|artix|gentoo|void|chimera) ;;
+			*) _ui_err "Distro inválida: '${_hyp_custom_distro}' (use debian, devuan, rocky, almalinux, fedora, alpine, arch, artix, gentoo, void ou chimera)."; return 1 ;;
 		esac
 	fi
 	local _container_name="${_hyp_custom_name:-}"
 	if [ -z "${_container_name}" ]; then
 		case "${_hyp_custom_distro}" in
-			alpine) _container_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
-			rocky)  _container_name="${ROCKY_CONTAINER_NAME:-rocky}" ;;
-			arch)   _container_name="${ARCH_CONTAINER_NAME:-arch}" ;;
-			artix)  _container_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
-			*)      _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
+			devuan)    _container_name="${DEVUAN_CONTAINER_NAME:-devuan}" ;;
+			rocky)     _container_name="${ROCKY_CONTAINER_NAME:-rocky}" ;;
+			almalinux) _container_name="${ALMALINUX_CONTAINER_NAME:-almalinux}" ;;
+			fedora)    _container_name="${FEDORA_CONTAINER_NAME:-fedora}" ;;
+			arch)      _container_name="${ARCH_CONTAINER_NAME:-arch}" ;;
+			artix)     _container_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
+			alpine)    _container_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+			chimera)   _container_name="${CHIMERA_CONTAINER_NAME:-chimera}" ;;
+			gentoo)    _container_name="${GENTOO_CONTAINER_NAME:-gentoo}" ;;
+			void)      _container_name="${VOID_CONTAINER_NAME:-void}" ;;
+			*)         _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
 		esac
 	fi
 	local _hyp_container_target="" _hyp_picked_ct="" _hyp_ct_was_picked=0 _hyp_ct_scoped=0 _hyp_ct_explicit=0
@@ -1608,26 +1816,38 @@ linux-container() {
 				return $?
 			fi
 			case "${_incus_distro}" in
-				debian|rocky|alpine|arch|artix) ;;
-				*) _ui_err "Distro inválida: '${_incus_distro}' (use debian, rocky, alpine, arch ou artix)."; return 1 ;;
+				debian|devuan|rocky|almalinux|fedora|alpine|arch|artix|gentoo|void|chimera) ;;
+				*) _ui_err "Distro inválida: '${_incus_distro}' (use debian, devuan, rocky, almalinux, fedora, alpine, arch, artix, gentoo, void ou chimera)."; return 1 ;;
 			esac
 			if [ -z "${_hyp_custom_name}" ] && [ -z "${_hyp_pos_1}" ]; then
 				case "${_incus_distro}" in
-					alpine) _container_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
-					rocky)  _container_name="${ROCKY_CONTAINER_NAME:-rocky}" ;;
-					arch)   _container_name="${ARCH_CONTAINER_NAME:-arch}" ;;
-					artix)  _container_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
-					*)      _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
+					devuan)    _container_name="${DEVUAN_CONTAINER_NAME:-devuan}" ;;
+					rocky)     _container_name="${ROCKY_CONTAINER_NAME:-rocky}" ;;
+					almalinux) _container_name="${ALMALINUX_CONTAINER_NAME:-almalinux}" ;;
+					fedora)    _container_name="${FEDORA_CONTAINER_NAME:-fedora}" ;;
+					arch)      _container_name="${ARCH_CONTAINER_NAME:-arch}" ;;
+					artix)     _container_name="${ARTIX_CONTAINER_NAME:-artix}" ;;
+					alpine)    _container_name="${ALPINE_CONTAINER_NAME:-alpine}" ;;
+					chimera)   _container_name="${CHIMERA_CONTAINER_NAME:-chimera}" ;;
+					gentoo)    _container_name="${GENTOO_CONTAINER_NAME:-gentoo}" ;;
+					void)      _container_name="${VOID_CONTAINER_NAME:-void}" ;;
+					*)         _container_name="${LINUX_CONTAINER_NAME:-debian}" ;;
 				esac
 			fi
 			local _target_ct="${_hyp_pos_1:-${_container_name}}"
 			local _image="${_hyp_pos_2:-}"
 			if [ -z "${_image}" ]; then
 				case "${_incus_distro}" in
+					devuan) _image="$(_hyp_lxc_devuan_image)" || return 1 ;;
 					alpine) _image="images:alpine/edge" ;;
 					rocky)  _image="$(_hyp_lxc_rocky_stable_image)" || return 1 ;;
 					arch)   _image="$(_hyp_lxc_arch_image)" || return 1 ;;
 					artix)  _image="$(_hyp_lxc_artix_image)" || return 1 ;;
+					almalinux) _image="$(_hyp_lxc_almalinux_stable_image)" || return 1 ;;
+					fedora)    _image="$(_hyp_lxc_fedora_stable_image)" || return 1 ;;
+					gentoo)    _image="images:gentoo/openrc" ;;
+					void)      _image="images:voidlinux/current" ;;
+					chimera)   _image="images:chimera/current" ;;
 					*)      _image="$(_hyp_lxc_debian_stable_image)" || return 1 ;;
 				esac
 			fi

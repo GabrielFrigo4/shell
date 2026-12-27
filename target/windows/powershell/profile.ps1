@@ -1,4 +1,4 @@
-﻿<#
+<#
 # ----------------------------------------------------------------
 # Module: PowerShell Interactive Environment Profile
 # ----------------------------------------------------------------
@@ -1799,12 +1799,16 @@ function Invoke-GuestVm {
 		return
 	}
 	$vmMap = @{
-		"lx" = @{ Name = $(if ($env:LINUX_VM_NAME) { $env:LINUX_VM_NAME } else { "debian" }); User = $(if ($env:LINUX_HOST_USER) { $env:LINUX_HOST_USER } else { "debian" }); Ip = $env:LINUX_HOST_IP }
+		"lx" = @{ Name = $(if ($env:LINUX_VM_NAME) { $env:LINUX_VM_NAME } else { "debian" }); User = $(if ($env:LINUX_HOST_USER) { $env:LINUX_HOST_USER } else { "debian" }); Ip = $env:LINUX_HOST_IP; Distros = @("debian", "devuan", "rocky", "alpine", "arch", "artix") }
 		"fb" = @{ Name = $(if ($env:FREEBSD_VM_NAME) { $env:FREEBSD_VM_NAME } else { "freebsd" }); User = $(if ($env:FREEBSD_HOST_USER) { $env:FREEBSD_HOST_USER } else { "freebsd" }); Ip = $env:FREEBSD_HOST_IP }
 		"ob" = @{ Name = $(if ($env:OPENBSD_VM_NAME) { $env:OPENBSD_VM_NAME } else { "openbsd" }); User = $(if ($env:OPENBSD_HOST_USER) { $env:OPENBSD_HOST_USER } else { "openbsd" }); Ip = $env:OPENBSD_HOST_IP }
 		"nb" = @{ Name = $(if ($env:NETBSD_VM_NAME) { $env:NETBSD_VM_NAME } else { "netbsd" }); User = $(if ($env:NETBSD_HOST_USER) { $env:NETBSD_HOST_USER } else { "netbsd" }); Ip = $env:NETBSD_HOST_IP }
 		"ix" = @{ Name = $(if ($env:ILLUMOS_VM_NAME) { $env:ILLUMOS_VM_NAME } else { "omnios" }); User = $(if ($env:ILLUMOS_HOST_USER) { $env:ILLUMOS_HOST_USER } else { "omnios" }); Ip = $env:ILLUMOS_HOST_IP }
 		"wn" = @{ Name = $(if ($env:WINDOWS_VM_NAME) { $env:WINDOWS_VM_NAME } else { "windows" }); User = $(if ($env:WINDOWS_HOST_USER) { $env:WINDOWS_HOST_USER } else { "Administrator" }); Ip = $env:WINDOWS_HOST_IP }
+	}
+	if ($GuestId -in @("vms", "cntr", "fbc", "lxc", "ixc")) {
+		_Invoke-PosixShellHelper $GuestId $Rest
+		return
 	}
 	$meta = $vmMap[$GuestId]
 	if (-not $meta) { _ui_err "Guest desconhecido: $GuestId"; return }
@@ -1833,35 +1837,86 @@ function Invoke-GuestVm {
 
 	$hvScript = _Resolve-HyperVScript
 	if (-not $hvScript) { _ui_err "Script Setup\common\vm\backend-qemu.sh não encontrado."; $global:LASTEXITCODE = 1; return }
+	$sh = Get-Msys2Shell
+	if (-not $sh) { _ui_err "MSYS2/POSIX shell necessário para executar backend-qemu.sh."; $global:LASTEXITCODE = 1; return }
+	$hvPosix = $hvScript -replace '\\', '/'
+	if ($hvPosix -match '^([A-Za-z]):(.*)$') {
+		$hvPosix = "/$($Matches[1].ToLower())$($Matches[2])"
+	}
+	$resolveVmPort = {
+		$pRaw = (& $sh $hvPosix "port" $meta.Name 2>$null | Select-Object -First 1)
+		$pStr = if ($null -ne $pRaw) { "$pRaw".Trim() } else { "" }
+		if ($pStr -match '^\d+$') { return $pStr }
+		$xdgData = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { (Join-Path $HOME ".local\share") }
+		foreach ($cfgName in @("vm.conf", "vm.env")) {
+			$cfgPath = Join-Path (Join-Path (Join-Path $xdgData "vms") $meta.Name) $cfgName
+			if (Test-Path -LiteralPath $cfgPath) {
+				$m = Select-String -LiteralPath $cfgPath -Pattern '^(?:ssh_port|VM_SSH_PORT)\s*=\s*"?(\d+)"?' | Select-Object -First 1
+				if ($m -and $m.Matches[0].Groups[1].Value) { return $m.Matches[0].Groups[1].Value }
+			}
+		}
+		return "2222"
+	}
+	$buildSshOpts = {
+		param([string]$Port)
+		$opts = @(
+			"-p", $Port,
+			"-o", "ConnectTimeout=5",
+			"-o", "StrictHostKeyChecking=no",
+			"-o", "UserKnownHostsFile=NUL",
+			"-o", "GlobalKnownHostsFile=NUL",
+			"-o", "LogLevel=ERROR"
+		)
+		foreach ($kName in @("id_ed25519", "id_ecdsa", "id_rsa")) {
+			$kPath = Join-Path (Join-Path $HOME ".ssh") $kName
+			if (Test-Path -LiteralPath $kPath) {
+				$opts += @("-i", $kPath, "-o", "IdentitiesOnly=yes")
+				break
+			}
+		}
+		return $opts
+	}
 
 	switch ($action) {
-		{ $_ -in @("--start", "-s", "start", "up") }      { & $hvScript start $meta.Name; return }
-		{ $_ -in @("--stop", "--close", "-c", "-k", "stop", "down", "poweroff") } { & $hvScript stop $meta.Name; return }
-		{ $_ -in @("--restart", "-r", "restart", "reboot") } { & $hvScript restart $meta.Name; return }
-		{ $_ -in @("--status", "--list", "-l", "status", "list", "info") } { & $hvScript status $meta.Name; return }
-		{ $_ -in @("--console", "console") }              { & $hvScript console $meta.Name; return }
-		{ $_ -in @("destroy", "rm", "delete") }           { & $hvScript destroy $meta.Name @extra; return }
-		{ $_ -in @("snapshot", "snap") }                  { & $hvScript snapshot $meta.Name @extra; return }
-		"ip"                                              { & $hvScript ip $meta.Name; return }
+		{ $_ -in @("--start", "-s", "start", "up") }      { & $sh $hvPosix "start" $meta.Name; $global:LASTEXITCODE = $LASTEXITCODE; return }
+		{ $_ -in @("--stop", "--close", "-c", "-k", "stop", "down", "poweroff") } { & $sh $hvPosix "stop" $meta.Name; $global:LASTEXITCODE = $LASTEXITCODE; return }
+		{ $_ -in @("--restart", "-r", "restart", "reboot") } { & $sh $hvPosix "restart" $meta.Name; $global:LASTEXITCODE = $LASTEXITCODE; return }
+		{ $_ -in @("--status", "--list", "-l", "status", "list", "info") } { & $sh $hvPosix "status" $meta.Name; $global:LASTEXITCODE = $LASTEXITCODE; return }
+		{ $_ -in @("--console", "console") }              { & $sh $hvPosix "console" $meta.Name; $global:LASTEXITCODE = $LASTEXITCODE; return }
+		{ $_ -in @("destroy", "rm", "delete") }           { & $sh $hvPosix "destroy" $meta.Name @extra; $global:LASTEXITCODE = $LASTEXITCODE; return }
+		{ $_ -in @("snapshot", "snap") }                  { & $sh $hvPosix "snapshot" $meta.Name @extra; $global:LASTEXITCODE = $LASTEXITCODE; return }
+		"ip"                                              { & $sh $hvPosix "ip" $meta.Name; $global:LASTEXITCODE = $LASTEXITCODE; return }
 		"ssh" {
-			$null = & $hvScript ensure $meta.Name
-			$ip = if ($meta.Ip) { $meta.Ip } else { (& $hvScript ip $meta.Name | Select-Object -First 1) }
+			$null = & $sh $hvPosix "ensure" $meta.Name
+			$ipRaw = if ($meta.Ip) { $meta.Ip } else { (& $sh $hvPosix "ip" $meta.Name | Select-Object -First 1) }
+			$ip = if ($null -ne $ipRaw) { "$ipRaw".Trim() } else { "" }
 			if (-not $ip) { _ui_err "IP não resolvido para $($meta.Name)."; $global:LASTEXITCODE = 1; return }
-			ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$($meta.User)@$ip" @extra
+			$port = & $resolveVmPort
+			$sshOpts = & $buildSshOpts $port
+			& ssh @sshOpts "$($meta.User)@$ip" @extra
+			$global:LASTEXITCODE = $LASTEXITCODE
 			return
 		}
 		"" {
-			$null = & $hvScript ensure $meta.Name
-			$ip = if ($meta.Ip) { $meta.Ip } else { (& $hvScript ip $meta.Name | Select-Object -First 1) }
+			$null = & $sh $hvPosix "ensure" $meta.Name
+			$ipRaw = if ($meta.Ip) { $meta.Ip } else { (& $sh $hvPosix "ip" $meta.Name | Select-Object -First 1) }
+			$ip = if ($null -ne $ipRaw) { "$ipRaw".Trim() } else { "" }
 			if (-not $ip) { _ui_err "IP não resolvido para $($meta.Name)."; $global:LASTEXITCODE = 1; return }
-			ssh -t -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$($meta.User)@$ip"
+			$port = & $resolveVmPort
+			$sshOpts = & $buildSshOpts $port
+			& ssh -t @sshOpts "$($meta.User)@$ip"
+			$global:LASTEXITCODE = $LASTEXITCODE
 			return
 		}
 		default {
-			$null = & $hvScript ensure $meta.Name
-			$ip = if ($meta.Ip) { $meta.Ip } else { (& $hvScript ip $meta.Name | Select-Object -First 1) }
+			$null = & $sh $hvPosix "ensure" $meta.Name
+			$ipRaw = if ($meta.Ip) { $meta.Ip } else { (& $sh $hvPosix "ip" $meta.Name | Select-Object -First 1) }
+			$ip = if ($null -ne $ipRaw) { "$ipRaw".Trim() } else { "" }
 			if (-not $ip) { _ui_err "IP não resolvido para $($meta.Name)."; $global:LASTEXITCODE = 1; return }
-			ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$($meta.User)@$ip" @Rest
+			$port = & $resolveVmPort
+			$sshOpts = & $buildSshOpts $port
+			& ssh @sshOpts "$($meta.User)@$ip" @Rest
+			$global:LASTEXITCODE = $LASTEXITCODE
 			return
 		}
 	}

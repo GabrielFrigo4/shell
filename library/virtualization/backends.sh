@@ -155,7 +155,7 @@ _hyp_bhyve_dispatch() {
 			_hyp_vm_require_existing "freebsd" "${_guest_id}" "${_label}" "${_vm_name}" || return 1
 			_ui_step "Desligando VM ${_label} no Bhyve (${_vm_name})..."
 			if [ "${_guest_id}" = "ix" ] && [ -n "${_vm_ip}" ]; then
-				ssh -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new "${_vm_user}@${_vm_ip}" "pfexec poweroff" > "/dev/null" 2>&1 || true
+				ssh -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null -o LogLevel=ERROR "${_vm_user}@${_vm_ip}" "pfexec poweroff" > "/dev/null" 2>&1 || true
 			fi
 			_as_root vm stop "${_vm_name}" > "/dev/null" 2>&1 || true
 			local _stop_wait=0
@@ -650,6 +650,7 @@ _hyp_vm_dispatch() {
 		_vm_user="$(_hyp_resolve_vm_user "${_guest_id}" "${_vm_name}")"
 		if [ "${_guest_id}" = "lx" ] && [ "${_vm_user}" = "debian" ]; then
 			case "${_hyp_custom_distro:-}" in
+				devuan) _vm_user="${DEVUAN_HOST_USER:-devuan}" ;;
 				rocky)  _vm_user="${ROCKY_HOST_USER:-rocky}" ;;
 				alpine) _vm_user="${ALPINE_HOST_USER:-alpine}" ;;
 				arch)   _vm_user="${ARCH_HOST_USER:-arch}" ;;

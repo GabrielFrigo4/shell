@@ -113,8 +113,8 @@ _hyp_py_raw() {
 		fi
 	fi
 	env PYTHONPATH="${_HYP_DIR}" PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHON_LAZY_IMPORTS=all \
-		${ALPINE_CONTAINER_NAME+"ALPINE_CONTAINER_NAME=${ALPINE_CONTAINER_NAME}"} ${ALPINE_CONTAINER_USER+"ALPINE_CONTAINER_USER=${ALPINE_CONTAINER_USER}"} ${ALPINE_HOST_USER+"ALPINE_HOST_USER=${ALPINE_HOST_USER}"} ${ALPINE_VM_NAME+"ALPINE_VM_NAME=${ALPINE_VM_NAME}"} ${ANDROID_VM_NAME+"ANDROID_VM_NAME=${ANDROID_VM_NAME}"} ${BHYVE_LINUX_WORKDIR+"BHYVE_LINUX_WORKDIR=${BHYVE_LINUX_WORKDIR}"} \
-		${DEBIAN_CONTAINER_IMAGE+"DEBIAN_CONTAINER_IMAGE=${DEBIAN_CONTAINER_IMAGE}"} ${DEBIAN_CONTAINER_USER+"DEBIAN_CONTAINER_USER=${DEBIAN_CONTAINER_USER}"} ${DEVUAN_CONTAINER_USER+"DEVUAN_CONTAINER_USER=${DEVUAN_CONTAINER_USER}"} ${DEVUAN_SUITE+"DEVUAN_SUITE=${DEVUAN_SUITE}"} \
+		${ALPINE_CONTAINER_NAME+"ALPINE_CONTAINER_NAME=${ALPINE_CONTAINER_NAME}"} ${ALPINE_CONTAINER_USER+"ALPINE_CONTAINER_USER=${ALPINE_CONTAINER_USER}"} ${ALPINE_HOST_USER+"ALPINE_HOST_USER=${ALPINE_HOST_USER}"} ${ALPINE_VM_NAME+"ALPINE_VM_NAME=${ALPINE_VM_NAME}"} ${ANDROID_VM_NAME+"ANDROID_VM_NAME=${ANDROID_VM_NAME}"} ${ARCH_CONTAINER_IMAGE+"ARCH_CONTAINER_IMAGE=${ARCH_CONTAINER_IMAGE}"} ${ARCH_CONTAINER_NAME+"ARCH_CONTAINER_NAME=${ARCH_CONTAINER_NAME}"} ${ARCH_CONTAINER_USER+"ARCH_CONTAINER_USER=${ARCH_CONTAINER_USER}"} ${ARCH_HOST_USER+"ARCH_HOST_USER=${ARCH_HOST_USER}"} ${ARCH_VM_NAME+"ARCH_VM_NAME=${ARCH_VM_NAME}"} ${ARTIX_CONTAINER_IMAGE+"ARTIX_CONTAINER_IMAGE=${ARTIX_CONTAINER_IMAGE}"} ${ARTIX_CONTAINER_NAME+"ARTIX_CONTAINER_NAME=${ARTIX_CONTAINER_NAME}"} ${ARTIX_CONTAINER_USER+"ARTIX_CONTAINER_USER=${ARTIX_CONTAINER_USER}"} ${ARTIX_HOST_USER+"ARTIX_HOST_USER=${ARTIX_HOST_USER}"} ${ARTIX_VM_NAME+"ARTIX_VM_NAME=${ARTIX_VM_NAME}"} ${BHYVE_LINUX_WORKDIR+"BHYVE_LINUX_WORKDIR=${BHYVE_LINUX_WORKDIR}"} \
+		${DEBIAN_CONTAINER_IMAGE+"DEBIAN_CONTAINER_IMAGE=${DEBIAN_CONTAINER_IMAGE}"} ${DEBIAN_CONTAINER_USER+"DEBIAN_CONTAINER_USER=${DEBIAN_CONTAINER_USER}"} ${DEVUAN_CONTAINER_IMAGE+"DEVUAN_CONTAINER_IMAGE=${DEVUAN_CONTAINER_IMAGE}"} ${DEVUAN_CONTAINER_NAME+"DEVUAN_CONTAINER_NAME=${DEVUAN_CONTAINER_NAME}"} ${DEVUAN_CONTAINER_USER+"DEVUAN_CONTAINER_USER=${DEVUAN_CONTAINER_USER}"} ${DEVUAN_HOST_USER+"DEVUAN_HOST_USER=${DEVUAN_HOST_USER}"} ${DEVUAN_KEYRING+"DEVUAN_KEYRING=${DEVUAN_KEYRING}"} ${DEVUAN_SUITE+"DEVUAN_SUITE=${DEVUAN_SUITE}"} ${DEVUAN_VM_NAME+"DEVUAN_VM_NAME=${DEVUAN_VM_NAME}"} \
 		${FREEBSD_CONTAINER_USER+"FREEBSD_CONTAINER_USER=${FREEBSD_CONTAINER_USER}"} ${FREEBSD_HOST_IP+"FREEBSD_HOST_IP=${FREEBSD_HOST_IP}"} ${FREEBSD_HOST_USER+"FREEBSD_HOST_USER=${FREEBSD_HOST_USER}"} ${FREEBSD_IP+"FREEBSD_IP=${FREEBSD_IP}"} \
 		${FREEBSD_JAIL_NAME+"FREEBSD_JAIL_NAME=${FREEBSD_JAIL_NAME}"} ${FREEBSD_JAIL_USER+"FREEBSD_JAIL_USER=${FREEBSD_JAIL_USER}"} ${FREEBSD_USER+"FREEBSD_USER=${FREEBSD_USER}"} ${FREEBSD_VM_NAME+"FREEBSD_VM_NAME=${FREEBSD_VM_NAME}"} \
 		${CLICOLOR+"CLICOLOR=${CLICOLOR}"} ${FORCE_RAW_TTY+"FORCE_RAW_TTY=${FORCE_RAW_TTY}"} ${HOME+"HOME=${HOME}"} ${HYP_CPU_ARCH_OVERRIDE+"HYP_CPU_ARCH_OVERRIDE=${HYP_CPU_ARCH_OVERRIDE}"} ${HYP_CPU_FLAGS_OVERRIDE+"HYP_CPU_FLAGS_OVERRIDE=${HYP_CPU_FLAGS_OVERRIDE}"} ${ILLUMOS_CONTAINER_USER+"ILLUMOS_CONTAINER_USER=${ILLUMOS_CONTAINER_USER}"} \
@@ -468,7 +468,7 @@ _hyp_ssh_key_path() {
 _hyp_ssh_id_opt() {
 	local _hsi_key=""
 	_hsi_key="$(_hyp_ssh_key_path)"
-	[ -n "${_hsi_key}" ] && printf '%s' "-i ${_hsi_key} -o IdentitiesOnly=yes" || true
+	[ -n "${_hsi_key}" ] && printf '%s' "-i \"${_hsi_key}\" -o IdentitiesOnly=yes" || true
 }
 
 _hyp_ssh_connect() {
@@ -481,7 +481,7 @@ _hyp_ssh_connect() {
 	[ "${_host_os_name}" = "unknown" ] && _host_os_name="$(uname -s 2> "/dev/null" || echo "unix")"
 	local _tty_env="export HOST_OS=\"${_host_os_name}\"; "
 	local _ssh_bin="$(_hyp_ssh_bin)" _ssh_key="$(_hyp_ssh_key_path)"
-	local _ssh_opts="-x -p ${_ssh_port} -o ForwardX11=no -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
+	local _ssh_opts="-x -p ${_ssh_port} -o ForwardX11=no -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null -o LogLevel=ERROR -o SendEnv=HOST_OS -o SetEnv=HOST_OS=${_host_os_name}"
 	local _is_raw=0
 	case "${RAW_TTY:-}${LC_RAW_TTY:-}${UNIVERSAL_RAW_TTY:-}" in
 		*1*|*true*|*yes*) _is_raw=1 ;;
@@ -540,18 +540,22 @@ _hyp_ssh_port_ready() {
 	command -v nc > "/dev/null" 2>&1 || return 1
 	nc -z -w 1 "${_ip}" 22 > "/dev/null" 2>&1 || return 1
 	local _pbin="$(_hyp_ssh_bin)" _pkey="$(_hyp_ssh_key_path)"
-	set -- -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=accept-new
+	set -- -x -o BatchMode=yes -o ConnectTimeout=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null -o LogLevel=ERROR
 	[ -n "${_pkey}" ] && set -- "$@" -i "${_pkey}" -o IdentitiesOnly=yes
 	MSYS2_ARG_CONV_EXCL="*" "${_pbin}" "$@" "${_user}@${_ip}" true > "/dev/null" 2>&1
 }
 
 _hyp_bhyve_ensure_up() {
 	local _label="$1" _vm_name="$2" _vm_ip="$3" _vm_user="${4:-${LINUX_HOST_USER:-debian}}"
-	local _is_running=0 _wait_count=0
+	local _is_running=0 _wait_count=0 _started=0
 	[ -z "${_vm_ip}" ] && return 1
 	_hyp_ssh_port_ready "${_vm_user}" "${_vm_ip}" && return 0
-	if command -v vm > "/dev/null" 2>&1; then
-		if { _as_root vm list 2> "/dev/null" || vm list 2> "/dev/null" || true; } | _hyp_py listing vm-list-state-matches -- "${_vm_name}" "Running"; then
+	if command -v _hyp_bhyve_is_active > "/dev/null" 2>&1 && _hyp_bhyve_is_active "${_vm_name}"; then
+		_is_running=1
+	elif [ -e "/dev/vmm/${_vm_name}" ]; then
+		_is_running=1
+	elif command -v vm > "/dev/null" 2>&1; then
+		if { _as_root vm list 2> "/dev/null" || vm list 2> "/dev/null" || true; } | _hyp_py listing vm-list-state-matches -- "${_vm_name}" "Running" "Locked"; then
 			_is_running=1
 		fi
 	fi
@@ -565,9 +569,16 @@ _hyp_bhyve_ensure_up() {
 		else
 			sudo vm start "${_vm_name}" > "/dev/null" 2>&1 || true
 		fi
+		_started=1
 	fi
 	while [ "${_wait_count}" -lt 90 ]; do
 		_hyp_ssh_port_ready "${_vm_user}" "${_vm_ip}" && return 0
+		if [ "${_started}" -eq 0 ] && [ "${_wait_count}" -ge 15 ]; then
+			if ! ( [ -e "/dev/vmm/${_vm_name}" ] || pgrep -f "bhyve.*${_vm_name}" > "/dev/null" 2>&1 ); then
+				_ui_err "VM '${_vm_name}' (${_label}) não está ativa no Bhyve."
+				return 1
+			fi
+		fi
 		sleep 1
 		_wait_count=$(( _wait_count + 1 ))
 	done
@@ -738,15 +749,44 @@ _hyp_pick_from_list() {
 }
 
 _hyp_distro_title() {
-	case "${1:-}" in
-		debian) printf 'Debian' ;;
-		rocky)  printf 'Rocky' ;;
-		alpine) printf 'Alpine' ;;
-		devuan) printf 'Devuan' ;;
-		arch)   printf 'Arch' ;;
-		artix)  printf 'Artix' ;;
-		*)      printf '%s' "${1:-}" ;;
-	esac
+	_ui_os_style "${1:-}"
+}
+
+_hyp_distro_menu_cell() {
+	local _num="$1" _key="$2" _tag="${3:-}" _fd="${4:-2}"
+	local _ico="" _cli="" _txt="" _pad="" _w=11
+	_ico="$(_ui_os_icon --fd "${_fd}" "${_key}")"
+	_cli="$(_ui_os_cli "${_key}")"
+	_txt="${_cli}${_tag}"
+	local _len="${#_txt}"
+	while [ "${_len}" -lt "${_w}" ]; do
+		_pad="${_pad} "
+		_len=$((_len + 1))
+	done
+	printf '%2d) %s %s%s' "${_num}" "${_ico}" "${_txt}" "${_pad}"
+}
+
+_hyp_distro_menu_render() {
+	local _mode="${1:-full}" _fd="${2:-2}"
+	if [ "${_mode}" = "nosystemd" ]; then
+		printf '  %-7s | %s %s
+' "Forks"  "$(_hyp_distro_menu_cell 1 devuan '*' "${_fd}")" "$(_hyp_distro_menu_cell 2 artix '' "${_fd}")"
+		printf '  %-7s | %s %s
+' "Musl"   "$(_hyp_distro_menu_cell 3 alpine '' "${_fd}")"  "$(_hyp_distro_menu_cell 4 chimera '' "${_fd}")"
+		printf '  %-7s | %s %s
+' "Outras" "$(_hyp_distro_menu_cell 5 gentoo '' "${_fd}")"  "$(_hyp_distro_menu_cell 6 void '' "${_fd}")"
+	else
+		printf '  %-7s | %s %s
+'    "Debian" "$(_hyp_distro_menu_cell 1 debian '*' "${_fd}")" "$(_hyp_distro_menu_cell 2 devuan '' "${_fd}")"
+		printf '  %-7s | %s %s %s
+' "RedHat" "$(_hyp_distro_menu_cell 3 rocky '' "${_fd}")"   "$(_hyp_distro_menu_cell 4 almalinux '' "${_fd}")" "$(_hyp_distro_menu_cell 5 fedora '' "${_fd}")"
+		printf '  %-7s | %s %s
+'    "Arch"   "$(_hyp_distro_menu_cell 6 arch '' "${_fd}")"    "$(_hyp_distro_menu_cell 7 artix '' "${_fd}")"
+		printf '  %-7s | %s %s
+'    "Musl"   "$(_hyp_distro_menu_cell 8 alpine '' "${_fd}")"  "$(_hyp_distro_menu_cell 9 chimera '' "${_fd}")"
+		printf '  %-7s | %s %s
+'    "Outras" "$(_hyp_distro_menu_cell 10 gentoo '' "${_fd}")" "$(_hyp_distro_menu_cell 11 void '' "${_fd}")"
+	fi
 }
 
 _hyp_vm_require_or_prompt() {
@@ -771,28 +811,20 @@ _hyp_vm_require_or_prompt() {
 		if _ui_confirm "${_confirm_msg}"; then
 			if [ "${_guest_id}" = "lx" ] && [ -z "${_hyp_custom_distro:-}" ] && [ "${_explicit}" -eq 0 ]; then
 				local _d_ans=""
-				_ui_prompt _d_ans "Distro [1:$(_ui_os_icon --fd 2 debian)debian(padrão) 2:$(_ui_os_icon --fd 2 rocky)rocky 3:$(_ui_os_icon --fd 2 alpine)alpine 4:$(_ui_os_icon --fd 2 arch)arch 5:$(_ui_os_icon --fd 2 artix)artix]: " "1" || _d_ans="1"
+				_hyp_distro_menu_render "full" 2 >&2
+				_ui_prompt _d_ans "Distro [1-11, padrão=1]: " "1" || _d_ans="1"
 				case "${_d_ans}" in
-					2|rocky)
-						_hyp_custom_distro="rocky"
-						_vm_name="${ROCKY_VM_NAME:-rocky}"
-						;;
-					3|alpine)
-						_hyp_custom_distro="alpine"
-						_vm_name="${ALPINE_VM_NAME:-alpine}"
-						;;
-					4|arch)
-						_hyp_custom_distro="arch"
-						_vm_name="${ARCH_VM_NAME:-arch}"
-						;;
-					5|artix)
-						_hyp_custom_distro="artix"
-						_vm_name="${ARTIX_VM_NAME:-artix}"
-						;;
-					*)
-						_hyp_custom_distro="debian"
-						_vm_name="${LINUX_VM_NAME:-debian}"
-						;;
+					2|devuan)         _hyp_custom_distro="devuan";    _vm_name="${DEVUAN_VM_NAME:-devuan}" ;;
+					3|rocky)          _hyp_custom_distro="rocky";     _vm_name="${ROCKY_VM_NAME:-rocky}" ;;
+					4|alma|almalinux) _hyp_custom_distro="almalinux"; _vm_name="${ALMALINUX_VM_NAME:-almalinux}" ;;
+					5|fedora)         _hyp_custom_distro="fedora";    _vm_name="${FEDORA_VM_NAME:-fedora}" ;;
+					6|arch)           _hyp_custom_distro="arch";      _vm_name="${ARCH_VM_NAME:-arch}" ;;
+					7|artix)          _hyp_custom_distro="artix";     _vm_name="${ARTIX_VM_NAME:-artix}" ;;
+					8|alpine)         _hyp_custom_distro="alpine";    _vm_name="${ALPINE_VM_NAME:-alpine}" ;;
+					9|chimera)        _hyp_custom_distro="chimera";   _vm_name="${CHIMERA_VM_NAME:-chimera}" ;;
+					10|gentoo)        _hyp_custom_distro="gentoo";    _vm_name="${GENTOO_VM_NAME:-gentoo}" ;;
+					11|void)          _hyp_custom_distro="void";      _vm_name="${VOID_VM_NAME:-void}" ;;
+					*)                _hyp_custom_distro="debian";    _vm_name="${LINUX_VM_NAME:-debian}" ;;
 				esac
 			fi
 			_hyp_resolved_vm="${_vm_name}"

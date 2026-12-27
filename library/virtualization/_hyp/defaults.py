@@ -45,8 +45,13 @@ _CONTAINER_USER_DEFAULTS: Mapping[str, tuple[tuple[str, ...], str]] = _compat.fr
     "alpine": (("ALPINE_CONTAINER_USER", "LINUX_CONTAINER_USER"), "alpine"),
     "debian": (("DEBIAN_CONTAINER_USER", "LINUX_CONTAINER_USER"), "debian"),
     "rocky": (("ROCKY_CONTAINER_USER", "LINUX_CONTAINER_USER"), "rocky"),
+    "almalinux": (("ALMALINUX_CONTAINER_USER", "LINUX_CONTAINER_USER"), "almalinux"),
+    "fedora": (("FEDORA_CONTAINER_USER", "LINUX_CONTAINER_USER"), "fedora"),
     "arch": (("ARCH_CONTAINER_USER", "LINUX_CONTAINER_USER"), "arch"),
     "artix": (("ARTIX_CONTAINER_USER", "LINUX_CONTAINER_USER"), "artix"),
+    "gentoo": (("GENTOO_CONTAINER_USER", "LINUX_CONTAINER_USER"), "gentoo"),
+    "void": (("VOID_CONTAINER_USER", "LINUX_CONTAINER_USER"), "void"),
+    "chimera": (("CHIMERA_CONTAINER_USER", "LINUX_CONTAINER_USER"), "chimera"),
     "omnios": (
         (
             "ILLUMOS_ZONE_USER",
@@ -70,7 +75,7 @@ _IP_DEFAULTS: Mapping[str, tuple[tuple[str, ...], str, tuple[str, ...]]] = _comp
 _VM_GUEST_ORDER = ("lx", "fb", "ob", "nb", "ix", "wn", "mx")
 
 _TYPE_PATTERNS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
-    ("lx", ("debian", "ubuntu", "linux", "arch", "fedora", "rocky", "alpine", "devuan"), ("lx",)),
+    ("lx", ("debian", "ubuntu", "linux", "arch", "artix", "fedora", "rocky", "alma", "alpine", "devuan", "gentoo", "void", "chimera"), ("lx",)),
     ("fb", ("freebsd",), ("fb",)),
     ("ob", ("openbsd",), ("ob",)),
     ("nb", ("netbsd",), ("nb",)),
@@ -302,6 +307,9 @@ def resolve_vm_user(
         if saved:
             return saved
     if guest == "lx":
+        devuan_name = mapping.get("DEVUAN_VM_NAME", "") or "devuan"
+        if vm_name == devuan_name:
+            return mapping.get("DEVUAN_HOST_USER", "") or "devuan"
         rocky_name = mapping.get("ROCKY_VM_NAME", "") or "rocky"
         if vm_name == rocky_name:
             return mapping.get("ROCKY_HOST_USER", "") or "rocky"
@@ -314,6 +322,10 @@ def resolve_vm_user(
         artix_name = mapping.get("ARTIX_VM_NAME", "") or "artix"
         if vm_name == artix_name:
             return mapping.get("ARTIX_HOST_USER", "") or "artix"
+        for _dk in ("almalinux", "fedora", "gentoo", "void", "chimera"):
+            _du = _dk.upper()
+            if vm_name == (mapping.get(f"{_du}_VM_NAME", "") or _dk):
+                return mapping.get(f"{_du}_HOST_USER", "") or _dk
     return default_vm_user(guest, mapping)
 
 
@@ -363,18 +375,16 @@ def _infer_container_distro(
     arch_name = (env.get("ARCH_CONTAINER_NAME", "") or "arch").lower()
     artix_name = (env.get("ARTIX_CONTAINER_NAME", "") or "artix").lower()
     if eng in ("linuxulator", "lxzone"):
-        if lower == alpine_name or lower.startswith("alpine"):
-            return "alpine"
-        if lower == artix_name or lower.startswith("artix"):
-            return "artix"
+        for _dk in ("alpine", "artix", "gentoo", "void", "chimera"):
+            _dn = (env.get(f"{_dk.upper()}_CONTAINER_NAME", "") or _dk).lower()
+            if lower == _dn or lower.startswith(_dk):
+                return _dk
         return "devuan"
-    if lower == alpine_name or lower.startswith("alpine"):
-        return "alpine"
-    if lower == rocky_name or lower.startswith("rocky"):
-        return "rocky"
-    if lower == artix_name or lower.startswith("artix"):
-        return "artix"
-    if lower == arch_name or lower.startswith("arch"):
+    for _dk in ("alpine", "rocky", "almalinux", "fedora", "artix", "arch", "gentoo", "void", "chimera"):
+        _dn = (env.get(f"{_dk.upper()}_CONTAINER_NAME", "") or _dk).lower()
+        if lower == _dn or lower.startswith(_dk):
+            return _dk
+    if False:
         return "arch"
     return "debian"
 
@@ -554,31 +564,27 @@ def resolve_lx_target(
     """
     mapping = _env_or_os(env)
     distro_key = custom_distro.strip().lower()
-    if distro_key and distro_key not in ("debian", "rocky", "alpine", "arch", "artix"):
+    if distro_key and distro_key not in ("debian", "devuan", "rocky", "almalinux", "fedora", "alpine", "arch", "artix", "gentoo", "void", "chimera"):
         raise ValueError(
-            f"Distro inválida: '{custom_distro}' (use debian, rocky, alpine, arch ou artix)."
+            f"Distro inválida: '{custom_distro}' (use debian, devuan, rocky, almalinux, fedora, alpine, arch, artix, gentoo, void ou chimera)."
         )
     if custom_name:
         vm_name = custom_name
+    elif distro_key == "devuan":
+        vm_name = mapping.get("DEVUAN_VM_NAME", "") or "devuan"
     elif distro_key == "rocky":
         vm_name = mapping.get("ROCKY_VM_NAME", "") or "rocky"
     elif distro_key == "alpine":
         vm_name = mapping.get("ALPINE_VM_NAME", "") or "alpine"
     elif distro_key == "arch":
         vm_name = mapping.get("ARCH_VM_NAME", "") or "arch"
-    elif distro_key == "artix":
-        vm_name = mapping.get("ARTIX_VM_NAME", "") or "artix"
+    elif distro_key in ("artix", "almalinux", "fedora", "gentoo", "void", "chimera"):
+        vm_name = mapping.get(f"{distro_key.upper()}_VM_NAME", "") or distro_key
     else:
         vm_name = default_vm_name("lx", mapping)
     vm_user = resolve_vm_user("lx", vm_name, mapping)
-    if distro_key == "rocky" and vm_user == "debian":
-        vm_user = mapping.get("ROCKY_HOST_USER", "") or "rocky"
-    elif distro_key == "alpine" and vm_user == "debian":
-        vm_user = mapping.get("ALPINE_HOST_USER", "") or "alpine"
-    elif distro_key == "arch" and vm_user == "debian":
-        vm_user = mapping.get("ARCH_HOST_USER", "") or "arch"
-    elif distro_key == "artix" and vm_user == "debian":
-        vm_user = mapping.get("ARTIX_HOST_USER", "") or "artix"
+    if distro_key in ("devuan", "rocky", "almalinux", "fedora", "alpine", "arch", "artix", "gentoo", "void", "chimera") and vm_user == "debian":
+        vm_user = mapping.get(f"{distro_key.upper()}_HOST_USER", "") or distro_key
     vm_ip = resolve_vm_ip("lx", vm_name, host_os, mapping)
     return vm_name, vm_user, vm_ip
 
@@ -770,9 +776,12 @@ def bhyve_ssh_env(
     )
     raw = is_raw_tty or any(tok in combined_raw for tok in _RAW_TTY_TOKENS)
 
+    null_known_hosts = "NUL" if os.name == "nt" else "/dev/null"
     tty_env = "export HOST_OS=FreeBSD; "
     ssh_opts = (
-        "-o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "
+        "-o ConnectTimeout=5 -o StrictHostKeyChecking=no "
+        f"-o UserKnownHostsFile={null_known_hosts} "
+        f"-o GlobalKnownHostsFile={null_known_hosts} -o LogLevel=ERROR "
         "-o SendEnv=HOST_OS -o SetEnv=HOST_OS=FreeBSD"
     )
     if raw:

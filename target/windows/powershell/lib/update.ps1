@@ -289,6 +289,7 @@ Parâmetros:
 		return
 	}
 
+	$gitFails = 0
 	foreach ($repoDir in $repos) {
 		$branch = git -C $repoDir branch --show-current 2>$null
 		if (-not $branch) { $branch = "detached" }
@@ -307,11 +308,11 @@ Parâmetros:
 			_ui_sub "[DRY-RUN PULL] $repoDir [$branch]"
 		} else {
 			_ui_sub "Atualizando $repoDir..."
-			_Invoke-GitPullResilient $repoDir -CleanProd:(_Test-ProdRepo $repoDir) | Out-Null
+			if (-not (_Invoke-GitPullResilient $repoDir -CleanProd:(_Test-ProdRepo $repoDir))) { $gitFails++ }
 		}
 	}
 	Write-Host ""
-	_ui_ok "Operação Git concluída!"
+	if ($gitFails -gt 0) { _ui_err "Operação Git concluída com $gitFails falha(s)!"; $global:LASTEXITCODE = 1 } else { _ui_ok "Operação Git concluída!" }
 }
 
 function Push-Git {

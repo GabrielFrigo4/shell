@@ -34,16 +34,30 @@ _RV_23_CORE: frozenset[str] = frozenset({"zfhmin", "zvbb"})
 TARGET_ISA_FLOOR: dict[str, dict[str, str | None]] = {
     "debian": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
     "devuan": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
-    "arch": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
+    "ubuntu": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva23"},
+    "kali": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
+    "arch": {"x86_64": "x86-64-v1", "arm64": None, "riscv64": None},
     "artix": {"x86_64": "x86-64-v1", "arm64": None, "riscv64": None},
     "alpine": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
+    "chimera": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
+    "gentoo": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
+    "void": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
     "rocky": {"x86_64": "x86-64-v3", "arm64": "armv8.0-a", "riscv64": "rva20"},
+    "almalinux": {"x86_64": "x86-64-v3", "arm64": "armv8.0-a", "riscv64": None},
+    "oraclelinux": {"x86_64": "x86-64-v3", "arm64": "armv8.0-a", "riscv64": None},
+    "amazonlinux": {"x86_64": "x86-64-v2", "arm64": "armv8.0-a", "riscv64": None},
+    "azurelinux": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
+    "fedora": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
+    "flatcar": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
+    "talos": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": None},
     "freebsd": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
     "openbsd": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
     "netbsd": {"x86_64": "x86-64-v1", "arm64": "armv8.0-a", "riscv64": "rva20"},
     "omnios": {"x86_64": "x86-64-v1", "arm64": None, "riscv64": None},
     "windows": {"x86_64": "x86-64-v2", "arm64": "armv8.1-a", "riscv64": None},
 }
+
+OS_ISA_REQUIREMENTS = TARGET_ISA_FLOOR
 
 _TARGET_ALIASES: dict[str, str] = {
     "lx": "debian",

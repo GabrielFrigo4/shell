@@ -150,24 +150,29 @@ _vm_distro_prompt="$(
 	export HYP_FORCE_INTERACTIVE=1
 	printf 's\n2\n' | _hyp_vm_require_or_prompt "linux" "lx" "Linux" "debian" 2>&1
 )"
-printf '%s\n' "${_vm_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky 3:alpine 4:arch 5:artix\]:" || { printf 'FAIL: lx distro prompt should be flat without nested parens\n' >&2; exit 1; }
+printf '%s\n' "${_vm_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:devuan 3:rocky 4:alpine 5:arch 6:artix\]:" || { printf 'FAIL: lx distro prompt should be 6/6 flat without nested parens\n' >&2; exit 1; }
 _vm_distro_alpine="$(
 	_hyp_vm_exists() { return 1; }
 	_hyp_vm_run_create() { printf 'CREATED:%s\n' "$*"; return 0; }
 	export HYP_FORCE_INTERACTIVE=1
-	printf 's\n3\n' | _hyp_vm_require_or_prompt "linux" "lx" "Linux" "debian" 2>&1
+	printf 's\n4\n' | _hyp_vm_require_or_prompt "linux" "lx" "Linux" "debian" 2>&1
 )"
-printf '%s\n' "${_vm_distro_alpine}" | grep -q "CREATED:lx --name alpine --distro alpine" || { printf 'FAIL: lx distro prompt choice 3 should create alpine\n%s\n' "${_vm_distro_alpine}" >&2; exit 1; }
+printf '%s\n' "${_vm_distro_alpine}" | grep -q "CREATED:lx --name alpine --distro alpine" || { printf 'FAIL: lx distro prompt choice 4 should create alpine\n%s\n' "${_vm_distro_alpine}" >&2; exit 1; }
 printf '%s\n' "${_vm_distro_prompt}" | grep -Eq 'Distro \(' && { printf 'FAIL: lx distro prompt still has nested parens\n' >&2; exit 1; }
 
 _ct_distro_prompt="$(
 	_hyp_container_exists() { return 1; }
 	lxc() { printf 'CREATED:%s\n' "$*"; return 0; }
 	export HYP_FORCE_INTERACTIVE=1
-	printf 's\n3\n' | _hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "debian" 2>&1
+	printf 's\n4\n' | _hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "debian" 2>&1
 )"
-printf '%s\n' "${_ct_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:rocky 3:alpine 4:arch 5:artix\]:" || { printf 'FAIL: lxc distro prompt should be flat without nested parens\n' >&2; exit 1; }
+printf '%s\n' "${_ct_distro_prompt}" | grep -q "Distro \[1:debian(padrão) 2:devuan 3:rocky 4:alpine 5:arch 6:artix\]:" || { printf 'FAIL: lxc distro prompt should be 6/6 flat without nested parens\n' >&2; exit 1; }
 printf '%s\n' "${_ct_distro_prompt}" | grep -Eq 'Distro \(' && { printf 'FAIL: lxc distro prompt still has nested parens\n' >&2; exit 1; }
+
+grep -q 'if \[ "\${_lxc_distro}" = "alpine" \]; then' "${_HYP_TEST_DIR:-Shell/library/virtualization}/containers.sh" || grep -q 'if \[ "\${_lxc_distro}" = "alpine" \]; then' "$(dirname "$0")/../library/virtualization/containers.sh" || { printf 'FAIL: Linuxulator missing explicit alpine branch\n' >&2; exit 1; }
+grep -q 'elif \[ "\${_lxc_distro}" = "artix" \]; then' "$(dirname "$0")/../library/virtualization/containers.sh" || { printf 'FAIL: Linuxulator missing explicit artix branch\n' >&2; exit 1; }
+grep -q 'elif \[ "\${_lxc_distro}" = "devuan" \]; then' "$(dirname "$0")/../library/virtualization/containers.sh" || { printf 'FAIL: Linuxulator missing explicit devuan branch\n' >&2; exit 1; }
+grep -q 'Bootstrap Linuxulator não implementado para distro' "$(dirname "$0")/../library/virtualization/containers.sh" || { printf 'FAIL: Linuxulator missing explicit error else branch\n' >&2; exit 1; }
 
 _pick_out="$(
 	export HYP_FORCE_INTERACTIVE=1
@@ -201,7 +206,7 @@ _ct_switch="$(
 	lxc() { printf 'CREATED:%s\n' "$*"; return 0; }
 	_hyp_container_target=""
 	export HYP_FORCE_INTERACTIVE=1
-	printf 's\n3\n' | {
+	printf 's\n4\n' | {
 		_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "debian" 2>&1
 		printf 'TARGET:%s\n' "${_hyp_container_target}"
 	}
@@ -214,7 +219,7 @@ _ct_reuse="$(
 	lxc() { printf 'UNEXPECTED_CREATE:%s\n' "$*"; return 1; }
 	_hyp_container_target=""
 	export HYP_FORCE_INTERACTIVE=1
-	printf 's\n3\n' | {
+	printf 's\n4\n' | {
 		_hyp_container_require_or_prompt "incus" "lxc" "Linux Incus" "debian" 2>&1
 		printf 'TARGET:%s\n' "${_hyp_container_target}"
 	}

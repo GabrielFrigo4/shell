@@ -2889,6 +2889,8 @@ def upall [
 	upsh
 	uped
 	uptls
+	if ($has_agy) { upagy }
+	if ($has_wsl) { upwsl }
 	clean-system
 	_ui_banner "Atualização Global Concluída com Sucesso"
 }
@@ -3179,6 +3181,7 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 		return
 	}
 	let pw = (_win_pwsh)
+	let linux_distros = ["debian", "devuan", "rocky", "alpine", "arch", "artix"]
 	let vm_name = (match $guest {
 		"lx" => ($env.LINUX_VM_NAME? | default "debian"),
 		"fb" => ($env.FREEBSD_VM_NAME? | default "freebsd"),
@@ -3200,50 +3203,61 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 	let action = (if ($args | is-empty) { "" } else { ($args | first) })
 	let rest = (if ($args | length) > 1 { ($args | skip 1) } else { [] })
 	if $action in ["-h", "--help", "help"] {
-		return $"Uso: ($guest) [create|bootstrap|destroy|start|stop|restart|status|console|ip|snapshot|ssh] \(Windows Hyper-V\)"
+		return $"Uso: ($guest) [create|bootstrap|destroy|start|stop|restart|status|console|ip|snapshot|ssh] \(Windows QEMU+WHPX; Linux distros: ($linux_distros | str join ', ')\)"
 	}
 	if $action in ["-i", "--info"] {
 		return $"($vm_name) \(($guest)\)"
 	}
-	if $action in ["create", "init", "bootstrap"] {
-		let sh_candidates = [
-			(if (which sh | is-not-empty) { (which sh | get 0.path) } else { "" }),
-			([$env.MSYS2_ROOT? | default "C:\\msys64", "usr", "bin", "sh.exe"] | path join)
-		]
-		let sh_exe = ($sh_candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | first | default "")
-		if ($sh_exe | is-empty) {
-			_ui_err $"MSYS2/POSIX sh necessário para ($action)."
-			return
-		}
-		let home_dir = ($nu.home-dir? | default ($env.HOME? | default ($env.USERPROFILE? | default "")))
-		let setup_candidates = [
-			($env.SETUP_DIR? | default ""),
-			([$home_dir, ".local", "share", "setup"] | path join),
-			(if ($env._MSYS_HOME? | is-not-empty) { [$env._MSYS_HOME, ".local", "share", "setup"] | path join } else { "" }),
-			([$home_dir, "Workspace", "Environment", "Setup"] | path join)
-		]
-		let setup_dir = ($setup_candidates | where { |d| ($d | is-not-empty) and ([$d, "common", "vm", "vm-create.sh"] | path join | path exists) } | first | default "")
-		if ($setup_dir | is-empty) {
-			_ui_err "Setup (common/vm/vm-create.sh) não encontrado."
-			return
-		}
-		if $action == "bootstrap" {
-			let ip_val = (^$pw -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ([$setup_dir, "common", "vm", "backend-hyperv.ps1"] | path join) "ip" $vm_name | str trim)
-			^$sh_exe ([$setup_dir, "common", "vm", "bootstrap.sh"] | path join) $guest $vm_user $ip_val ...$rest
-		} else {
-			^$sh_exe ([$setup_dir, "common", "vm", "vm-create.sh"] | path join) $guest --name $vm_name ...$rest
-		}
+	let sh_candidates = [
+		(if (which sh | is-not-empty) { (which sh | get 0.path) } else { "" }),
+		([$env.MSYS2_ROOT? | default "C:\\msys64", "usr", "bin", "sh.exe"] | path join)
+	]
+	let sh_exe = ($sh_candidates | where { |p| ($p | is-not-empty) and ($p | path exists) } | first | default "")
+	if ($sh_exe | is-empty) {
+		_ui_err $"MSYS2/POSIX sh necessário para ($action)."
 		return
 	}
+	let home_dir = ($nu.home-dir? | default ($env.HOME? | default ($env.USERPROFILE? | default "")))
 	let setup_candidates = [
 		($env.SETUP_DIR? | default ""),
-		([$env.USERPROFILE? | default "", ".local", "share", "setup"] | path join),
+		([$home_dir, ".local", "share", "setup"] | path join),
 		(if ($env._MSYS_HOME? | is-not-empty) { [$env._MSYS_HOME, ".local", "share", "setup"] | path join } else { "" }),
-		([$env.USERPROFILE? | default "", "Workspace", "Environment", "Setup"] | path join)
+		([$home_dir, "Workspace", "Environment", "Setup"] | path join)
 	]
-	let hv_script = ($setup_candidates | each { |d| if ($d | is-not-empty) { ([$d, "common", "vm", "backend-hyperv.ps1"] | path join) } else { "" } } | where { |p| ($p | is-not-empty) and ($p | path exists) } | first | default "")
-	if ($hv_script | is-empty) {
-		_ui_err "Backend Hyper-V 'common/vm/backend-hyperv.ps1' não encontrado no Setup."
+	let setup_dir = ($setup_candidates | where { |d| ($d | is-not-empty) and ([$d, "common", "vm", "backend-qemu.sh"] | path join | path exists) } | first | default "")
+	if ($setup_dir | is-empty) {
+		_ui_err "Backend QEMU 'common/vm/backend-qemu.sh' não encontrado no Setup."
+		return
+	}
+	let hv_script = ([$setup_dir, "common", "vm", "backend-qemu.sh"] | path join)
+	let hv_fwd = ($hv_script | str replace -a "\\" "/")
+	let hv_posix = (if ($hv_fwd | str contains ":") {
+		let drive = ($hv_fwd | str substring 0..0 | str downcase)
+		$"/($drive)($hv_fwd | str substring 2..)"
+	} else {
+		$hv_fwd
+	})
+	if $action in ["create", "init", "bootstrap"] {
+		if $action == "bootstrap" {
+			let ip_val = (^$sh_exe $hv_posix "ip" $vm_name | str trim)
+			let boot_fwd = (([$setup_dir, "common", "vm", "bootstrap.sh"] | path join) | str replace -a "\\" "/")
+			let boot_posix = (if ($boot_fwd | str contains ":") {
+				let drive = ($boot_fwd | str substring 0..0 | str downcase)
+				$"/($drive)($boot_fwd | str substring 2..)"
+			} else {
+				$boot_fwd
+			})
+			^$sh_exe $boot_posix $guest $vm_user $ip_val ...$rest
+		} else {
+			let create_fwd = (([$setup_dir, "common", "vm", "vm-create.sh"] | path join) | str replace -a "\\" "/")
+			let create_posix = (if ($create_fwd | str contains ":") {
+				let drive = ($create_fwd | str substring 0..0 | str downcase)
+				$"/($drive)($create_fwd | str substring 2..)"
+			} else {
+				$create_fwd
+			})
+			^$sh_exe $create_posix $guest --name $vm_name ...$rest
+		}
 		return
 	}
 	if $action in ["start", "--start", "-s", "up", "stop", "--stop", "-c", "down", "restart", "--restart", "-r", "status", "--status", "info", "console", "--console", "destroy", "rm", "snapshot", "snap", "ip"] {
@@ -3257,25 +3271,28 @@ def --wrapped _win_vm_dispatch [guest: string, ...args: string] {
 			"snapshot" | "snap"                     => "snapshot",
 			_                                       => "ip"
 		})
-		^$pw -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hv_script $norm $vm_name ...$rest
+		^$sh_exe $hv_posix $norm $vm_name ...$rest
 		return
 	}
 	if $action in ["ps", "-ps", "--list", "-l", "list"] {
-		^$pw -NoProfile -Command "Get-VM | Select-Object Name,State,ProcessorCount,MemoryAssigned | Format-Table -AutoSize"
+		^$sh_exe $hv_posix "status" $vm_name
 		return
 	}
-	^$pw -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hv_script "ensure" $vm_name | ignore
-	let ip = (^$pw -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hv_script "ip" $vm_name | str trim)
+	^$sh_exe $hv_posix "ensure" $vm_name | ignore
+	let ip = (^$sh_exe $hv_posix "ip" $vm_name | str trim)
 	if ($ip | is-empty) {
-		_ui_err $"IP da VM '($vm_name)' não resolvido no Hyper-V."
+		_ui_err $"IP da VM '($vm_name)' não resolvido no QEMU."
 		return
 	}
+	let raw_port = (^$sh_exe $hv_posix "port" $vm_name | str trim)
+	let vm_port = (if ($raw_port | is-empty) { "2222" } else { $raw_port })
+	let known_hosts = (if (_is_windows) { "NUL" } else { "/dev/null" })
 	if ($action | is-empty) {
-		^ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -t $"($vm_user)@($ip)"
+		^ssh -p $vm_port -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o $"UserKnownHostsFile=($known_hosts)" -o $"GlobalKnownHostsFile=($known_hosts)" -o LogLevel=ERROR -t $"($vm_user)@($ip)"
 	} else if $action == "ssh" {
-		^ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $"($vm_user)@($ip)" ...$rest
+		^ssh -p $vm_port -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o $"UserKnownHostsFile=($known_hosts)" -o $"GlobalKnownHostsFile=($known_hosts)" -o LogLevel=ERROR $"($vm_user)@($ip)" ...$rest
 	} else {
-		^ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $"($vm_user)@($ip)" $action ...$rest
+		^ssh -p $vm_port -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o $"UserKnownHostsFile=($known_hosts)" -o $"GlobalKnownHostsFile=($known_hosts)" -o LogLevel=ERROR $"($vm_user)@($ip)" $action ...$rest
 	}
 }
 
@@ -3332,6 +3349,7 @@ def --wrapped vms [...args: string] { _unix_vm_dispatch "vms" ...$args }
 
 
 def ushell-complete-vm [] { ["create", "bootstrap", "destroy", "start", "stop", "restart", "list", "status", "console", "shell", "exec", "ssh", "snapshot", "--pwd", "-C", "--root", "-u", "--user", "--virgin", "--shell", "--env", "--server", "--dev", "--icpc", "--contest", "--distro", "--setup", "--with", "--vault", "--no-bootstrap", "--share", "--share-ro", "--no-share", "--version", "--fs", "--name", "-n", "--force", "--help"] }
+def ushell-complete-linux-distros [] { ["debian", "devuan", "rocky", "alpine", "arch", "artix"] }
 def ushell-complete-rp [] { ["manual", "system", "agent", "save", "status", "list", "restore", "clean", "backend", "stage", "next", "promote", "confirm", "rename", "activate", "-a", "--all", "-h", "--help", "-i", "--info"] }
 def _rp_win_is_admin [] {
 	let ov = ($env.RESTORE_WIN_ADMIN_OVERRIDE? | default "")
