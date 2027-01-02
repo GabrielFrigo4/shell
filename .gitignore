@@ -47,6 +47,7 @@ build/
 dist/
 out/
 target/
+!/target/
 obj/
 node_modules/
 .venv/
@@ -83,6 +84,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 core
+!core/
 *.core
 vgcore.*
 
